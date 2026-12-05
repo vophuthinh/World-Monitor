@@ -360,6 +360,99 @@ export interface VnFuelQuote {
   retained?: boolean;
 }
 
+export interface MarketOhlcBar {
+  /** Trading session date YYYY-MM-DD (UTC/exchange day). */
+  time: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume?: number;
+}
+
+export interface MarketChartSeries {
+  symbol: string;
+  name: string;
+  unit?: string;
+  bars: MarketOhlcBar[];
+  observedAt?: number;
+  updatedAt: number;
+  retained?: boolean;
+}
+
+export interface HoseForeignFlowLeader {
+  symbol: string;
+  name: string;
+  sector?: string;
+  netValueBillionVnd: number;
+  changePercent: number | null;
+}
+
+export interface HoseSectorFlowItem {
+  id: string;
+  name: string;
+  tradedValueBillionVnd: number;
+  foreignNetBillionVnd: number;
+  changePercentWeighted: number;
+  advances: number;
+  declines: number;
+  stockCount: number;
+}
+
+export interface HoseMicrostructureSnapshot {
+  indexValue: number;
+  changePercent: number | null;
+  advances: number;
+  declines: number;
+  unchanged: number;
+  ceiling: number;
+  floor: number;
+  matchedValueBillionVnd: number;
+  putThroughValueBillionVnd: number;
+  totalValueBillionVnd: number;
+  foreignBuyBillionVnd: number;
+  foreignSellBillionVnd: number;
+  foreignNetBillionVnd: number;
+  foreignParticipationPct?: number;
+  topForeignNetBuy: HoseForeignFlowLeader[];
+  topForeignNetSell: HoseForeignFlowLeader[];
+  sectorFlows: HoseSectorFlowItem[];
+  observedAt?: number;
+  updatedAt: number;
+  source: string;
+  retained?: boolean;
+}
+
+export interface CryptoDerivativesItem {
+  symbol: 'BTC' | 'ETH' | 'SOL';
+  markPriceUsd: number;
+  /** 8-hour perpetual funding rate in percent (e.g. 0.01 = 0.01%). */
+  fundingRate8hPct: number;
+  /** Annualized 3x/day funding rate in percent. */
+  fundingAnnualizedPct: number;
+  /** Perpetual mark vs spot index basis in bps. */
+  markIndexBasisBps?: number;
+  openInterestBillionUsd?: number;
+  longShortAccountRatio?: number;
+  longAccountPct?: number;
+}
+
+export interface StablecoinSupplySnapshot {
+  totalSupplyBillionUsd: number;
+  change7dBillionUsd?: number;
+  change7dPct?: number;
+  change30dBillionUsd?: number;
+  change30dPct?: number;
+  observedAt?: number;
+}
+
+export interface CryptoDerivativesSnapshot {
+  contracts: CryptoDerivativesItem[];
+  stablecoinSupply?: StablecoinSupplySnapshot;
+  updatedAt: number;
+  retained?: boolean;
+}
+
 export interface CryptoQuote {
   id: string;
   symbol: string;
@@ -627,6 +720,9 @@ export interface MarketSnapshot {
   vnGold?: VnGoldQuote[];
   vnFuel?: VnFuelQuote[];
   vn30?: Vn30StockQuote[];
+  hoseMicrostructure?: HoseMicrostructureSnapshot;
+  cryptoDerivatives?: CryptoDerivativesSnapshot;
+  chartSeries?: MarketChartSeries[];
   fred?: FredMacroMetric[];
   vnMacroPulse?: VietnamLiveMacroPulse;
   expiredMacroNotices?: { vn: ExpiredMacroMetricNotice[]; us: ExpiredMacroMetricNotice[] };
@@ -1170,6 +1266,8 @@ export interface LiveFastResponse {
   vnGold: VnGoldQuote[];
   vnFuel?: VnFuelQuote[];
   vn30: Vn30StockQuote[];
+  hoseMicrostructure?: HoseMicrostructureSnapshot;
+  cryptoDerivatives?: CryptoDerivativesSnapshot;
   fred: FredMacroMetric[];
   crossChecks?: DataCrossCheck[];
   vnMacroPulse?: VietnamLiveMacroPulse;

@@ -116,13 +116,16 @@ function kmhToBeaufort(kmh: number): number {
   return 12;
 }
 
-function classifyWeatherCodeVi(code: number): string {
+// WMO weather interpretation codes, as returned by Open-Meteo.
+export function classifyWeatherCodeVi(code: number): string {
   if (code === 0) return 'Quang mây';
-  if (code <= 3) return 'Ít mây';
+  if (code <= 2) return 'Ít mây';
+  if (code === 3) return 'Nhiều mây';
   if (code >= 45 && code <= 48) return 'Sương mù';
-  if (code >= 51 && code <= 67) return 'Mưa rào';
-  if (code >= 80 && code <= 82) return 'Mưa lớn';
-  if (code >= 95) return 'Dông / Áp thấp';
+  if (code >= 51 && code <= 57) return 'Mưa phùn';
+  if (code >= 61 && code <= 67) return 'Mưa';
+  if (code >= 80 && code <= 82) return 'Mưa rào';
+  if (code >= 95) return 'Dông';
   return 'Có mây';
 }
 

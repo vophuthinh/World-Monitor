@@ -71,6 +71,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   const [legalQuery, setLegalQuery] = useState('');
   const [onDemandPolicyAi, setOnDemandPolicyAi] = useState<Record<string, string[]>>({});
   const [policyAiLoadingIds, setPolicyAiLoadingIds] = useState<Set<string>>(new Set());
+  const [policyAiErrors, setPolicyAiErrors] = useState<Record<string, string>>({});
   const [visibleLimit, setVisibleLimit] = useState(25);
 
   const deferredLegalQuery = useDeferredValue(legalQuery);
@@ -81,20 +82,23 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
 
   const requestPolicyAiSummary = useCallback(async (doc: PolicyLegalItem) => {
     setPolicyAiLoadingIds((prev) => new Set(prev).add(doc.id));
+    setPolicyAiErrors((prev) => ({ ...prev, [doc.id]: '' }));
+    const fail = (message = 'Không tóm tắt được, vui lòng thử lại.') =>
+      setPolicyAiErrors((prev) => ({ ...prev, [doc.id]: message }));
     try {
       const resp = await fetch('/api/policy-summarize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: doc.id }),
       });
-      if (resp.ok) {
-        const j = (await resp.json()) as { highlights?: string[] };
-        if (j.highlights && j.highlights.length >= 2) {
-          setOnDemandPolicyAi((prev) => ({ ...prev, [doc.id]: j.highlights! }));
-        }
+      const j = (await resp.json()) as { highlights?: string[]; error?: string };
+      if (resp.ok && j.highlights && j.highlights.length >= 2) {
+        setOnDemandPolicyAi((prev) => ({ ...prev, [doc.id]: j.highlights! }));
+      } else {
+        fail(j.error);
       }
     } catch {
-      // Ignore transient AI error
+      fail();
     } finally {
       setPolicyAiLoadingIds((prev) => {
         const next = new Set(prev);
@@ -468,6 +472,9 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                           <Sparkle size={10} weight="fill" />
                           <span>{isSummarizing ? 'Đang tóm tắt...' : 'AI Tóm tắt 3 ý'}</span>
                         </button>
+                      )}
+                      {!aiBullets && policyAiErrors[doc.id] && (
+                        <span role="alert" className="text-xs text-rose-300">{policyAiErrors[doc.id]}</span>
                       )}
                       {doc.pdfUrl && (
                         <a

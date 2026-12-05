@@ -1,3 +1,4 @@
+import { createSearchMatcher } from '@shared/search';
 import { applyVnTick } from '@shared/vn-live';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { buildCyberAttackArcs } from '@shared/cyber-arcs';
@@ -318,6 +319,9 @@ export function useMonitorData() {
             vn30: fast.vn30,
             vnGold: fast.vnGold,
             vnFuel: fast.vnFuel ?? prev.markets.vnFuel,
+            hoseMicrostructure: fast.hoseMicrostructure ?? prev.markets.hoseMicrostructure,
+            cryptoDerivatives: fast.cryptoDerivatives ?? prev.markets.cryptoDerivatives,
+            chartSeries: prev.markets.chartSeries,
             updatedAt: fast.serverTime,
           },
           predictions: fast.predictions ?? prev.predictions,
@@ -744,9 +748,10 @@ export function useMonitorData() {
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
   const searchResults = useMemo<SearchHit[]>(() => {
-    const q = deferredSearchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim();
     if (!q || !data) return [];
 
+    const matches = createSearchMatcher(q);
     const hits: SearchHit[] = [];
 
     const liveOrbitPoints = data.orbitalSatellites
@@ -772,8 +777,8 @@ export function useMonitorData() {
 
     for (const group of allPoints) {
       for (const pt of group.list) {
-        const hay = `${pt.title} ${pt.subtitle ?? ''} ${pt.category} ${Object.values(pt.meta).join(' ')}`.toLowerCase();
-        if (hay.includes(q)) {
+        const hay = `${pt.title} ${pt.subtitle ?? ''} ${pt.category} ${Object.values(pt.meta).join(' ')}`;
+        if (matches(hay)) {
           hits.push({
             id: `pt:${pt.id}`,
             kind: 'map_point',
@@ -791,8 +796,8 @@ export function useMonitorData() {
     }
 
     for (const cable of filteredData.cables) {
-      const hay = `${cable.name} ${cable.owners.join(' ')} ${cable.landingPoints.map((l) => l.city).join(' ')}`.toLowerCase();
-      if (hay.includes(q)) {
+      const hay = `${cable.name} ${cable.owners.join(' ')} ${cable.landingPoints.map((l) => l.city).join(' ')}`;
+      if (matches(hay)) {
         const firstLanding = cable.landingPoints[0];
         hits.push({
           id: `cb:${cable.id}`,
@@ -808,7 +813,7 @@ export function useMonitorData() {
     }
 
     for (const pred of filteredData.predictions) {
-      if (pred.title.toLowerCase().includes(q)) {
+      if (matches(pred.title)) {
         hits.push({
           id: `pm:${pred.id}`,
           kind: 'prediction',
@@ -823,9 +828,7 @@ export function useMonitorData() {
 
     for (const item of filteredData.news) {
       if (
-        `${item.title} ${item.titleVi ?? ''} ${item.source} ${item.matchedLocation ?? ''}`
-          .toLowerCase()
-          .includes(q)
+        matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${item.matchedLocation ?? ''}`)
       ) {
         hits.push({
           id: `nw:${item.id}`,
@@ -843,9 +846,7 @@ export function useMonitorData() {
 
     for (const item of data.techCyber?.items ?? []) {
       if (
-        `${item.title} ${item.titleVi ?? ''} ${item.source} ${item.cveId ?? ''} ${item.matchedLocation ?? ''}`
-          .toLowerCase()
-          .includes(q)
+        matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${item.cveId ?? ''} ${item.matchedLocation ?? ''}`)
       ) {
         hits.push({
           id: `tc:${item.id}`,
@@ -863,9 +864,7 @@ export function useMonitorData() {
 
     for (const doc of data.policyLegal?.items ?? []) {
       if (
-        `${doc.title} ${doc.docCode ?? ''} ${doc.typeBadge} ${doc.sector} ${doc.source}`
-          .toLowerCase()
-          .includes(q)
+        matches(`${doc.title} ${doc.docCode ?? ''} ${doc.typeBadge} ${doc.sector} ${doc.source}`)
       ) {
         hits.push({
           id: `pl:${doc.id}`,
@@ -880,7 +879,7 @@ export function useMonitorData() {
     }
 
     for (const hpt of data.hptIntel?.items ?? []) {
-      if (`hpt ${hpt.title} ${hpt.badge} ${hpt.source}`.toLowerCase().includes(q)) {
+      if (matches(`hpt ${hpt.title} ${hpt.badge} ${hpt.source}`)) {
         hits.push({
           id: `hpt:${hpt.id}`,
           kind: 'news',
@@ -898,9 +897,7 @@ export function useMonitorData() {
       ...(data.googleTrends?.global ?? []),
     ]) {
       if (
-        `${trend.query} ${trend.topNewsTitle ?? ''} ${trend.topNewsTitleVi ?? ''}`
-          .toLowerCase()
-          .includes(q)
+        matches(`${trend.query} ${trend.topNewsTitle ?? ''} ${trend.topNewsTitleVi ?? ''}`)
       ) {
         hits.push({
           id: `gt:${trend.id}`,

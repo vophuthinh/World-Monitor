@@ -1,4 +1,6 @@
 import type {
+  MarketChartSeries,
+  MarketOhlcBar,
   Vn30StockQuote,
   VnGoldQuote,
 } from '@shared/types';
@@ -159,10 +161,85 @@ export const VN30_LEADERS: readonly Vn30Target[] = [
 ];
 
 export interface VndDchartPayload {
+  o?: number[];
+  h?: number[];
+  l?: number[];
   c?: number[];
   v?: number[];
   t?: number[];
   s?: string;
+}
+
+export function extractDchartSeries(
+  symbol: string,
+  name: string,
+  payload: VndDchartPayload,
+  unit = 'pts',
+  now = Date.now(),
+  maxBars = 240,
+): MarketChartSeries | null {
+  const tsList = payload?.t;
+  const closes = payload?.c;
+  if (!Array.isArray(tsList) || !Array.isArray(closes) || tsList.length === 0) return null;
+
+  const byDay = new Map<string, MarketOhlcBar>();
+  let latestObserved = 0;
+
+  for (let i = 0; i < Math.min(tsList.length, closes.length); i += 1) {
+    const tsSec = tsList[i];
+    const close = closes[i];
+    if (
+      typeof tsSec !== 'number' ||
+      !Number.isFinite(tsSec) ||
+      tsSec <= 0 ||
+      tsSec * 1000 > now + 86_400_000 ||
+      typeof close !== 'number' ||
+      !Number.isFinite(close) ||
+      close <= 0
+    ) {
+      continue;
+    }
+    const oRaw = payload.o?.[i];
+    const hRaw = payload.h?.[i];
+    const lRaw = payload.l?.[i];
+    const vRaw = payload.v?.[i];
+
+    const open = typeof oRaw === 'number' && Number.isFinite(oRaw) && oRaw > 0 ? oRaw : close;
+    const high =
+      typeof hRaw === 'number' && Number.isFinite(hRaw) && hRaw > 0
+        ? Math.max(hRaw, open, close)
+        : Math.max(open, close);
+    const low =
+      typeof lRaw === 'number' && Number.isFinite(lRaw) && lRaw > 0
+        ? Math.min(lRaw, open, close)
+        : Math.min(open, close);
+    // Shift by +7h so Vietnam trading session dates align accurately to ICT calendar days
+    const day = new Date((tsSec + 7 * 3600) * 1000).toISOString().slice(0, 10);
+
+    byDay.set(day, {
+      time: day,
+      open: Number(open.toFixed(2)),
+      high: Number(high.toFixed(2)),
+      low: Number(low.toFixed(2)),
+      close: Number(close.toFixed(2)),
+      ...(typeof vRaw === 'number' && Number.isFinite(vRaw) && vRaw >= 0 ? { volume: Math.round(vRaw) } : {}),
+    });
+    if (tsSec * 1000 > latestObserved && tsSec * 1000 <= now) {
+      latestObserved = tsSec * 1000;
+    }
+  }
+
+  const bars = [...byDay.values()].sort((a, b) => a.time.localeCompare(b.time)).slice(-maxBars);
+  if (bars.length < 15) return null;
+
+  return {
+    symbol,
+    name,
+    unit,
+    bars,
+    ...(latestObserved > 0 ? { observedAt: latestObserved } : {}),
+    updatedAt: now,
+  };
 }
 
 export function dchartObservationTime(payload: VndDchartPayload, minPrice: number, now: number): number | undefined {

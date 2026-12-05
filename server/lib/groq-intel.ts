@@ -171,12 +171,21 @@ export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now()):
   }
 
   if (markets) {
+    // Headline quotes go first so the cut never drops them. PAXG is a token, not the world gold price.
+    const lead = ['VN-Index', 'USD/VND', 'Gold'];
+    const rank = (symbol: string) => (lead.indexOf(symbol) + 1) || lead.length + 1;
     const qSummary = markets.quotes
-      .slice(0, 8)
-      .map(
-        (q) =>
-          `${q.symbol}: ${q.price}${q.unit ? ` ${q.unit}` : ''} (${q.changePercent24h == null ? 'biến động không rõ' : `${q.changePercent24h >= 0 ? '+' : ''}${q.changePercent24h}%`})`,
-      )
+      .filter((q) => q.symbol !== 'PAXG')
+      .sort((a, b) => rank(a.symbol) - rank(b.symbol))
+      .slice(0, 10)
+      .map((q) => {
+        const notes = [
+          q.symbol === 'Gold' ? 'vàng thế giới, USD/oz' : '',
+          q.observedAt ? `ngày ${new Date(q.observedAt + 7 * 3_600_000).toISOString().slice(0, 10)}` : '',
+          q.retained ? 'dữ liệu cũ hoặc chưa rõ' : '',
+        ].filter(Boolean);
+        return `${q.symbol}: ${q.price}${q.unit ? ` ${q.unit}` : ''} (${q.changePercent24h == null ? 'biến động không rõ' : `${q.changePercent24h >= 0 ? '+' : ''}${q.changePercent24h}%`})${notes.length ? ` [${notes.join('; ')}]` : ''}`;
+      })
       .join(', ');
     lines.push(`[THỊ TRƯỜNG & TỶ GIÁ] ${qSummary}`);
 
@@ -197,13 +206,22 @@ export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now()):
 
     if (markets.vn30 && markets.vn30.length > 0) {
       const vn30Summary = markets.vn30
-        .slice(0, 8)
         .map(
           (s) =>
-            `${s.symbol} ${(s.closeThousandVnd ?? s.priceThousandVnd).toFixed(2)}k (${s.changePercent == null ? 'biến động không rõ' : `${s.changePercent >= 0 ? '+' : ''}${s.changePercent.toFixed(2)}%`})`,
+            `${s.symbol} ${(s.closeThousandVnd ?? s.priceThousandVnd).toFixed(2)}k (${s.changePercent == null ? 'biến động không rõ' : `${s.changePercent >= 0 ? '+' : ''}${s.changePercent.toFixed(2)}%`})${s.retained ? ' [cũ]' : ''}`,
         )
         .join(', ');
       lines.push(`[CỔ PHIẾU VN30] ${vn30Summary}`);
+    }
+
+    if (markets.vnFuel && markets.vnFuel.length > 0) {
+      const fuelSummary = markets.vnFuel
+        .map(
+          (fuel) =>
+            `${fuel.name}: ${fuel.zone1Vnd} ${fuel.unit} (vùng 1${fuel.priceDate ? `, ngày ${fuel.priceDate}` : ''})${fuel.retained ? ' [dữ liệu cũ hoặc chưa rõ]' : ''}`,
+        )
+        .join('; ');
+      lines.push(`[GIÁ XĂNG DẦU] ${fuelSummary}`);
     }
 
     if (markets.fred && markets.fred.length > 0) {
@@ -400,6 +418,29 @@ export function parseSitrepResponseText(raw: string): {
   };
 }
 
+/** Figures come from code, never from the model: it drops quotes and misdescribes moves. */
+function buildMarketBulletText(markets: MarketSnapshot | null): string {
+  const number = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const move = (value: number | null) => (value == null ? '' : ` (${value >= 0 ? '+' : ''}${value.toFixed(2)}%)`);
+  const old = (retained: boolean | undefined) => (retained ? ' (dữ liệu cũ hoặc chưa rõ)' : '');
+  const quote = (symbol: string, label: string) => {
+    const q = markets?.quotes.find((item) => item.symbol === symbol);
+    return q ? `${label} ${number(q.price)}${move(q.changePercent24h)}${old(q.retained)}` : null;
+  };
+  const sjc = markets?.vnGold?.find((g) => g.code === 'SJC');
+  const btc = markets?.crypto.find((c) => c.symbol === 'BTC');
+  return [
+    quote('VN-Index', 'VN-Index'),
+    quote('USD/VND', 'USD/VND'),
+    sjc ? `Vàng SJC ${sjc.buyPerLuongMillionVnd.toFixed(1)}–${sjc.sellPerLuongMillionVnd.toFixed(1)} tr/lượng${old(sjc.retained)}` : null,
+    quote('Gold', 'Vàng thế giới (USD/oz)'),
+    quote('S&P 500', 'S&P 500'),
+    btc ? `Bitcoin ${number(btc.priceUsd)} USD${move(btc.changePercent24h)}${old(btc.retained)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ') || 'Chưa có dữ liệu tỷ giá, vàng SJC và chứng khoán.';
+}
+
 export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now()): AiSitrepSnapshot {
   const markets = getRetainedMarketSnapshot(store, now);
   const policy = store.get<PolicyLegalSnapshot>('policy-legal', now);
@@ -408,9 +449,6 @@ export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now())
   const tech = store.get<TechCyberSnapshot>('tech-cyber', now);
   const hpt = store.get<HptCompanyIntelSnapshot>('hpt-intel', now);
 
-  const vnIndex = markets?.quotes.find((q) => q.symbol === 'VN-Index');
-  const usdVnd = markets?.quotes.find((q) => q.symbol === 'USD/VND');
-  const sjc = markets?.vnGold?.find((g) => g.code === 'SJC');
   const topDoc = policy?.items[0];
   const weather = vnEnv?.locations.find((l) => l.id === 'vn-hanoi') ?? vnEnv?.locations[0];
   const topNews = news[0];
@@ -425,16 +463,7 @@ export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now())
         tag: 'TIN NỔI BẬT',
         text: topNews ? `${topNews.titleVi || topNews.title} (${topNews.source})` : 'Chưa có tin trong dữ liệu hiện tại.',
       },
-      {
-        tag: 'THỊ TRƯỜNG & VÀNG SJC',
-        text: [
-          sjc ? `Vàng SJC ${sjc.buyPerLuongMillionVnd.toFixed(1)}–${sjc.sellPerLuongMillionVnd.toFixed(1)} tr/lượng${sjc.retained ? ' (dữ liệu cũ hoặc chưa rõ)' : ''}` : null,
-          vnIndex ? `VN-Index ${vnIndex.price} (${vnIndex.changePercent24h == null ? 'biến động không rõ' : `${vnIndex.changePercent24h >= 0 ? '+' : ''}${vnIndex.changePercent24h}%`})` : null,
-          usdVnd ? `USD/VND ${usdVnd.price.toLocaleString('en-US')}` : null,
-        ]
-          .filter(Boolean)
-          .join(' · ') || 'Chưa có dữ liệu tỷ giá, vàng SJC và chứng khoán.',
-      },
+      { tag: 'THỊ TRƯỜNG & VÀNG SJC', text: buildMarketBulletText(markets) },
       {
         tag: 'CHÍNH SÁCH',
         text: topDoc
@@ -496,7 +525,7 @@ export async function generateAiSitrep(
       {
         role: 'system',
         content:
-          'Bạn là trợ lý tổng hợp thông tin cho World Monitor Việt Nam. Chỉ dùng dữ liệu được cung cấp, không bịa số liệu, không đưa số liệu theo dõi tàu hoặc máy bay quân sự. Nêu rõ khi thiếu dữ liệu, phân biệt dữ liệu cũ và không suy diễn. Viết bằng tiếng Việt, ngắn gọn theo đúng định dạng:\nHEADLINE: <một câu tổng quan>\n- [TIN NỔI BẬT] <tin Việt Nam hoặc thế giới, kèm nguồn>\n- [THỊ TRƯỜNG & VÀNG SJC] <kinh tế và thị trường>\n- [CHÍNH SÁCH] <văn bản hoặc chính sách>\n- [THỜI TIẾT & MÔI TRƯỜNG] <thời tiết, thiên tai hoặc AQI>\n- [CÔNG NGHỆ] <công nghệ hoặc an ninh mạng>\n- [HPT] <thông tin công ty HPT>',
+          'Bạn là trợ lý tổng hợp thông tin cho World Monitor Việt Nam. Chỉ dùng dữ liệu được cung cấp, không bịa số liệu, không đưa số liệu theo dõi tàu hoặc máy bay quân sự. Nêu rõ khi thiếu dữ liệu, phân biệt dữ liệu cũ và không suy diễn. HEADLINE phải khớp số liệu: không gọi thị trường là ổn định khi có chỉ số hoặc tài sản biến động mạnh. Mục CÔNG NGHỆ không lặp lại tin về công ty HPT. Viết bằng tiếng Việt, ngắn gọn theo đúng định dạng:\nHEADLINE: <một câu tổng quan>\n- [TIN NỔI BẬT] <tin Việt Nam hoặc thế giới, kèm nguồn>\n- [THỊ TRƯỜNG & VÀNG SJC] <kinh tế và thị trường>\n- [CHÍNH SÁCH] <văn bản hoặc chính sách>\n- [THỜI TIẾT & MÔI TRƯỜNG] <thời tiết, thiên tai hoặc AQI>\n- [CÔNG NGHỆ] <công nghệ hoặc an ninh mạng>\n- [HPT] <thông tin công ty HPT>',
       },
       {
         role: 'user',
@@ -512,7 +541,9 @@ export async function generateAiSitrep(
       const snap: AiSitrepSnapshot = {
         format: 'daily-v2',
         headline: parsed.headline,
-        bullets: parsed.bullets,
+        bullets: parsed.bullets.map((bullet) => (bullet.tag === 'THỊ TRƯỜNG & VÀNG SJC'
+          ? { ...bullet, text: buildMarketBulletText(getRetainedMarketSnapshot(store, now)) }
+          : bullet)),
         provider: llm.provider,
         model: llm.model,
         latencyMs: llm.latencyMs,

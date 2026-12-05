@@ -137,7 +137,7 @@ export function collectCompassFactorSignals(
   const audJpy = quoteBySym.get('AUD/JPY');
   const sjcGold = markets.vnGold?.find((g) => g.code === 'SJC');
 
-  if (!m2 && !nfci && !hySpread && !realYield && !copper && !sox && !walcl && !vni) {
+  if (!m2 && !nfci && !hySpread && !realYield && !copper && !sox && !walcl && !vni && !markets.hoseMicrostructure) {
     return null;
   }
 
@@ -644,6 +644,70 @@ export function collectCompassFactorSignals(
       weight: 0.22,
     });
     signals.push(spxTrend.signal);
+  }
+
+  // 15. Vietnam HOSE Foreign Net Flow & Full-Exchange Advance/Decline Breadth (vnstock / SSI iBoard)
+  const hose = markets.hoseMicrostructure;
+  if (hose && !hose.retained) {
+    const totalStocks = hose.advances + hose.declines + hose.unchanged;
+    const advPct = totalStocks > 0 ? Math.round((hose.advances / totalStocks) * 100) : 50;
+    const fNet = hose.foreignNetBillionVnd;
+
+    f4TrendBreadth.push({
+      score: smoothFactorScore(advPct, 48, 16, false),
+      weight: 0.14,
+    });
+    f5FxVolatility.push({
+      score: smoothFactorScore(fNet, -150, 450, false),
+      weight: 0.12,
+    });
+
+    signals.push({
+      id: 'hose-foreign-flow',
+      label: 'Khối ngoại & Độ rộng HOSE',
+      category: 'valuation_breadth',
+      valueDisplay: `${fNet >= 0 ? '+' : ''}${fNet.toFixed(0)} tỷ ₫`,
+      subtext: `Khớp lệnh ${(hose.matchedValueBillionVnd / 1000).toFixed(1)}k tỷ · Tăng ${hose.advances} / Giảm ${hose.declines}`,
+      signalBadge:
+        fNet >= 200 && advPct >= 52
+          ? 'NGOẠI GOM RÒNG · LAN TỎA'
+          : fNet <= -400
+            ? 'KHỐI NGOẠI XẢ RÒNG'
+            : advPct >= 55
+              ? 'DÒNG TIỀN NỘI DẪN DẮT'
+              : 'DÒNG TIỀN PHÂN HÓA',
+      tone:
+        fNet >= 150 && advPct >= 50
+          ? 'bullish'
+          : fNet <= -400 && advPct < 45
+            ? 'bearish'
+            : 'neutral',
+    });
+  }
+
+  // 16. Global Stablecoin Net Mint/Burn Supply (DefiLlama 30D Fiat Inflow)
+  const stables = markets.cryptoDerivatives?.stablecoinSupply;
+  if (stables && !markets.cryptoDerivatives?.retained && stables.change30dBillionUsd !== undefined) {
+    const chg30 = stables.change30dBillionUsd;
+    f1Liquidity.push({
+      score: smoothFactorScore(chg30, 0.5, 4.5, false),
+      weight: 0.14,
+    });
+
+    signals.push({
+      id: 'stablecoin-liquidity',
+      label: 'Thanh khoản Stablecoin (30N)',
+      category: 'liquidity',
+      valueDisplay: `${chg30 >= 0 ? '+' : ''}${chg30.toFixed(2)}B$`,
+      subtext: `Tổng cung $${stables.totalSupplyBillionUsd.toFixed(1)}B${stables.change7dBillionUsd !== undefined ? ` · 7N ${stables.change7dBillionUsd >= 0 ? '+' : ''}${stables.change7dBillionUsd.toFixed(2)}B$` : ''}`,
+      signalBadge:
+        chg30 >= 2.5
+          ? 'TIỀN TƯƠI ĐÚC RÒNG'
+          : chg30 <= -1.5
+            ? 'RÚT VỐN STABLECOIN'
+            : 'CUNG ỔN ĐỊNH',
+      tone: chg30 >= 2.0 ? 'bullish' : chg30 <= -1.5 ? 'bearish' : 'neutral',
+    });
   }
 
   return {

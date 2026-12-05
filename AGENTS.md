@@ -11,7 +11,7 @@ Project: `/Users/vophuthinh/Code/worldmonitor` — independent World Monitor. Ca
 ## Layout
 - `server/app.ts` — Hono routes. `server/index.ts` — registers 22 collectors, starts scheduler, SSE hub, streams.
 - `server/collectors/` — one orchestrator per data source with focused sub-modules:
-  - `markets-crypto.ts` -> `markets/{crypto,fx-yahoo,vn-gold-stocks,vn-valuation-macro,vn-fuel,fred}.ts`
+  - `markets-crypto.ts` -> `markets/{crypto,crypto-derivatives,fx-yahoo,vn-gold-stocks,vn-microstructure,vn-valuation-macro,vn-fuel,fred}.ts`
   - `hpt-company-intel.ts` -> `hpt/{config,sources,ai}.ts`
   - `vietnam-policy-legal.ts` -> `legal/{vn-legal-graph,feeds,ai-summary}.ts`
   - `polymarket-news.ts` -> `news/{feeds,dedup}.ts`
@@ -20,9 +20,9 @@ Project: `/Users/vophuthinh/Code/worldmonitor` — independent World Monitor. Ca
 - `server/cache/` — scheduler + 2-tier store (RAM + atomic `.cache/*.json`).
 - `server/realtime/` — SSE hub, Binance / Polymarket / unified news streams.
 - `server/lib/` — Groq/Gemini AI (`groq-intel`), IOC/CVE + FIRST.org EPSS scanner (`ioc-scanner`), Telegram alerter, regime ledger, feed-date parser, translator.
-- `shared/` — types, static registries (`registries/`), `orbital.ts` (SGP4 `satellite.js` propagation), `macro-health.ts` barrel over `macro/{calibration,core,inputs,vietnam,us,compass-signals,compass,allocation}.ts`, `intelligence.ts`, catalysts/chokepoints, dead-reckoning.
+- `shared/` — types, static registries (`registries/`), `orbital.ts` (SGP4 `satellite.js` propagation), `macro-health.ts` barrel over `macro/{calibration,core,inputs,vietnam,us,compass-signals,compass,allocation,quant-risk}.ts`, `intelligence.ts`, catalysts/chokepoints, dead-reckoning.
 - `client/src/` — `App.tsx`, `components/` (`WorldMap.tsx` + `map/{map-utils,weather-and-sovereignty-layers,strategic-and-kinetic-layers,orbital-and-cyber-layers}.ts`, top bar, layer dock, inspector), `components/right-panel/` (6 tabs; first eager, 5 lazy), `hooks/useMonitorData.ts`.
-- `tests/` — 50 Vitest files, 380 tests.
+- `tests/` — 52 Vitest files, 388 tests.
 
 ## Collectors (22 ids in `server/index.ts`)
 `military-flights` (adsb.fi/adsb.lol failover), `maritime-vessels` (AISStream + Digitraffic), `orbital-satellites` (CelesTrak NORAD GP + SGP4), `cyber-threats`, `gps-outages`, `earthquakes` (USGS), `natural-events` (EONET+GDACS+NHC+FIRMS), `geopolitics-gdelt`, `weather-radar` (RainViewer), `tropical-cyclones` (GDACS/JTWC tracks), `weather-satellite` (JMA Himawari-9 B13), `vietnam-env` (Open-Meteo marine/air/GloFAS + 6-model `forecast-ensemble.ts` + NCHMF), `space-weather` (NOAA SWPC Kp, G/R/S scales, L1 solar wind & IMF Bz), `markets-crypto` (quotes, crypto, VN30, VN gold, domestic retail fuel, FRED, VN macro pulse), `macro-worldbank`, `polymarket`, `google-trends`, `rss-news` (multi-source velocity + 3-layer dedup), `tech-cyber` (83+ feeds, CISA KEV, NVD, EPSS, Ransomware.live, HF Daily Papers, GitHub Trending), `policy-legal` (VN legal graph + detail enrichment + TimLuat lookup), `hpt-intel`, `ai-sitrep`. Intervals 30s–6h; tuned to avoid 429s — do not shorten without checking.

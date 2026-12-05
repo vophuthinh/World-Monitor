@@ -98,6 +98,10 @@ describe('OSINT & Cyber Ecosystem Upgrades (Attack Arcs, MITRE ATT&CK, Shodan/NV
     expect(hotspots[0].severity).toBe('high');
   });
 
+  it('does not call an IP risky just for having open ports', () => {
+    expect(normalizeShodanInternetDb('8.8.8.8', { ports: [53, 80, 443, 853, 8080, 8443] })?.riskLevel).toBe('low');
+  });
+
   it('scores DEFCON from the last 24 hours only', () => {
     const now = 1_800_000_000_000;
     const quake = (timestamp: number) => ({ id: 'q', lat: 0, lon: 0, title: 'q', magnitude: 6, timestamp }) as GeoPointFeature;

@@ -2,6 +2,7 @@ import type {
   CryptoQuote,
   FredMacroMetric,
   MacroFieldMeta,
+  MarketChartSeries,
   MarketQuote,
   MarketSnapshot,
   VietnamLiveMacroPulse,
@@ -10,17 +11,21 @@ import type {
 import { isFreshDomesticGold, isFreshGoldComparison, isFreshMarketObservation } from '@shared/macro/core';
 import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
 import { FearGreedPayload, fetchCryptoQuotes, normalizeFearGreed } from './markets/crypto';
+import { fetchCryptoDerivativesAndStablecoins } from './markets/crypto-derivatives';
 import { FRED_SERIES_TARGETS, fetchFredMacroMetrics } from './markets/fred';
 import { crossCheckMarketQuotes } from './markets/cross-check';
-import { ErApiPayload, YahooChartPayload, computeTechnicalIndicators, normalizeErApiFx, normalizeYahooChartQuote } from './markets/fx-yahoo';
-import { dchartObservationTime, fetchVietnamDomesticGold, fetchVn30Leaders, type VndDchartPayload } from './markets/vn-gold-stocks';
+import { ErApiPayload, YahooChartPayload, computeTechnicalIndicators, extractYahooChartSeries, normalizeErApiFx, normalizeYahooChartQuote } from './markets/fx-yahoo';
+import { dchartObservationTime, extractDchartSeries, fetchVietnamDomesticGold, fetchVn30Leaders, type VndDchartPayload } from './markets/vn-gold-stocks';
 import { fetchVietnamDomesticFuel } from './markets/vn-fuel';
+import { fetchHoseMicrostructure } from './markets/vn-microstructure';
 import { fetchSimplizeVnIndexValuation, fetchVietnamAndGlobalMacroPulse } from './markets/vn-valuation-macro';
 
 export * from './markets/crypto';
+export * from './markets/crypto-derivatives';
 export * from './markets/fx-yahoo';
 export * from './markets/vn-gold-stocks';
 export * from './markets/vn-fuel';
+export * from './markets/vn-microstructure';
 export * from './markets/vn-valuation-macro';
 export * from './markets/fred';
 
@@ -75,8 +80,11 @@ const YAHOO_TARGETS: readonly YahooTarget[] = [
   { yahooSymbol: 'AUDJPY=X', displaySymbol: 'AUD/JPY', name: 'Đô la Úc / Yên Nhật (Carry Trade)', group: 'fx' },
 ];
 
-async function fetchVietnamIndexQuote(now: number): Promise<MarketQuote | null> {
-  // Primary: VNDirect DChart daily feed for HOSE VNINDEX (~350d window -> >=220 bars for MA50/MA200/RSI14)
+async function fetchVietnamIndexQuote(now: number): Promise<{
+  quote: MarketQuote | null;
+  series: MarketChartSeries | null;
+}> {
+  // Primary: VNDirect DChart daily feed for HOSE VNINDEX (~350d window -> >=220 bars for MA50/MA200/RSI14 & OHLCV)
   try {
     const toSec = Math.floor(now / 1000);
     const fromSec = toSec - 350 * 86_400;
@@ -93,18 +101,22 @@ async function fetchVietnamIndexQuote(now: number): Promise<MarketQuote | null> 
       const prevClose = closes.length >= 2 ? closes[closes.length - 2] : undefined;
       const changePct = prevClose !== undefined ? ((close - prevClose) / prevClose) * 100 : null;
       const tech = computeTechnicalIndicators(closes);
+      const series = extractDchartSeries('VN-Index', 'VN-Index (HOSE Việt Nam)', dchart, 'pts', now);
       return {
-        symbol: 'VN-Index',
-        name: 'VN-Index (HOSE Việt Nam)',
-        group: 'index',
-        price: Number(close.toFixed(2)),
-        changePercent24h: changePct === null ? null : Number(changePct.toFixed(2)),
-        unit: 'pts',
-        sparkline: closes.slice(-10).map((c) => Number(c.toFixed(2))),
-        ...tech,
-        observedAt: dchartObservationTime(dchart, 100, now),
-        updatedAt: now,
-        source: 'HOSE / VNDirect Feed',
+        quote: {
+          symbol: 'VN-Index',
+          name: 'VN-Index (HOSE Việt Nam)',
+          group: 'index',
+          price: Number(close.toFixed(2)),
+          changePercent24h: changePct === null ? null : Number(changePct.toFixed(2)),
+          unit: 'pts',
+          sparkline: closes.slice(-10).map((c) => Number(c.toFixed(2))),
+          ...tech,
+          observedAt: dchartObservationTime(dchart, 100, now),
+          updatedAt: now,
+          source: 'HOSE / VNDirect Feed',
+        },
+        series,
       };
     }
   } catch {
@@ -138,18 +150,21 @@ async function fetchVietnamIndexQuote(now: number): Promise<MarketQuote | null> 
         const changePct =
           Number.isFinite(prevClose) && prevClose > 0 ? ((close - prevClose) / prevClose) * 100 : null;
         return {
-          symbol: 'VN-Index',
-          name: 'VN-Index (HOSE Việt Nam)',
-          group: 'index',
-          price: Number(close.toFixed(2)),
-          changePercent24h: changePct === null ? null : Number(changePct.toFixed(2)),
-          unit: 'pts',
-          sparkline: sparkline.length >= 2 ? sparkline : undefined,
-          ...tech,
-          observedAt: Number.isFinite(observedAt) && observedAt <= now &&
-            new Date(observedAt).toISOString().slice(0, 10) === latestCols[0] ? observedAt : undefined,
-          updatedAt: now,
-          source: 'HOSE / Stooq Feed',
+          quote: {
+            symbol: 'VN-Index',
+            name: 'VN-Index (HOSE Việt Nam)',
+            group: 'index',
+            price: Number(close.toFixed(2)),
+            changePercent24h: changePct === null ? null : Number(changePct.toFixed(2)),
+            unit: 'pts',
+            sparkline: sparkline.length >= 2 ? sparkline : undefined,
+            ...tech,
+            observedAt: Number.isFinite(observedAt) && observedAt <= now &&
+              new Date(observedAt).toISOString().slice(0, 10) === latestCols[0] ? observedAt : undefined,
+            updatedAt: now,
+            source: 'HOSE / Stooq Feed',
+          },
+          series: null,
         };
       }
     }
@@ -164,18 +179,30 @@ async function fetchVietnamIndexQuote(now: number): Promise<MarketQuote | null> 
       retries: 0,
       userAgent: 'Mozilla/5.0',
     });
-    return normalizeYahooChartQuote('VNM ETF', 'VanEck Vietnam ETF', 'index', payload, 'USD', Date.now());
+    return {
+      quote: normalizeYahooChartQuote('VNM ETF', 'VanEck Vietnam ETF', 'index', payload, 'USD', Date.now()),
+      series: null,
+    };
   } catch {
-    return null;
+    return { quote: null, series: null };
   }
 }
 
-async function fetchIndicesAndCommodities(now: number): Promise<MarketQuote[]> {
-  const quotes: MarketQuote[] = [];
+const CHART_SERIES_YAHOO_SYMBOLS = new Set(['^GSPC', '^SOX', 'GC=F', 'CL=F', 'HG=F']);
 
-  const vnQuote = await fetchVietnamIndexQuote(now);
-  if (vnQuote) {
-    quotes.push(vnQuote);
+async function fetchIndicesAndCommodities(now: number): Promise<{
+  quotes: MarketQuote[];
+  chartSeries: MarketChartSeries[];
+}> {
+  const quotes: MarketQuote[] = [];
+  const chartSeries: MarketChartSeries[] = [];
+
+  const vnResult = await fetchVietnamIndexQuote(now);
+  if (vnResult.quote) {
+    quotes.push(vnResult.quote);
+  }
+  if (vnResult.series) {
+    chartSeries.push(vnResult.series);
   }
 
   // Fetch in small staggered pairs across query1/query2 to avoid Yahoo burst 429s
@@ -187,33 +214,47 @@ async function fetchIndicesAndCommodities(now: number): Promise<MarketQuote[]> {
     const pairResults = await Promise.allSettled(
       pair.map(async (target, idx) => {
         const host = idx % 2 === 0 ? 'query1.finance.yahoo.com' : 'query2.finance.yahoo.com';
-        // 1y daily bars for MA50 / MA200 / RSI-14 (S&P 500, SOX) and the copper/gold MA50 ratio
-        const range = ['^GSPC', '^SOX', 'HG=F', 'GC=F'].includes(target.yahooSymbol) ? '1y' : '7d';
+        // 1y daily bars for MA50/MA200/RSI-14, QuantStats risk/correlation & TradingView charts
+        const need1y = CHART_SERIES_YAHOO_SYMBOLS.has(target.yahooSymbol);
+        const range = need1y ? '1y' : '7d';
         const url = `https://${host}/v8/finance/chart/${encodeURIComponent(target.yahooSymbol)}?interval=1d&range=${range}`;
         const payload = await fetchJsonWithTimeout<YahooChartPayload>(url, {
           timeoutMs: 9_000,
           retries: 1,
           userAgent: 'Mozilla/5.0',
         });
-        return normalizeYahooChartQuote(
-          target.displaySymbol,
-          target.name,
-          target.group,
-          payload,
-          target.unit,
-          Date.now(),
-        );
+        const fetchedNow = Date.now();
+        return {
+          quote: normalizeYahooChartQuote(
+            target.displaySymbol,
+            target.name,
+            target.group,
+            payload,
+            target.unit,
+            fetchedNow,
+          ),
+          series: need1y
+            ? extractYahooChartSeries(
+                target.displaySymbol,
+                target.name,
+                payload,
+                target.unit,
+                fetchedNow,
+              )
+            : null,
+        };
       }),
     );
 
     for (const res of pairResults) {
-      if (res.status === 'fulfilled' && res.value) {
-        quotes.push(res.value);
+      if (res.status === 'fulfilled') {
+        if (res.value.quote) quotes.push(res.value.quote);
+        if (res.value.series) chartSeries.push(res.value.series);
       }
     }
   }
 
-  return quotes;
+  return { quotes, chartSeries };
 }
 
 const VN_PULSE_DATA_KEYS: readonly VietnamMacroPulseFieldKey[] = [
@@ -386,6 +427,13 @@ export function markMarketSnapshotRetained(snapshot: MarketSnapshot, now = Date.
     fearGreed: snapshot.fearGreed ? { ...snapshot.fearGreed, retained: true } : null,
     vnGold: snapshot.vnGold?.map((quote) => ({ ...quote, retained: true })),
     vnFuel: snapshot.vnFuel?.map((quote) => ({ ...quote, retained: true })),
+    hoseMicrostructure: snapshot.hoseMicrostructure
+      ? { ...snapshot.hoseMicrostructure, retained: true }
+      : undefined,
+    cryptoDerivatives: snapshot.cryptoDerivatives
+      ? { ...snapshot.cryptoDerivatives, retained: true }
+      : undefined,
+    chartSeries: snapshot.chartSeries?.map((s) => ({ ...s, retained: true })),
     fred: mergeFredWithPrevious(undefined, snapshot.fred, now),
     vnMacroPulse: mergeVietnamMacroPulse(undefined, snapshot.vnMacroPulse, now),
     vn30: snapshot.vn30?.map((quote) => ({ ...quote, retained: true })),
@@ -432,6 +480,14 @@ export function getRetainedMarketSnapshot(
       ...(quote.worldParityPerLuongMillionVnd !== undefined
         ? { worldParityRetained: !isFreshGoldComparison(quote, gold, fx, now) } : {}),
     })),
+    hoseMicrostructure: resolved.hoseMicrostructure
+      ? {
+          ...resolved.hoseMicrostructure,
+          retained:
+            Boolean(resolved.hoseMicrostructure.retained) ||
+            !isFreshMarketSession(resolved.hoseMicrostructure.observedAt ?? resolved.hoseMicrostructure.updatedAt, now),
+        }
+      : undefined,
   };
 }
 
@@ -476,7 +532,19 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
   };
   const quoteRetentionMs = 6 * 3_600_000;
 
-  const [cryptoRes, fgRes, fxRes, marketQuotesRes, vnValRes, vnPulseRes, vn30Res, fredRes, liveFxRes] = await Promise.allSettled([
+  const [
+    cryptoRes,
+    fgRes,
+    fxRes,
+    marketQuotesRes,
+    vnValRes,
+    vnPulseRes,
+    vn30Res,
+    fredRes,
+    liveFxRes,
+    hoseMicroRes,
+    cryptoDerivRes,
+  ] = await Promise.allSettled([
     fetchCryptoQuotes(now),
     fetchJsonWithTimeout<FearGreedPayload>(FEAR_GREED_URL, {
       timeoutMs: 8_000,
@@ -494,6 +562,8 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
     fetchVn30Leaders(now),
     fetchFredMacroMetrics(now),
     fetchYahooUsdVnd(),
+    fetchHoseMicrostructure(now),
+    fetchCryptoDerivativesAndStablecoins(now),
   ]);
 
   const crypto = cryptoRes.status === 'fulfilled'
@@ -544,7 +614,7 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
   const prevAudJpy = prevFx.find((q) => q.symbol === 'AUD/JPY');
   let audJpyQuote: MarketQuote | undefined = prevAudJpy ? { ...prevAudJpy, retained: true } : undefined;
   if (marketQuotesRes.status === 'fulfilled') {
-    for (const freshQuote of marketQuotesRes.value) {
+    for (const freshQuote of marketQuotesRes.value.quotes) {
       if (freshQuote.group === 'fx') {
         audJpyQuote = acceptYahooQuote(freshQuote, audJpyQuote) ?? audJpyQuote;
       } else {
@@ -671,6 +741,45 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
   const dailyUsdVnd = fxRes.status === 'fulfilled' ? fxRes.value.find((q) => q.symbol === 'USD/VND') : undefined;
   const crossChecks = await crossCheckMarketQuotes(quotes, now, dailyUsdVnd, vnMacroPulse?.sp500PeRatio).catch(() => []);
 
+  const hoseMicrostructure =
+    hoseMicroRes.status === 'fulfilled' && hoseMicroRes.value
+      ? {
+          ...hoseMicroRes.value,
+          retained: !isFreshMarketSession(hoseMicroRes.value.observedAt ?? now, now),
+        }
+      : previous?.hoseMicrostructure && recent(previous.hoseMicrostructure.updatedAt, quoteRetentionMs)
+        ? { ...previous.hoseMicrostructure, retained: true }
+        : undefined;
+
+  const cryptoDerivatives =
+    cryptoDerivRes.status === 'fulfilled' && cryptoDerivRes.value.derivatives
+      ? { ...cryptoDerivRes.value.derivatives, retained: false }
+      : previous?.cryptoDerivatives && recent(previous.cryptoDerivatives.updatedAt, quoteRetentionMs)
+        ? { ...previous.cryptoDerivatives, retained: true }
+        : undefined;
+
+  const chartSeriesMap = new Map<string, MarketChartSeries>();
+  for (const prevSeries of previous?.chartSeries ?? []) {
+    if (recent(prevSeries.updatedAt, 7 * 86_400_000)) {
+      chartSeriesMap.set(prevSeries.symbol, { ...prevSeries, retained: true });
+    }
+  }
+  if (marketQuotesRes.status === 'fulfilled') {
+    for (const freshSeries of marketQuotesRes.value.chartSeries) {
+      chartSeriesMap.set(freshSeries.symbol, {
+        ...freshSeries,
+        retained: !isFreshMarketSession(freshSeries.observedAt ?? now, now),
+      });
+    }
+  }
+  if (cryptoDerivRes.status === 'fulfilled' && cryptoDerivRes.value.btcChartSeries) {
+    chartSeriesMap.set('BTC', { ...cryptoDerivRes.value.btcChartSeries, retained: false });
+  }
+  const chartOrder = ['VN-Index', 'S&P 500', 'Gold', 'WTI Crude', 'SOX Semi', 'BTC', 'Copper'];
+  const chartSeries = chartOrder
+    .map((sym) => chartSeriesMap.get(sym))
+    .filter((s): s is MarketChartSeries => Boolean(s));
+
   const vnGold = [...vnGoldByCode.values()];
   const hasFreshData = (cryptoRes.status === 'fulfilled' && cryptoRes.value.length > 0) ||
     baseFxQuotes.some((quote) => !quote.retained) ||
@@ -716,6 +825,9 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
     vnGold,
     ...(vnFuel.length > 0 ? { vnFuel } : {}),
     vn30,
+    ...(hoseMicrostructure ? { hoseMicrostructure } : {}),
+    ...(cryptoDerivatives ? { cryptoDerivatives } : {}),
+    ...(chartSeries.length > 0 ? { chartSeries } : {}),
     fred,
     ...(vnMacroPulse ? { vnMacroPulse } : {}),
     updatedAt: now,

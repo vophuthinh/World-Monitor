@@ -7,6 +7,7 @@ import {
   collectExpiredMacroNotices,
   evaluateInvestmentCompass,
   evaluateMacroHealth,
+  evaluateQuantRiskReport,
 } from '@shared/macro-health';
 import { collectObservationWarnings } from '@shared/macro/observation-freshness';
 import type {
@@ -32,6 +33,10 @@ import { CryptoSentimentSection } from './markets/CryptoSentimentSection';
 import { WorldBankSection } from './markets/WorldBankSection';
 import { PredictionOddsSection } from './markets/PredictionOddsSection';
 import { MarketOverviewSection } from './markets/MarketOverviewSection';
+import { InteractiveChartSection } from './markets/InteractiveChartSection';
+import { VnMicrostructureSection } from './markets/VnMicrostructureSection';
+import { QuantRiskSection } from './markets/QuantRiskSection';
+import { CryptoDerivativesSection } from './markets/CryptoDerivativesSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
 
 export interface MarketsMacroTabProps {
@@ -138,6 +143,8 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       markets.macro,
       markets.vnMacroPulse,
       markets.vn30,
+      markets.hoseMicrostructure,
+      markets.cryptoDerivatives,
       markets.fearGreed?.value,
       calendarNow,
       predictions,
@@ -156,6 +163,11 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
     macroRegion === 'VN'
       ? macroHealth.vn ?? macroHealth.us
       : macroHealth.us ?? macroHealth.vn;
+
+  const quantRiskReport = useMemo(
+    () => evaluateQuantRiskReport(markets.chartSeries, 60),
+    [markets.chartSeries],
+  );
 
   const observationWarnings = useMemo(
     () => collectObservationWarnings(markets, calendarNow),
@@ -201,6 +213,9 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   return (
     <div className="flex-1 space-y-3 overflow-y-auto p-3">
       <MarketOverviewSection markets={markets} priceFlashes={priceFlashes} now={Date.now()} />
+      {(markets.chartSeries?.length ?? 0) > 0 && (
+        <InteractiveChartSection chartSeries={markets.chartSeries!} />
+      )}
       <div id="market-analysis" className="scroll-mt-3">
         <h2 className="text-sm font-semibold text-slate-100">Phân tích thị trường</h2>
         <p className="mt-0.5 text-xs text-slate-400">Sức khỏe vĩ mô và các tín hiệu tham khảo</p>
@@ -232,6 +247,14 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {investmentCompass && (
         <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
       )}
+
+      {/* Vietnam HOSE Foreign Flow, Orderbook Liquidity & 8-Sector Rotation (vnstock / SSI iBoard) */}
+      {markets.hoseMicrostructure && (
+        <VnMicrostructureSection hose={markets.hoseMicrostructure} />
+      )}
+
+      {/* Quantitative Risk Tear-Sheet: Drawdown, Realized Vol, Sortino & 60D Cross-Asset Correlation */}
+      {quantRiskReport && <QuantRiskSection report={quantRiskReport} />}
 
       <div id="market-details" className="scroll-mt-3">
         <h2 className="text-sm font-semibold text-slate-100">Dữ liệu chi tiết</h2>
@@ -304,6 +327,13 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {indexAndCommodityQuotes.length > 0 && (
         <FoldedSection title="Chỉ số và hàng hóa">
           <IndicesCommoditiesSection indexAndCommodityQuotes={indexAndCommodityQuotes} priceFlashes={priceFlashes} />
+        </FoldedSection>
+      )}
+
+      {/* Crypto Perpetual Derivatives & Global Stablecoin Supply (Binance Futures + DefiLlama) */}
+      {markets.cryptoDerivatives && (
+        <FoldedSection title="Đòn bẩy phái sinh & Dòng vốn Stablecoin">
+          <CryptoDerivativesSection derivatives={markets.cryptoDerivatives} />
         </FoldedSection>
       )}
 

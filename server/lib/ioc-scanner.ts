@@ -34,11 +34,10 @@ export function normalizeShodanInternetDb(
   let riskLevel: SeverityLevel = 'low';
   if (vulns.length >= 2 || (vulns.length >= 1 && hasMaliciousTag)) {
     riskLevel = 'critical';
-  } else if (vulns.length === 1 || hasMaliciousTag || ports.length >= 6) {
+  } else if (vulns.length === 1 || hasMaliciousTag) {
     riskLevel = 'high';
-  } else if (ports.length > 0) {
-    riskLevel = 'medium';
   }
+  // Open ports alone are not a risk: public DNS and web servers must listen.
 
   return {
     kind: 'ip',

@@ -1,3 +1,4 @@
+import type { MarketSnapshot } from '../shared/types';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -43,6 +44,7 @@ import {
 import {
   normalizeAdsbGpsJammingZone,
   normalizeRipeBgpCountryAnomaly,
+  classifyWeatherCodeVi,
   normalizeVietnamEnvLocations,
   parseNchmfWeatherRss,
 } from '../server/collectors/vietnam-env-outages';
@@ -80,6 +82,22 @@ it('does not fabricate missing ERP or four-week net liquidity change in AI conte
   expect(context).toContain('biến động 4T không rõ');
   expect(context).not.toContain('ERP 0%');
   expect(context).not.toContain('0B$ 4T');
+});
+
+it('gives AI context the fuel prices, every VN30 stock, quote dates and stale flags', () => {
+  const now = Date.now();
+  const store = new SnapshotStore('/tmp/wm-ai-context-unused');
+  const quote = (symbol: string) => ({ symbol, name: symbol, group: 'index', price: 1, changePercent24h: 1, updatedAt: now, source: 'test' });
+  store.set('markets-crypto', {
+    quotes: [{ ...quote('Gold'), observedAt: Date.UTC(2026, 11, 4), retained: true }],
+    vn30: Array.from({ length: 30 }, (_, i) => ({ symbol: `S${i}`, name: 'x', sector: 'x', priceThousandVnd: 1, changePercent: 0, volume: null, sparkline: [1], updatedAt: now })),
+    vnFuel: [{ code: 'r', name: 'RON 95', zone1Vnd: 20880, unit: 'đ/lít', source: 'test', updatedAt: now }],
+    crypto: [], fearGreed: null, macro: [], updatedAt: now,
+  }, 3_600_000, 1, now);
+  const context = buildMonitorLiveContext(store, now);
+  expect(context).toContain('[vàng thế giới, USD/oz; ngày 2026-12-04; dữ liệu cũ hoặc chưa rõ]');
+  expect(context).toContain('S29 1.00k');
+  expect(context).toContain('RON 95: 20880 đ/lít');
 });
 
 it('marks missing VN-Index and VN30 changes as unknown in AI context', () => {
@@ -165,7 +183,14 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
       now,
     );
 
+    const snapshot = store.get<MarketSnapshot>('markets-crypto', now)!;
+    const quote = (symbol: string) => ({ symbol, name: symbol, group: 'index' as const, price: 1, changePercent24h: 0, updatedAt: now, source: 'x' });
+    snapshot.quotes.splice(1, 0, quote('PAXG'), ...Array.from({ length: 10 }, (_, i) => quote(`IDX${i}`)));
+    snapshot.quotes.push(quote('Gold'));
+
     const ctx = buildMonitorLiveContext(store, now);
+    expect(ctx).toContain('Gold: 1');
+    expect(ctx).not.toContain('PAXG');
     expect(ctx).toContain('VN-Index: 1288.5');
     expect(ctx).toContain('USD/VND: 25480');
     expect(ctx).toContain('133.5');
@@ -236,6 +261,8 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
       const result = await generateAiSitrep(store, true);
       expect(result.provider).toBe('groq-lpu');
       expect(result.bullets).toHaveLength(6);
+      // The market line is built from data, whatever the model wrote.
+      expect(result.bullets[1]?.text).toBe('Chưa có dữ liệu tỷ giá, vàng SJC và chứng khoán.');
       const request = String(fetchMock.mock.calls[0]?.[1]?.body);
       expect(request).toContain('[TIN NỔI BẬT]');
       expect(request).toContain('[HPT]');
@@ -320,6 +347,10 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
     expect(fpt?.priceThousandVnd).toBe(45);
     expect(fpt?.sparkline.length).toBe(7);
     expect(fpt?.changePercent).toBeLessThan(0);
+  });
+
+  it('names WMO weather codes correctly', () => {
+    expect([2, 3, 51, 63, 80, 95].map(classifyWeatherCodeVi)).toEqual(['Ít mây', 'Nhiều mây', 'Mưa phùn', 'Mưa', 'Mưa rào', 'Dông']);
   });
 
   it('normalizes Open-Meteo Vietnam AQI, UV, Rain Prob, Hoàng Sa / Trường Sa wave heights & NCHMF / NWS / NHC alerts', () => {

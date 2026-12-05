@@ -318,7 +318,7 @@ export function createApp(
   app.post('/api/policy-summarize', async (c) => {
     try {
       const body = (await c.req.json()) as { id?: string };
-      if (typeof body?.id !== 'string' || !body.id || body.id.length > 200) {
+      if (typeof body?.id !== 'string' || !body.id || body.id.length > 2000) {
         return c.json({ error: 'Thiếu mã văn bản cần tóm tắt' }, 400);
       }
 
@@ -431,6 +431,9 @@ export function createApp(
         vnGold: rawMarkets?.vnGold ?? [],
         ...(rawMarkets?.vnFuel ? { vnFuel: rawMarkets.vnFuel } : {}),
         vn30: rawMarkets?.vn30 ?? [],
+        ...(rawMarkets?.hoseMicrostructure ? { hoseMicrostructure: rawMarkets.hoseMicrostructure } : {}),
+        ...(rawMarkets?.cryptoDerivatives ? { cryptoDerivatives: rawMarkets.cryptoDerivatives } : {}),
+        ...(rawMarkets?.chartSeries ? { chartSeries: rawMarkets.chartSeries } : {}),
         fred: rawMarkets?.fred ?? [],
         ...(rawMarkets?.vnMacroPulse ? { vnMacroPulse: rawMarkets.vnMacroPulse } : {}),
         ...(rawMarkets?.crossChecks ? { crossChecks: rawMarkets.crossChecks } : {}),
@@ -486,6 +489,8 @@ export function createApp(
       vnGold: rawMarkets?.vnGold ?? [],
       ...(rawMarkets?.vnFuel ? { vnFuel: rawMarkets.vnFuel } : {}),
       vn30: rawMarkets?.vn30 ?? [],
+      ...(rawMarkets?.hoseMicrostructure ? { hoseMicrostructure: rawMarkets.hoseMicrostructure } : {}),
+      ...(rawMarkets?.cryptoDerivatives ? { cryptoDerivatives: rawMarkets.cryptoDerivatives } : {}),
       fred: rawMarkets?.fred ?? [],
       ...(rawMarkets?.vnMacroPulse ? { vnMacroPulse: rawMarkets.vnMacroPulse } : {}),
       ...(rawMarkets?.crossChecks ? { crossChecks: rawMarkets.crossChecks } : {}),

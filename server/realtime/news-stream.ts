@@ -522,7 +522,10 @@ export class UnifiedNewsStreamService {
 
   ingestBatchItems(items: readonly NewsItem[], broadcastNew = false): NewsItem[] {
     const newlyAdded: NewsItem[] = [];
-    for (const item of items) {
+    for (const raw of items) {
+      // Titles cached before double-encoded entities were decoded still carry them.
+      const decode = (text: string) => (/&(#\w+|[a-zA-Z]+);/.test(text) ? decodeHtmlEntities(text) : text);
+      const item = { ...raw, title: decode(raw.title), ...(raw.titleVi ? { titleVi: decode(raw.titleVi) } : {}) };
       // Purge any legacy Bluesky items from disk cache
       if (item.id.startsWith('bsky:') || (item as { streamSource?: string }).streamSource === 'bluesky') {
         continue;
