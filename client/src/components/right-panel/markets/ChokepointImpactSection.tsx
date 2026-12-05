@@ -1,4 +1,4 @@
-import { Anchor, Crosshair } from '@phosphor-icons/react';
+import { Anchor, Boat, Crosshair, Flame } from '@phosphor-icons/react';
 import type { evaluateChokepointMarketImpacts } from '@shared/catalysts-and-chokepoints';
 
 export function ChokepointImpactSection({ chokepointImpacts, onFlyToLocation }: {
@@ -13,7 +13,7 @@ export function ChokepointImpactSection({ chokepointImpacts, onFlyToLocation }: 
           <Anchor size={13} weight="fill" className="text-sky-400" />
           <span>ĐIỂM NGHẼN EO BIỂN ↔ HÀNG HÓA &amp; CỔ PHIẾU</span>
         </h2>
-        <span className="font-mono text-xs text-slate-400">AIS · ADS-B · Polymarket</span>
+        <span className="font-mono text-xs text-slate-400">AIS · GDELT · Polymarket</span>
       </div>
 
       <div className="mt-2 space-y-1.5">
@@ -51,10 +51,15 @@ export function ChokepointImpactSection({ chokepointImpacts, onFlyToLocation }: 
                 </span>
               </div>
 
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-xs text-slate-400 tabular-nums">
-                <span>✈️ Quân sự: {cp.airCount}</span>
-                <span>🚢 Tàu AIS: {cp.seaCount}</span>
-                <span>🔥 Xung đột: {cp.conflictCount}</span>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2.5 font-mono text-xs text-slate-400 tabular-nums">
+                <span className="inline-flex items-center gap-1">
+                  <Boat size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />
+                  <span>Tàu hàng &amp; dầu AIS: {cp.seaCount}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Flame size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-400" />
+                  <span>Xung đột: {cp.conflictCount}</span>
+                </span>
                 {cp.polymarketNote && (
                   <span className="font-semibold text-amber-300">{cp.polymarketNote}</span>
                 )}

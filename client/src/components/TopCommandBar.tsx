@@ -361,7 +361,7 @@ export const TopCommandBar = memo(function TopCommandBar({
           <button
             type="button"
             onClick={onToggleDeadReckoning}
-            title="Ngoại suy chuyển động mượt (Dead-Reckoning) cho Máy bay quân sự & Tàu AIS theo vận tốc thực"
+            title="Ngoại suy chuyển động mượt (Dead-Reckoning) cho Tàu hàng & Dầu AIS theo vận tốc thực"
             className={`hidden shrink-0 items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-medium transition sm:inline-flex ${
               deadReckoning
                 ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300'
@@ -677,9 +677,6 @@ export const TopCommandBar = memo(function TopCommandBar({
         </div>
 
         <div className="hidden shrink-0 items-center gap-3 text-[11px] text-slate-400 lg:flex">
-          <span>
-            MIL <strong className="text-cyan-300">{layerCounts.military}</strong>
-          </span>
           <span>
             AIS <strong className="text-emerald-300">{layerCounts.vessels}</strong>
           </span>

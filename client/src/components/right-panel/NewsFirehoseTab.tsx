@@ -2,15 +2,20 @@ import { createSearchMatcher } from '@shared/search';
 import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   ArrowSquareOut,
+  Broadcast,
+  ChartLineUp,
   Crosshair,
   Fire,
+  GlobeHemisphereEast,
   Lightning,
   MagnifyingGlass,
+  SquaresFour,
   Translate,
 } from '@phosphor-icons/react';
 import type { NewsItem, NewsStreamSource, NewsStreamStats } from '@shared/types';
 import { type NewsFilterId, formatRelativeTime, sourceBadgeStyle } from './shared';
 import { safeHref } from '../../lib/safe-href';
+import { VietnamFlagIcon } from '../ui/TacticalIcons';
 
 export interface NewsJumpPayload {
   seq: number;
@@ -176,13 +181,41 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         <div className="flex flex-wrap gap-1">
           {(
             [
-              { id: 'all', label: `Tất cả (${news.length})` },
-              { id: 'hot_multi', label: `🔥 Đa nguồn (${multiSourceCount})` },
-              { id: 'bbc', label: `🔴 BBC World (${bbcCount})` },
-              { id: 'osint_live', label: '⚡ Live OSINT' },
-              { id: 'vietnam', label: 'Việt Nam' },
-              { id: 'world', label: 'Thế giới & Quốc phòng' },
-              { id: 'finance', label: `💹 Kinh tế & Tài chính (${financeNewsCount})` },
+              {
+                id: 'all',
+                label: `Tất cả (${news.length})`,
+                icon: <SquaresFour size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-slate-300" />,
+              },
+              {
+                id: 'hot_multi',
+                label: `Đa nguồn (${multiSourceCount})`,
+                icon: <Fire size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-300" />,
+              },
+              {
+                id: 'bbc',
+                label: `BBC World (${bbcCount})`,
+                icon: <Broadcast size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-red-400" />,
+              },
+              {
+                id: 'osint_live',
+                label: 'Live OSINT',
+                icon: <Lightning size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />,
+              },
+              {
+                id: 'vietnam',
+                label: 'Việt Nam',
+                icon: <VietnamFlagIcon size={13} />,
+              },
+              {
+                id: 'world',
+                label: 'Thế giới & Quốc phòng',
+                icon: <GlobeHemisphereEast size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
+              },
+              {
+                id: 'finance',
+                label: `Kinh tế & Tài chính (${financeNewsCount})`,
+                icon: <ChartLineUp size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-emerald-300" />,
+              },
             ] as const
           ).map((cat) => (
             <button
@@ -190,7 +223,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
               type="button"
               aria-pressed={newsFilter === cat.id}
               onClick={() => setNewsFilter(cat.id)}
-              className={`rounded px-2 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition ${
                 newsFilter === cat.id
                   ? cat.id === 'bbc'
                     ? 'border border-red-500/55 bg-red-600/25 text-red-100'
@@ -200,7 +233,8 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                   : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
               }`}
             >
-              {cat.label}
+              {cat.icon}
+              <span>{cat.label}</span>
             </button>
           ))}
         </div>

@@ -72,7 +72,6 @@ export interface RightIntelPanelProps {
   hptSourceStale?: boolean;
   aiSitrep?: AiSitrepSnapshot;
   regimeHistory?: RegimeHistoryPoint[];
-  military: GeoPointFeature[];
   vessels: GeoPointFeature[];
   earthquakes?: GeoPointFeature[];
   threatLayers?: BootstrapResponse['layers'];
@@ -119,7 +118,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   hptSourceStale,
   aiSitrep,
   regimeHistory = [],
-  military,
   vessels,
   earthquakes = [],
   threatLayers,
@@ -379,7 +377,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               vietnamEnv={vietnamEnv}
               spaceWeather={spaceWeather}
               aiSitrep={aiSitrep}
-              military={military}
               vessels={vessels}
               earthquakes={earthquakes}
               threatLayers={threatLayers}
@@ -465,7 +462,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 markets={markets}
                 predictions={predictions}
                 regimeHistory={regimeHistory}
-                military={military}
                 vessels={vessels}
                 geopolitics={geopolitics}
                 priceFlashes={activeTab === 'markets' ? priceFlashes : EMPTY_FLASHES}

@@ -32,6 +32,7 @@ import type {
 import type { CollectorScheduler } from './cache/scheduler';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
 import { fetchVnStockChartSeries, isValidVnStockSymbol } from './collectors/markets/vn-stock-chart';
+import { radarTile } from './collectors/weather-radar';
 import { searchCountries } from './collectors/countries';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
@@ -247,6 +248,20 @@ export function createApp(
     }
   });
 
+  app.get('/api/radar-tile/v2/radar/:id{[A-Za-z0-9_]+}/:size{256|512}/:z{[0-7]}/:x{[0-9]+}/:file{[0-9]+\\.png}', async (c) => {
+    const { id, size, z, x, file } = c.req.param();
+    const [zoom, col, row] = [Number(z), Number(x), Number.parseInt(file, 10)];
+    if (col >= 2 ** zoom || row >= 2 ** zoom) return c.json({ error: 'Tile out of range' }, 400);
+    try {
+      const tile = await radarTile(id, Number(size) as 256 | 512, zoom, col, row);
+      c.header('Cache-Control', 'public, max-age=3600');
+      if (tile.png) return c.body(tile.png, 200, { 'Content-Type': 'image/png' });
+      return c.redirect(tile.redirect!, 302);
+    } catch {
+      return c.json({ error: 'Radar tile unavailable' }, 502);
+    }
+  });
+
   const spotWeatherBuckets = new Map<string, number[]>();
   app.get('/api/spot-weather', async (c) => {
     const lat = Number(c.req.query('lat'));
@@ -457,7 +472,6 @@ export function createApp(
     const payload: BootstrapResponse = {
       serverTime: now,
       layers: {
-        military: store.get<GeoPointFeature[]>('military-flights', now) ?? [],
         vessels: resolvedVessels,
         cyberThreats: store.get<GeoPointFeature[]>('cyber-threats', now) ?? [],
         gpsOutages: store.get<GeoPointFeature[]>('gps-outages', now) ?? [],
@@ -523,7 +537,6 @@ export function createApp(
 
     const payload: LiveFastResponse = {
       serverTime: now,
-      military: store.get<GeoPointFeature[]>('military-flights', now) ?? [],
       vessels: resolvedVessels,
       earthquakes: store.get<GeoPointFeature[]>('earthquakes', now) ?? [],
       weatherRadar: store.get<WeatherRadarSnapshot>('weather-radar', now),

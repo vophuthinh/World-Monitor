@@ -2,9 +2,8 @@ import { Gauge, Translate } from '@phosphor-icons/react';
 import type { GeoPointFeature } from '@shared/types';
 import type { computeGlobalThreatLevel } from '@shared/intelligence';
 
-export function ThreatSummaryBar({ globalThreat, military, vessels, cyberThreats, translateVi, onToggleTranslateVi }: {
+export function ThreatSummaryBar({ globalThreat, vessels, cyberThreats, translateVi, onToggleTranslateVi }: {
   globalThreat: ReturnType<typeof computeGlobalThreatLevel>;
-  military: GeoPointFeature[];
   vessels: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
   translateVi: boolean;
@@ -27,8 +26,7 @@ export function ThreatSummaryBar({ globalThreat, military, vessels, cyberThreats
           DEFCON {globalThreat.defcon} · {globalThreat.score}/100
         </span>
         <span className="text-slate-400">
-          C2/APT <strong className="text-fuchsia-200">{cyberThreats.length}</strong> · MIL{' '}
-          <strong className="text-cyan-300">{military.length}</strong> · AIS{' '}
+          C2/APT <strong className="text-fuchsia-200">{cyberThreats.length}</strong> · AIS{' '}
           <strong className="text-emerald-300">{vessels.length}</strong>
         </span>
       </div>

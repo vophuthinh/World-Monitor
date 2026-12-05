@@ -205,7 +205,6 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
   it('covers the six requested topics without aircraft or vessel tracking data', () => {
     const now = Date.now();
     const store = new SnapshotStore('/tmp/wm-ai-context-unused');
-    store.set('military-flights', [{ title: 'AIRCRAFT_SENTINEL' }], 3_600_000, 1, now);
     store.set('maritime-vessels', [{ title: 'VESSEL_SENTINEL' }], 3_600_000, 1, now);
     store.set('rss-news', [{ id: 'a', url: 'https://a.vn/x', title: 'Tin mới', source: 'Báo A' }], 3_600_000, 1, now);
     store.set('policy-legal', { items: [{ title: 'Chính sách mới', source: 'Nguồn A' }] }, 3_600_000, 1, now);
@@ -256,7 +255,6 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
     vi.stubGlobal('fetch', fetchMock);
     try {
       const store = new SnapshotStore('/tmp/wm-ai-context-unused');
-      store.set('military-flights', [{ title: 'AIRCRAFT_SENTINEL' }], 3_600_000);
       store.set('maritime-vessels', [{ title: 'VESSEL_SENTINEL' }], 3_600_000);
       store.set('gps-outages', [{ title: 'Nhiễu GPS/GNSS: Baltic', subtitle: '4/53 máy bay mất độ chính xác', severity: 'high' }], 3_600_000);
       const result = await generateAiSitrep(store, true);
@@ -1056,21 +1054,20 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
 
     // 2. Chokepoint -> Commodity & VN Stock Impact (detects inverted "returns to normal: 3%" => 97% disrupted!)
     const chokepoints = evaluateChokepointMarketImpacts({
-      military: [
+      vessels: [
         {
-          id: 'mil-1',
-          layer: 'military',
-          category: 'recon',
-          title: 'USN P-8A Poseidon',
+          id: 'ais:tanker-1',
+          layer: 'vessels',
+          category: 'tanker',
+          title: 'VLCC GULF STAR',
           lat: 26.2,
           lon: 56.4,
           timestamp: 1,
-          severity: 'high',
-          source: 'ADSB',
+          severity: 'info',
+          source: 'AIS',
           meta: {},
         },
       ],
-      vessels: [],
       geopolitics: [],
       predictions: [
         {

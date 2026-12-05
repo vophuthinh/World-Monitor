@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 import { CURATED_RSS_FEEDS } from '../server/collectors/polymarket-news';
 import {
   parseEmergingThreatsCompromisedIps,
@@ -6,7 +9,10 @@ import {
 } from '../server/collectors/cyber-threats';
 import {
   TECH_CYBER_FEEDS,
+  canClusterTechStory,
+  isTechArticle,
   mergeBalancedTechItems,
+  normalizeAzureStatusRss,
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
   normalizeHuggingFaceDailyPapers,
@@ -14,7 +20,11 @@ import {
   parseGitHubTrendingHtml,
   parseTechFeedXml,
 } from '../server/collectors/tech-cyber-intel';
+import { azureUpdatesToRss } from '../server/collectors/tech/release-comms';
+import { loadPoliteFetch, politeFetch } from '../server/collectors/tech/polite-fetch';
 import { normalizeShodanInternetDb } from '../server/lib/ioc-scanner';
+import { rememberVerdict } from '../server/lib/news-verdicts';
+import { VietnamTranslator } from '../server/lib/translator';
 
 describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collector (Koala73 + VN)', () => {
   it('configures 40+ verified AI, Cybersecurity, Tech/Chip/Cloud, and Vietnamese Tech RSS/Atom feeds', () => {
@@ -436,5 +446,522 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
     expect(riotBenignDns.riskLevel).toBe('low');
     expect(riotBenignDns.greynoiseRiot).toBe(true);
     expect(riotBenignDns.greynoiseClassification).toBe('benign');
+  });
+
+  it('registers Microsoft feeds across all 3 topics (product_news, use_cases, ms_learn) with unique URLs', () => {
+    const msFeeds = TECH_CYBER_FEEDS.filter((f) => f.subCategory === 'microsoft');
+    expect(msFeeds.length).toBeGreaterThanOrEqual(15);
+
+    const topics = new Set(msFeeds.map((f) => f.msTopic));
+    expect(topics).toEqual(new Set(['product_news', 'use_cases', 'ms_learn']));
+
+    const msNames = msFeeds.map((f) => f.name).join(' | ');
+    expect(msNames).toContain('Azure Updates');
+    expect(msNames).toContain('Microsoft Foundry');
+    expect(msNames).toContain('Customer Stories');
+    expect(msNames).toContain('Azure Architecture Center');
+    expect(msNames).toContain('MS Learn');
+  });
+
+  it('filters static root hubs from learn.microsoft.com/api/search/rss and sorts newest articles first', () => {
+    const learnFeed = TECH_CYBER_FEEDS.find(
+      (f) => f.subCategory === 'microsoft' && f.url.includes('learn.microsoft.com/api/search/rss'),
+    );
+    expect(learnFeed).toBeDefined();
+
+    const xml = `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+      <item>
+        <title>.NET documentation - .NET</title>
+        <link>https://learn.microsoft.com/en-us/dotnet/</link>
+        <pubDate>Fri, 09 Oct 2026 12:14:00 GMT</pubDate>
+      </item>
+      <item>
+        <title>Microsoft Foundry documentation</title>
+        <link>https://learn.microsoft.com/en-us/azure/foundry/</link>
+        <pubDate>Tue, 17 Nov 2026 19:54:00 GMT</pubDate>
+      </item>
+      <item>
+        <title>Build a multi-agent workflow in Azure Architecture Center - Microsoft Learn</title>
+        <link>https://learn.microsoft.com/en-us/azure/architecture/ai-ml/idea/multi-agent-workflow</link>
+        <pubDate>Tue, 01 Dec 2026 08:00:00 GMT</pubDate>
+      </item>
+      <item>
+        <title>What's new in Copilot Studio - Microsoft Copilot Studio</title>
+        <link>https://learn.microsoft.com/en-us/microsoft-copilot-studio/whats-new</link>
+        <pubDate>Fri, 04 Dec 2026 01:04:00 GMT</pubDate>
+      </item>
+    </channel></rss>`;
+
+    const parsed = parseTechFeedXml(xml, { ...learnFeed!, maxItems: 2 });
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0].url).toBe('https://learn.microsoft.com/en-us/microsoft-copilot-studio/whats-new');
+    expect(parsed[0].msTopic).toBe('ms_learn');
+    expect(parsed[1].url).toBe('https://learn.microsoft.com/en-us/azure/architecture/ai-ml/idea/multi-agent-workflow');
+    expect(parsed[1].title).toBe('Build a multi-agent workflow in Azure Architecture Center');
+  });
+
+  it('keeps legitimate Microsoft Cloud/Use-Case articles in isTechArticle even when Groq LLM verdict rejects non-AI/chip topics, while still blocking webinar/Magic Quadrant promos', () => {
+    const cloudArchTitle = 'Hub-spoke network topology with Azure Firewall';
+    rememberVerdict('tech', cloudArchTitle, false);
+
+    expect(
+      isTechArticle({
+        source: 'Azure Architecture Center',
+        subCategory: 'microsoft',
+        title: cloudArchTitle,
+      }),
+    ).toBe(true);
+    expect(
+      isTechArticle({
+        source: 'Microsoft Official Blog',
+        subCategory: 'microsoft',
+        title: 'Microsoft named a Leader in the 2026 Magic Quadrant for Cloud',
+      }),
+    ).toBe(false);
+  });
+
+  it('normalizes Azure Status RSS for operational (empty channel) vs active incident feeds', () => {
+    const healthy = normalizeAzureStatusRss(
+      `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>Azure Status</title></channel></rss>`,
+    );
+    expect(healthy).toEqual({
+      name: 'Azure',
+      level: 'operational',
+      description: 'Operational',
+      url: 'https://azure.status.microsoft/en-us/status',
+    });
+
+    const incident = normalizeAzureStatusRss(
+      `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+        <item><title>Major outage impacting Azure OpenAI in Southeast Asia</title></item>
+      </channel></rss>`,
+    );
+    expect(incident.name).toBe('Azure');
+    expect(incident.level).toBe('outage');
+    expect(incident.description).toContain('Azure OpenAI in Southeast Asia');
+  });
+
+  it('rejects non-RSS HTML responses, evaluates all active items, and avoids false-positive "down" matches in normalizeAzureStatusRss', () => {
+    expect(() => normalizeAzureStatusRss('<!doctype html><html><body>Access Denied</body></html>')).toThrow();
+
+    const multiItem = normalizeAzureStatusRss(`<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+      <item><title>[Resolved] Previous storage issue mitigated</title></item>
+      <item><title>Investigating elevated latency narrowed down to non-critical batch jobs</title></item>
+      <item><title><![CDATA[Service unavailable impacting Azure SQL in East Asia]]></title></item>
+    </channel></rss>`);
+    expect(multiItem.level).toBe('outage');
+    expect(multiItem.description).toContain('Service unavailable impacting Azure SQL');
+
+    const degradedOnly = normalizeAzureStatusRss(`<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+      <item><title>Root cause narrowed down to scale-down throttling with no major impact</title></item>
+    </channel></rss>`);
+    expect(degradedOnly.level).toBe('degraded');
+  });
+
+  it('preserves multi-week Microsoft use_cases and ms_learn items under high daily feed volume in mergeBalancedTechItems', () => {
+    const now = Date.parse('2026-12-05T12:00:00Z');
+    const dailyFlood = Array.from({ length: 340 }, (_, i) => ({
+      id: `daily:${i}`,
+      title: `Unique daily cyber advisory bulletin number ${i} on distinct target`,
+      source: `DailySource-${Math.floor(i / 4)}`,
+      subCategory: 'cyber' as const,
+      publishedAt: now - i * 60_000,
+      url: `https://security.example.com/post/${i}`,
+    }));
+    const olderUseCase = {
+      id: 'ms-uc:1',
+      title: 'Zurich reaches 93% Copilot adoption across global underwriting teams',
+      source: 'Microsoft Customer Stories',
+      subCategory: 'microsoft' as const,
+      msTopic: 'use_cases' as const,
+      publishedAt: now - 25 * 86_400_000,
+      url: 'https://www.microsoft.com/en/customers/story/zurich',
+    };
+    const olderMsLearn = {
+      id: 'ms-learn:1',
+      title: 'Baseline Foundry chat reference architecture in landing zones',
+      source: 'MS Learn · Architecture & Adoption',
+      subCategory: 'microsoft' as const,
+      msTopic: 'ms_learn' as const,
+      publishedAt: now - 30 * 86_400_000,
+      url: 'https://learn.microsoft.com/en-us/azure/architecture/ai-ml/architecture/baseline-foundry',
+    };
+
+    const merged = mergeBalancedTechItems([...dailyFlood, olderUseCase, olderMsLearn], 4, 330);
+    expect(merged.length).toBeLessThanOrEqual(330);
+    expect(merged.some((x) => x.id === 'ms-uc:1')).toBe(true);
+    expect(merged.some((x) => x.id === 'ms-learn:1')).toBe(true);
+  });
+
+  it('clamps future pubDates on tech feeds and drops undated entries from learn.microsoft.com/api/search/rss', () => {
+    const now = Date.parse('2026-12-05T12:00:00Z');
+    const vsCodeFeed = TECH_CYBER_FEEDS.find((f) => f.name === 'VS Code Blog')!;
+    const futureAtom = `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <title>Visual Studio Code 1.150 (Insiders)</title>
+        <link rel="alternate" href="https://code.visualstudio.com/updates/v1_150" />
+        <updated>2026-12-09T17:00:00Z</updated>
+      </entry>
+    </feed>`;
+    const vsParsed = parseTechFeedXml(futureAtom, vsCodeFeed, now);
+    expect(vsParsed).toHaveLength(1);
+    expect(vsParsed[0].publishedAt).toBe(now);
+
+    const learnFeed = TECH_CYBER_FEEDS.find((f) =>
+      f.url.includes('learn.microsoft.com/api/search/rss'),
+    )!;
+    const undatedLearnXml = `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+      <item>
+        <title>Undated Evergreen Guide</title>
+        <link>https://learn.microsoft.com/en-us/azure/ai-foundry/concepts/agents</link>
+      </item>
+      <item>
+        <title>Dated Release Notes</title>
+        <link>https://learn.microsoft.com/en-us/microsoft-copilot-studio/whats-new</link>
+        <pubDate>Thu, 03 Dec 2026 08:00:00 GMT</pubDate>
+      </item>
+    </channel></rss>`;
+    const learnParsed = parseTechFeedXml(undatedLearnXml, learnFeed, now);
+    expect(learnParsed).toHaveLength(1);
+    expect(learnParsed[0].title).toBe('Dated Release Notes');
+  });
+
+  it('filters Google News MS Learn static hub & exam titles and scopes MS Learn Architecture query to Documentation', () => {
+    const archFeed = TECH_CYBER_FEEDS.find((f) => f.name === 'MS Learn · Architecture & Adoption')!;
+    expect(archFeed.url).toContain('category%20eq%20%27Documentation%27');
+    expect(archFeed.url).not.toContain('scope=');
+
+    const gnewsLearnFeed = TECH_CYBER_FEEDS.find((f) => f.name === 'MS Learn · Cập nhật mới')!;
+    const xml = `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+      <item>
+        <title>Cloud Adoption Framework for Azure - Cloud Adoption Framework - Microsoft Learn</title>
+        <link>https://news.google.com/rss/articles/CBMi1</link>
+        <pubDate>Fri, 04 Dec 2026 08:00:00 GMT</pubDate>
+      </item>
+      <item>
+        <title>Study guide for Exam AB-100: Agentic AI Architect - Microsoft Learn</title>
+        <link>https://news.google.com/rss/articles/CBMi2</link>
+        <pubDate>Fri, 04 Dec 2026 08:00:00 GMT</pubDate>
+      </item>
+      <item>
+        <title>Use Copilot Cowork for multi-step workflows - Microsoft Learn</title>
+        <link>https://news.google.com/rss/articles/CBMi3</link>
+        <pubDate>Thu, 03 Dec 2026 08:00:00 GMT</pubDate>
+      </item>
+    </channel></rss>`;
+    const parsed = parseTechFeedXml(xml, gnewsLearnFeed);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].title).toBe('Use Copilot Cowork for multi-step workflows');
+  });
+
+  it('allows Microsoft articles to cluster across feeds while keeping releases and CVEs unclustered', () => {
+    expect(
+      canClusterTechStory({
+        source: 'Azure Blog',
+        subCategory: 'microsoft',
+      }),
+    ).toBe(true);
+    expect(
+      canClusterTechStory({
+        source: 'Release · MS Agent Framework',
+        subCategory: 'microsoft',
+      }),
+    ).toBe(false);
+    expect(
+      canClusterTechStory({
+        source: 'Microsoft Security Blog',
+        subCategory: 'microsoft',
+        cveId: 'CVE-2026-9999',
+      }),
+    ).toBe(false);
+  });
+
+  it('masks Microsoft product names (Azure, Foundry, Entra, Teams) during Vietnamese translation and uses active Agent Framework feed', async () => {
+    const names = TECH_CYBER_FEEDS.map((f) => f.name);
+    expect(names).toContain('Release · MS Agent Framework');
+    expect(names).not.toContain('Release · MS AutoGen');
+
+    const translator = new VietnamTranslator(async (lines) =>
+      // Simulate machine translator leaving XQ..Z tokens intact while translating surrounding English
+      lines.map((l) =>
+        l
+          .replace('What is new in', 'Có gì mới trong')
+          .replace('Foundry', 'Xưởng đúc')
+          .replace('Teams', 'Các đội'),
+      ),
+    );
+    const [out] = await translator.translateBatch([
+      'What is new in Microsoft Foundry and Teams on Azure Entra',
+    ]);
+    expect(out).toContain('Foundry');
+    expect(out).toContain('Teams');
+    expect(out).toContain('Azure');
+    expect(out).toContain('Entra');
+    expect(out).not.toContain('Xưởng đúc');
+  });
+
+  it('registers expanded Microsoft feeds across all 5 product pillars, propagates msPillar, and masks Fabric/Sentinel/Defender/Playwright', async () => {
+    const msFeeds = TECH_CYBER_FEEDS.filter((f) => f.subCategory === 'microsoft');
+    expect(msFeeds.length).toBeGreaterThanOrEqual(38);
+
+    // Every Microsoft feed must declare both msTopic and msPillar
+    for (const feed of msFeeds) {
+      expect(feed.msTopic).toBeDefined();
+      expect(feed.msPillar).toBeDefined();
+    }
+
+    const msNames = msFeeds.map((f) => f.name);
+    for (const expected of [
+      'TechCommunity · Defender XDR',
+      'TechCommunity · Microsoft Sentinel',
+      'TechCommunity · Intune',
+      'TechCommunity · Exchange',
+      'MS Learn · Security & Entra',
+      'Microsoft Fabric Blog',
+      'Power BI Blog',
+      'Copilot Studio Blog',
+      'Power Apps Blog',
+      'Power Automate Blog',
+      'TechCommunity · Microsoft Teams',
+      'TechCommunity · Azure Architecture',
+      'Engineering @ Microsoft',
+      'DevBlogs · .NET',
+      'DevBlogs · TypeScript',
+      'DevBlogs · Azure SQL',
+      'Release · MS Playwright',
+      'Release · MS GraphRAG',
+      'Microsoft tại Việt Nam',
+    ]) {
+      expect(msNames).toContain(expected);
+    }
+
+    const sentinelFeed = msFeeds.find((f) => f.name === 'TechCommunity · Microsoft Sentinel')!;
+    const parsed = parseTechFeedXml(
+      `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+        <item>
+          <title>Ignite 2026: What's new in Microsoft Sentinel</title>
+          <link>https://techcommunity.microsoft.com/t5/microsoft-sentinel-blog/ignite-2026/ba-p/4570000</link>
+          <pubDate>Tue, 17 Nov 2026 20:14:42 GMT</pubDate>
+        </item>
+      </channel></rss>`,
+      sentinelFeed,
+    );
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({
+      subCategory: 'microsoft',
+      msTopic: 'product_news',
+      msPillar: 'security_it',
+    });
+
+    // Drop MS Learn hub titles ending in "documentation - <Product>"
+    const secLearnFeed = msFeeds.find((f) => f.name === 'MS Learn · Security & Entra')!;
+    const learnParsed = parseTechFeedXml(
+      `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+        <item>
+          <title>Microsoft Fabric documentation - Microsoft Fabric</title>
+          <link>https://learn.microsoft.com/en-us/fabric/fundamentals/whats-new</link>
+          <pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate>
+        </item>
+        <item>
+          <title>What's new in Microsoft Sentinel SIEM &amp; XDR</title>
+          <link>https://learn.microsoft.com/en-us/azure/sentinel/whats-new</link>
+          <pubDate>Wed, 02 Dec 2026 10:00:00 GMT</pubDate>
+        </item>
+      </channel></rss>`,
+      secLearnFeed,
+    );
+    expect(learnParsed).toHaveLength(1);
+    expect(learnParsed[0].title).toBe("What's new in Microsoft Sentinel SIEM & XDR");
+
+    const translator = new VietnamTranslator(async (lines) =>
+      lines.map((l) =>
+        l
+          .replace('Upgrade', 'Nâng cấp')
+          .replace('Ignite', 'Đốt cháy')
+          .replace('Fabric', 'Vải')
+          .replace('Sentinel', 'Lính gác')
+          .replace('Defender', 'Hậu vệ')
+          .replace('Playwright', 'Nhà viết kịch'),
+      ),
+    );
+    const [viLine] = await translator.translateBatch([
+      'Ignite 2026: Upgrade Fabric and Sentinel with Defender and Playwright',
+    ]);
+    expect(viLine).toContain('Ignite');
+    expect(viLine).toContain('Fabric');
+    expect(viLine).toContain('Sentinel');
+    expect(viLine).toContain('Defender');
+    expect(viLine).toContain('Playwright');
+    expect(viLine).not.toContain('Đốt cháy');
+    expect(viLine).not.toContain('Vải');
+    expect(viLine).not.toContain('Lính gác');
+    expect(viLine).not.toContain('Nhà viết kịch');
+  });
+
+  it('registers all 13 MVP/analyst/video Microsoft feeds with msOrigin, strips emojis/hashtags, and filters Xbox gaming & course promos', () => {
+    const msFeeds = TECH_CYBER_FEEDS.filter((f) => f.subCategory === 'microsoft');
+    expect(msFeeds.length).toBeGreaterThanOrEqual(52);
+
+    for (const feed of msFeeds) {
+      expect(feed.msOrigin).toMatch(/^(official|community)$/);
+    }
+
+    const msNames = msFeeds.map((f) => f.name);
+    for (const expected of [
+      'Office 365 for IT Pros',
+      'Entra.News (Merill Fernando)',
+      'Practical 365',
+      'Call4Cloud (Intune & Defender)',
+      'Build5Nines (Azure MVP)',
+      'Directions on Microsoft',
+      'Crossjoin (Chris Webb · Fabric)',
+      'SQLBI (DAX & Fabric)',
+      'John Savill Technical Training',
+      'Microsoft Mechanics',
+      'Guy in a Cube (Fabric & Power BI)',
+      'Neowin · Microsoft',
+      'The Verge · Microsoft',
+    ]) {
+      expect(msNames).toContain(expected);
+    }
+
+    // 1. Strip pictographic emojis from Entra.News titles & propagate msOrigin='community'
+    const entraFeed = msFeeds.find((f) => f.name === 'Entra.News (Merill Fernando)')!;
+    const entraItems = parseTechFeedXml(
+      `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+        <item>
+          <title>Entra 🆔 News #177 → This week in Microsoft Entra</title>
+          <link>https://entra.news/p/entra-news-177</link>
+          <pubDate>Sun, 29 Nov 2026 14:17:44 GMT</pubDate>
+        </item>
+      </channel></rss>`,
+      entraFeed,
+    );
+    expect(entraItems).toHaveLength(1);
+    expect(entraItems[0].msOrigin).toBe('community');
+    expect(/\p{Extended_Pictographic}/u.test(entraItems[0].title)).toBe(false);
+    expect(entraItems[0].title).toBe('Entra News #177 → This week in Microsoft Entra');
+
+    // 2. Parse YouTube Atom <entry> & strip trailing hashtags
+    const guyFeed = msFeeds.find((f) => f.name === 'Guy in a Cube (Fabric & Power BI)')!;
+    const ytItems = parseTechFeedXml(
+      `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom">
+        <entry>
+          <title>Direct Lake calculated columns are powerful, but not free. #PowerBI #MicrosoftFabric</title>
+          <link rel="alternate" href="https://www.youtube.com/watch?v=JnXxW4nGzz8" />
+          <published>2026-12-02T16:30:34+00:00</published>
+        </entry>
+      </feed>`,
+      guyFeed,
+    );
+    expect(ytItems).toHaveLength(1);
+    expect(ytItems[0].title).toBe('Direct Lake calculated columns are powerful, but not free.');
+    expect(ytItems[0].url).toBe('https://www.youtube.com/watch?v=JnXxW4nGzz8');
+
+    // 3. Filter Xbox/Halo gaming noise from The Verge · Microsoft while keeping enterprise AI/Cloud news
+    const vergeMsFeed = msFeeds.find((f) => f.name === 'The Verge · Microsoft')!;
+    const vergeItems = parseTechFeedXml(
+      `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom">
+        <entry>
+          <title>Xbox’s next Halo game is being built by Fortnite veterans</title>
+          <link rel="alternate" href="https://www.theverge.com/games/1049/xbox-halo" />
+          <published>2026-12-03T11:51:59-05:00</published>
+        </entry>
+        <entry>
+          <title>Microsoft revamps Copilot enterprise licensing and AI agents</title>
+          <link rel="alternate" href="https://www.theverge.com/tech/1050/microsoft-copilot-enterprise" />
+          <published>2026-12-03T10:00:00-05:00</published>
+        </entry>
+      </feed>`,
+      vergeMsFeed,
+    );
+    expect(vergeItems).toHaveLength(1);
+    expect(vergeItems[0].title).toContain('Microsoft revamps Copilot enterprise licensing');
+
+    // 4. Reject SQLBI course pre-order discount promos via isTechArticle / AD_TITLE_RE
+    expect(
+      isTechArticle({
+        source: 'SQLBI (DAX & Fabric)',
+        title: 'SQLBI in-person courses 2027: pre-order now and save 20%',
+        subCategory: 'microsoft',
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('Azure Updates via Release Communications MCP', () => {
+  const reply = (items: unknown[]) =>
+    `event: message\ndata: ${JSON.stringify({ result: { content: [{ type: 'text', text: JSON.stringify({ items }) }] } })}\n`;
+  const feed = TECH_CYBER_FEEDS.find((f) => f.name.startsWith('Azure Updates'))!;
+
+  it('yields newest-first feed items that link to the Azure Updates page', () => {
+    const rss = azureUpdatesToRss(
+      reply([
+        { id: '1', title: 'Public Preview: Older A & B feature', created: '2026-11-01T10:00:00.1234567Z' },
+        { id: '2', title: 'Generally Available: Newer feature', created: '2026-12-01T10:00:00Z' },
+      ]),
+    );
+    const items = parseTechFeedXml(rss, feed, Date.parse('2026-12-05T00:00:00Z'));
+    expect(items.map((i) => i.url)).toEqual([
+      'https://azure.microsoft.com/en-us/updates?id=2',
+      'https://azure.microsoft.com/en-us/updates?id=1',
+    ]);
+    expect(items[1].title).toContain('A & B');
+  });
+
+  it('throws on an empty or blocked reply so the fallback feed is used', () => {
+    expect(() => azureUpdatesToRss(reply([]))).toThrow();
+    expect(() => azureUpdatesToRss('<!doctype html><title>Microsoft</title>')).toThrow();
+  });
+});
+
+describe('politeFetch', () => {
+  const T0 = 1_800_000_000_000;
+  const MIN = 60_000;
+  const blocked = (retryAfter: string | null = null) => Object.assign(new Error('HTTP 403'), { status: 403, retryAfter });
+
+  it('reuses a result for 3 hours, then refetches', async () => {
+    let calls = 0;
+    const load = async () => ++calls;
+    expect(await politeFetch('a', load, T0)).toBe(1);
+    expect(await politeFetch('a', load, T0 + 179 * MIN)).toBe(1);
+    expect(await politeFetch('a', load, T0 + 181 * MIN)).toBe(2);
+  });
+
+  it('pauses a blocked source for 6 hours and serves the old result meanwhile', async () => {
+    let calls = 0;
+    const load = async () => {
+      if (++calls > 1) throw blocked();
+      return 'old';
+    };
+    await politeFetch('b', load, T0);
+    expect(await politeFetch('b', load, T0 + 181 * MIN)).toBe('old'); // the 403
+    expect(await politeFetch('b', load, T0 + 500 * MIN)).toBe('old');
+    expect(calls).toBe(2);
+    await politeFetch('b', load, T0 + 181 * MIN + 361 * MIN);
+    expect(calls).toBe(3);
+  });
+
+  it('keeps results and blocks across a restart', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wm-polite-'));
+    loadPoliteFetch(dir);
+    await politeFetch('d', async () => 'saved', T0);
+    await expect(politeFetch('e', async () => Promise.reject(blocked()), T0)).rejects.toThrow('403');
+    await vi.waitFor(() => expect(existsSync(join(dir, 'polite-fetch.json'))).toBe(true), { timeout: 3_000 });
+    loadPoliteFetch(dir); // what a fresh process does
+    expect(await politeFetch('d', async () => 'refetched', T0 + MIN)).toBe('saved');
+    await expect(politeFetch('e', async () => 'called', T0 + MIN)).rejects.toThrow('Paused');
+  });
+
+  it('obeys Retry-After and does not call again with nothing cached', async () => {
+    let calls = 0;
+    const load = async () => {
+      calls += 1;
+      throw blocked('120');
+    };
+    await expect(politeFetch('c', load, T0)).rejects.toThrow('403');
+    await expect(politeFetch('c', load, T0 + MIN)).rejects.toThrow('Paused');
+    expect(calls).toBe(1);
+    await expect(politeFetch('c', load, T0 + 3 * MIN)).rejects.toThrow('403');
   });
 });

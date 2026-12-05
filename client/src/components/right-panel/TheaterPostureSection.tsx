@@ -9,7 +9,7 @@ export function TheaterPostureSection({ theaterPostures, onFlyToLocation }: {
     <section>
       <div className="flex items-center justify-between">
         <h2 className="font-mono text-xs font-semibold tracking-wider text-slate-300">
-          STRATEGIC THEATER POSTURE (TÁC CHIẾN TRỰC TIẾP)
+          STRATEGIC CORRIDOR POSTURE (HÀNH LANG CHIẾN LƯỢC)
         </h2>
         <span className="font-mono text-xs text-slate-500">Bấm để bay tới</span>
       </div>
@@ -30,8 +30,7 @@ export function TheaterPostureSection({ theaterPostures, onFlyToLocation }: {
               </span>
             </div>
             <div className="mt-1.5 flex items-center justify-between font-mono text-xs text-slate-400 tabular-nums">
-              <span>AIR {th.airCount}</span>
-              <span>SEA {th.seaCount}</span>
+              <span>AIS {th.seaCount}</span>
               <span>GEO {th.conflictCount}</span>
               <span className="text-fuchsia-300">CYB {th.cyberCount}</span>
             </div>

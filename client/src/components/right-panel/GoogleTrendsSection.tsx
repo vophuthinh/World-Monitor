@@ -2,11 +2,14 @@ import {
   ArrowsClockwise,
   ArrowSquareOut,
   Crosshair,
+  Fire,
+  GlobeHemisphereWest,
   MagnifyingGlass,
 } from '@phosphor-icons/react';
 import { formatRelativeTime } from './shared';
 import type { CollectorId, GoogleTrendGeo, GoogleTrendsSnapshot } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
+import { VietnamFlagIcon } from '../ui/TacticalIcons';
 
 export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo, setTrendGeo, translateVi, onFlyToLocation, onForceRefresh, refreshingIds }: {
   activeGoogleTrends: GoogleTrendsSnapshot['global'];
@@ -34,24 +37,26 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
           <button
             type="button"
             onClick={() => setTrendGeo('VN')}
-            className={`rounded px-2 py-0.5 font-mono text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 font-mono text-xs font-semibold transition ${
               trendGeo === 'VN'
                 ? 'border border-emerald-500/50 bg-emerald-500/20 text-emerald-200'
                 : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
             }`}
           >
-            🇻🇳 Việt Nam ({googleTrends?.vn.length ?? 0})
+            <VietnamFlagIcon size={13} />
+            <span>Việt Nam ({googleTrends?.vn.length ?? 0})</span>
           </button>
           <button
             type="button"
             onClick={() => setTrendGeo('GLOBAL')}
-            className={`rounded px-2 py-0.5 font-mono text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 font-mono text-xs font-semibold transition ${
               trendGeo === 'GLOBAL'
                 ? 'border border-cyan-500/50 bg-cyan-500/20 text-cyan-200'
                 : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
             }`}
           >
-            🌍 Thế giới ({googleTrends?.global.length ?? 0})
+            <GlobeHemisphereWest size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />
+            <span>Thế giới ({googleTrends?.global.length ?? 0})</span>
           </button>
           {onForceRefresh && (
             <button
@@ -112,8 +117,9 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5 font-mono text-xs">
-                    <span className="rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.2 font-semibold text-amber-300 tabular-nums">
-                      🔥 {tr.approxTraffic}
+                    <span className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.2 font-semibold text-amber-300 tabular-nums">
+                      <Fire size={11} weight="fill" aria-hidden="true" className="shrink-0 text-amber-400" />
+                      <span>{tr.approxTraffic}</span>
                     </span>
                     <span className="text-slate-500">{formatRelativeTime(tr.publishedAt)}</span>
                   </div>

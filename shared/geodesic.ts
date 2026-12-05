@@ -7,7 +7,7 @@ export interface GeodesicWaypoint {
   lat: number;
   lon: number;
   label?: string;
-  /** Optional real-time speed in knots when clicked on an AIS vessel or ADS-B aircraft */
+  /** Optional real-time speed in knots when clicked on an AIS vessel */
   speedKt?: number;
 }
 
@@ -187,13 +187,13 @@ export function measureGeodesicPath(waypoints: readonly GeodesicWaypoint[]): Geo
   const lastLeg = legs.at(-1);
 
   const profiles: Array<{ id: string; label: string; speedKmh: number; speedLabel: string }> = [
-    { id: 'cargo-14kt', label: 'Tàu hàng / Kiểm ngư', speedKmh: 14 * KM_PER_NAUTICAL_MILE, speedLabel: '14 kn' },
-    { id: 'patrol-28kt', label: 'Tàu tuần tra nhanh', speedKmh: 28 * KM_PER_NAUTICAL_MILE, speedLabel: '28 kn' },
+    { id: 'cargo-14kt', label: 'Tàu hàng / Vận tải biển', speedKmh: 14 * KM_PER_NAUTICAL_MILE, speedLabel: '14 kn' },
+    { id: 'tanker-18kt', label: 'Tàu Container nhanh', speedKmh: 18 * KM_PER_NAUTICAL_MILE, speedLabel: '18 kn' },
+    { id: 'patrol-28kt', label: 'Tàu cứu hộ / Cao tốc', speedKmh: 28 * KM_PER_NAUTICAL_MILE, speedLabel: '28 kn' },
     { id: 'storm-20kmh', label: 'Bão nhiệt đới di chuyển', speedKmh: 20, speedLabel: '20 km/h' },
-    { id: 'air-450kt', label: 'Máy bay tuần thám / QS', speedKmh: 450 * KM_PER_NAUTICAL_MILE, speedLabel: '450 kt' },
   ];
 
-  // Prepend live target speed ETA when one of the waypoints came from an AIS ship or ADS-B aircraft
+  // Prepend live target speed ETA when one of the waypoints came from an AIS ship
   const liveSpeedKt = waypoints.findLast((w) => typeof w.speedKt === 'number' && w.speedKt > 1)?.speedKt;
   if (liveSpeedKt && liveSpeedKt > 1) {
     profiles.unshift({

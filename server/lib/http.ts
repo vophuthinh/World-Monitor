@@ -55,6 +55,7 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
       if (!response.ok) {
         const snippet = (await response.text().catch(() => '')).slice(0, 180).replace(/\s+/g, ' ').trim();
         const err = new Error(`HTTP ${response.status} from ${new URL(url).hostname}${snippet ? `: ${snippet}` : ''}`);
+        Object.assign(err, { status: response.status, retryAfter: response.headers?.get('retry-after') });
         // Do not retry 4xx client/rate-limit responses
         if (response.status >= 400 && response.status < 500) {
           Object.assign(err, { noRetry: true });

@@ -16,7 +16,6 @@ export interface TheaterPostureSummary {
   zoom: number;
   posture: PostureLevel;
   score: number;
-  airCount: number;
   seaCount: number;
   conflictCount: number;
   cyberCount: number;
@@ -87,34 +86,23 @@ function inBbox(pt: { lat: number; lon: number }, bbox: [number, number, number,
 }
 
 export function computeTheaterPostures(input: {
-  military: readonly GeoPointFeature[];
   vessels: readonly GeoPointFeature[];
   geopolitics: readonly GeoPointFeature[];
   cyberThreats: readonly GeoPointFeature[];
 }): TheaterPostureSummary[] {
   return THEATER_SPECS.map((spec) => {
-    const airInBox = input.military.filter((f) => inBbox(f, spec.bbox));
     const seaInBox = input.vessels.filter((f) => inBbox(f, spec.bbox));
     const conflictInBox = input.geopolitics.filter((f) => inBbox(f, spec.bbox));
     const cyberInBox = input.cyberThreats.filter((f) => inBbox(f, spec.bbox));
 
-    let specialAirBoost = 0;
-    for (const f of airInBox) {
-      if (f.category === 'bomber' || f.category === 'awacs' || f.category === 'recon' || f.category === 'drone') {
-        specialAirBoost += 7;
-      }
-    }
-    const navalPatrolCount = seaInBox.filter((s) => s.category === 'naval_patrol').length;
     const criticalConflictCount = conflictInBox.filter((c) => c.severity === 'critical' || c.severity === 'high').length;
 
     const rawScore =
-      airInBox.length * 3.5 +
-      specialAirBoost +
-      navalPatrolCount * 8 +
-      Math.min(18, seaInBox.length * 0.08) +
-      conflictInBox.length * 4.5 +
-      criticalConflictCount * 5 +
-      cyberInBox.length * 2.5;
+      10 +
+      Math.min(18, seaInBox.length * 0.1) +
+      conflictInBox.length * 5 +
+      criticalConflictCount * 6 +
+      cyberInBox.length * 3;
 
     const score = Math.min(98, Math.max(12, Math.round(rawScore)));
     const posture: PostureLevel = score >= 65 ? 'CRITICAL' : score >= 36 ? 'ELEVATED' : 'NORMAL';
@@ -127,7 +115,6 @@ export function computeTheaterPostures(input: {
       zoom: spec.zoom,
       posture,
       score,
-      airCount: airInBox.length,
       seaCount: seaInBox.length,
       conflictCount: conflictInBox.length,
       cyberCount: cyberInBox.length,
@@ -146,7 +133,6 @@ export interface CountryInstabilityEntry {
   band: CiiBand;
   isVietnam?: boolean;
   conflictComponent: number;
-  militaryComponent: number;
   cyberComponent: number;
   newsComponent: number;
 }
@@ -284,28 +270,24 @@ function scoreToBand(score: number): CiiBand {
 
 export function computeCountryInstabilityScores(input: {
   geopolitics: readonly GeoPointFeature[];
-  military: readonly GeoPointFeature[];
   cyberThreats: readonly GeoPointFeature[];
   news: readonly NewsItem[];
 }): CountryInstabilityEntry[] {
   const rows = COUNTRY_RISK_SEEDS.map((seed) => {
     const conflicts = input.geopolitics.filter((g) => inBbox(g, seed.bbox)).length;
-    const mil = input.military.filter((m) => inBbox(m, seed.bbox)).length;
     const cyber = input.cyberThreats.filter((c) => inBbox(c, seed.bbox)).length;
     const newsMentions = input.news.filter((n) =>
       seed.keywords.test(`${n.title} ${n.titleVi ?? ''} ${n.matchedLocation ?? ''}`),
     ).length;
 
     const conflictComponent = Math.min(100, seed.baseline + conflicts * 6);
-    const militaryComponent = Math.min(100, Math.round(seed.baseline * 0.65 + Math.min(45, mil * 2.2)));
     const cyberComponent = Math.min(100, Math.round(seed.baseline * 0.5 + cyber * 5));
     const newsComponent = Math.min(100, Math.round(seed.baseline * 0.55 + newsMentions * 4));
 
     const eventScore =
-      conflictComponent * 0.35 +
-      militaryComponent * 0.25 +
-      cyberComponent * 0.2 +
-      newsComponent * 0.2;
+      conflictComponent * 0.45 +
+      cyberComponent * 0.28 +
+      newsComponent * 0.27;
 
     const composite = Math.min(97, Math.max(8, Math.round(seed.baseline * 0.45 + eventScore * 0.55)));
 
@@ -318,7 +300,6 @@ export function computeCountryInstabilityScores(input: {
       band: scoreToBand(composite),
       isVietnam: seed.isVietnam,
       conflictComponent,
-      militaryComponent,
       cyberComponent,
       newsComponent,
     };
@@ -333,7 +314,6 @@ export function computeCountryInstabilityScores(input: {
 }
 
 export type IntelTopicId =
-  | 'military'
   | 'cyber'
   | 'nuclear'
   | 'sanctions'
@@ -354,8 +334,6 @@ export interface UnifiedIntelFeedItem {
 }
 
 const TOPIC_MATCHERS: Record<IntelTopicId, RegExp> = {
-  military:
-    /\b(military|airstrike|missile|drone|troop|army|air force|artillery|pentagon|nato|defense|fighter jet|bomber|quân sự|tên lửa|tập trận|không kích|tàu sân bay)\b/i,
   cyber:
     /\b(cyber|ransomware|malware|zero-day|0-day|cve-\d{4}-\d+|apt\d*|phishing|data breach|hack|botnet|ddos|backdoor|exploit|an ninh mạng|tin tặc|mã độc|lỗ hổng)\b/i,
   nuclear:
@@ -365,7 +343,7 @@ const TOPIC_MATCHERS: Record<IntelTopicId, RegExp> = {
   intelligence:
     /\b(espionage|spy|intelligence agency|cia\b|mossad|mi6|fsb|mss|reconnaissance|surveillance|covert|osint|bellingcat|gián điệp|tình báo|trinh sát)\b/i,
   maritime:
-    /\b(naval|warship|tanker|strait of hormuz|south china sea|biển đông|hoàng sa|trường sa|malacca|red sea|bab el-mandeb|suez|coast guard|piracy|submarine|hải quân|tàu biển|eo biển)\b/i,
+    /\b(tanker|cargo|container|freight|shipping|strait of hormuz|south china sea|biển đông|hoàng sa|trường sa|malacca|red sea|bab el-mandeb|suez|piracy|tàu biển|tàu hàng|cảng biển|eo biển)\b/i,
 };
 
 export function classifyLiveIntelTopics(
@@ -373,7 +351,6 @@ export function classifyLiveIntelTopics(
   techItems: readonly TechCyberItem[],
 ): Record<IntelTopicId, UnifiedIntelFeedItem[]> {
   const buckets: Record<IntelTopicId, UnifiedIntelFeedItem[]> = {
-    military: [],
     cyber: [],
     nuclear: [],
     sanctions: [],
@@ -410,7 +387,6 @@ export function classifyLiveIntelTopics(
   ];
 
   const seenByTopic: Record<IntelTopicId, Set<string>> = {
-    military: new Set(),
     cyber: new Set(),
     nuclear: new Set(),
     sanctions: new Set(),
@@ -599,7 +575,7 @@ export interface GlobalThreatAssessment {
 
 /** Global score over a fixed 24h of signals, so the map's time filter never changes it. */
 export function computeGlobalThreat24h(
-  layers: Record<'military' | 'vessels' | 'geopolitics' | 'cyberThreats' | 'earthquakes', readonly GeoPointFeature[]>,
+  layers: Record<'vessels' | 'geopolitics' | 'cyberThreats' | 'earthquakes', readonly GeoPointFeature[]>,
   now: number,
 ): GlobalThreatAssessment {
   // timestamp <= 0 means undated, kept as the time filter does.
@@ -609,7 +585,7 @@ export function computeGlobalThreat24h(
   const cyberThreats = recent(layers.cyberThreats);
   return computeGlobalThreatLevel({
     theaterPostures: computeTheaterPostures({
-      military: recent(layers.military), vessels: recent(layers.vessels), geopolitics, cyberThreats,
+      vessels: recent(layers.vessels), geopolitics, cyberThreats,
     }),
     cyberCount: cyberThreats.length,
     earthquakeMajorCount: recent(layers.earthquakes).filter((e) => (e.magnitude ?? 0) >= 5.0).length,
@@ -661,7 +637,7 @@ export function computeGlobalThreatLevel(input: {
       defcon: 4,
       score,
       label: 'DEFCON 4 · GIÁM SÁT CHỦ ĐỘNG',
-      summary: 'Hoạt động quân sự & không gian mạng ở ngưỡng kiểm soát',
+      summary: 'Hoạt động địa chính trị & không gian mạng ở ngưỡng kiểm soát',
     };
   }
   return {

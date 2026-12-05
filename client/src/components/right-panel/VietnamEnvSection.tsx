@@ -1,10 +1,20 @@
 import { useMemo, useState } from 'react';
 import { describeEnsemble, type EnsembleAgreement } from '../../lib/ensemble-format';
-import { ArrowsClockwise, CloudSun, Drop, Waves, Wind } from '@phosphor-icons/react';
+import {
+  ArrowsClockwise,
+  ArrowSquareOut,
+  CloudRain,
+  CloudSun,
+  Drop,
+  Sun,
+  Warning,
+  Waves,
+  Wind,
+} from '@phosphor-icons/react';
 import { AQI_BADGE_STYLE, VN_ENV_DISPLAY_ORDER, formatRelativeTime } from './shared';
 import type { CollectorId, VietnamEnvEnsemble, VietnamEnvLocation, VietnamEnvSnapshot } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
-import { weatherCodeIcon } from '../map/weather-and-sovereignty-layers';
+import { WeatherConditionIcon } from '../ui/TacticalIcons';
 
 const AGREEMENT_STYLE: Record<EnsembleAgreement, { label: string; cls: string }> = {
   high: { label: 'Đồng thuận cao', cls: 'text-emerald-300' },
@@ -151,12 +161,25 @@ export function VietnamEnvSection({
       {/* Quick Weather Summary Strip */}
       {sortedLocations.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded border border-slate-800/90 bg-[#0a1220] px-2.5 py-1.5 font-mono text-[11px]">
-          <span className={wetCount > 0 ? 'font-semibold text-sky-300' : 'text-emerald-300'}>
-            {wetCount > 0 ? `🌧 ${wetCount}/${sortedLocations.length} trạm đang mưa` : '☀ Chưa ghi nhận mưa tại các trạm'}
+          <span className={`inline-flex items-center gap-1 ${wetCount > 0 ? 'font-semibold text-sky-300' : 'text-emerald-300'}`}>
+            {wetCount > 0 ? (
+              <>
+                <CloudRain size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />
+                <span>
+                  {wetCount}/{sortedLocations.length} trạm đang mưa
+                </span>
+              </>
+            ) : (
+              <>
+                <Sun size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-300" />
+                <span>Chưa ghi nhận mưa tại các trạm</span>
+              </>
+            )}
           </span>
           {stormCount > 0 && (
-            <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.5 font-bold text-rose-200">
-              ⚠️ {stormCount} điểm dông / biển động
+            <span className="inline-flex items-center gap-1 rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.5 font-bold text-rose-200">
+              <Warning size={12} weight="fill" aria-hidden="true" className="shrink-0 text-rose-300" />
+              <span>{stormCount} điểm dông / biển động</span>
             </span>
           )}
           {vietnamEnv.maxWaveHeightM !== undefined && (
@@ -206,7 +229,6 @@ export function VietnamEnvSection({
         {visibleLocations.map((loc) => {
           const isSea = loc.region === 'maritime';
           const aqiMeta = loc.aqiBand ? AQI_BADGE_STYLE[loc.aqiBand] : null;
-          const icon = weatherCodeIcon(loc.weatherCode, loc.stormWarning);
 
           return (
             <button
@@ -225,14 +247,15 @@ export function VietnamEnvSection({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-base leading-none" aria-hidden="true">
-                      {icon}
-                    </span>
+                    <WeatherConditionIcon code={loc.weatherCode} stormWarning={loc.stormWarning} size={15} />
                     <span className="truncate text-xs font-semibold text-slate-100">{loc.name}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1">
-                    <span className={`rounded border px-1.5 py-0.2 font-mono text-[10px] font-semibold ${conditionTone(loc)}`}>
-                      {loc.stormWarning ? `⚠️ BIỂN ĐỘNG · ${loc.weatherLabel}` : loc.weatherLabel}
+                    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.2 font-mono text-[10px] font-semibold ${conditionTone(loc)}`}>
+                      {loc.stormWarning && (
+                        <Warning size={11} weight="fill" aria-hidden="true" className="shrink-0 text-rose-300" />
+                      )}
+                      <span>{loc.stormWarning ? `BIỂN ĐỘNG · ${loc.weatherLabel}` : loc.weatherLabel}</span>
                     </span>
                     {!isSea && loc.usAqi !== undefined && aqiMeta && (
                       <span className={`rounded border px-1.5 py-0.2 font-mono text-[10px] font-bold ${aqiMeta.cls}`}>
@@ -380,16 +403,18 @@ export function VietnamEnvSection({
       {vietnamEnv.alerts && vietnamEnv.alerts.length > 0 && (
         <div className="mt-2 rounded-md border border-sky-500/30 bg-[#0a1322] px-2.5 py-2">
           <div className="mb-1 flex items-center justify-between font-mono text-xs">
-            <span className="font-bold text-sky-300">
-              ⚠️ BẢN TIN CẢNH BÁO KTTV VIỆT NAM (NCHMF · BÃO &amp; LŨ)
+            <span className="inline-flex items-center gap-1.5 font-bold text-sky-300">
+              <Warning size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-300" />
+              <span>BẢN TIN CẢNH BÁO KTTV VIỆT NAM (NCHMF · BÃO &amp; LŨ)</span>
             </span>
             <a
               href="https://nchmf.gov.vn"
               target="_blank"
               rel="noreferrer"
-              className="text-slate-400 hover:text-sky-200"
+              className="inline-flex items-center gap-0.5 text-slate-400 hover:text-sky-200"
             >
-              nchmf.gov.vn ↗
+              <span>nchmf.gov.vn</span>
+              <ArrowSquareOut size={11} aria-hidden="true" className="shrink-0" />
             </a>
           </div>
           <div className="divide-y divide-slate-800/75">

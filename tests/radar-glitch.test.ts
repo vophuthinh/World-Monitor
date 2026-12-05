@@ -7,10 +7,12 @@ import {
   decodePngRgba,
   dropGlitchedRadarFrames,
   fetchWeatherRadar,
+  findGridBox,
   hasGridLines,
   hasSolidExtremeBlock,
   isAllowedRadarTileUrl,
   normalizeRainViewerRadar,
+  radarTile,
 } from '../server/collectors/weather-radar';
 
 const GLITCH_TILE = readFileSync(join(__dirname, 'fixtures', 'rainviewer-glitch-z6.png'));
@@ -314,5 +316,55 @@ describe('radar probe hardening', () => {
     });
     const out = await fetchWeatherRadar();
     expect(out.path).toBe('/v2/radar/big1');
+  });
+});
+
+describe('radarTile masks only the graticule area', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const grid = readFileSync(join(__dirname, 'fixtures', 'rainviewer-grid-z4.png'));
+  const rain = readFileSync(join(__dirname, 'fixtures', 'rainviewer-rain-z4.png'));
+  const serve = (body: Buffer) =>
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(new Uint8Array(body), { status: 200 }));
+  const opaque = (png: Uint8Array) => {
+    const { data } = decodePngRgba(png)!;
+    return data.filter((v, i) => i % 4 === 3 && v > 0).length;
+  };
+
+  it('blanks the grid area, keeps rain outside it, and probes once per frame tile', async () => {
+    const spy = serve(grid);
+    const out = await radarTile('mask1', 512, 4, 12, 7);
+    expect(out.png).toBeDefined();
+    expect(hasGridLines(decodePngRgba(out.png!)!)).toBe(false);
+    expect(opaque(out.png!)).toBeGreaterThan(0);
+    expect(opaque(out.png!)).toBeLessThan(opaque(grid));
+    const calls = spy.mock.calls.length; // probe + the tile itself
+    await radarTile('mask1', 512, 4, 12, 7);
+    expect(spy.mock.calls.length).toBe(calls + 1);
+  });
+
+  it('covers the whole graticule, including its weaker outer lines', () => {
+    const [x0, y0, x1, y1] = findGridBox(decodePngRgba(grid)!)!;
+    expect(x0).toBeLessThanOrEqual(248);
+    expect(x1).toBeGreaterThanOrEqual(433);
+    expect(y0).toBeLessThanOrEqual(165);
+    expect(y1).toBeGreaterThanOrEqual(340);
+  });
+
+  it('marks frames with a graticule as masked in the snapshot', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('weather-maps.json')) {
+        return new Response(JSON.stringify({ radar: { past: [{ time: 1, path: '/v2/radar/mk1' }, { time: 2, path: '/v2/radar/mk2' }] } }));
+      }
+      return new Response(new Uint8Array(url.includes('/mk2/') ? grid : rain));
+    });
+    const out = await fetchWeatherRadar();
+    expect(out.pastFrames.map((f) => f.masked)).toEqual([false, true]);
+  });
+
+  it('redirects to RainViewer when the tile has no graticule', async () => {
+    serve(rain);
+    const out = await radarTile('mask2', 512, 6, 50, 29);
+    expect(out.redirect).toBe('https://tilecache.rainviewer.com/v2/radar/mask2/512/6/50/29/6/1_1.png');
   });
 });

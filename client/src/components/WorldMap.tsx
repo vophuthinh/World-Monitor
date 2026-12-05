@@ -26,9 +26,7 @@ import type { CameraTarget } from '../hooks/useMonitorData';
 
 import {
   CARTO_STYLE_URLS,
-  JET_PALETTE,
   VESSEL_PALETTE,
-  createJetSprite,
   createVesselSprite,
   createVietnamStarSprite,
   cyberPacketsToFeatureCollection,
@@ -69,18 +67,15 @@ export interface WorldMapProps {
   tropicalCyclones: TropicalCycloneSnapshot | null;
   weatherSatellite: WeatherSatelliteSnapshot | null;
   orbitalSatellites: OrbitalSatelliteSnapshot | null;
-  military: GeoPointFeature[];
   vessels: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
   cyberArcs: CyberAttackArc[];
   gpsOutages: GeoPointFeature[];
-  militaryAnchorMs: number;
   vesselsAnchorMs: number;
   deadReckoning: boolean;
   earthquakes: GeoPointFeature[];
   natural: GeoPointFeature[];
   geopolitics: GeoPointFeature[];
-  militaryBases: GeoPointFeature[];
   aiDatacenters: GeoPointFeature[];
   chokepoints: GeoPointFeature[];
   nuclear: GeoPointFeature[];
@@ -103,7 +98,6 @@ export interface WorldMapProps {
 }
 
 const CLICKABLE_LAYERS = [
-  'military-layer',
   'vessels-layer',
   'weather-stations-circle',
   'weather-stations-label',
@@ -117,7 +111,6 @@ const CLICKABLE_LAYERS = [
   'earthquakes-circle',
   'natural-circle',
   'geopolitics-circle',
-  'milbases-circle',
   'aidc-circle',
   'chokepoints-circle',
   'nuclear-circle',
@@ -134,18 +127,15 @@ export const WorldMap = memo(function WorldMap({
   tropicalCyclones,
   weatherSatellite,
   orbitalSatellites,
-  military,
   vessels,
   cyberThreats,
   cyberArcs,
   gpsOutages,
-  militaryAnchorMs,
   vesselsAnchorMs,
   deadReckoning,
   earthquakes,
   natural,
   geopolitics,
-  militaryBases,
   aiDatacenters,
   chokepoints,
   nuclear,
@@ -172,7 +162,7 @@ export const WorldMap = memo(function WorldMap({
   const appliedRadarPathRef = useRef<string | null>(null);
   const appliedSatelliteRef = useRef<string | null>(null);
   const appliedDataRef = useRef<Record<string, unknown>>({});
-  const movingDataRef = useRef<Partial<Record<'military' | 'vessels', {
+  const movingDataRef = useRef<Partial<Record<'vessels', {
     input: GeoPointFeature[];
     anchor: number;
     enabled: boolean;
@@ -197,18 +187,15 @@ export const WorldMap = memo(function WorldMap({
     tropicalCyclones,
     weatherSatellite,
     orbitalSatellites,
-    military,
     vessels,
     cyberThreats,
     cyberArcs,
     gpsOutages,
-    militaryAnchorMs,
     vesselsAnchorMs,
     deadReckoning,
     earthquakes,
     natural,
     geopolitics,
-    militaryBases,
     aiDatacenters,
     chokepoints,
     nuclear,
@@ -239,18 +226,15 @@ export const WorldMap = memo(function WorldMap({
     tropicalCyclones,
     weatherSatellite,
     orbitalSatellites,
-    military,
     vessels,
     cyberThreats,
     cyberArcs,
     gpsOutages,
-    militaryAnchorMs,
     vesselsAnchorMs,
     deadReckoning,
     earthquakes,
     natural,
     geopolitics,
-    militaryBases,
     aiDatacenters,
     chokepoints,
     nuclear,
@@ -277,14 +261,12 @@ export const WorldMap = memo(function WorldMap({
     for (const list of [
       vietnamSovereignty,
       weatherStationFeatures,
-      military,
       vessels,
       cyberThreats,
       gpsOutages,
       earthquakes,
       natural,
       geopolitics,
-      militaryBases,
       aiDatacenters,
       chokepoints,
       nuclear,
@@ -299,14 +281,12 @@ export const WorldMap = memo(function WorldMap({
     cableLookupRef.current = cbMap;
   }, [
     vietnamSovereignty,
-    military,
     vessels,
     cyberThreats,
     gpsOutages,
     earthquakes,
     natural,
     geopolitics,
-    militaryBases,
     aiDatacenters,
     chokepoints,
     nuclear,
@@ -336,11 +316,6 @@ export const WorldMap = memo(function WorldMap({
       }
     }
 
-    for (const [iconName, color] of Object.entries(JET_PALETTE)) {
-      if (!map.hasImage(iconName)) {
-        map.addImage(iconName, createJetSprite(color), { pixelRatio: 2 });
-      }
-    }
     for (const [iconName, color] of Object.entries(VESSEL_PALETTE)) {
       if (!map.hasImage(iconName)) {
         map.addImage(iconName, createVesselSprite(color), { pixelRatio: 2 });
@@ -364,7 +339,7 @@ export const WorldMap = memo(function WorldMap({
       return false;
     };
 
-    const movingPoints = (id: 'military' | 'vessels', input: GeoPointFeature[], anchor: number, maxAge: number) => {
+    const movingPoints = (id: 'vessels', input: GeoPointFeature[], anchor: number, maxAge: number) => {
       const cached = movingDataRef.current[id];
       if (map.getSource(`${id}-src`) && cached && cached.input === input && cached.anchor === anchor && cached.enabled === state.deadReckoning) {
         return cached.points;
@@ -410,7 +385,6 @@ export const WorldMap = memo(function WorldMap({
       chokepoints: state.chokepoints,
       financeCenters: state.financeCenters,
       nuclear: state.nuclear,
-      militaryBases: state.militaryBases,
       aiDatacenters: state.aiDatacenters,
       upsertPointSource,
     });
@@ -442,7 +416,6 @@ export const WorldMap = memo(function WorldMap({
       natural: state.natural,
       earthquakes: state.earthquakes,
       initialVessels: movingPoints('vessels', state.vessels, state.vesselsAnchorMs, 30),
-      initialMilitary: movingPoints('military', state.military, state.militaryAnchorMs, 22),
       upsertPointSource,
     });
 
@@ -638,14 +611,6 @@ export const WorldMap = memo(function WorldMap({
       const now = Date.now();
       tickStep += 1;
 
-      if (state.activeLayers.military && state.military.length > 0) {
-        const milSrc = map.getSource('military-src') as GeoJSONSource | undefined;
-        if (milSrc) {
-          const advanced = advanceDeadReckoning(state.military, now, 36);
-          milSrc.setData(pointsToFeatureCollection(advanced));
-        }
-      }
-
       // Vessels move slowly (~10-18 kn), so updating WebGL buffers every 3s saves 67% GPU upload cost
       if (tickStep % 2 === 0 && state.activeLayers.vessels && state.vessels.length > 0) {
         const vslSrc = map.getSource('vessels-src') as GeoJSONSource | undefined;
@@ -710,18 +675,15 @@ export const WorldMap = memo(function WorldMap({
     tropicalCyclones,
     weatherSatellite,
     orbitalSatellites,
-    military,
     vessels,
     cyberThreats,
     cyberArcs,
     gpsOutages,
-    militaryAnchorMs,
     vesselsAnchorMs,
     deadReckoning,
     earthquakes,
     natural,
     geopolitics,
-    militaryBases,
     aiDatacenters,
     chokepoints,
     nuclear,

@@ -8,16 +8,12 @@ import {
   VIETNAM_SEA_LABELS,
   VIETNAM_SOVEREIGNTY_FEATURES,
 } from './vietnam-sovereignty';
-import {
-  AI_DATACENTER_FEATURES,
-  MILITARY_BASE_FEATURES,
-} from './worldmonitor-strategic';
+import { AI_DATACENTER_FEATURES } from './worldmonitor-strategic';
 
 export {
   AI_DATACENTER_FEATURES,
   CHOKEPOINT_FEATURES,
   FINANCE_CENTER_FEATURES,
-  MILITARY_BASE_FEATURES,
   NUCLEAR_SITE_FEATURES,
   SUBMARINE_CABLE_FEATURES,
   THEATER_PRESETS,
@@ -31,7 +27,6 @@ export function buildStaticGeoBundle(): StaticGeoBundle {
     chokepoints: [...CHOKEPOINT_FEATURES],
     nuclear: [...NUCLEAR_SITE_FEATURES],
     financeCenters: [...FINANCE_CENTER_FEATURES],
-    militaryBases: [...MILITARY_BASE_FEATURES],
     aiDatacenters: [...AI_DATACENTER_FEATURES],
     cables: [...SUBMARINE_CABLE_FEATURES],
     vietnamSovereignty: [...VIETNAM_SOVEREIGNTY_FEATURES],

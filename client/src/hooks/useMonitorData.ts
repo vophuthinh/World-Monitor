@@ -43,7 +43,7 @@ export interface SearchHit {
 }
 
 export type FlashDirection = 'up' | 'down';
-export type LayerPresetId = 'clean' | 'cyber' | 'military' | 'all' | 'none';
+export type LayerPresetId = 'clean' | 'cyber' | 'maritime' | 'all' | 'none';
 
 const TIME_WINDOW_MS: Record<Exclude<TimeWindow, 'all'>, number> = {
   '6h': 6 * 3_600_000,
@@ -100,9 +100,6 @@ function replayRealtimeEvents(data: BootstrapResponse, events: readonly Realtime
       case 'connected':
         current = { ...current, aisStreamConfigured: event.aisStreamConfigured };
         break;
-      case 'military_update':
-        current = { ...current, layers: { ...current.layers, military: event.military } };
-        break;
       case 'vessels_update':
         current = { ...current, layers: { ...current.layers, vessels: event.vessels } };
         break;
@@ -139,9 +136,8 @@ function replayRealtimeEvents(data: BootstrapResponse, events: readonly Realtime
   return current;
 }
 
-// Clean default mode: 6 core situational awareness layers ON; secondary/dense layers 1-click toggleable
+// Clean default mode: core situational awareness layers ON; secondary/dense layers 1-click toggleable
 const DEFAULT_ACTIVE_LAYERS: Record<MapLayerId, boolean> = {
-  military: true,
   vessels: true,
   cyberThreats: false,
   cyberArcs: false,
@@ -149,7 +145,6 @@ const DEFAULT_ACTIVE_LAYERS: Record<MapLayerId, boolean> = {
   earthquakes: true,
   natural: false,
   geopolitics: true,
-  militaryBases: false,
   aiDatacenters: false,
   chokepoints: true,
   nuclear: false,
@@ -178,7 +173,6 @@ export function useMonitorData() {
   const [breakingAlerts, setBreakingAlerts] = useState<BreakingAlertItem[]>([]);
   const [alertsMuted, setAlertsMuted] = useState<boolean>(false);
   const [deadReckoning, setDeadReckoning] = useState<boolean>(true);
-  const [militaryAnchorMs, setMilitaryAnchorMs] = useState<number>(() => Date.now());
   const [vesselsAnchorMs, setVesselsAnchorMs] = useState<number>(() => Date.now());
 
   const [activeLayers, setActiveLayers] = useState<Record<MapLayerId, boolean>>(DEFAULT_ACTIVE_LAYERS);
@@ -249,7 +243,7 @@ export function useMonitorData() {
           return replayRealtimeEvents({
             ...json,
             serverTime: prev.serverTime,
-            layers: { ...json.layers, military: prev.layers.military, vessels: prev.layers.vessels, earthquakes: prev.layers.earthquakes },
+            layers: { ...json.layers, vessels: prev.layers.vessels, earthquakes: prev.layers.earthquakes },
             weatherRadar: prev.weatherRadar,
             tropicalCyclones: prev.tropicalCyclones ?? json.tropicalCyclones,
             weatherSatellite: prev.weatherSatellite ?? json.weatherSatellite,
@@ -261,7 +255,6 @@ export function useMonitorData() {
         }
         return replayRealtimeEvents(json, events);
       });
-      setMilitaryAnchorMs(now);
       setVesselsAnchorMs(now);
       setError(null);
       return json;
@@ -307,7 +300,6 @@ export function useMonitorData() {
       if (!mountedRef.current) return;
       setFastError(null);
       const now = Date.now();
-      setMilitaryAnchorMs(now);
       setVesselsAnchorMs(now);
       setData((prev) => {
         if (!prev) return prev;
@@ -317,7 +309,6 @@ export function useMonitorData() {
           serverTime: fast.serverTime,
           layers: {
             ...prev.layers,
-            military: fast.military,
             vessels: fast.vessels,
             earthquakes: fast.earthquakes,
           },
@@ -448,16 +439,6 @@ export function useMonitorData() {
             setData((prev) => (prev ? applyVnTickToData(prev, ev.tick) : prev));
           } else if (ev.type === 'price_tick') {
             applyPriceTicks(ev.ticks, ev.ts);
-          } else if (ev.type === 'military_update') {
-            setMilitaryAnchorMs(Date.now());
-            setData((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    layers: { ...prev.layers, military: ev.military },
-                  }
-                : prev,
-            );
           } else if (ev.type === 'vessels_update') {
             setVesselsAnchorMs(Date.now());
             setData((prev) =>
@@ -492,7 +473,6 @@ export function useMonitorData() {
             setData((prev) => (prev ? { ...prev, health: ev.health } : prev));
             // Debounce slower collector syncs into one coalesced bootstrap fetch instead of N concurrent downloads
             if (
-              ev.collectorId !== 'military-flights' &&
               ev.collectorId !== 'maritime-vessels' &&
               ev.collectorId !== 'polymarket' &&
               ev.collectorId !== 'google-trends'
@@ -622,7 +602,6 @@ export function useMonitorData() {
     }
     if (preset === 'cyber') {
       setActiveLayers({
-        military: false,
         vessels: false,
         cyberThreats: true,
         cyberArcs: true,
@@ -630,7 +609,6 @@ export function useMonitorData() {
         earthquakes: false,
         natural: false,
         geopolitics: false,
-        militaryBases: false,
         aiDatacenters: true,
         chokepoints: false,
         nuclear: false,
@@ -643,32 +621,29 @@ export function useMonitorData() {
       });
       return;
     }
-    if (preset === 'military') {
+    if (preset === 'maritime') {
       setActiveLayers({
-        military: true,
         vessels: true,
         cyberThreats: false,
         cyberArcs: false,
-        gpsOutages: true,
+        gpsOutages: false,
         earthquakes: false,
         natural: false,
-        geopolitics: true,
-        militaryBases: true,
+        geopolitics: false,
         aiDatacenters: false,
         chokepoints: true,
-        nuclear: true,
+        nuclear: false,
         financeCenters: false,
-        cables: false,
+        cables: true,
         weatherRadar: true,
         cyclones: true,
         satellite: false,
-        orbits: true,
+        orbits: false,
       });
       return;
     }
     const enabled = preset === 'all';
     setActiveLayers({
-      military: enabled,
       vessels: enabled,
       cyberThreats: enabled,
       cyberArcs: enabled,
@@ -676,7 +651,6 @@ export function useMonitorData() {
       earthquakes: enabled,
       natural: enabled,
       geopolitics: enabled,
-      militaryBases: enabled,
       aiDatacenters: enabled,
       chokepoints: enabled,
       nuclear: enabled,
@@ -714,9 +688,9 @@ export function useMonitorData() {
   const filteredData = useMemo(() => {
     if (!layersRef || !staticGeoRef) {
       return {
-        military: EMPTY_POINTS, vessels: EMPTY_POINTS, cyberThreats: EMPTY_POINTS,
+        vessels: EMPTY_POINTS, cyberThreats: EMPTY_POINTS,
         gpsOutages: EMPTY_POINTS, earthquakes: EMPTY_POINTS, natural: EMPTY_POINTS,
-        geopolitics: EMPTY_POINTS, militaryBases: EMPTY_POINTS, aiDatacenters: EMPTY_POINTS,
+        geopolitics: EMPTY_POINTS, aiDatacenters: EMPTY_POINTS,
         chokepoints: EMPTY_POINTS, nuclear: EMPTY_POINTS, financeCenters: EMPTY_POINTS,
         cables: EMPTY_LINES, vietnamSovereignty: EMPTY_POINTS, vietnamZones: EMPTY_ZONES,
         vietnamSeaLabels: EMPTY_SEA_LABELS, news: EMPTY_NEWS, predictions: EMPTY_PREDICTIONS,
@@ -724,14 +698,12 @@ export function useMonitorData() {
     }
 
     return {
-      military: layersRef.military,
       vessels: layersRef.vessels ?? EMPTY_POINTS,
       cyberThreats,
       gpsOutages,
       earthquakes,
       natural,
       geopolitics,
-      militaryBases: staticGeoRef.militaryBases ?? EMPTY_POINTS,
       aiDatacenters: staticGeoRef.aiDatacenters ?? EMPTY_POINTS,
       chokepoints: staticGeoRef.chokepoints,
       nuclear: staticGeoRef.nuclear,
@@ -752,7 +724,6 @@ export function useMonitorData() {
 
   const layerCounts = useMemo<Record<MapLayerId, number>>(
     () => ({
-      military: filteredData.military.length,
       vessels: filteredData.vessels.length,
       cyberThreats: filteredData.cyberThreats.length,
       cyberArcs: activeLayers.cyberArcs
@@ -762,7 +733,6 @@ export function useMonitorData() {
       earthquakes: filteredData.earthquakes.length,
       natural: filteredData.natural.length,
       geopolitics: filteredData.geopolitics.length,
-      militaryBases: filteredData.militaryBases.length,
       aiDatacenters: filteredData.aiDatacenters.length,
       chokepoints: filteredData.chokepoints.length,
       nuclear: filteredData.nuclear.length,
@@ -811,11 +781,9 @@ export function useMonitorData() {
       { badge: 'VN', list: filteredData.vietnamSovereignty },
       { badge: 'WX', list: liveWeatherPoints },
       { badge: 'SAT', list: liveOrbitPoints },
-      { badge: 'MIL', list: filteredData.military },
       { badge: 'AIS', list: filteredData.vessels },
       { badge: 'CYBER', list: filteredData.cyberThreats },
       { badge: 'GPS/BGP', list: filteredData.gpsOutages },
-      { badge: 'BASE', list: filteredData.militaryBases },
       { badge: 'AI/DC', list: filteredData.aiDatacenters },
       { badge: 'EQ', list: filteredData.earthquakes },
       { badge: 'NAT', list: filteredData.natural },
@@ -988,7 +956,6 @@ export function useMonitorData() {
     setAlertsMuted,
     deadReckoning,
     setDeadReckoning,
-    militaryAnchorMs,
     vesselsAnchorMs,
     activeLayers,
     toggleLayer,

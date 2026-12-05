@@ -32,7 +32,6 @@ import { fetchHptCompanyIntelligence } from './collectors/hpt-company-intel';
 import { fetchWorldBankMacro } from './collectors/macro-worldbank';
 import { MaritimeVesselStreamManager } from './collectors/maritime-vessels';
 import { fetchMarketsAndCrypto, getRetainedMarketSnapshot } from './collectors/markets-crypto';
-import { fetchMilitaryFlights } from './collectors/military-flights';
 import { fetchNaturalEvents } from './collectors/natural-events';
 import { isRelevantNews } from './collectors/news/dedup';
 import { fetchCuratedRssNews, fetchPolymarketPredictions } from './collectors/polymarket-news';
@@ -47,6 +46,7 @@ import { fetchSpaceWeather } from './collectors/space-weather';
 import { generateAiSitrep } from './lib/groq-intel';
 import { loadVerdicts } from './lib/news-verdicts';
 import { loadGroqUsage } from './lib/groq-budget';
+import { loadPoliteFetch } from './collectors/tech/polite-fetch';
 import { RegimeHistoryLedger } from './lib/regime-ledger';
 import { TelegramAlertEngine } from './lib/telegram-alerter';
 import { BinanceRealtimeStream } from './realtime/binance-stream';
@@ -74,6 +74,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
   const store = new SnapshotStore(cacheDir);
   loadVerdicts(cacheDir);
   loadGroqUsage(cacheDir);
+  loadPoliteFetch(cacheDir);
   const hub = new RealtimeHub();
   const regimeLedger = new RegimeHistoryLedger(cacheDir);
   const telegramAlerter = new TelegramAlertEngine(cacheDir);
@@ -87,11 +88,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
       hub.publish({ type: 'collector_sync', collectorId: id, health: store.getAllHealth(now), ts: now });
       return;
     }
-    if (id === 'military-flights' && Array.isArray(data)) {
-      const flights = data as GeoPointFeature[];
-      hub.ingestForAlerts(id, flights);
-      hub.publish({ type: 'military_update', military: flights, ts: now });
-    } else if (id === 'maritime-vessels' && Array.isArray(data)) {
+    if (id === 'maritime-vessels' && Array.isArray(data)) {
       const vessels = data as GeoPointFeature[];
       hub.ingestForAlerts(id, vessels);
       hub.publish({ type: 'vessels_update', vessels, ts: now });
@@ -129,17 +126,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     });
   });
 
-  // 30s multi-provider ADS-B military aircraft polling (adsb.fi + adsb.lol failover) + client Dead-Reckoning
-  scheduler.registerCollector({
-    id: 'military-flights',
-    label: 'Quân sự ADS-B (adsb.fi + adsb.lol · 30s)',
-    intervalMs: 30_000,
-    retainMs: 30 * 60_000,
-    countItems: (items) => items.length,
-    fetcher: () => fetchMilitaryFlights(),
-  });
-
-  // Real-time AISStream Biển Đông/Malacca WebSocket + 45s Open AIS snapshot
+  // Real-time AISStream Biển Đông/Malacca WebSocket + 45s Open AIS snapshot (commercial cargo & tanker shipping)
   scheduler.registerCollector({
     id: 'maritime-vessels',
     label: vesselManager.isAisStreamConfigured()

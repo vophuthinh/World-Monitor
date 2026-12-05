@@ -17,6 +17,7 @@ import type {
   PredictionItem,
   RegimeHistoryPoint,
 } from '@shared/types';
+import { Warning } from '@phosphor-icons/react';
 import { CrossCheckNotice } from './CrossCheckNotice';
 import { InvestmentCompassSection } from './InvestmentCompassSection';
 import { ExpiredMacroNotices, MacroHealthSection } from './MacroHealthSection';
@@ -46,7 +47,6 @@ export interface MarketsMacroTabProps {
   markets: MarketSnapshot;
   predictions: PredictionItem[];
   regimeHistory: RegimeHistoryPoint[];
-  military: GeoPointFeature[];
   vessels: GeoPointFeature[];
   geopolitics: GeoPointFeature[];
   priceFlashes: Record<string, FlashDirection>;
@@ -72,7 +72,6 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   markets,
   predictions,
   regimeHistory,
-  military,
   vessels,
   geopolitics,
   priceFlashes,
@@ -201,14 +200,13 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   const chokepointImpacts = useMemo(
     () =>
       evaluateChokepointMarketImpacts({
-        military,
         vessels,
         geopolitics,
         predictions,
         quotes: markets.quotes,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [military, vessels, geopolitics, predictions, markets.updatedAt],
+    [vessels, geopolitics, predictions, markets.updatedAt],
   );
 
   const stablecoins = useMemo(
@@ -255,13 +253,19 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {/* Macroeconomic Health & Regime Diagnosis Radar */}
       {!macroHealth.vn && expiredNotices.vn.length > 0 && (
         <div className="rounded border border-rose-500/45 bg-rose-950/35 px-2.5 py-1.5 font-mono text-[13px] text-rose-200">
-          ⚠️ Chưa đủ dữ liệu để chấm điểm vĩ mô Việt Nam.
+          <div className="flex items-center gap-1.5">
+            <Warning size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-300" />
+            <span>Chưa đủ dữ liệu để chấm điểm vĩ mô Việt Nam.</span>
+          </div>
           <ExpiredMacroNotices notices={expiredNotices.vn} />
         </div>
       )}
       {!macroHealth.us && expiredNotices.us.length > 0 && (
         <div className="rounded border border-rose-500/45 bg-rose-950/35 px-2.5 py-1.5 font-mono text-[13px] text-rose-200">
-          ⚠️ Chưa đủ dữ liệu để chấm điểm vĩ mô Mỹ.
+          <div className="flex items-center gap-1.5">
+            <Warning size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-300" />
+            <span>Chưa đủ dữ liệu để chấm điểm vĩ mô Mỹ.</span>
+          </div>
           <ExpiredMacroNotices notices={expiredNotices.us} />
         </div>
       )}
@@ -306,7 +310,8 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {(['vn', 'us'] as const).map((region) => observationWarnings[region].length > 0 && (
         <details key={region} className="rounded border border-amber-500/45 bg-amber-950/35 px-2 py-1.5 text-[13px] text-amber-200">
           <summary className="cursor-pointer">
-            ⚠ {region === 'vn' ? 'Việt Nam' : 'Mỹ'}: kỳ quan sát có thể cũ hoặc chưa rõ ({observationWarnings[region].length} chỉ báo)
+            <Warning size={13} weight="duotone" aria-hidden="true" className="mr-1 inline-block -translate-y-px text-amber-300" />
+            {region === 'vn' ? 'Việt Nam' : 'Mỹ'}: kỳ quan sát có thể cũ hoặc chưa rõ ({observationWarnings[region].length} chỉ báo)
           </summary>
           <p>Ngưỡng cảnh báo tham khảo theo tần suất, không tự loại khỏi điểm; các quy tắc lọc khác vẫn áp dụng.</p>
           <ul>{observationWarnings[region].map((warning) => <li key={warning}>• {warning}</li>)}</ul>

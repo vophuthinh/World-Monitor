@@ -102,19 +102,20 @@ export async function extractWsPayloadText(data: unknown): Promise<string> {
   return String(data ?? '');
 }
 
-function classifyVesselRole(shipName: string, shipType?: number): {
+export function isMilitaryOrNavalVessel(shipName: string, shipType?: number): boolean {
+  if (shipType === 35 || shipType === 55) return true;
+  const upper = shipName.toUpperCase();
+  return /\b(NAVY|WARSHIP|COAST GUARD|HAI CANH|KIEM NGU|CANH SAT BIEN|PATROL|FRIGATE|DESTROYER|CORVETTE|USS |HMS |CCG |PLA NAVY)\b/.test(
+    upper,
+  );
+}
+
+function classifyCommercialVesselRole(shipName: string, shipType?: number): {
   category: string;
   roleLabel: string;
   severity: SeverityLevel;
 } {
   const upper = shipName.toUpperCase();
-  if (
-    shipType === 35 ||
-    shipType === 55 ||
-    /\b(NAVY|WARSHIP|COAST GUARD|HAI CANH|KIEM NGU|CANH SAT BIEN|PATROL|USS |HMS |CCG )\b/.test(upper)
-  ) {
-    return { category: 'naval_patrol', roleLabel: 'Hải quân / Tuần duyên', severity: 'high' };
-  }
   if ((shipType !== undefined && shipType >= 80 && shipType <= 89) || /\b(TANKER|CRUDE|LNG|LPG|OIL)\b/.test(upper)) {
     return { category: 'tanker', roleLabel: 'Tàu chở Dầu / LNG', severity: 'medium' };
   }
@@ -291,6 +292,7 @@ export function parseAisStreamMessage(
     const cached = staticCache?.get(mmsi);
     const effectiveType = incomingType ?? cached?.shipType;
     const shipName = rawName || cached?.shipName || `MMSI ${mmsi}`;
+    if (isMilitaryOrNavalVessel(shipName, effectiveType)) return null;
     const destination = incomingDest ?? cached?.destination ?? (existingVessel?.meta.destination as string | undefined);
 
     const pos =
@@ -320,7 +322,7 @@ export function parseAisStreamMessage(
       : existingVessel!.heading ?? 0;
 
     const flag = classifyMmsiCountry(mmsi);
-    const { category, roleLabel, severity } = classifyVesselRole(shipName, effectiveType);
+    const { category, roleLabel, severity } = classifyCommercialVesselRole(shipName, effectiveType);
     return {
       id: `ais:${mmsi}`,
       layer: 'vessels',
@@ -491,6 +493,13 @@ export class MaritimeVesselStreamManager {
             if (this.wsVessels.size > 580) {
               const oldestKey = this.wsVessels.keys().next().value;
               if (oldestKey) this.wsVessels.delete(oldestKey);
+            }
+          } else if (existing && mmsiKey) {
+            const mmsiNum = Number(mmsiKey.slice(4));
+            const st = this.staticCache.get(mmsiNum);
+            if (st && isMilitaryOrNavalVessel(st.shipName ?? '', st.shipType)) {
+              this.wsVessels.delete(mmsiKey);
+              this.dirty = true;
             }
           }
           if (this.staticCache.size > 1_200) {

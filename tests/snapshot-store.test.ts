@@ -55,44 +55,44 @@ describe('SnapshotStore (2-Tier RAM + Atomic Disk with selectSourceSnapshot)', (
   it('preserves previous valid snapshot as stale when upstream fails without extending fetchedAt or retainedUntil', async () => {
     const store = new SnapshotStore(cacheDir);
     store.register({
-      id: 'military-flights',
-      label: 'Military ADS-B',
+      id: 'maritime-vessels',
+      label: 'Maritime AIS',
       intervalMs: 30_000,
       retainMs: 1_800_000,
       countItems: (items: number[]) => items.length,
     });
 
     const t0 = 1_700_000_000_000;
-    await store.refresh('military-flights', async () => [101, 102, 103], t0);
+    await store.refresh('maritime-vessels', async () => [101, 102, 103], t0);
 
     const t1 = t0 + 60_000;
     const fallback = await store.refresh(
-      'military-flights',
+      'maritime-vessels',
       async () => {
-        throw new Error('adsb.lol HTTP 503');
+        throw new Error('digitraffic HTTP 503');
       },
       t1,
     );
 
     expect(fallback).toEqual([101, 102, 103]);
-    const h1 = store.getHealth('military-flights', t1);
+    const h1 = store.getHealth('maritime-vessels', t1);
     expect(h1?.status).toBe('stale');
     expect(h1?.consecutiveFailures).toBe(1);
     expect(h1?.firstFailureAt).toBe(t1);
     expect(h1?.lastSuccessAt).toBe(t0);
     expect(h1?.retainedUntil).toBe(t0 + 1_800_000);
-    expect(h1?.lastError).toContain('adsb.lol HTTP 503');
+    expect(h1?.lastError).toContain('digitraffic HTTP 503');
 
     // Second consecutive failure keeps original firstFailureAt and fetchedAt
     const t2 = t0 + 90_000;
     await store.refresh(
-      'military-flights',
+      'maritime-vessels',
       async () => {
-        throw new Error('adsb.lol timeout');
+        throw new Error('digitraffic timeout');
       },
       t2,
     );
-    const h2 = store.getHealth('military-flights', t2);
+    const h2 = store.getHealth('maritime-vessels', t2);
     expect(h2?.consecutiveFailures).toBe(2);
     expect(h2?.firstFailureAt).toBe(t1);
     expect(h2?.lastSuccessAt).toBe(t0);

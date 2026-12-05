@@ -319,27 +319,20 @@ function inBox(
  * Cross-Domain Geopolitical Chokepoint -> Commodity & HOSE Sector Impact Engine
  */
 export function evaluateChokepointMarketImpacts(params: {
-  military: readonly GeoPointFeature[];
   vessels: readonly GeoPointFeature[];
   geopolitics: readonly GeoPointFeature[];
   predictions?: readonly PredictionItem[];
   quotes?: readonly MarketQuote[];
 }): ChokepointMarketImpact[] {
-  const { military, vessels, geopolitics, predictions = [], quotes = [] } = params;
+  const { vessels, geopolitics, predictions = [], quotes = [] } = params;
   const brent = quotes.find((q) => q.symbol === 'Brent Crude');
 
   const results = STRATEGIC_MARKET_CORRIDORS.map((spec): ChokepointMarketImpact => {
-    const airCount = military.filter((m) =>
-      inBox(m, spec.lat, spec.lon, spec.boxHalfLat, spec.boxHalfLon),
-    ).length;
-    const seaCount = vessels.filter((v) =>
+    const seaInBox = vessels.filter((v) =>
       inBox(v, spec.lat, spec.lon, spec.boxHalfLat, spec.boxHalfLon),
-    ).length;
-    const navalCount = vessels.filter(
-      (v) =>
-        inBox(v, spec.lat, spec.lon, spec.boxHalfLat, spec.boxHalfLon) &&
-        (v.severity === 'critical' || v.severity === 'high' || /military|naval|coast guard/i.test(v.category)),
-    ).length;
+    );
+    const seaCount = seaInBox.length;
+    const tankerCount = seaInBox.filter((v) => v.category === 'tanker').length;
     const conflictEvents = geopolitics.filter((g) =>
       inBox(g, spec.lat, spec.lon, spec.boxHalfLat + 1.5, spec.boxHalfLon + 1.5),
     );
@@ -375,9 +368,8 @@ export function evaluateChokepointMarketImpacts(params: {
 
     const rawScore =
       18 +
-      Math.min(24, airCount * 3.5) +
-      Math.min(18, navalCount * 5 + Math.min(6, seaCount * 0.25)) +
-      Math.min(26, conflictEvents.length * 4 + criticalGeo * 5) +
+      Math.min(12, tankerCount * 1.5 + Math.min(8, seaCount * 0.25)) +
+      Math.min(32, conflictEvents.length * 4.5 + criticalGeo * 6) +
       polyRiskBoost +
       oilSpikeBoost;
 
@@ -400,7 +392,6 @@ export function evaluateChokepointMarketImpacts(params: {
       disruptionScore,
       status,
       statusLabel,
-      airCount,
       seaCount,
       conflictCount: conflictEvents.length,
       ...(polymarketNote ? { polymarketNote } : {}),

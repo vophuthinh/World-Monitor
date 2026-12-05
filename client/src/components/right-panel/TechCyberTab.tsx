@@ -1,21 +1,34 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   ArrowSquareOut,
+  Brain,
+  Cpu,
   Crosshair,
   Fire,
+  GithubLogo,
   MagnifyingGlass,
+  ShieldCheck,
   ShieldWarning,
+  SquaresFour,
   Translate,
 } from '@phosphor-icons/react';
 import type {
   CollectorId,
   GeoPointFeature,
   IocLookupResult,
+  MicrosoftTechPillar,
   TechCyberSnapshot,
   TechSubCategory,
 } from '@shared/types';
 import { IocCyberPanel } from './IocCyberPanel';
 import { GithubTrendingPanel } from './GithubTrendingPanel';
+import {
+  MicrosoftTechPanel,
+  type MsOriginFilter,
+  type MsPillarFilter,
+  type MsTopicFilter,
+} from './MicrosoftTechPanel';
+import { MicrosoftLogoIcon, VietnamFlagIcon } from '../ui/TacticalIcons';
 import { formatRelativeTime, techBadgeStyle } from './shared';
 import { safeHref } from '../../lib/safe-href';
 
@@ -47,6 +60,9 @@ const TechCyberTab = memo(function TechCyberTab({
   jumpPayload,
 }: TechCyberTabProps) {
   const [techFilter, setTechFilter] = useState<'all' | TechSubCategory>('all');
+  const [msTopicFilter, setMsTopicFilter] = useState<MsTopicFilter>('all');
+  const [msPillarFilter, setMsPillarFilter] = useState<MsPillarFilter>('all');
+  const [msOriginFilter, setMsOriginFilter] = useState<MsOriginFilter>('all');
   const [ghTrendingPeriod, setGhTrendingPeriod] = useState<'daily' | 'weekly'>('daily');
   const [mitreFilter, setMitreFilter] = useState<string | null>(null);
   const [techQuery, setTechQuery] = useState('');
@@ -61,7 +77,7 @@ const TechCyberTab = memo(function TechCyberTab({
 
   useEffect(() => {
     setVisibleLimit(25);
-  }, [techFilter, mitreFilter, deferredTechQuery]);
+  }, [techFilter, msTopicFilter, msPillarFilter, msOriginFilter, mitreFilter, deferredTechQuery]);
 
   const runIocScan = useCallback(
     async (overrideQuery?: string) => {
@@ -91,9 +107,15 @@ const TechCyberTab = memo(function TechCyberTab({
     if (!jumpPayload) return;
     if (jumpPayload.scanIoc) {
       setTechFilter('cyber');
+      setMsTopicFilter('all');
+      setMsPillarFilter('all');
+      setMsOriginFilter('all');
       void runIocScan(jumpPayload.scanIoc);
     } else if (jumpPayload.query !== undefined) {
       setTechFilter('all');
+      setMsTopicFilter('all');
+      setMsPillarFilter('all');
+      setMsOriginFilter('all');
       setMitreFilter(null);
       setTechQuery(jumpPayload.query);
     }
@@ -107,15 +129,49 @@ const TechCyberTab = memo(function TechCyberTab({
     let github_release = 0;
     let cyber = 0;
     let tech_infra = 0;
+    let microsoft = 0;
+    let msProductNews = 0;
+    let msUseCases = 0;
+    let msLearn = 0;
+    let msOfficial = 0;
+    let msCommunity = 0;
+    const msPillars: Record<MicrosoftTechPillar, number> = {
+      ai_copilot: 0,
+      azure_cloud: 0,
+      security_it: 0,
+      data_bizapps: 0,
+      dev_oss: 0,
+    };
     let vn_tech = 0;
     for (const item of techItems) {
       if (item.subCategory === 'ai') ai += 1;
       else if (item.subCategory === 'github_release') github_release += 1;
       else if (item.subCategory === 'cyber') cyber += 1;
-      else if (item.subCategory === 'vn_tech') vn_tech += 1;
+      else if (item.subCategory === 'microsoft') {
+        microsoft += 1;
+        if (item.msTopic === 'use_cases') msUseCases += 1;
+        else if (item.msTopic === 'ms_learn') msLearn += 1;
+        else msProductNews += 1;
+        if (item.msOrigin === 'community') msCommunity += 1;
+        else msOfficial += 1;
+        if (item.msPillar) msPillars[item.msPillar] += 1;
+      } else if (item.subCategory === 'vn_tech') vn_tech += 1;
       else tech_infra += 1;
     }
-    return { ai, github_release, cyber, tech_infra, vn_tech };
+    return {
+      ai,
+      github_release,
+      cyber,
+      tech_infra,
+      microsoft,
+      msProductNews,
+      msUseCases,
+      msLearn,
+      msOfficial,
+      msCommunity,
+      msPillars,
+      vn_tech,
+    };
   }, [techItems]);
 
   const ghTrendingDaily = techCyber?.githubTrending?.daily ?? [];
@@ -136,6 +192,27 @@ const TechCyberTab = memo(function TechCyberTab({
     const q = deferredTechQuery.trim().toLowerCase();
     return techItems.filter((item) => {
       if (techFilter !== 'all' && item.subCategory !== techFilter) return false;
+      if (
+        techFilter === 'microsoft' &&
+        msTopicFilter !== 'all' &&
+        (item.msTopic ?? 'product_news') !== msTopicFilter
+      ) {
+        return false;
+      }
+      if (
+        techFilter === 'microsoft' &&
+        msPillarFilter !== 'all' &&
+        item.msPillar !== msPillarFilter
+      ) {
+        return false;
+      }
+      if (
+        techFilter === 'microsoft' &&
+        msOriginFilter !== 'all' &&
+        (item.msOrigin ?? 'official') !== msOriginFilter
+      ) {
+        return false;
+      }
       if (mitreFilter && !(item.mitreTtps ?? []).some((t) => t.id === mitreFilter)) return false;
       if (
         q &&
@@ -147,7 +224,7 @@ const TechCyberTab = memo(function TechCyberTab({
       }
       return true;
     });
-  }, [techItems, techFilter, mitreFilter, deferredTechQuery]);
+  }, [techItems, techFilter, msTopicFilter, msPillarFilter, msOriginFilter, mitreFilter, deferredTechQuery]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -209,15 +286,41 @@ const TechCyberTab = memo(function TechCyberTab({
         <div className="flex flex-wrap gap-1">
           {(
             [
-              { id: 'all', label: `Tất cả (${techItems.length})` },
-              { id: 'ai', label: `🤖 AI & ML (${techCounts.ai})` },
+              {
+                id: 'all',
+                label: `Tất cả (${techItems.length})`,
+                icon: <SquaresFour size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-slate-300" />,
+              },
+              {
+                id: 'ai',
+                label: `AI & ML (${techCounts.ai})`,
+                icon: <Brain size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-violet-300" />,
+              },
               {
                 id: 'github_release',
-                label: `🔥 GitHub (${(ghTrendingDaily.length || ghTrendingWeekly.length) + techCounts.github_release})`,
+                label: `GitHub (${(ghTrendingDaily.length || ghTrendingWeekly.length) + techCounts.github_release})`,
+                icon: <GithubLogo size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-emerald-300" />,
               },
-              { id: 'cyber', label: `🛡️ Cyber · NVD (${techCounts.cyber})` },
-              { id: 'tech_infra', label: `💻 Chip · Cloud (${techCounts.tech_infra})` },
-              { id: 'vn_tech', label: `🇻🇳 Công nghệ VN (${techCounts.vn_tech})` },
+              {
+                id: 'cyber',
+                label: `Cyber · NVD (${techCounts.cyber})`,
+                icon: <ShieldCheck size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-300" />,
+              },
+              {
+                id: 'tech_infra',
+                label: `Chip · Cloud (${techCounts.tech_infra})`,
+                icon: <Cpu size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />,
+              },
+              {
+                id: 'microsoft',
+                label: `Microsoft (${techCounts.microsoft})`,
+                icon: <MicrosoftLogoIcon size={12} />,
+              },
+              {
+                id: 'vn_tech',
+                label: `Công nghệ VN (${techCounts.vn_tech})`,
+                icon: <VietnamFlagIcon size={13} />,
+              },
             ] as const
           ).map((cat) => (
             <button
@@ -226,15 +329,21 @@ const TechCyberTab = memo(function TechCyberTab({
               aria-pressed={techFilter === cat.id}
               onClick={() => {
                 setTechFilter(cat.id);
+                if (cat.id !== 'microsoft') {
+                  setMsTopicFilter('all');
+                  setMsPillarFilter('all');
+                  setMsOriginFilter('all');
+                }
                 if (cat.id === 'all') setMitreFilter(null);
               }}
-              className={`rounded px-2 py-1 text-xs font-medium transition ${
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition sm:min-h-0 ${
                 techFilter === cat.id
                   ? 'border border-violet-500/45 bg-violet-500/20 text-violet-200'
                   : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
               }`}
             >
-              {cat.label}
+              {cat.icon}
+              <span>{cat.label}</span>
             </button>
           ))}
         </div>
@@ -265,7 +374,7 @@ const TechCyberTab = memo(function TechCyberTab({
             type="text"
             value={techQuery}
             onChange={(e) => setTechQuery(e.target.value)}
-            placeholder="Tìm GitHub Trending, OpenAI, DeepMind, lỗ hổng CVE, chip NVIDIA..."
+            placeholder="Tìm Microsoft, MS Learn, GitHub Trending, OpenAI, lỗ hổng CVE..."
             aria-label="Tìm tin AI Machine Learning An ninh mạng"
             className="min-h-9 w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-base text-slate-100 placeholder:text-slate-500 focus:border-violet-400 focus:outline-none sm:min-h-0 sm:text-[13px]"
           />
@@ -279,6 +388,29 @@ const TechCyberTab = memo(function TechCyberTab({
       <div className="divide-y divide-slate-800/80">
         {techFilter === 'cyber' && (
           <IocCyberPanel cyberThreats={cyberThreats} iocQuery={iocQuery} setIocQuery={setIocQuery} iocLoading={iocLoading} iocError={iocError} iocResult={iocResult} setIocResult={setIocResult} runIocScan={runIocScan} translateVi={translateVi} />
+        )}
+
+        {techFilter === 'microsoft' && (
+          <MicrosoftTechPanel
+            msTopicFilter={msTopicFilter}
+            setMsTopicFilter={setMsTopicFilter}
+            msPillarFilter={msPillarFilter}
+            setMsPillarFilter={setMsPillarFilter}
+            msOriginFilter={msOriginFilter}
+            setMsOriginFilter={setMsOriginFilter}
+            counts={{
+              total: techCounts.microsoft,
+              product_news: techCounts.msProductNews,
+              use_cases: techCounts.msUseCases,
+              ms_learn: techCounts.msLearn,
+              official: techCounts.msOfficial,
+              community: techCounts.msCommunity,
+              pillars: techCounts.msPillars,
+            }}
+            searchQuery={techQuery}
+            onForceRefresh={onForceRefresh}
+            refreshingIds={refreshingIds}
+          />
         )}
 
         {techFilter === 'all' && !mitreFilter && !techQuery.trim() && ghTrendingDaily.length > 0 && (
@@ -364,11 +496,19 @@ const TechCyberTab = memo(function TechCyberTab({
                       <span className={`truncate rounded px-1.5 py-0.2 font-semibold ${techBadgeStyle(item)}`}>
                         {item.source}
                       </span>
+                      {item.subCategory === 'microsoft' && item.msOrigin === 'community' && (
+                        <span className="shrink-0 rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.2 text-[10px] font-bold text-amber-200">
+                          MVP · ĐỘC LẬP
+                        </span>
+                      )}
                       {item.cveId && (
                         <button
                           type="button"
                           onClick={() => {
                             setTechFilter('cyber');
+                            setMsTopicFilter('all');
+                            setMsPillarFilter('all');
+                            setMsOriginFilter('all');
                             void runIocScan(item.cveId!);
                           }}
                           title="Bấm để tra cứu điểm CVSS, xác suất khai thác EPSS & chi tiết trên NIST NVD"

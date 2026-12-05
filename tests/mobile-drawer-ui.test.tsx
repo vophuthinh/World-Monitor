@@ -31,8 +31,8 @@ it('does not rerender Live Intel for price ticks but still updates it for new ma
   const now = Date.now();
   const bootstrap: BootstrapResponse = {
     serverTime: now,
-    layers: { military: [], vessels: [], cyberThreats: [], earthquakes: [], natural: [], geopolitics: [] },
-    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], militaryBases: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
+    layers: { vessels: [], cyberThreats: [], earthquakes: [], natural: [], geopolitics: [] },
+    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
     weatherRadar: null,
     markets: { quotes: [], crypto: [{ id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', priceUsd: 100, changePercent24h: 0, marketCapUsd: null, volume24hUsd: null, updatedAt: now }], fearGreed: null, macro: [], updatedAt: now },
     predictions: [], news: [], theaters: [], health: [],
@@ -53,7 +53,7 @@ it('does not rerender Live Intel for price ticks but still updates it for new ma
     expect(intelRender).toHaveBeenCalledTimes(renders);
     expect(topRender.mock.lastCall?.[0].crypto[0].priceUsd).toBe(105);
     await act(async () => stream.onmessage?.({
-      data: JSON.stringify({ type: 'military_update', military: [{ id: 'a', layer: 'military', title: 'A', category: 'jet', severity: 'low', lat: 1, lon: 2, timestamp: now, source: 'test', meta: {} }], ts: now + 2 }),
+      data: JSON.stringify({ type: 'vessels_update', vessels: [{ id: 'v1', layer: 'vessels', title: 'PACIFIC TRADER', category: 'cargo', severity: 'low', lat: 1, lon: 2, timestamp: now, source: 'AIS', meta: {} }], ts: now + 2 }),
     } as MessageEvent));
     expect(intelRender).toHaveBeenCalledTimes(renders + 1);
   } finally {
@@ -110,8 +110,8 @@ it('keeps the active radar snapshot stable across unrelated UI changes', async (
   const frame = { time: 123, path: '/frame', tileUrlTemplate: '/tile' };
   const bootstrap: BootstrapResponse = {
     serverTime: 123,
-    layers: { military: [], vessels: [], cyberThreats: [], earthquakes: [], natural: [], geopolitics: [] },
-    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], militaryBases: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
+    layers: { vessels: [], cyberThreats: [], earthquakes: [], natural: [], geopolitics: [] },
+    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
     weatherRadar: { ...frame, frameTime: frame.time, host: '', generatedAt: 123, pastFrames: [frame] },
     markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: 123 },
     predictions: [], news: [], theaters: [], health: [],

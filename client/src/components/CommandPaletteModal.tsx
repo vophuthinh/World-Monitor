@@ -47,8 +47,7 @@ interface CommandPaletteModalProps {
 }
 
 const LAYER_QUICK_LABELS: ReadonlyArray<{ id: MapLayerId; label: string }> = [
-  { id: 'military', label: 'Lớp Máy bay Quân sự ADS-B' },
-  { id: 'vessels', label: 'Lớp Tàu biển AIS Live' },
+  { id: 'vessels', label: 'Lớp Tàu hàng & Tàu dầu AIS Live' },
   { id: 'weatherRadar', label: 'Lớp Radar Mưa & 15 Trạm Khí tượng' },
   { id: 'cyclones', label: 'Lớp Đường đi Bão & Áp thấp (JTWC)' },
   { id: 'cables', label: 'Lớp Tuyến Cáp quang Biển kết nối VN' },

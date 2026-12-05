@@ -130,7 +130,6 @@ describe('Tactical, Market & Workflow Upgrades (#1, #4, #5, #6)', () => {
               onClose={vi.fn()}
               theaters={THEATER_PRESETS}
               activeLayers={{
-                military: true,
                 vessels: true,
                 cyberThreats: false,
                 cyberArcs: false,
@@ -138,7 +137,6 @@ describe('Tactical, Market & Workflow Upgrades (#1, #4, #5, #6)', () => {
                 earthquakes: true,
                 natural: false,
                 geopolitics: true,
-                militaryBases: false,
                 aiDatacenters: false,
                 chokepoints: true,
                 nuclear: false,

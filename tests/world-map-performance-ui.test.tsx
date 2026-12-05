@@ -63,13 +63,13 @@ import { advanceDeadReckoning } from '../shared/dead-reckoning';
 it('does not restart stale position interpolation when a poll resets the anchor', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const now = Date.now();
-  const aircraft = { id: 'old', layer: 'military' as const, title: 'old', category: 'jet', severity: 'low' as const, lat: 10, lon: 100, timestamp: now - 60_000, source: 'test', heading: 90, meta: { speedKt: 400 } };
+  const vessel = { id: 'old', layer: 'vessels' as const, title: 'old', category: 'cargo', severity: 'low' as const, lat: 10, lon: 100, timestamp: now - 60_000, source: 'test', heading: 90, meta: { speedKt: 20, courseDeg: 90 } };
   const props: WorldMapProps = {
     isGlobe: false, basemap: 'dark-matter',
-    activeLayers: { military: true, vessels: true, cyberThreats: false, cyberArcs: false, gpsOutages: false, earthquakes: true, natural: false, geopolitics: true, militaryBases: false, aiDatacenters: false, chokepoints: true, nuclear: false, financeCenters: false, cables: false, weatherRadar: false, cyclones: false, satellite: false, orbits: false },
-    radarOpacity: 0.5, weatherRadar: null, tropicalCyclones: null, weatherSatellite: null, orbitalSatellites: null, military: [aircraft], vessels: [], cyberThreats: [], cyberArcs: [], gpsOutages: [],
-    militaryAnchorMs: now - 60_000, vesselsAnchorMs: now, deadReckoning: true, earthquakes: [], natural: [], geopolitics: [],
-    militaryBases: [], aiDatacenters: [], chokepoints: [], nuclear: [], financeCenters: [], cables: [],
+    activeLayers: { vessels: true, cyberThreats: false, cyberArcs: false, gpsOutages: false, earthquakes: true, natural: false, geopolitics: true, aiDatacenters: false, chokepoints: true, nuclear: false, financeCenters: false, cables: false, weatherRadar: false, cyclones: false, satellite: false, orbits: false },
+    radarOpacity: 0.5, weatherRadar: null, tropicalCyclones: null, weatherSatellite: null, orbitalSatellites: null, vessels: [vessel], cyberThreats: [], cyberArcs: [], gpsOutages: [],
+    vesselsAnchorMs: now - 60_000, deadReckoning: true, earthquakes: [], natural: [], geopolitics: [],
+    aiDatacenters: [], chokepoints: [], nuclear: [], financeCenters: [], cables: [],
     vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [], cameraTarget: null, onSelectFeature: vi.fn(),
   };
   const container = document.createElement('div');
@@ -77,10 +77,10 @@ it('does not restart stale position interpolation when a poll resets the anchor'
   const root = createRoot(container);
   try {
     await act(async () => root.render(<WorldMap {...props} />));
-    const setData = mocks.MockMap.current.sources.get('military-src')!.setData;
-    await act(async () => root.render(<WorldMap {...props} militaryAnchorMs={now} military={[{ ...aircraft }]} />));
+    const setData = mocks.MockMap.current.sources.get('vessels-src')!.setData;
+    await act(async () => root.render(<WorldMap {...props} vesselsAnchorMs={now} vessels={[{ ...vessel }]} />));
     const feature = setData.mock.calls.at(-1)![0].features[0];
-    expect(feature.geometry.coordinates[0]).toBeCloseTo(advanceDeadReckoning([aircraft], now, 22)[0].lon, 6);
+    expect(feature.geometry.coordinates[0]).toBeCloseTo(advanceDeadReckoning([vessel], now, 30)[0].lon, 6);
   } finally {
     await act(async () => root.unmount());
     container.remove();
@@ -90,15 +90,15 @@ it('does not restart stale position interpolation when a poll resets the anchor'
 it('avoids redundant source updates and applies the latest data after movement', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const activeLayers = {
-    military: true, vessels: true, cyberThreats: false, cyberArcs: false, gpsOutages: false,
-    earthquakes: true, natural: false, geopolitics: true, militaryBases: false, aiDatacenters: false,
+    vessels: true, cyberThreats: false, cyberArcs: false, gpsOutages: false,
+    earthquakes: true, natural: false, geopolitics: true, aiDatacenters: false,
     chokepoints: true, nuclear: false, financeCenters: false, cables: false, weatherRadar: false, cyclones: false, satellite: false, orbits: false,
   };
   const props: WorldMapProps = {
     isGlobe: false, basemap: 'dark-matter', activeLayers, radarOpacity: 0.5, weatherRadar: null, tropicalCyclones: null, weatherSatellite: null, orbitalSatellites: null,
-    military: [], vessels: [], cyberThreats: [], cyberArcs: [], gpsOutages: [], militaryAnchorMs: 1,
+    vessels: [], cyberThreats: [], cyberArcs: [], gpsOutages: [],
     vesselsAnchorMs: 1, deadReckoning: true, earthquakes: [], natural: [], geopolitics: [],
-    militaryBases: [], aiDatacenters: [], chokepoints: [], nuclear: [], financeCenters: [], cables: [],
+    aiDatacenters: [], chokepoints: [], nuclear: [], financeCenters: [], cables: [],
     vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [], cameraTarget: null, onSelectFeature: vi.fn(),
   };
   const container = document.createElement('div');
@@ -107,29 +107,29 @@ it('avoids redundant source updates and applies the latest data after movement',
   try {
     await act(async () => root.render(<WorldMap {...props} />));
     const map = mocks.MockMap.current;
-    const military = map.sources.get('military-src')!.setData;
     const vessels = map.sources.get('vessels-src')!.setData;
+    const geopolitics = map.sources.get('geopolitics-src')!.setData;
     const islands = map.sources.get('vn-islands-src')!.setData;
     const earthquakes = map.sources.get('earthquakes-src')!.setData;
 
     await act(async () => root.render(<WorldMap {...props} radarOpacity={0.7} />));
-    expect(military).not.toHaveBeenCalled();
     expect(vessels).not.toHaveBeenCalled();
+    expect(geopolitics).not.toHaveBeenCalled();
     expect(islands).not.toHaveBeenCalled();
     expect(map.setProjection).not.toHaveBeenCalled();
 
     map.moving = true;
     const quake = { id: 'one', layer: 'earthquakes' as const, title: 'Quake', category: 'quake', severity: 'low' as const, lat: 1, lon: 2, timestamp: 1, source: 'test', meta: {} };
     await act(async () => root.render(<WorldMap {...props} earthquakes={[quake]} />));
-    await act(async () => root.render(<WorldMap {...props} earthquakes={[{ ...quake, id: 'latest' }]} militaryAnchorMs={2} />));
+    await act(async () => root.render(<WorldMap {...props} earthquakes={[{ ...quake, id: 'latest' }]} vesselsAnchorMs={2} />));
     expect(earthquakes).not.toHaveBeenCalled();
     expect(map.listeners.get('moveend')?.size).toBe(1);
     map.moving = false;
     await act(async () => map.emit('moveend'));
     expect(earthquakes).toHaveBeenCalledOnce();
     expect(earthquakes.mock.calls[0][0].features[0].properties.featureId).toBe('latest');
-    expect(military).toHaveBeenCalledOnce();
-    expect(vessels).not.toHaveBeenCalled();
+    expect(vessels).toHaveBeenCalledOnce();
+    expect(geopolitics).not.toHaveBeenCalled();
     expect(islands).not.toHaveBeenCalled();
 
     map.styleLoaded = false;
@@ -142,12 +142,12 @@ it('avoids redundant source updates and applies the latest data after movement',
     expect(earthquakes.mock.calls[1][0].features[0].properties.featureId).toBe('after-load');
 
     await act(async () => root.render(<WorldMap {...props} deadReckoning={false} isGlobe />));
-    expect(military).toHaveBeenCalledTimes(3);
-    expect(vessels).toHaveBeenCalledOnce();
+    expect(vessels).toHaveBeenCalledTimes(3);
+    expect(geopolitics).not.toHaveBeenCalled();
     expect(map.setProjection).toHaveBeenCalledWith({ type: 'globe' });
     await act(async () => root.render(<WorldMap {...props} isGlobe basemap="voyager" />));
     expect(map.getProjection().type).toBe('globe');
-    expect(map.sources.has('military-src')).toBe(true);
+    expect(map.sources.has('vessels-src')).toBe(true);
 
     map.moving = true;
     await act(async () => root.render(<WorldMap {...props} isGlobe basemap="voyager" radarOpacity={0.9} />));

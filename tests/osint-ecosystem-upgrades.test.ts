@@ -105,7 +105,7 @@ describe('OSINT & Cyber Ecosystem Upgrades (Attack Arcs, MITRE ATT&CK, Shodan/NV
   it('scores DEFCON from the last 24 hours only', () => {
     const now = 1_800_000_000_000;
     const quake = (timestamp: number) => ({ id: 'q', lat: 0, lon: 0, title: 'q', magnitude: 6, timestamp }) as GeoPointFeature;
-    const layers = { military: [], vessels: [], geopolitics: [], cyberThreats: [] };
+    const layers = { vessels: [], geopolitics: [], cyberThreats: [] };
     // Four M6 quakes add 8 points, enough to clear the score floor of 12.
     const quakes = (ageHours: number) => Array.from({ length: 4 }, () => quake(now - ageHours * 3_600_000));
     const score = (ageHours: number) => computeGlobalThreat24h({ ...layers, earthquakes: quakes(ageHours) }, now).score;
@@ -132,7 +132,6 @@ describe('OSINT & Cyber Ecosystem Upgrades (Attack Arcs, MITRE ATT&CK, Shodan/NV
           zoom: 4,
           posture: 'CRITICAL',
           score: 82,
-          airCount: 14,
           seaCount: 4,
           conflictCount: 18,
           cyberCount: 9,
