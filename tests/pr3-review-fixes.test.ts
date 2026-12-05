@@ -55,7 +55,9 @@ describe('PR #3 review fixes', () => {
   it('says why each CelesTrak request failed', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: unknown) => String(input).includes('stations')
       ? new Response('[]')
-      : new Response('blocked', { status: 403 })));
-    await expect(fetchOrbitalSatellites()).rejects.toThrow(/no match; .*403/);
+      : String(input).includes('resource')
+        ? new Response('{}')
+        : new Response('blocked', { status: 403 })));
+    await expect(fetchOrbitalSatellites()).rejects.toThrow(/no match; not a list; .*403/);
   });
 });

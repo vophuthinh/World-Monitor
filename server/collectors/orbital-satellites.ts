@@ -67,7 +67,10 @@ export async function fetchOrbitalSatellites(): Promise<OrbitalSatelliteSnapshot
   const snapshot = normalizeCelesTrakCatalog(payloads, now);
   if (snapshot.satellites.length === 0) {
     // Keep each request's reason: without it a block, a timeout and an empty list look the same.
-    const reasons = settled.map((res) => (res.status === 'rejected' ? String(res.reason?.message ?? res.reason) : 'no match'));
+    const reasons = settled.map((res) => {
+      if (res.status === 'rejected') return String(res.reason?.message ?? res.reason);
+      return Array.isArray(res.value) ? 'no match' : 'not a list';
+    });
     throw new Error(`CelesTrak GP JSON returned zero matching strategic satellites (${reasons.join('; ')})`);
   }
   return snapshot;
