@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app';
 import { CollectorScheduler } from '../server/cache/scheduler';
 import { SnapshotStore } from '../server/cache/snapshot-store';
+import { fetchOrbitalSatellites } from '../server/collectors/orbital-satellites';
 import { evictShipStatic, MaritimeVesselStreamManager } from '../server/collectors/maritime-vessels';
 import { normalizeAzureStatusRss } from '../server/collectors/tech/normalizers';
 import { RealtimeHub } from '../server/realtime/hub';
@@ -49,5 +50,12 @@ describe('PR #3 review fixes', () => {
     ))));
     const vessels = await new MaritimeVesselStreamManager(new RealtimeHub()).fetchSnapshot();
     expect(vessels.map((v) => v.id)).toEqual(['ais:230000002']);
+  });
+
+  it('says why each CelesTrak request failed', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: unknown) => String(input).includes('stations')
+      ? new Response('[]')
+      : new Response('blocked', { status: 403 })));
+    await expect(fetchOrbitalSatellites()).rejects.toThrow(/no match; .*403/);
   });
 });
