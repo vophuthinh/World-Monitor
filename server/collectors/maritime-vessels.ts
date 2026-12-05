@@ -3,6 +3,9 @@ import { NAMED_APP_UA, fetchJsonWithTimeout } from '../lib/http';
 import type { RealtimeHub } from '../realtime/hub';
 
 const DIGITRAFFIC_AIS_URL = 'https://meri.digitraffic.fi/api/ais/v1/locations';
+// Positions carry no ship type; this list does.
+const DIGITRAFFIC_VESSELS_URL = 'https://meri.digitraffic.fi/api/ais/v1/vessels';
+const DIGITRAFFIC_VESSELS_REUSE_MS = 6 * 3_600_000;
 const AISSTREAM_WS_URL = 'wss://stream.aisstream.io/v0/stream';
 
 // Strategic maritime bounding boxes [[latMin, lonMin], [latMax, lonMax]] for AISStream.io
@@ -361,6 +364,15 @@ export function parseAisStreamMessage(
   }
 }
 
+/** Drops the oldest civilian entry: a forgotten naval type would put that ship back on the map. */
+export function evictShipStatic(cache: Map<number, CachedShipStatic>): void {
+  for (const [mmsi, ship] of cache) {
+    if (isMilitaryOrNavalVessel(ship.shipName ?? '', ship.shipType)) continue;
+    cache.delete(mmsi);
+    return;
+  }
+}
+
 export class MaritimeVesselStreamManager {
   private ws: WebSocket | null = null;
   private pushTimer: ReturnType<typeof setInterval> | null = null;
@@ -370,6 +382,8 @@ export class MaritimeVesselStreamManager {
   private readonly wsVessels = new Map<string, GeoPointFeature>();
   private readonly staticCache = new Map<number, CachedShipStatic>();
   private openAisVessels: GeoPointFeature[] = [];
+  private openAisNavalIds = new Set<string>();
+  private openAisNavalAt = 0;
 
   constructor(
     private readonly hub: RealtimeHub,
@@ -429,12 +443,31 @@ export class MaritimeVesselStreamManager {
       if (payload.features?.length && vessels.length === 0) {
         throw new Error('Digitraffic AIS returned no valid fresh positions');
       }
-      this.openAisVessels = vessels;
+      await this.refreshOpenAisNavalIds();
+      this.openAisVessels = vessels.filter((v) => !this.openAisNavalIds.has(v.id));
     } catch (err) {
       this.getCombinedVessels();
       throw err;
     }
     return this.getCombinedVessels();
+  }
+
+  /** A failure keeps the last list and is retried on the next run. */
+  private async refreshOpenAisNavalIds(): Promise<void> {
+    if (Date.now() - this.openAisNavalAt < DIGITRAFFIC_VESSELS_REUSE_MS) return;
+    try {
+      const ships = await fetchJsonWithTimeout<Array<{ mmsi?: number; name?: string; shipType?: number }>>(
+        DIGITRAFFIC_VESSELS_URL,
+        { timeoutMs: 10_000, userAgent: NAMED_APP_UA, headers: { 'Digitraffic-User': 'WorldMonitorVN/1.0' } },
+      );
+      if (!Array.isArray(ships)) return;
+      this.openAisNavalIds = new Set(
+        ships.filter((s) => isMilitaryOrNavalVessel(s.name ?? '', s.shipType)).map((s) => `ais:${s.mmsi}`),
+      );
+      this.openAisNavalAt = Date.now();
+    } catch {
+      // Positions stay usable without the metadata.
+    }
   }
 
   getCombinedVessels(now = Date.now()): GeoPointFeature[] {
@@ -503,8 +536,7 @@ export class MaritimeVesselStreamManager {
             }
           }
           if (this.staticCache.size > 1_200) {
-            const oldestMmsi = this.staticCache.keys().next().value;
-            if (oldestMmsi !== undefined) this.staticCache.delete(oldestMmsi);
+            evictShipStatic(this.staticCache);
           }
         });
       };

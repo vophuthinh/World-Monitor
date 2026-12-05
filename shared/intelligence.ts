@@ -343,7 +343,7 @@ const TOPIC_MATCHERS: Record<IntelTopicId, RegExp> = {
   intelligence:
     /\b(espionage|spy|intelligence agency|cia\b|mossad|mi6|fsb|mss|reconnaissance|surveillance|covert|osint|bellingcat|gián điệp|tình báo|trinh sát)\b/i,
   maritime:
-    /\b(tanker|cargo|container|freight|shipping|strait of hormuz|south china sea|biển đông|hoàng sa|trường sa|malacca|red sea|bab el-mandeb|suez|piracy|tàu biển|tàu hàng|cảng biển|eo biển)\b/i,
+    /\b(tankers?|cargo (?:ship|vessel)s?|container (?:ship|vessel|port)s?|freight|shipping (?:lane|route|line)s?|strait of hormuz|south china sea|biển đông|hoàng sa|trường sa|malacca|red sea|bab el-mandeb|suez|piracy|tàu biển|tàu hàng|cảng biển|eo biển)\b/i,
 };
 
 export function classifyLiveIntelTopics(

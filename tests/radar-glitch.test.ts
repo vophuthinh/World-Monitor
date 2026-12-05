@@ -367,4 +367,11 @@ describe('radarTile masks only the graticule area', () => {
     const out = await radarTile('mask2', 512, 6, 50, 29);
     expect(out.redirect).toBe('https://tilecache.rainviewer.com/v2/radar/mask2/512/6/50/29/6/1_1.png');
   });
+
+  it('serves a tile outside the monitored theatre when its probe fails, but not one inside', async () => {
+    const rainUrl = 'https://tilecache.rainviewer.com/v2/radar/mask3/512/4/0/0/6/1_1.png';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('no', { status: 500 }));
+    expect((await radarTile('mask3', 512, 4, 0, 0)).redirect).toBe(rainUrl);
+    await expect(radarTile('mask3', 512, 4, 12, 7)).rejects.toThrow();
+  });
 });

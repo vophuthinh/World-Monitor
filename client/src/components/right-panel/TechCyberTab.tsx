@@ -334,7 +334,8 @@ const TechCyberTab = memo(function TechCyberTab({
                   setMsPillarFilter('all');
                   setMsOriginFilter('all');
                 }
-                if (cat.id === 'all') setMitreFilter(null);
+                // MITRE tags exist only on cyber items.
+                if (cat.id !== 'cyber') setMitreFilter(null);
               }}
               className={`inline-flex min-h-9 items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition sm:min-h-0 ${
                 techFilter === cat.id

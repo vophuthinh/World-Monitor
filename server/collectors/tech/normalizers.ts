@@ -89,7 +89,7 @@ export function normalizeStatuspageSummary(
 }
 
 const AZURE_OUTAGE_TITLE_RE =
-  /(?<!no\s)(?<!non-)\b(?:major\s+outage|service\s+outage|outage|critical|unavailable|service\s+disruption|(?:is|are)\s+down)\b/i;
+  /(?<!\bno\s)(?<!\bnot\s)(?<!\bnon[-\s])\b(?:major\s+outage|service\s+outage|outages?|critical|unavailable|service\s+disruption|(?:is|are)\s+down)\b/i;
 
 export function normalizeAzureStatusRss(
   xml: string,

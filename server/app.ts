@@ -252,6 +252,11 @@ export function createApp(
     const { id, size, z, x, file } = c.req.param();
     const [zoom, col, row] = [Number(z), Number(x), Number.parseInt(file, 10)];
     if (col >= 2 ** zoom || row >= 2 ** zoom) return c.json({ error: 'Tile out of range' }, 400);
+    // Only frames of the current snapshot, so made-up ids cannot drive outbound requests.
+    const radar = store.get<WeatherRadarSnapshot>('weather-radar', Date.now());
+    if (!radar?.pastFrames.some((f) => f.path === `/v2/radar/${id}`)) {
+      return c.json({ error: 'Unknown radar frame' }, 404);
+    }
     try {
       const tile = await radarTile(id, Number(size) as 256 | 512, zoom, col, row);
       c.header('Cache-Control', 'public, max-age=3600');

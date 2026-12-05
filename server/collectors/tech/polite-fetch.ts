@@ -4,7 +4,7 @@
  * Both survive restarts in the cache directory, so a restarting dev server does not refetch everything.
  */
 import { readFileSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const REUSE_MS = 3 * 3_600_000;
@@ -35,8 +35,11 @@ function save(): void {
   if (!target || saving) return;
   saving = setTimeout(() => {
     saving = null;
+    // Write then rename, so a crash mid-write cannot lose the active blocks.
+    const file = join(target, FILE);
     void mkdir(target, { recursive: true })
-      .then(() => writeFile(join(target, FILE), JSON.stringify({ results: [...results], blockedUntil: [...blockedUntil] }), 'utf8'))
+      .then(() => writeFile(`${file}.tmp`, JSON.stringify({ results: [...results], blockedUntil: [...blockedUntil] }), 'utf8'))
+      .then(() => rename(`${file}.tmp`, file))
       .catch(() => {});
   }, 1_000);
   saving.unref();

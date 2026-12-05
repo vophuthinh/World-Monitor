@@ -383,7 +383,13 @@ export async function radarTile(
       : RADAR_SAMPLE_TILES.map(([, px, py]) => [px, py] as const).filter(
           ([px, py]) => px >> (4 - z) === x && py >> (4 - z) === y,
         );
-  const areas = (await Promise.all(parents.map(([px, py]) => gridArea(id, px, py)))).filter(
+  // An unreadable probe fails the tile only inside the monitored theatre; elsewhere serve it as is.
+  const probe = (px: number, py: number) =>
+    gridArea(id, px, py).catch((error: unknown) => {
+      if (RADAR_SAMPLE_TILES.some(([, sx, sy]) => sx === px && sy === py)) throw error;
+      return null;
+    });
+  const areas = (await Promise.all(parents.map(([px, py]) => probe(px, py)))).filter(
     (a): a is Rect => a !== null && a[0] < right && a[2] > left && a[1] < bottom && a[3] > top,
   );
   const url = radarTileUrl(id, size, z, x, y);
