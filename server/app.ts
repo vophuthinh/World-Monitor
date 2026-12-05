@@ -38,6 +38,7 @@ import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
 import { answerMonitorQuestion, generateAiSitrep } from './lib/groq-intel';
 import { lookupLiveIocOrCve } from './lib/ioc-scanner';
+import { buildMarketingBrief } from './lib/marketing-brief';
 import { fetchSpotWeather } from './lib/spot-weather';
 import { setBounded } from './lib/bounded-map';
 import type { RegimeHistoryLedger } from './lib/regime-ledger';
@@ -230,6 +231,16 @@ export function createApp(
 
   app.get('/api/health', (c) => {
     return c.json(store.getAllHealth());
+  });
+
+  app.get('/api/marketing-brief', (c) => {
+    const now = Date.now();
+    const items = buildMarketingBrief(
+      store.get<TechCyberSnapshot>('tech-cyber', now),
+      store.get<PolicyLegalSnapshot>('policy-legal', now),
+      store.get<HptCompanyIntelSnapshot>('hpt-intel', now),
+    );
+    return c.json({ items });
   });
 
   app.get('/api/ioc-lookup', async (c) => {
