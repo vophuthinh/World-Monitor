@@ -1,6 +1,5 @@
-import { computeGlobalThreatLevel, computeTheaterPostures, selectTopHotPolymarket } from '@shared/intelligence';
+import { selectTopHotPolymarket } from '@shared/intelligence';
 import { evaluateInvestmentCompass, evaluateMacroHealth } from '@shared/macro-health';
-import { resolveFreshVessels } from '@shared/maritime-freshness';
 import type {
   AiAskResponse,
   AiSitrepBullet,
@@ -143,13 +142,10 @@ export async function callGroqChatCompletion(
   return null;
 }
 
-export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now(), liveVessels?: readonly GeoPointFeature[]): string {
-  const military = store.get<GeoPointFeature[]>('military-flights', now) ?? [];
-  const vessels = resolveFreshVessels(store.get<GeoPointFeature[]>('maritime-vessels', now) ?? [], now, liveVessels);
+export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now()): string {
   const cyber = store.get<GeoPointFeature[]>('cyber-threats', now) ?? [];
   const gpsOutages = store.get<GeoPointFeature[]>('gps-outages', now) ?? [];
   const earthquakes = store.get<GeoPointFeature[]>('earthquakes', now) ?? [];
-  const geopolitics = store.get<GeoPointFeature[]>('geopolitics-gdelt', now) ?? [];
   const markets = getRetainedMarketSnapshot(store, now);
   const predictions = store.get<PredictionItem[]>('polymarket', now) ?? [];
   const trends = store.get<GoogleTrendsSnapshot>('google-trends', now);
@@ -159,28 +155,11 @@ export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now(), 
   const vnEnv = store.get<VietnamEnvSnapshot>('vietnam-env', now);
   const hptIntel = store.get<HptCompanyIntelSnapshot>('hpt-intel', now);
 
-  const postures = computeTheaterPostures({
-    military,
-    vessels,
-    geopolitics,
-    cyberThreats: cyber,
-  });
-  const globalThreat = computeGlobalThreatLevel({
-    theaterPostures: postures,
-    cyberCount: cyber.length,
-    earthquakeMajorCount: earthquakes.filter((e) => (e.magnitude ?? 0) >= 5.0).length,
-    geopoliticsCriticalCount: geopolitics.filter((g) => g.severity === 'critical').length,
-  });
-
   const lines: string[] = [];
-  lines.push(
-    `[AN NINH & TÁC CHIẾN] DEFCON ${globalThreat.defcon} (${globalThreat.score}/100). Máy bay QS: ${military.length}, Tàu AIS: ${vessels.length}, C2/APT IOC: ${cyber.length}, Động đất USGS: ${earthquakes.length}, Điểm nhiễu GPS/BGP: ${gpsOutages.length}.`,
-  );
-  lines.push(
-    `Trạng thái 6 chiến trường: ${postures
-      .map((p) => `${p.name}=${p.posture}(Air:${p.airCount},Sea:${p.seaCount},Geo:${p.conflictCount})`)
-      .join('; ')}.`,
-  );
+  if (cyber.length > 0) lines.push(`[AN NINH MẠNG] ${cyber.length} chỉ báo C2/APT trong dữ liệu giám sát.`);
+  if (earthquakes.length > 0) {
+    lines.push(`[ĐỘNG ĐẤT USGS] ${earthquakes.slice(0, 4).map((e) => e.title).join(' | ')}`);
+  }
 
   if (gpsOutages.length > 0) {
     lines.push(
@@ -358,10 +337,12 @@ export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now(), 
 }
 
 const DEFAULT_TAGS = [
-  'BIỂN ĐÔNG & AN NINH',
+  'TIN NỔI BẬT',
   'THỊ TRƯỜNG & VÀNG SJC',
-  'CHÍNH SÁCH & BỘ KH&CN',
-  'CYBER & KHÍ TƯỢNG',
+  'CHÍNH SÁCH',
+  'THỜI TIẾT & MÔI TRƯỜNG',
+  'CÔNG NGHỆ',
+  'HPT',
 ] as const;
 
 export function parseSitrepResponseText(raw: string): {
@@ -410,35 +391,39 @@ export function parseSitrepResponseText(raw: string): {
   if (!headline) {
     headline =
       bullets[0]?.text ??
-      'Tổng hợp tình báo thời gian thực từ các trạm giám sát Biển Đông, Thị trường & Chính sách.';
+      'Tổng hợp tin tức, thị trường và các dữ liệu đang có.';
   }
 
   return {
     headline,
-    bullets: bullets.slice(0, 4),
+    bullets: bullets.slice(0, 6),
   };
 }
 
-export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now(), liveVessels?: readonly GeoPointFeature[]): AiSitrepSnapshot {
-  const military = store.get<GeoPointFeature[]>('military-flights', now) ?? [];
-  const vessels = resolveFreshVessels(store.get<GeoPointFeature[]>('maritime-vessels', now) ?? [], now, liveVessels);
-  const cyber = store.get<GeoPointFeature[]>('cyber-threats', now) ?? [];
+export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now()): AiSitrepSnapshot {
   const markets = getRetainedMarketSnapshot(store, now);
   const policy = store.get<PolicyLegalSnapshot>('policy-legal', now);
   const vnEnv = store.get<VietnamEnvSnapshot>('vietnam-env', now);
+  const news = store.get<NewsItem[]>('rss-news', now) ?? [];
+  const tech = store.get<TechCyberSnapshot>('tech-cyber', now);
+  const hpt = store.get<HptCompanyIntelSnapshot>('hpt-intel', now);
 
   const vnIndex = markets?.quotes.find((q) => q.symbol === 'VN-Index');
   const usdVnd = markets?.quotes.find((q) => q.symbol === 'USD/VND');
   const sjc = markets?.vnGold?.find((g) => g.code === 'SJC');
   const topDoc = policy?.items[0];
-  const hoangSa = vnEnv?.locations.find((l) => l.id === 'vn-hoang-sa');
+  const weather = vnEnv?.locations.find((l) => l.id === 'vn-hanoi') ?? vnEnv?.locations[0];
+  const topNews = news[0];
+  const topTech = tech?.items[0];
+  const topHpt = hpt?.items[0];
 
   return {
-    headline: `Giám sát ${military.length} máy bay quân sự, ${vessels.length} tàu AIS & ${cyber.length} chỉ báo C2/APT toàn cầu.`,
+    format: 'daily-v2',
+    headline: 'Tổng hợp tin tức và dữ liệu mới nhất hiện có.',
     bullets: [
       {
-        tag: 'BIỂN ĐÔNG & AN NINH',
-        text: `Theo dõi trực tiếp ${military.length} máy bay quân sự ADS-B và ${vessels.length} tàu biển AIS qua các eo biển chiến lược.`,
+        tag: 'TIN NỔI BẬT',
+        text: topNews ? `${topNews.titleVi || topNews.title} (${topNews.source})` : 'Chưa có tin trong dữ liệu hiện tại.',
       },
       {
         tag: 'THỊ TRƯỜNG & VÀNG SJC',
@@ -448,19 +433,31 @@ export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now(),
           usdVnd ? `USD/VND ${usdVnd.price.toLocaleString('en-US')}` : null,
         ]
           .filter(Boolean)
-          .join(' · ') || 'Đang đồng bộ dữ liệu tỷ giá, vàng SJC và rổ cổ phiếu VN30.',
+          .join(' · ') || 'Chưa có dữ liệu tỷ giá, vàng SJC và chứng khoán.',
       },
       {
-        tag: 'CHÍNH SÁCH & BỘ KH&CN',
+        tag: 'CHÍNH SÁCH',
         text: topDoc
           ? `Mới nhất: ${topDoc.docCode ? `[${topDoc.docCode}] ` : ''}${topDoc.title.slice(0, 115)}`
-          : 'Đang theo dõi Bộ tứ Nghị quyết 57·59·66·68 và Cổng văn bản Bộ KH&CN.',
+          : 'Chưa có văn bản trong dữ liệu hiện tại.',
       },
       {
-        tag: 'CYBER & KHÍ TƯỢNG',
-        text: hoangSa
-          ? `QĐ. Hoàng Sa ${hoangSa.tempC}°C, gió cấp ${hoangSa.beaufortScale} (giật ${hoangSa.windGustKmh} km/h); phát hiện ${cyber.length} máy chủ C2/APT.`
-          : `Ghi nhận ${cyber.length} mối đe dọa mạng C2/APT đang hoạt động trên radar toàn cầu.`,
+        tag: 'THỜI TIẾT & MÔI TRƯỜNG',
+        text: weather
+          ? `${weather.name}: ${weather.tempC}°C, gió ${weather.windKmh} km/h${weather.usAqi !== undefined ? `, AQI ${weather.usAqi}` : ''}.`
+          : 'Chưa có dữ liệu thời tiết và môi trường.',
+      },
+      {
+        tag: 'CÔNG NGHỆ',
+        text: topTech ? `${topTech.titleVi || topTech.title} (${topTech.source})` : 'Chưa có tin công nghệ trong dữ liệu hiện tại.',
+      },
+      {
+        tag: 'HPT',
+        text: topHpt
+          ? `${topHpt.title}${hpt?.itemsRetained ? ' (dữ liệu lưu lại)' : ''}`
+          : hpt?.stock
+            ? `Giá HPT${hpt.stock.priceKind === 'reference' ? ' tham chiếu' : ''}: ${hpt.stock.priceThousandVnd.toFixed(2)} nghìn đồng${hpt.stockRetained ? ' (dữ liệu lưu lại)' : ''}.`
+            : 'Chưa có thông tin HPT trong dữ liệu hiện tại.',
       },
     ],
     provider: 'deterministic',
@@ -480,7 +477,6 @@ function countPopulatedCollectors(store: SnapshotStore, now: number): number {
 export async function generateAiSitrep(
   store: SnapshotStore,
   forceRefresh = false,
-  getLiveVessels?: () => GeoPointFeature[],
 ): Promise<AiSitrepSnapshot> {
   const now = Date.now();
   const populated = countPopulatedCollectors(store, now);
@@ -494,27 +490,27 @@ export async function generateAiSitrep(
     return cachedSitrep.snapshot;
   }
 
-  const liveVessels = getLiveVessels?.();
-  const context = buildMonitorLiveContext(store, now, liveVessels);
+  const context = buildMonitorLiveContext(store, now);
   const llm = await callGroqChatCompletion(
     [
       {
         role: 'system',
         content:
-          'Bạn là Sĩ quan Phân tích Tình báo Chiến lược của hệ thống World Monitor Việt Nam. Dựa TUYỆT ĐỐI vào dữ liệu thời gian thực được cung cấp (không bịa số liệu), hãy viết Bản tin Tình báo Tổng hợp (SITREP) bằng tiếng Việt thật sắc bén, cô đọng theo đúng định dạng 5 dòng sau:\nHEADLINE: <1 câu tóm tắt bức tranh nổi bật nhất dưới 26 từ>\n- [BIỂN ĐÔNG & AN NINH] <1 câu dưới 28 từ nêu số liệu tác chiến, tàu/máy bay, nhiễu GPS hoặc điểm nóng>\n- [THỊ TRƯỜNG & VÀNG SJC] <1 câu dưới 28 từ nêu Vàng SJC, VN-Index/VN30, USD/VND hoặc Polymarket>\n- [CHÍNH SÁCH & BỘ KH&CN] <1 câu dưới 28 từ nêu văn bản mới của Chính phủ, Bộ KH&CN hoặc NQ 57·59·66·68>\n- [CYBER & KHÍ TƯỢNG] <1 câu dưới 28 từ nêu cảnh báo CVE/C2 và thời tiết Hoàng Sa - Trường Sa / AQI VN>',
+          'Bạn là trợ lý tổng hợp thông tin cho World Monitor Việt Nam. Chỉ dùng dữ liệu được cung cấp, không bịa số liệu, không đưa số liệu theo dõi tàu hoặc máy bay quân sự. Nêu rõ khi thiếu dữ liệu, phân biệt dữ liệu cũ và không suy diễn. Viết bằng tiếng Việt, ngắn gọn theo đúng định dạng:\nHEADLINE: <một câu tổng quan>\n- [TIN NỔI BẬT] <tin Việt Nam hoặc thế giới, kèm nguồn>\n- [THỊ TRƯỜNG & VÀNG SJC] <kinh tế và thị trường>\n- [CHÍNH SÁCH] <văn bản hoặc chính sách>\n- [THỜI TIẾT & MÔI TRƯỜNG] <thời tiết, thiên tai hoặc AQI>\n- [CÔNG NGHỆ] <công nghệ hoặc an ninh mạng>\n- [HPT] <thông tin công ty HPT>',
       },
       {
         role: 'user',
         content: `Dữ liệu Live RAM hiện tại:\n${context}`,
       },
     ],
-    { maxTokens: 480, temperature: 0.2, timeoutMs: 8_500 },
+    { maxTokens: 650, temperature: 0.2, timeoutMs: 8_500 },
   );
 
   if (llm) {
     const parsed = parseSitrepResponseText(llm.text);
-    if (parsed.bullets.length >= 2) {
+    if (DEFAULT_TAGS.every((tag) => parsed.bullets.some((bullet) => bullet.tag === tag))) {
       const snap: AiSitrepSnapshot = {
+        format: 'daily-v2',
         headline: parsed.headline,
         bullets: parsed.bullets,
         provider: llm.provider,
@@ -527,7 +523,7 @@ export async function generateAiSitrep(
     }
   }
 
-  const fallback = buildDeterministicSitrep(store, now, liveVessels);
+  const fallback = buildDeterministicSitrep(store, now);
   cachedSitrep = { snapshot: fallback, populatedCount: populated };
   return fallback;
 }
@@ -538,7 +534,6 @@ export async function answerMonitorQuestion(
   rawQuestion: string,
   store: SnapshotStore,
   clientIp = 'local',
-  getLiveVessels?: () => GeoPointFeature[],
 ): Promise<AiAskResponse> {
   const question = rawQuestion.trim().slice(0, 400);
   if (!question) {
@@ -552,14 +547,13 @@ export async function answerMonitorQuestion(
   }
   setBounded(askCooldownByIp, clientIp, now, 1_000);
 
-  const liveVessels = getLiveVessels?.();
-  const context = buildMonitorLiveContext(store, now, liveVessels);
+  const context = buildMonitorLiveContext(store, now);
   const llm = await callGroqChatCompletion(
     [
       {
         role: 'system',
         content:
-          'Bạn là Trợ lý Tình báo AI (Ask Monitor Copilot) của bảng điều khiển World Monitor Việt Nam. Trả lời bằng tiếng Việt ngắn gọn, súc tích (tối đa 4–5 gạch đầu dòng ngắn), dẫn chứng ĐÚNG số liệu thời gian thực trong ngữ cảnh RAM bên dưới. Nếu thông tin không có trong dữ liệu live, hãy nói rõ chưa ghi nhận trên luồng trực tiếp thay vì suy đoán.',
+          'Bạn là trợ lý thông tin của World Monitor Việt Nam. Trả lời ngắn gọn bằng tiếng Việt, dựa trên dữ liệu được cung cấp, nêu nguồn khi có và phân biệt dữ liệu cũ. Không suy đoán; nếu thiếu dữ liệu, nói rõ không có thông tin. Không cung cấp số liệu theo dõi tàu hoặc máy bay quân sự.',
       },
       {
         role: 'user',
@@ -580,10 +574,10 @@ export async function answerMonitorQuestion(
     };
   }
 
-  const det = buildDeterministicSitrep(store, now, liveVessels);
+  const det = buildDeterministicSitrep(store, now);
   return {
     question,
-    answer: det.bullets.map((b) => `• [${b.tag}] ${b.text}`).join('\n'),
+    answer: `Không thể tạo câu trả lời AI lúc này. Dưới đây là bản tổng hợp có sẵn, không phải câu trả lời cho câu hỏi của bạn:\n${det.bullets.map((b) => `• [${b.tag}] ${b.text}`).join('\n')}`,
     provider: 'deterministic',
     model: 'rule-engine-v1',
     latencyMs: 1,

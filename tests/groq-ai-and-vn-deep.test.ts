@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildMarketCatalystCalendar,
   evaluateChokepointMarketImpacts,
@@ -48,8 +48,10 @@ import {
 } from '../server/collectors/vietnam-env-outages';
 import {
   GROQ_MODEL_CHAIN,
+  answerMonitorQuestion,
   buildDeterministicSitrep,
   buildMonitorLiveContext,
+  generateAiSitrep,
   parseSitrepResponseText,
 } from '../server/lib/groq-intel';
 import { RegimeHistoryLedger } from '../server/lib/regime-ledger';
@@ -171,8 +173,77 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
 
     const fallback = buildDeterministicSitrep(store, now);
     expect(fallback.provider).toBe('deterministic');
-    expect(fallback.bullets.length).toBe(4);
+    expect(fallback.bullets.length).toBe(6);
     expect(fallback.bullets.find((bullet) => bullet.tag.includes('VÀNG'))?.text).toContain('dữ liệu cũ hoặc chưa rõ');
+  });
+
+  it('covers the six requested topics without aircraft or vessel tracking data', () => {
+    const now = Date.now();
+    const store = new SnapshotStore('/tmp/wm-ai-context-unused');
+    store.set('military-flights', [{ title: 'AIRCRAFT_SENTINEL' }], 3_600_000, 1, now);
+    store.set('maritime-vessels', [{ title: 'VESSEL_SENTINEL' }], 3_600_000, 1, now);
+    store.set('rss-news', [{ title: 'Tin mới', source: 'Báo A' }], 3_600_000, 1, now);
+    store.set('policy-legal', { items: [{ title: 'Chính sách mới', source: 'Nguồn A' }] }, 3_600_000, 1, now);
+    store.set('vietnam-env', { locations: [{ id: 'vn-hanoi', name: 'Hà Nội', tempC: 25, windKmh: 8, windGustKmh: 12, beaufortScale: 2 }] }, 3_600_000, 1, now);
+    store.set('tech-cyber', { items: [{ title: 'Tin công nghệ', source: 'Báo B' }] }, 3_600_000, 1, now);
+    store.set('hpt-intel', { stock: null, items: [{ title: 'Tin HPT', badge: 'TIN', sentiment: 'neutral' }] }, 3_600_000, 1, now);
+
+    const context = buildMonitorLiveContext(store, now);
+    expect(context).not.toMatch(/AIRCRAFT_SENTINEL|VESSEL_SENTINEL|Máy bay QS|Tàu AIS|DEFCON/);
+    const summary = buildDeterministicSitrep(store, now);
+    expect(summary.format).toBe('daily-v2');
+    expect(summary.bullets.map((bullet) => bullet.tag)).toEqual([
+      'TIN NỔI BẬT', 'THỊ TRƯỜNG & VÀNG SJC', 'CHÍNH SÁCH',
+      'THỜI TIẾT & MÔI TRƯỜNG', 'CÔNG NGHỆ', 'HPT',
+    ]);
+    expect(summary.bullets.map((bullet) => bullet.text).join(' ')).toContain('Tin HPT');
+    expect(summary.bullets[1]?.text).toContain('Chưa có dữ liệu');
+    expect(JSON.stringify(summary)).not.toMatch(/AIRCRAFT_SENTINEL|VESSEL_SENTINEL/);
+  });
+
+  it('does not present a deterministic summary as an AI answer', async () => {
+    vi.stubEnv('GROQ_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    try {
+      const store = new SnapshotStore('/tmp/wm-ai-context-unused');
+      const answer = await answerMonitorQuestion('Điều gì mới?', store, 'fallback-test');
+      expect(answer.provider).toBe('deterministic');
+      expect(answer.answer).toContain('không phải câu trả lời cho câu hỏi của bạn');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('sends the six-topic instructions and excludes flight and vessel snapshots from AI requests', async () => {
+    vi.stubEnv('GROQ_API_KEY', 'test-key');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({
+      choices: [{ message: { content: [
+        'HEADLINE: Tổng hợp dữ liệu mới nhất.',
+        '- [TIN NỔI BẬT] Tin mới từ báo A.',
+        '- [THỊ TRƯỜNG & VÀNG SJC] Chưa có dữ liệu.',
+        '- [CHÍNH SÁCH] Chưa có dữ liệu.',
+        '- [THỜI TIẾT & MÔI TRƯỜNG] Chưa có dữ liệu.',
+        '- [CÔNG NGHỆ] Chưa có dữ liệu.',
+        '- [HPT] Chưa có dữ liệu.',
+      ].join('\n') } }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const store = new SnapshotStore('/tmp/wm-ai-context-unused');
+      store.set('military-flights', [{ title: 'AIRCRAFT_SENTINEL' }], 3_600_000);
+      store.set('maritime-vessels', [{ title: 'VESSEL_SENTINEL' }], 3_600_000);
+      const result = await generateAiSitrep(store, true);
+      expect(result.provider).toBe('groq-lpu');
+      expect(result.bullets).toHaveLength(6);
+      const request = String(fetchMock.mock.calls[0]?.[1]?.body);
+      expect(request).toContain('[TIN NỔI BẬT]');
+      expect(request).toContain('[HPT]');
+      expect(request).not.toMatch(/AIRCRAFT_SENTINEL|VESSEL_SENTINEL|Máy bay QS|Tàu AIS|DEFCON/);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('normalizes Vietnam domestic gold (SJC & 9999) in triệu VND/lượng + computes world gold parity spread', () => {

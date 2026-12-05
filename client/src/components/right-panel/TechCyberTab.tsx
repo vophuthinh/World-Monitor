@@ -150,8 +150,13 @@ const TechCyberTab = memo(function TechCyberTab({
   }, [techItems, techFilter, mitreFilter, deferredTechQuery]);
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="space-y-2 border-b border-slate-800/90 p-2.5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">AI &amp; ML</p>
+          <h2 className="mt-1 text-base font-semibold text-slate-100">Công nghệ &amp; an ninh mạng</h2>
+          <p className="mt-1 text-xs text-slate-400">Chọn chủ đề hoặc tìm tin; tra cứu IOC trong mục Cyber.</p>
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-slate-800/90 bg-[#0d1524] px-2 py-1.5">
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
             {(techCyber?.infraStatus ?? []).map((st) => {
@@ -163,7 +168,7 @@ const TechCyberTab = memo(function TechCyberTab({
                     : 'animate-pulse bg-rose-500';
               const pillClass =
                 st.level === 'operational'
-                  ? 'bg-slate-800/90 text-slate-300 hover:text-white'
+                  ? 'bg-slate-800/90 text-slate-300 hover:text-slate-50'
                   : st.level === 'degraded'
                     ? 'border border-amber-500/40 bg-amber-500/15 text-amber-300'
                     : 'border border-rose-500/45 bg-rose-500/20 text-rose-200';
@@ -178,11 +183,12 @@ const TechCyberTab = memo(function TechCyberTab({
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
                   <span>{st.name}</span>
+                  <span>· {st.level === 'operational' ? 'bình thường' : st.level === 'degraded' ? 'gián đoạn một phần' : 'gián đoạn'}</span>
                 </a>
               );
             })}
             <span className="rounded bg-violet-500/15 px-1.5 py-0.5 text-violet-300">
-              {techCyber?.activeSourceCount ?? 0} nguồn
+              {techCyber ? `${techCyber.activeSourceCount} nguồn` : 'Chưa có thông tin nguồn'}
             </span>
           </div>
 
@@ -217,6 +223,7 @@ const TechCyberTab = memo(function TechCyberTab({
             <button
               key={cat.id}
               type="button"
+              aria-pressed={techFilter === cat.id}
               onClick={() => {
                 setTechFilter(cat.id);
                 if (cat.id === 'all') setMitreFilter(null);
@@ -261,9 +268,13 @@ const TechCyberTab = memo(function TechCyberTab({
             className="w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-[13px] text-slate-100 placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
           />
         </div>
+        <p className="text-xs text-slate-400" aria-live="polite">
+          {filteredTech.length} tin phù hợp trong {techItems.length} tin hiện có
+          {techFilter === 'github_release' ? ` · ${filteredGhTrending.length} kho GitHub phù hợp` : ''}
+        </p>
       </div>
 
-      <div className="flex-1 divide-y divide-slate-800/80 overflow-y-auto">
+      <div className="divide-y divide-slate-800/80">
         {techFilter === 'cyber' && (
           <IocCyberPanel cyberThreats={cyberThreats} iocQuery={iocQuery} setIocQuery={setIocQuery} iocLoading={iocLoading} iocError={iocError} iocResult={iocResult} setIocResult={setIocResult} runIocScan={runIocScan} translateVi={translateVi} />
         )}
@@ -331,7 +342,7 @@ const TechCyberTab = memo(function TechCyberTab({
         (techFilter !== 'github_release' || filteredGhTrending.length === 0) ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             {techItems.length === 0
-              ? 'Đang đồng bộ 55+ nguồn AI & Machine Learning, Công nghệ & An ninh mạng...'
+              ? 'Chưa có tin công nghệ và an ninh mạng.'
               : 'Không có bản tin nào khớp điều kiện lọc.'}
           </div>
         ) : (
@@ -358,12 +369,13 @@ const TechCyberTab = memo(function TechCyberTab({
                             setTechFilter('cyber');
                             void runIocScan(item.cveId!);
                           }}
-                          title="Bấm để tra cứu điểm CVSS & chi tiết trên NIST NVD"
+                          title="Bấm để tra cứu điểm CVSS, xác suất khai thác EPSS & chi tiết trên NIST NVD"
                           className="inline-flex shrink-0 items-center gap-0.5 rounded border border-rose-500/45 bg-rose-500/20 px-1.5 py-0.2 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
                         >
                           <ShieldWarning size={10} weight="fill" />
                           {item.cveId}
-                          {item.cvssScore !== undefined ? ` · ${item.cvssScore}` : ''}
+                          {item.cvssScore !== undefined ? ` · CVSS ${item.cvssScore}` : ''}
+                          {item.epssPercent !== undefined ? ` · EPSS ${item.epssPercent}%` : ''}
                         </button>
                       )}
                       {translateVi && isTranslated && (

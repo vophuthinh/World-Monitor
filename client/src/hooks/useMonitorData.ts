@@ -1,6 +1,7 @@
 import { applyVnTick } from '@shared/vn-live';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { buildCyberAttackArcs } from '@shared/cyber-arcs';
+import { propagateConstellation } from '@shared/orbital';
 import type {
   BootstrapResponse,
   BreakingAlertItem,
@@ -155,6 +156,7 @@ const DEFAULT_ACTIVE_LAYERS: Record<MapLayerId, boolean> = {
   weatherRadar: true,
   cyclones: true,
   satellite: false,
+  orbits: false,
 };
 
 export function useMonitorData() {
@@ -302,6 +304,8 @@ export function useMonitorData() {
           weatherRadar: fast.weatherRadar,
           tropicalCyclones: fast.tropicalCyclones ?? prev.tropicalCyclones,
           weatherSatellite: fast.weatherSatellite ?? prev.weatherSatellite,
+          orbitalSatellites: fast.orbitalSatellites ?? prev.orbitalSatellites,
+          spaceWeather: fast.spaceWeather ?? prev.spaceWeather,
           markets: {
             ...prev.markets,
             quotes: fast.quotes,
@@ -313,6 +317,7 @@ export function useMonitorData() {
             expiredMacroNotices: fast.expiredMacroNotices,
             vn30: fast.vn30,
             vnGold: fast.vnGold,
+            vnFuel: fast.vnFuel ?? prev.markets.vnFuel,
             updatedAt: fast.serverTime,
           },
           predictions: fast.predictions ?? prev.predictions,
@@ -599,6 +604,7 @@ export function useMonitorData() {
         weatherRadar: false,
         cyclones: false,
         satellite: false,
+        orbits: false,
       });
       return;
     }
@@ -621,6 +627,7 @@ export function useMonitorData() {
         weatherRadar: true,
         cyclones: true,
         satellite: false,
+        orbits: true,
       });
       return;
     }
@@ -643,6 +650,7 @@ export function useMonitorData() {
       weatherRadar: enabled,
       cyclones: enabled,
       satellite: enabled,
+      orbits: enabled,
     });
   }, []);
 
@@ -728,8 +736,9 @@ export function useMonitorData() {
       weatherRadar: data?.weatherRadar ? data.weatherRadar.pastFrames.length : 0,
       cyclones: data?.tropicalCyclones?.cyclones.length ?? 0,
       satellite: data?.weatherSatellite ? data.weatherSatellite.frames.length : 0,
+      orbits: data?.orbitalSatellites?.satellites.length ?? 0,
     }),
-    [filteredData, activeLayers.cyberArcs, cyberArcs.length, data?.weatherRadar, data?.tropicalCyclones, data?.weatherSatellite],
+    [filteredData, activeLayers.cyberArcs, cyberArcs.length, data?.weatherRadar, data?.tropicalCyclones, data?.weatherSatellite, data?.orbitalSatellites],
   );
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
@@ -740,8 +749,13 @@ export function useMonitorData() {
 
     const hits: SearchHit[] = [];
 
+    const liveOrbitPoints = data.orbitalSatellites
+      ? propagateConstellation(data.orbitalSatellites, Date.now(), false).points
+      : EMPTY_POINTS;
+
     const allPoints: Array<{ badge: string; list: GeoPointFeature[] }> = [
       { badge: 'VN', list: filteredData.vietnamSovereignty },
+      { badge: 'SAT', list: liveOrbitPoints },
       { badge: 'MIL', list: filteredData.military },
       { badge: 'AIS', list: filteredData.vessels },
       { badge: 'CYBER', list: filteredData.cyberThreats },

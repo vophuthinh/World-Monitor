@@ -19,7 +19,7 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
         <div className="flex items-center justify-between gap-1.5">
           <h2 className="flex items-center gap-1 font-mono text-xs font-semibold tracking-wider text-fuchsia-200">
             <ShieldWarning size={12} className="text-fuchsia-400" weight="fill" />
-            <span>QUÉT IOC / IP / CVE TRỰC TIẾP (SHODAN + NVD)</span>
+            <span>QUÉT IOC / IP / CVE TRỰC TIẾP (SHODAN + NVD + EPSS)</span>
           </h2>
           <div className="flex items-center gap-1 font-mono text-xs">
             <button
@@ -92,6 +92,20 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                     ? `CVSS ${iocResult.cvssScore} · ${iocResult.cvssSeverity}`
                     : `RISK: ${iocResult.riskLevel}`}
                 </span>
+                {iocResult.kind === 'cve' && iocResult.epssPercent !== undefined && (
+                  <span
+                    title={`Xác suất bị khai thác thực tế trong 30 ngày tới (FIRST.org EPSS)${iocResult.epssPercentile !== undefined ? ` · phân vị ${iocResult.epssPercentile}%` : ''}`}
+                    className={`rounded px-1.5 py-0.2 text-xs font-bold ${
+                      iocResult.epssPercent >= 25
+                        ? 'border border-rose-400/55 bg-rose-500/20 text-rose-100'
+                        : iocResult.epssPercent >= 5
+                          ? 'border border-amber-400/50 bg-amber-500/20 text-amber-200'
+                          : 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                    }`}
+                  >
+                    EPSS {iocResult.epssPercent}%
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => setIocResult(null)}

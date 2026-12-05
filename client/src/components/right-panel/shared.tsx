@@ -10,7 +10,7 @@ import type {
 } from '@shared/types';
 
 export type RightTabId = 'intel' | 'techCyber' | 'news' | 'policy' | 'markets' | 'hpt';
-export type NewsFilterId = 'all' | 'bbc' | NewsCategory;
+export type NewsFilterId = 'all' | 'hot_multi' | 'bbc' | NewsCategory;
 
 export function formatCompactUsd(val: number | null): string {
   if (val === null || !Number.isFinite(val) || val <= 0) return '—';
@@ -104,7 +104,7 @@ export const INTEL_TOPIC_TABS: ReadonlyArray<{ id: IntelTopicId | 'c2_ioc'; labe
 
 export function legalBadgeStyle(item: PolicyLegalItem): string {
   if (item.docType === 'nq_tw_cp') {
-    return 'border border-amber-400/50 bg-red-600/25 text-amber-200';
+    return 'border border-amber-400/50 bg-red-600/10 text-amber-200';
   }
   if (item.docType === 'nghi_dinh') {
     return 'border border-emerald-500/45 bg-emerald-500/18 text-emerald-200';
@@ -292,7 +292,7 @@ export function renderInlineMarkdown(raw: string): ReactNode[] {
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-white">
+        <strong key={idx} className="font-semibold text-slate-50">
           {part.slice(2, -2)}
         </strong>
       );

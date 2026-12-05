@@ -4,8 +4,10 @@ import {
   TECH_CYBER_FEEDS,
   mergeBalancedTechItems,
   normalizeCisaKevCatalog,
+  normalizeHuggingFaceDailyPapers,
   normalizeStatuspageSummary,
   parseGitHubTrendingHtml,
+  parseTechFeedXml,
 } from '../server/collectors/tech-cyber-intel';
 
 describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collector (Koala73 + VN)', () => {
@@ -40,6 +42,54 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
     expect(names).toContain('Bellingcat');
     expect(names).toContain('The Diplomat');
     expect(names).toContain('South China Morning Post');
+  });
+
+  it('imports GenK RSS articles as Vietnamese technology news', () => {
+    const feed = TECH_CYBER_FEEDS.find((item) => item.name === 'GenK');
+    expect(feed).toBeDefined();
+    if (!feed) throw new Error('GenK feed is not configured');
+
+    const items = parseTechFeedXml(`<?xml version="1.0" encoding="UTF-8"?>
+      <rss version="2.0"><channel><item>
+        <title><![CDATA[Tin công nghệ Việt Nam]]></title>
+        <link>https://genk.vn/bai-viet-thu-nghiem.chn</link>
+        <pubDate>Fri, 04 Dec 2026 15:00:00 +0700</pubDate>
+      </item></channel></rss>`, feed);
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      source: 'GenK',
+      subCategory: 'vn_tech',
+      title: 'Tin công nghệ Việt Nam',
+      titleVi: 'Tin công nghệ Việt Nam',
+      url: 'https://genk.vn/bai-viet-thu-nghiem.chn',
+      publishedAt: Date.parse('2026-12-04T08:00:00Z'),
+    });
+  });
+
+  it.each([
+    ['VietnamPlus Công nghệ', 'vn_tech', 'https://www.vietnamplus.vn/example', 'Tin công nghệ'],
+    ['IEEE Spectrum AI', 'ai', 'https://spectrum.ieee.org/example', 'AI research'],
+    ['Nature Technology', 'tech_infra', 'https://www.nature.com/articles/example', 'Technology research'],
+  ] as const)('imports %s in the correct category', (name, subCategory, url, title) => {
+    const feed = TECH_CYBER_FEEDS.find((item) => item.name === name);
+    expect(feed).toBeDefined();
+    if (!feed) throw new Error(`${name} feed is not configured`);
+
+    const items = parseTechFeedXml(`<rss><channel><item>
+      <title>${title}</title><link>${url}</link>
+      <pubDate>Fri, 04 Dec 2026 08:00:00 GMT</pubDate>
+    </item></channel></rss>`, feed);
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      source: name,
+      subCategory,
+      title,
+      url,
+      publishedAt: Date.parse('2026-12-04T08:00:00Z'),
+      ...(subCategory === 'vn_tech' ? { titleVi: title } : {}),
+    });
   });
 
   it('normalizes CISA Known Exploited Vulnerabilities (KEV) JSON into cyber CVE items', () => {
@@ -172,5 +222,60 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
       totalStars: 18202,
       periodStars: 260,
     });
+  });
+
+  it('normalizes Hugging Face Daily Papers JSON, truncates multi-megabyte MSRC RSS safely, and deduplicates overlapping CVEs/headlines', () => {
+    const hfItems = normalizeHuggingFaceDailyPapers([
+      {
+        title: 'Multi-Agent Verification for Tool-Augmented LLMs',
+        publishedAt: '2026-12-04T14:00:00.000Z',
+        paper: { id: '2612.01234', upvotes: 64 },
+      },
+    ]);
+    expect(hfItems).toHaveLength(1);
+    expect(hfItems[0]).toMatchObject({
+      id: 'hf-paper:2612.01234',
+      source: 'HF Daily Papers (▲64)',
+      subCategory: 'ai',
+      url: 'https://huggingface.co/papers/2612.01234',
+    });
+
+    const msrcFeed = TECH_CYBER_FEEDS.find((f) => f.name === 'MSRC Security Updates')!;
+    const padding = '<!-- ' + 'x'.repeat(130_000) + ' -->';
+    const bigMsrcXml = `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+      <item><title>CVE-2026-69515 Azure Portal Elevation of Privilege Vulnerability</title>
+      <link>https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-69515</link>
+      <pubDate>Thu, 03 Dec 2026 08:00:00 -0800</pubDate></item>${padding}
+    </channel></rss>`;
+    const msrcItems = parseTechFeedXml(bigMsrcXml, msrcFeed);
+    expect(msrcItems).toHaveLength(1);
+    expect(msrcItems[0].cveId).toBe('CVE-2026-69515');
+
+    // Same CVE across CISA KEV + NVD + MSRC collapses to 1 entry (preferring CISA KEV)
+    const deduped = mergeBalancedTechItems([
+      msrcItems[0],
+      {
+        id: 'nvd:CVE-2026-69515',
+        title: 'CVE-2026-69515: Improper input validation in Azure Portal',
+        source: 'NIST NVD CVE 2.0',
+        subCategory: 'cyber',
+        cveId: 'CVE-2026-69515',
+        cvssScore: 8.8,
+        publishedAt: Date.now(),
+        url: 'https://nvd.nist.gov/vuln/detail/CVE-2026-69515',
+      },
+      {
+        id: 'cisa-kev:CVE-2026-69515',
+        title: 'CVE-2026-69515 (Microsoft): Azure Portal EoP [Active Ransomware]',
+        source: 'CISA KEV Exploit',
+        subCategory: 'cyber',
+        cveId: 'CVE-2026-69515',
+        severity: 'critical',
+        publishedAt: Date.now() - 5_000,
+        url: 'https://nvd.nist.gov/vuln/detail/CVE-2026-69515',
+      },
+    ]);
+    expect(deduped).toHaveLength(1);
+    expect(deduped[0].source).toBe('CISA KEV Exploit');
   });
 });

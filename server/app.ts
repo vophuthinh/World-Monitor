@@ -18,9 +18,11 @@ import type {
   MarketSnapshot,
   NewsItem,
   NewsStreamStats,
+  OrbitalSatelliteSnapshot,
   PolicyLegalSnapshot,
   PredictionItem,
   RealtimeServerEvent,
+  SpaceWeatherSnapshot,
   TechCyberSnapshot,
   TropicalCycloneSnapshot,
   VietnamEnvSnapshot,
@@ -30,9 +32,11 @@ import type {
 import type { CollectorScheduler } from './cache/scheduler';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
 import { searchCountries } from './collectors/countries';
+import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
 import { answerMonitorQuestion, generateAiSitrep } from './lib/groq-intel';
 import { lookupLiveIocOrCve } from './lib/ioc-scanner';
+import { setBounded } from './lib/bounded-map';
 import type { RegimeHistoryLedger } from './lib/regime-ledger';
 import { RealtimeHub } from './realtime/hub';
 
@@ -242,7 +246,7 @@ export function createApp(
   });
 
   app.get('/api/ai-sitrep', async (c) => {
-    const sitrep = await generateAiSitrep(store, false, options.getLiveVessels);
+    const sitrep = await generateAiSitrep(store, false);
     store.set('ai-sitrep', sitrep, 2 * 3_600_000, sitrep.bullets.length);
     return c.json(sitrep);
   });
@@ -258,7 +262,7 @@ export function createApp(
         429,
       );
     }
-    const sitrep = await generateAiSitrep(store, true, options.getLiveVessels);
+    const sitrep = await generateAiSitrep(store, true);
     store.set('ai-sitrep', sitrep, 2 * 3_600_000, sitrep.bullets.length);
     return c.json(sitrep);
   });
@@ -280,13 +284,34 @@ export function createApp(
     try {
       const body = (await c.req.json()) as { question?: string };
       const clientIp = clientIpOf(c);
-      const res = await answerMonitorQuestion(String(body?.question ?? ''), store, clientIp, options.getLiveVessels);
+      const res = await answerMonitorQuestion(String(body?.question ?? ''), store, clientIp);
       return c.json(res);
     } catch (err) {
       return c.json(
         { error: err instanceof Error ? err.message : 'Không thể xử lý câu hỏi AI' },
         400,
       );
+    }
+  });
+
+  const legalValidityBuckets = new Map<string, number[]>();
+  app.get('/api/legal-validity', async (c) => {
+    const code = (c.req.query('code') ?? '').trim();
+    if (!/^\d[\p{L}\d/.-]{2,59}$/u.test(code)) {
+      return c.json({ error: 'Số hiệu văn bản không hợp lệ' }, 400);
+    }
+    const now = Date.now();
+    const clientIp = clientIpOf(c);
+    const recent = (legalValidityBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= 20) {
+      return c.json({ error: 'Tra quá nhanh, thử lại sau 1 phút.' }, 429);
+    }
+    setBounded(legalValidityBuckets, clientIp, [...recent, now], 200);
+    try {
+      return c.json({ matches: await lookupLegalValidity(code) });
+    } catch (error) {
+      console.warn('[legal-validity]', error instanceof Error ? error.message : error);
+      return c.json({ error: 'vbpl.vn chưa phản hồi, thử lại sau.' }, 502);
     }
   });
 
@@ -332,6 +357,11 @@ export function createApp(
         docCode: target.docCode,
         sector: target.sector,
         source: target.source,
+        issuingBody: target.issuingBody,
+        signer: target.signer,
+        issuedDate: target.issuedDate,
+        effectiveDate: target.effectiveDate,
+        legalRelations: target.legalRelations,
       });
 
       const latestPolicy = store.get<PolicyLegalSnapshot>('policy-legal') ?? currentPolicy;
@@ -392,12 +422,14 @@ export function createApp(
       weatherRadar: store.get<WeatherRadarSnapshot>('weather-radar', now),
       tropicalCyclones: store.get<TropicalCycloneSnapshot>('tropical-cyclones', now) ?? undefined,
       weatherSatellite: store.get<WeatherSatelliteSnapshot>('weather-satellite', now) ?? undefined,
+      orbitalSatellites: store.get<OrbitalSatelliteSnapshot>('orbital-satellites', now) ?? undefined,
       markets: {
         quotes: rawMarkets?.quotes ?? [],
         crypto: rawMarkets?.crypto ?? [],
         fearGreed: rawMarkets?.fearGreed ?? null,
         macro,
         vnGold: rawMarkets?.vnGold ?? [],
+        ...(rawMarkets?.vnFuel ? { vnFuel: rawMarkets.vnFuel } : {}),
         vn30: rawMarkets?.vn30 ?? [],
         fred: rawMarkets?.fred ?? [],
         ...(rawMarkets?.vnMacroPulse ? { vnMacroPulse: rawMarkets.vnMacroPulse } : {}),
@@ -415,6 +447,7 @@ export function createApp(
       policyLegal: store.get<PolicyLegalSnapshot>('policy-legal', now) ?? undefined,
       googleTrends: store.get<GoogleTrendsSnapshot>('google-trends', now) ?? undefined,
       vietnamEnv: store.get<VietnamEnvSnapshot>('vietnam-env', now) ?? undefined,
+      spaceWeather: store.get<SpaceWeatherSnapshot>('space-weather', now) ?? undefined,
       hptIntel: store.get<HptCompanyIntelSnapshot>('hpt-intel', now) ?? undefined,
       aiSitrep: store.get<AiSitrepSnapshot>('ai-sitrep', now) ?? undefined,
       regimeHistory: options.regimeLedger
@@ -446,10 +479,12 @@ export function createApp(
       weatherRadar: store.get<WeatherRadarSnapshot>('weather-radar', now),
       tropicalCyclones: store.get<TropicalCycloneSnapshot>('tropical-cyclones', now) ?? undefined,
       weatherSatellite: store.get<WeatherSatelliteSnapshot>('weather-satellite', now) ?? undefined,
+      orbitalSatellites: store.get<OrbitalSatelliteSnapshot>('orbital-satellites', now) ?? undefined,
       quotes: rawMarkets?.quotes ?? [],
       crypto: rawMarkets?.crypto ?? [],
       fearGreed: rawMarkets?.fearGreed ?? null,
       vnGold: rawMarkets?.vnGold ?? [],
+      ...(rawMarkets?.vnFuel ? { vnFuel: rawMarkets.vnFuel } : {}),
       vn30: rawMarkets?.vn30 ?? [],
       fred: rawMarkets?.fred ?? [],
       ...(rawMarkets?.vnMacroPulse ? { vnMacroPulse: rawMarkets.vnMacroPulse } : {}),
@@ -457,6 +492,7 @@ export function createApp(
       ...(expiredMacroNotices ? { expiredMacroNotices } : {}),
       predictions: store.get<PredictionItem[]>('polymarket', now) ?? [],
       googleTrends: store.get<GoogleTrendsSnapshot>('google-trends', now),
+      spaceWeather: store.get<SpaceWeatherSnapshot>('space-weather', now) ?? undefined,
       health: store.getAllHealth(now),
     };
 

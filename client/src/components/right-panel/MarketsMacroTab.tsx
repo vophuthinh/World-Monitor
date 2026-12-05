@@ -22,6 +22,7 @@ import { ExpiredMacroNotices, MacroHealthSection } from './MacroHealthSection';
 import { CatalystCalendarSection } from './markets/CatalystCalendarSection';
 import { ChokepointImpactSection } from './markets/ChokepointImpactSection';
 import { VnGoldSection } from './markets/VnGoldSection';
+import { VnFuelSection } from './markets/VnFuelSection';
 import { Vn30Section } from './markets/Vn30Section';
 import { FxRatesSection } from './markets/FxRatesSection';
 import { FredSection } from './markets/FredSection';
@@ -30,6 +31,7 @@ import { StablecoinSection } from './markets/StablecoinSection';
 import { CryptoSentimentSection } from './markets/CryptoSentimentSection';
 import { WorldBankSection } from './markets/WorldBankSection';
 import { PredictionOddsSection } from './markets/PredictionOddsSection';
+import { MarketOverviewSection } from './markets/MarketOverviewSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
 
 export interface MarketsMacroTabProps {
@@ -198,6 +200,11 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
 
   return (
     <div className="flex-1 space-y-3 overflow-y-auto p-3">
+      <MarketOverviewSection markets={markets} priceFlashes={priceFlashes} now={Date.now()} />
+      <div id="market-analysis" className="scroll-mt-3">
+        <h2 className="text-sm font-semibold text-slate-100">Phân tích thị trường</h2>
+        <p className="mt-0.5 text-xs text-slate-400">Sức khỏe vĩ mô và các tín hiệu tham khảo</p>
+      </div>
       {/* Macroeconomic Health & Regime Diagnosis Radar */}
       {!macroHealth.vn && expiredNotices.vn.length > 0 && (
         <div className="rounded border border-rose-500/45 bg-rose-950/35 px-2.5 py-1.5 font-mono text-[13px] text-rose-200">
@@ -226,6 +233,10 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
         <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
       )}
 
+      <div id="market-details" className="scroll-mt-3">
+        <h2 className="text-sm font-semibold text-slate-100">Dữ liệu chi tiết</h2>
+        <p className="mt-0.5 text-xs text-slate-400">Mở từng nhóm để xem thêm</p>
+      </div>
       {/* Upcoming Macro & VN30 Derivatives Catalyst Countdown Calendar */}
       {catalystCalendar.length > 0 && (
         <FoldedSection title="Lịch sự kiện sắp tới">
@@ -258,6 +269,13 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {(markets.vnGold?.length ?? 0) > 0 && (
         <FoldedSection title="Vàng trong nước">
           <VnGoldSection markets={markets} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
+        </FoldedSection>
+      )}
+
+      {/* Vietnam Domestic Retail Fuel (Petrolimex Zone 1 & Zone 2) */}
+      {(markets.vnFuel?.length ?? 0) > 0 && (
+        <FoldedSection title="Xăng dầu bán lẻ trong nước">
+          <VnFuelSection markets={markets} />
         </FoldedSection>
       )}
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowsClockwise, SidebarSimple, WarningDiamond } from '@phosphor-icons/react';
 import { THEATER_PRESETS } from '@shared/registries/theaters';
 import type { BasemapTheme, TheaterViewPreset } from '@shared/types';
@@ -54,7 +54,26 @@ export function App() {
   } = useMonitorData();
 
   const [isGlobe, setIsGlobe] = useState<boolean>(false);
-  const [basemap, setBasemap] = useState<BasemapTheme>('dark-matter');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof window === 'undefined') return 'light';
+    try {
+      const saved = window.localStorage?.getItem('world-monitor-theme');
+      return saved === 'dark' || saved === 'light' ? saved : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+  const [basemap, setBasemap] = useState<BasemapTheme>(() => {
+    if (typeof window === 'undefined') return 'voyager';
+    try {
+      const saved = window.localStorage?.getItem('world-monitor-basemap-v2');
+      return saved === 'dark-matter' || saved === 'voyager' || saved === 'positron'
+        ? saved
+        : document.documentElement.dataset.theme === 'dark' ? 'dark-matter' : 'voyager';
+    } catch {
+      return 'voyager';
+    }
+  });
   const [activeTheaterId, setActiveTheaterId] = useState<string>('east-sea-vn');
   const [mobileIntelOpen, setMobileIntelOpen] = useState<boolean>(false);
   const mobileIntelButtonRef = useRef<HTMLButtonElement>(null);
@@ -65,6 +84,31 @@ export function App() {
   const [radarFrameIndex, setRadarFrameIndex] = useState<number>(-1);
 
   const radarFrames = data?.weatherRadar?.pastFrames ?? [];
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage?.setItem('world-monitor-theme', theme);
+    } catch {
+      // Storage can be unavailable in privacy-restricted contexts.
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    try {
+      window.localStorage?.setItem('world-monitor-basemap-v2', basemap);
+    } catch {
+      // Storage can be unavailable in privacy-restricted contexts.
+    }
+  }, [basemap]);
+
+  const handleToggleTheme = () => {
+    setTheme((current) => {
+      const next = current === 'dark' ? 'light' : 'dark';
+      setBasemap(next === 'dark' ? 'dark-matter' : 'voyager');
+      return next;
+    });
+  };
   const defaultRadarIdx = Math.max(
     0,
     radarFrames.reduce((lastPast, f, idx) => (!f.isForecast ? idx : lastPast), 0),
@@ -138,13 +182,28 @@ export function App() {
     }
   };
 
+  const openWindy = useCallback(() => setWindyOpen(true), []);
+  const flyToFromMobile = useCallback((lat: number, lon: number, zoom?: number) => {
+    setMobileIntelOpen(false);
+    flyTo(lat, lon, zoom);
+  }, [flyTo]);
+  const openWindyFromMobile = useCallback(() => {
+    setMobileIntelOpen(false);
+    setWindyOpen(true);
+  }, []);
+
   return (
-    <div className="fixed inset-0 flex h-[100dvh] w-[100dvw] flex-col overflow-hidden bg-[#070b12] text-slate-100">
+    <div className="app-shell fixed inset-0 flex h-[100dvh] w-[100dvw] flex-col overflow-hidden bg-[#070b12] text-slate-100">
       <TopCommandBar
         isGlobe={isGlobe}
         onToggleGlobe={() => setIsGlobe((v) => !v)}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         basemap={basemap}
-        onChangeBasemap={setBasemap}
+        onChangeBasemap={(nextBasemap) => {
+          setBasemap(nextBasemap);
+          setTheme(nextBasemap === 'dark-matter' ? 'dark' : 'light');
+        }}
         theaters={data?.theaters ?? THEATER_PRESETS}
         activeTheaterId={activeTheaterId}
         onSelectTheater={handleSelectTheater}
@@ -199,7 +258,7 @@ export function App() {
         </div>
       ))}
 
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 overflow-clip">
         {/* Map Canvas Viewport */}
         <main className="relative min-w-0 flex-1 overflow-hidden">
           <WorldMap
@@ -210,6 +269,7 @@ export function App() {
             weatherRadar={activeRadarSnapshot}
             tropicalCyclones={data?.tropicalCyclones ?? null}
             weatherSatellite={data?.weatherSatellite ?? null}
+            orbitalSatellites={data?.orbitalSatellites ?? null}
             military={filteredData.military}
             vessels={filteredData.vessels}
             cyberThreats={filteredData.cyberThreats}
@@ -331,6 +391,7 @@ export function App() {
               techCyber={data?.techCyber}
               policyLegal={data?.policyLegal}
               vietnamEnv={data?.vietnamEnv}
+              spaceWeather={data?.spaceWeather}
               hptIntel={data?.hptIntel}
               hptSourceStale={data?.health.some((source) => source.id === 'hpt-intel' && (source.status === 'stale' || source.status === 'error'))}
               aiSitrep={data?.aiSitrep}
@@ -340,6 +401,8 @@ export function App() {
               earthquakes={filteredData.earthquakes}
               geopolitics={filteredData.geopolitics}
               cyberThreats={filteredData.cyberThreats}
+              threatLayers={data?.layers}
+              gpsOutages={filteredData.gpsOutages}
               newsStreamStats={data?.newsStreamStats}
               freshNewsIds={freshNewsIds}
               priceFlashes={priceFlashes}
@@ -347,10 +410,8 @@ export function App() {
               refreshingIds={refreshingIds}
               onForceRefresh={forceRefresh}
               streamConnected={streamConnected}
-              onFlyToLocation={(lat, lon, zoom) => {
-                flyTo(lat, lon, zoom ?? 5.5);
-              }}
-              onOpenWindy={() => setWindyOpen(true)}
+              onFlyToLocation={flyTo}
+              onOpenWindy={openWindy}
             />
           </div>
         )}
@@ -378,6 +439,7 @@ export function App() {
               techCyber={data?.techCyber}
               policyLegal={data?.policyLegal}
               vietnamEnv={data?.vietnamEnv}
+              spaceWeather={data?.spaceWeather}
               hptIntel={data?.hptIntel}
               hptSourceStale={data?.health.some((source) => source.id === 'hpt-intel' && (source.status === 'stale' || source.status === 'error'))}
               aiSitrep={data?.aiSitrep}
@@ -387,6 +449,8 @@ export function App() {
               earthquakes={filteredData.earthquakes}
               geopolitics={filteredData.geopolitics}
               cyberThreats={filteredData.cyberThreats}
+              threatLayers={data?.layers}
+              gpsOutages={filteredData.gpsOutages}
               newsStreamStats={data?.newsStreamStats}
               freshNewsIds={freshNewsIds}
               priceFlashes={priceFlashes}
@@ -394,14 +458,8 @@ export function App() {
               refreshingIds={refreshingIds}
               onForceRefresh={forceRefresh}
               streamConnected={streamConnected}
-              onFlyToLocation={(lat, lon, zoom) => {
-                setMobileIntelOpen(false);
-                flyTo(lat, lon, zoom ?? 5.5);
-              }}
-              onOpenWindy={() => {
-                setMobileIntelOpen(false);
-                setWindyOpen(true);
-              }}
+              onFlyToLocation={flyToFromMobile}
+              onOpenWindy={openWindyFromMobile}
             />
           </div>
         )}

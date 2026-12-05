@@ -1,5 +1,12 @@
 import type { GeoPointFeature, NewsItem, NewsStreamStats } from '@shared/types';
-import { decodeHtmlEntities, matchGeoLocation } from '../collectors/polymarket-news';
+import {
+  areSameNewsStory,
+  canonicalizeNewsUrl,
+  decodeHtmlEntities,
+  matchGeoLocation,
+  mergeCorroboratedNewsItem,
+  normalizeNewsHeadlineKey,
+} from '../collectors/polymarket-news';
 import type { SnapshotStore } from '../cache/snapshot-store';
 import { NAMED_APP_UA, fetchJsonWithTimeout } from '../lib/http';
 import { globalViTranslator } from '../lib/translator';
@@ -522,16 +529,34 @@ export class UnifiedNewsStreamService {
       }
       // A date well in the future is a parsing error (e.g. cached from a zone-less feed); wait for a good copy.
       if (item.publishedAt > Date.now() + 10 * 60_000) continue;
-      const fp = this.fingerprint(item);
-      if (this.itemsById.has(item.id) || this.seenFingerprints.has(fp)) {
-        // Update existing item if titleVi was newly populated
-        const prev = this.itemsById.get(item.id);
-        if (prev && !prev.titleVi && item.titleVi) {
-          this.itemsById.set(item.id, item);
+      const urlFp = this.fingerprint(item);
+      const titleKey = normalizeNewsHeadlineKey(item.title);
+      const titleFp = titleKey.length >= 20 ? `title:${titleKey}` : '';
+      let matchedExisting: NewsItem | undefined = this.itemsById.get(item.id);
+      if (!matchedExisting) {
+        for (const existing of this.itemsById.values()) {
+          if (
+            this.fingerprint(existing) === urlFp ||
+            areSameNewsStory(existing.title, existing.publishedAt, item.title, item.publishedAt)
+          ) {
+            matchedExisting = existing;
+            break;
+          }
         }
+      }
+      if (matchedExisting) {
+        const merged = mergeCorroboratedNewsItem(matchedExisting, item);
+        if (merged.id !== matchedExisting.id) {
+          this.itemsById.delete(matchedExisting.id);
+        }
+        this.itemsById.set(merged.id, merged);
         continue;
       }
-      this.seenFingerprints.add(fp);
+      if (this.seenFingerprints.has(urlFp) || (titleFp && this.seenFingerprints.has(titleFp))) {
+        continue;
+      }
+      this.seenFingerprints.add(urlFp);
+      if (titleFp) this.seenFingerprints.add(titleFp);
       this.itemsById.set(item.id, item);
       newlyAdded.push(item);
     }
@@ -734,8 +759,7 @@ export class UnifiedNewsStreamService {
   }
 
   private fingerprint(item: NewsItem): string {
-    const cleanUrl = item.url.split('?')[0].toLowerCase();
-    return `url:${cleanUrl}`;
+    return `url:${canonicalizeNewsUrl(item.url)}`;
   }
 
   private pruneToLimit(maxItems: number): void {

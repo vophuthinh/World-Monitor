@@ -597,6 +597,26 @@ export interface GlobalThreatAssessment {
   summary: string;
 }
 
+/** Global score over a fixed 24h of signals, so the map's time filter never changes it. */
+export function computeGlobalThreat24h(
+  layers: Record<'military' | 'vessels' | 'geopolitics' | 'cyberThreats' | 'earthquakes', readonly GeoPointFeature[]>,
+  now: number,
+): GlobalThreatAssessment {
+  // timestamp <= 0 means undated, kept as the time filter does.
+  const recent = (items: readonly GeoPointFeature[]) =>
+    items.filter((f) => f.timestamp <= 0 || now - f.timestamp <= 24 * 3_600_000);
+  const geopolitics = recent(layers.geopolitics);
+  const cyberThreats = recent(layers.cyberThreats);
+  return computeGlobalThreatLevel({
+    theaterPostures: computeTheaterPostures({
+      military: recent(layers.military), vessels: recent(layers.vessels), geopolitics, cyberThreats,
+    }),
+    cyberCount: cyberThreats.length,
+    earthquakeMajorCount: recent(layers.earthquakes).filter((e) => (e.magnitude ?? 0) >= 5.0).length,
+    geopoliticsCriticalCount: geopolitics.filter((g) => g.severity === 'critical').length,
+  });
+}
+
 export function computeGlobalThreatLevel(input: {
   theaterPostures: readonly TheaterPostureSummary[];
   cyberCount: number;

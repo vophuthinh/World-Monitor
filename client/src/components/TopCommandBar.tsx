@@ -16,6 +16,8 @@ import {
   NavigationArrow,
   Pulse,
   SidebarSimple,
+  Sun,
+  Moon,
   Television,
   WarningCircle,
   X,
@@ -36,6 +38,8 @@ import type { FlashDirection, SearchHit } from '../hooks/useMonitorData';
 interface TopCommandBarProps {
   isGlobe: boolean;
   onToggleGlobe: () => void;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   basemap: BasemapTheme;
   onChangeBasemap: (theme: BasemapTheme) => void;
   theaters: readonly TheaterViewPreset[];
@@ -105,6 +109,8 @@ const LiveClockLine = memo(function LiveClockLine() {
 export const TopCommandBar = memo(function TopCommandBar({
   isGlobe,
   onToggleGlobe,
+  theme,
+  onToggleTheme,
   basemap,
   onChangeBasemap,
   theaters,
@@ -198,7 +204,7 @@ export const TopCommandBar = memo(function TopCommandBar({
   ].filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   return (
-    <header className="relative z-30 shrink-0 border-b border-slate-800/95 bg-[#090e18]/98 select-none">
+    <header className="top-command-bar relative z-30 shrink-0 border-b border-slate-800/95 bg-[#090e18]/98 select-none">
       {/* Row 1: Primary Tactical Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
         <div className="flex items-center gap-3">
@@ -388,6 +394,18 @@ export const TopCommandBar = memo(function TopCommandBar({
             <option value="positron">Positron Light</option>
           </select>
 
+          {/* Application Theme Toggle */}
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            title={theme === 'light' ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
+            aria-label={theme === 'light' ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
+            className="inline-flex items-center gap-1.5 rounded border border-slate-700/85 bg-[#0d1524] px-2 py-1 font-mono text-[11px] font-semibold text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-600"
+          >
+            {theme === 'light' ? <Moon size={14} weight="duotone" /> : <Sun size={14} weight="duotone" />}
+            <span className="hidden xl:inline">{theme === 'light' ? 'TỐI' : 'SÁNG'}</span>
+          </button>
+
           {/* Desktop Right Intel Panel Collapse/Expand (Full-Map Mode) */}
           {onToggleDesktopIntel && (
             <button
@@ -484,7 +502,7 @@ export const TopCommandBar = memo(function TopCommandBar({
                             {src.status.toUpperCase()} · {src.itemCount} mục · chu kỳ {Math.round(src.intervalMs / 1000)}s
                           </div>
                           {src.lastError && (
-                            <div className="mt-0.5 truncate font-mono text-[11px] text-amber-400/90" title={src.lastError}>
+                            <div className="mt-0.5 truncate font-mono text-[11px] text-amber-400" title={src.lastError}>
                               {src.lastError}
                             </div>
                           )}

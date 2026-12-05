@@ -162,6 +162,13 @@ describe('Collectors Normalizers & Fault-Tolerant Parsers', () => {
       const stale = await fetchMarketsAndCrypto(previous);
       expect(stale.quotes.find((q) => q.symbol === 'Gold')).toMatchObject({ price: 2500, retained: true });
       expect(stale.quotes.find((q) => q.symbol === 'AUD/JPY')).toMatchObject({ price: 95, retained: true });
+      // Same price under an earlier stamp confirms the held quote.
+      sourceTime = Math.floor((now - 2 * 3_600_000) / 1000);
+      const samePrice = { ...previous, quotes: previous.quotes.map((q) => ({ ...q, price: 42, retained: true })) };
+      const confirmed = await fetchMarketsAndCrypto(samePrice);
+      for (const symbol of ['Gold', 'AUD/JPY']) {
+        expect(confirmed.quotes.find((q) => q.symbol === symbol)).toMatchObject({ retained: false, observedAt: now - 3_600_000 });
+      }
       sourceTime = undefined;
       const undated = await fetchMarketsAndCrypto(previous);
       expect(undated.quotes.find((q) => q.symbol === 'Gold')).toMatchObject({ price: 2500, retained: true });
@@ -725,6 +732,7 @@ describe('Collectors Normalizers & Fault-Tolerant Parsers', () => {
     expect(hormuzLoc?.name).toContain('Hormuz');
     expect(hormuzLoc?.lat).toBeCloseTo(26.5, 1);
 
+    expect(decodeHtmlEntities('Khi &amp;apos;cơn sốt&amp;apos; R&amp;D')).toBe("Khi 'cơn sốt' R&D");
     expect(decodeHtmlEntities('Britain&#039;s &amp; Don&#x2019;t')).toBe("Britain's & Don’t");
     expect(decodeHtmlEntities('Tr&ugrave;m ma t&uacute;y kh&eacute;t tiếng &ndash; Thanh Ni&ecirc;n')).toBe(
       'Trùm ma túy khét tiếng – Thanh Niên',

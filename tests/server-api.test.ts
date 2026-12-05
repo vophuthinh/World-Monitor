@@ -138,11 +138,11 @@ describe('Hono Backend API Routes', () => {
     const fast = await (await app.request('/api/live-fast')).json() as LiveFastResponse;
     expect(bootstrap.layers.vessels.map((v) => v.id)).toEqual(['fresh']);
     expect(fast.vessels.map((v) => v.id)).toEqual(['fresh']);
-    expect(buildMonitorLiveContext(store, now)).toContain('Tàu AIS: 1');
-    expect(buildDeterministicSitrep(store, now).headline).toContain('1 tàu AIS');
+    expect(buildMonitorLiveContext(store, now)).not.toContain('Tàu AIS');
+    expect(buildDeterministicSitrep(store, now).headline).not.toContain('tàu AIS');
   });
 
-  it('uses the same live AIS selection in APIs and newly generated AI summaries', async () => {
+  it('serves live AIS on the map without including vessel counts in AI summaries', async () => {
     const now = Date.now();
     const live = [
       { id: 'ws1', layer: 'vessels' as const, title: '1', category: 'vessel', severity: 'info' as const, lat: 10, lon: 100, timestamp: now, source: 'AIS', meta: {} },
@@ -155,11 +155,11 @@ describe('Hono Backend API Routes', () => {
     try {
       const fast = await (await app.request('/api/live-fast')).json() as LiveFastResponse;
       expect(fast.vessels).toHaveLength(2);
-      expect(buildMonitorLiveContext(store, now, live)).toContain('Tàu AIS: 2');
-      expect(buildDeterministicSitrep(store, now, live).headline).toContain('2 tàu AIS');
+      expect(buildMonitorLiveContext(store, now)).not.toContain('Tàu AIS');
+      expect(buildDeterministicSitrep(store, now).headline).not.toContain('tàu AIS');
       const res = await app.request('/api/ai-sitrep/refresh', { method: 'POST' });
       expect(res.status).toBe(200);
-      expect((await res.json() as { headline: string }).headline).toContain('2 tàu AIS');
+      expect(JSON.stringify(await res.json())).not.toMatch(/tàu AIS|máy bay quân sự/i);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -201,7 +201,7 @@ describe('Hono Backend API Routes', () => {
 
   it('marks old gold observations and omits expired sentiment even in a fresh market snapshot', async () => {
     const now = Date.now();
-    const old = now - 6 * 3_600_000 - 1_000;
+    const old = now - 48 * 3_600_000 - 1_000;
     const markets: MarketSnapshot = {
       quotes: [
         { symbol: 'Gold', name: 'Gold', group: 'commodity', price: 2500, changePercent24h: 0, observedAt: now, updatedAt: now, source: 'Yahoo' },

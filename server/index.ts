@@ -11,8 +11,10 @@ import type {
   MacroCountryIndicator,
   MarketSnapshot,
   NewsItem,
+  OrbitalSatelliteSnapshot,
   PolicyLegalSnapshot,
   PredictionItem,
+  SpaceWeatherSnapshot,
   TechCyberSnapshot,
   TropicalCycloneSnapshot,
   VietnamEnvSnapshot,
@@ -38,6 +40,8 @@ import { fetchVietnamPolicyLegal } from './collectors/vietnam-policy-legal';
 import { fetchTropicalCyclones } from './collectors/tropical-cyclones';
 import { fetchWeatherRadar } from './collectors/weather-radar';
 import { fetchWeatherSatellite } from './collectors/weather-satellite';
+import { fetchOrbitalSatellites } from './collectors/orbital-satellites';
+import { fetchSpaceWeather } from './collectors/space-weather';
 import { generateAiSitrep } from './lib/groq-intel';
 import { RegimeHistoryLedger } from './lib/regime-ledger';
 import { TelegramAlertEngine } from './lib/telegram-alerter';
@@ -215,6 +219,24 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     fetcher: () => fetchWeatherSatellite(),
   });
 
+  scheduler.registerCollector<OrbitalSatelliteSnapshot>({
+    id: 'orbital-satellites',
+    label: 'Quỹ đạo Vệ tinh CelesTrak SGP4 (VNREDSat-1 · ISS · SAR · 2h)',
+    intervalMs: 2 * 3_600_000,
+    retainMs: 48 * 3_600_000,
+    countItems: (snap) => snap.satellites.length,
+    fetcher: () => fetchOrbitalSatellites(),
+  });
+
+  scheduler.registerCollector<SpaceWeatherSnapshot>({
+    id: 'space-weather',
+    label: 'Thời tiết Không gian & Bão từ NOAA SWPC (Kp · G/R/S · 5p)',
+    intervalMs: 300_000,
+    retainMs: 6 * 3_600_000,
+    countItems: (snap) => snap.kpHistory24h.length || 1,
+    fetcher: () => fetchSpaceWeather(),
+  });
+
   scheduler.registerCollector<VietnamEnvSnapshot>({
     id: 'vietnam-env',
     label: 'Khí tượng, Sóng Biển Đông, NCHMF & AQI VN (5p)',
@@ -305,7 +327,8 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     intervalMs: 900_000,
     retainMs: 6 * 3_600_000,
     countItems: (snap) => snap.bullets.length,
-    fetcher: () => generateAiSitrep(store, true, () => vesselManager.getCombinedVessels()),
+    validate: (snap) => snap?.format === 'daily-v2',
+    fetcher: () => generateAiSitrep(store, true),
   });
 
   const binanceStream = new BinanceRealtimeStream(hub, store);

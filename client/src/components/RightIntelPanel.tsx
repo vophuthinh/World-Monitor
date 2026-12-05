@@ -20,8 +20,10 @@ import type {
   PolicyLegalSnapshot,
   PredictionItem,
   RegimeHistoryPoint,
+  SpaceWeatherSnapshot,
   TechCyberSnapshot,
   VietnamEnvSnapshot,
+  BootstrapResponse,
 } from '@shared/types';
 import type { FlashDirection } from '../hooks/useMonitorData';
 import { LiveIntelTab } from './right-panel/LiveIntelTab';
@@ -43,6 +45,7 @@ export interface RightIntelPanelProps {
   techCyber?: TechCyberSnapshot;
   policyLegal?: PolicyLegalSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
+  spaceWeather?: SpaceWeatherSnapshot;
   hptIntel?: HptCompanyIntelSnapshot;
   hptSourceStale?: boolean;
   aiSitrep?: AiSitrepSnapshot;
@@ -50,8 +53,10 @@ export interface RightIntelPanelProps {
   military: GeoPointFeature[];
   vessels: GeoPointFeature[];
   earthquakes?: GeoPointFeature[];
+  threatLayers?: BootstrapResponse['layers'];
   geopolitics: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
+  gpsOutages?: GeoPointFeature[];
   newsStreamStats?: NewsStreamStats;
   freshNewsIds?: ReadonlySet<string>;
   priceFlashes: Record<string, FlashDirection>;
@@ -80,6 +85,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   techCyber,
   policyLegal,
   vietnamEnv,
+  spaceWeather,
   hptIntel,
   hptSourceStale,
   aiSitrep,
@@ -87,8 +93,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   military,
   vessels,
   earthquakes = [],
+  threatLayers,
   geopolitics,
   cyberThreats,
+  gpsOutages = [],
   newsStreamStats,
   freshNewsIds,
   priceFlashes,
@@ -147,7 +155,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
     <aside className="intel-panel flex h-full w-full flex-col border-l border-slate-800/95 bg-[#090e18] lg:w-[454px] xl:w-[494px] 2xl:w-[548px]">
       {/* Command Header: Live Intel · AI & ML · Tin nóng · Chính sách · Thị trường · HPT */}
       <div className="flex shrink-0 items-stretch border-b border-slate-800/95 bg-[#070b12]">
-        <nav aria-label="Chuyên mục bảng Intel" className="flex min-w-0 flex-1 items-stretch overflow-x-auto">
+        <nav aria-label="Chuyên mục bảng Intel" className="grid min-w-0 flex-1 grid-cols-3 items-stretch lg:flex lg:overflow-x-auto">
         <button
           type="button"
           onClick={() => setActiveTab('intel')}
@@ -259,12 +267,15 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           techCyber={techCyber}
           policyLegal={policyLegal}
           vietnamEnv={vietnamEnv}
+          spaceWeather={spaceWeather}
           aiSitrep={aiSitrep}
           military={military}
           vessels={vessels}
           earthquakes={earthquakes}
+          threatLayers={threatLayers}
           geopolitics={geopolitics}
           cyberThreats={cyberThreats}
+          gpsOutages={gpsOutages}
           predictionFlashes={predictionFlashes}
           refreshingIds={refreshingIds}
           onForceRefresh={onForceRefresh}

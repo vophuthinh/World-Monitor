@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CURATED_RSS_FEEDS } from '../server/collectors/polymarket-news';
+import { CURATED_RSS_FEEDS, normalizeSignificantEarthquakeNews, parseRssFeedXml } from '../server/collectors/polymarket-news';
 import {
   VietnamTranslator,
   isLikelyVietnamese,
@@ -59,6 +59,71 @@ describe('Unified OSINT Realtime News Stream & Auto-Vietnamese Translator', () =
     expect(names).toContain('Thanh Niên');
     expect(names).toContain('Dân Trí');
     expect(CURATED_RSS_FEEDS.filter((f) => f.category === 'vietnam').length).toBeGreaterThanOrEqual(8);
+  });
+
+  it.each([
+    ['VietnamPlus Thế giới', 'vietnam'],
+    ['France 24 Châu Á', 'world'],
+    ['UN News', 'world'],
+    ['ASEAN', 'world'],
+    ['WHO', 'world'],
+  ] as const)('imports %s news with its source and category', (name, category) => {
+    const feed = CURATED_RSS_FEEDS.find((item) => item.name === name);
+    expect(feed).toBeDefined();
+    if (!feed) throw new Error(`${name} feed is not configured`);
+    expect(feed.category).toBe(category);
+
+    const [item] = parseRssFeedXml(`<rss><channel><item>
+      <title>News update</title><link>https://example.com/news</link>
+      <pubDate>Fri, 04 Dec 2026 08:00:00 GMT</pubDate>
+    </item></channel></rss>`, feed.name, feed.category);
+
+    expect(item).toMatchObject({
+      source: name,
+      category,
+      streamSource: 'rss',
+      url: 'https://example.com/news',
+      publishedAt: Date.parse('2026-12-04T08:00:00Z'),
+    });
+  });
+
+  it.each([
+    ['VietnamPlus Tin mới', 'vietnam', 'https://vietnamplus.vn/rss/home.rss'],
+    ['Báo Chính phủ Tin mới', 'vietnam', 'https://baochinhphu.vn/rss/'],
+    ['BBC Tin nổi bật', 'world', 'https://feeds.bbci.co.uk/news/rss.xml'],
+    ['VTV Thế giới', 'vietnam', 'https://vtv.vn/rss/the-gioi.rss'],
+    ['VTV Kinh tế', 'vietnam', 'https://vtv.vn/rss/kinh-te.rss'],
+    ['VTV Xã hội', 'vietnam', 'https://vtv.vn/rss/xa-hoi.rss'],
+    ['VietNamNet Thế giới', 'vietnam', 'https://vietnamnet.vn/rss/the-gioi.rss'],
+    ['VietNamNet Kinh doanh', 'vietnam', 'https://vietnamnet.vn/rss/kinh-doanh.rss'],
+    ['Euronews', 'world', 'https://www.euronews.com/rss'],
+    ['Le Monde English', 'world', 'https://www.lemonde.fr/en/rss/une.xml'],
+    ['RTÉ News', 'world', 'https://www.rte.ie/feeds/rss/?index=/news/'],
+  ] as const)('configures %s with its direct RSS feed and category', (name, category, url) => {
+    expect(CURATED_RSS_FEEDS).toContainEqual({ name, category, url });
+  });
+
+  it('uses the USGS event time and excludes old, future and undated earthquakes', () => {
+    const now = Date.parse('2026-12-05T00:00:00Z');
+    const feature = {
+      id: 'abc',
+      properties: { title: 'M 6.1 - example', mag: 6.1, place: 'Example', time: now - 60_000, url: 'https://earthquake.usgs.gov/earthquakes/eventpage/abc' },
+      geometry: { coordinates: [105, 10] },
+    };
+    const result = normalizeSignificantEarthquakeNews({ features: [
+      feature,
+      { ...feature, id: 'old', properties: { ...feature.properties, time: now - 24 * 3_600_000 - 1 } },
+      { ...feature, id: 'future', properties: { ...feature.properties, time: now + 1 } },
+      { ...feature, id: 'undated', properties: { ...feature.properties, time: null } },
+    ] }, now);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      source: 'USGS · Động đất đáng chú ý',
+      publishedAt: now - 60_000,
+      matchedLat: 10,
+      matchedLon: 105,
+    });
+    expect(() => normalizeSignificantEarthquakeNews({}, now)).toThrow('Malformed USGS');
   });
 
   it('detects Wikipedia EventStreams human edit bursts while ignoring bots and Talk namespaces', () => {

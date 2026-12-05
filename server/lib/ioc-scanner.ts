@@ -96,6 +96,54 @@ export function normalizeNvdCveLookup(cveId: string, payload: unknown): IocLooku
   };
 }
 
+export interface FirstOrgEpssScore {
+  epssPercent: number;
+  epssPercentile: number;
+}
+
+export function parseFirstOrgEpssPayload(payload: unknown): Map<string, FirstOrgEpssScore> {
+  const out = new Map<string, FirstOrgEpssScore>();
+  const rows = (payload as { data?: unknown[] } | null)?.data;
+  if (!Array.isArray(rows)) return out;
+
+  for (const raw of rows) {
+    const row = raw as { cve?: unknown; epss?: unknown; percentile?: unknown };
+    const cve = String(row?.cve ?? '').trim().toUpperCase();
+    const epssProb = Number(row?.epss);
+    const percentileProb = Number(row?.percentile);
+    if (!cve.startsWith('CVE-') || !Number.isFinite(epssProb) || epssProb < 0 || epssProb > 1) {
+      continue;
+    }
+    out.set(cve, {
+      epssPercent: Number((epssProb * 100).toFixed(2)),
+      epssPercentile: Number.isFinite(percentileProb)
+        ? Number((percentileProb * 100).toFixed(1))
+        : 0,
+    });
+  }
+  return out;
+}
+
+export async function fetchFirstOrgEpssBatch(
+  cveIds: readonly string[],
+): Promise<Map<string, FirstOrgEpssScore>> {
+  const unique = [...new Set(cveIds.map((c) => c.trim().toUpperCase()).filter((c) => /^CVE-\d{4}-\d{4,}$/.test(c)))].slice(
+    0,
+    30,
+  );
+  if (unique.length === 0) return new Map();
+
+  try {
+    const payload = await fetchJsonWithTimeout<unknown>(
+      `https://api.first.org/data/v1/epss?cve=${encodeURIComponent(unique.join(','))}`,
+      { timeoutMs: 5_000, retries: 0, userAgent: NAMED_APP_UA },
+    );
+    return parseFirstOrgEpssPayload(payload);
+  } catch {
+    return new Map();
+  }
+}
+
 export async function lookupLiveIocOrCve(rawQuery: string): Promise<IocLookupResult> {
   const q = rawQuery.trim();
   const ipv4Re = /^(\d{1,3}\.){3}\d{1,3}$/;
@@ -128,13 +176,24 @@ export async function lookupLiveIocOrCve(rawQuery: string): Promise<IocLookupRes
 
   if (cveRe.test(q)) {
     const upperCve = q.toUpperCase();
-    const nvdPayload = await fetchJsonWithTimeout<unknown>(
-      `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=${encodeURIComponent(upperCve)}`,
-      { timeoutMs: 8_000, retries: 0, userAgent: NAMED_APP_UA },
-    );
+    const [nvdPayload, epssMap] = await Promise.all([
+      fetchJsonWithTimeout<unknown>(
+        `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=${encodeURIComponent(upperCve)}`,
+        { timeoutMs: 8_000, retries: 0, userAgent: NAMED_APP_UA },
+      ),
+      fetchFirstOrgEpssBatch([upperCve]),
+    ]);
     const normalized = normalizeNvdCveLookup(upperCve, nvdPayload);
     if (!normalized) {
       throw new Error(`Không tìm thấy mã lỗ hổng ${upperCve} trên cơ sở dữ liệu NIST NVD`);
+    }
+    const epss = epssMap.get(upperCve);
+    if (epss) {
+      normalized.epssPercent = epss.epssPercent;
+      normalized.epssPercentile = epss.epssPercentile;
+      if (epss.epssPercent >= 50) {
+        normalized.riskLevel = 'critical';
+      }
     }
     if (normalized.description) {
       const [vi] = await globalViTranslator.translateBatch([normalized.description]);

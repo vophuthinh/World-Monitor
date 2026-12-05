@@ -4,8 +4,40 @@ import { selectTopHotPolymarket } from '@shared/intelligence';
 import type { NewsCategory, NewsItem, PredictionCategory, PredictionItem } from '@shared/types';
 import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
 import { globalViTranslator, isLikelyVietnamese } from '../lib/translator';
+import {
+  areSameNewsStory,
+  canonicalizeNewsUrl,
+  decodeHtmlEntities,
+  deduplicateNewsItems,
+  extractOutletRootName,
+  mergeCorroboratedNewsItem,
+  normalizeNewsHeadlineKey,
+  truncateLargeRssOrAtomXml,
+} from './news/dedup';
+import {
+  CURATED_RSS_FEEDS,
+  type FeedDefinition,
+  GEO_GAZETTEER,
+  type GeoKeywordRule,
+  matchGeoLocation,
+} from './news/feeds';
 
-export { selectTopHotPolymarket };
+export {
+  CURATED_RSS_FEEDS,
+  type FeedDefinition,
+  GEO_GAZETTEER,
+  type GeoKeywordRule,
+  areSameNewsStory,
+  canonicalizeNewsUrl,
+  decodeHtmlEntities,
+  deduplicateNewsItems,
+  extractOutletRootName,
+  matchGeoLocation,
+  mergeCorroboratedNewsItem,
+  normalizeNewsHeadlineKey,
+  selectTopHotPolymarket,
+  truncateLargeRssOrAtomXml,
+};
 
 const POLYMARKET_EVENTS_URL =
   'https://gamma-api.polymarket.com/events?active=true&closed=false&order=volume24hr&ascending=false&limit=80';
@@ -274,138 +306,11 @@ export async function fetchPolymarketPredictions(): Promise<PredictionItem[]> {
   }));
 }
 
-// === GEO-TAGGED RSS NEWS COLLECTOR ===
-
-interface GeoKeywordRule {
-  pattern: RegExp;
-  name: string;
-  lat: number;
-  lon: number;
-}
-
-const GEO_GAZETTEER: readonly GeoKeywordRule[] = [
-  { pattern: /\b(hoàng sa|paracel)\b/i, name: 'Quần đảo Hoàng Sa (VN)', lat: 16.48, lon: 111.98 },
-  { pattern: /\b(trường sa|spratly|song tử tây|sinh tồn)\b/i, name: 'Quần đảo Trường Sa (VN)', lat: 9.95, lon: 113.85 },
-  { pattern: /\b(biển đông|south china sea|vịnh bắc bộ|tonkin)\b/i, name: 'Biển Đông', lat: 14.5, lon: 112.0 },
-  { pattern: /\b(hà nội|hanoi)\b/i, name: 'Hà Nội, Việt Nam', lat: 21.0285, lon: 105.8542 },
-  { pattern: /\b(tp\.?\s*hcm|hồ chí minh|ho chi minh|saigon|sài gòn)\b/i, name: 'TP.HCM, Việt Nam', lat: 10.7769, lon: 106.7009 },
-  { pattern: /\b(đà nẵng|da nang)\b/i, name: 'Đà Nẵng, Việt Nam', lat: 16.0544, lon: 108.2022 },
-  { pattern: /\b(hải phòng|hai phong)\b/i, name: 'Hải Phòng, Việt Nam', lat: 20.8449, lon: 106.6881 },
-  { pattern: /\b(phú quốc|phu quoc)\b/i, name: 'Phú Quốc, Việt Nam', lat: 10.2289, lon: 103.9572 },
-  { pattern: /\b(cần thơ|đồng bằng sông cửu long|mekong)\b/i, name: 'ĐBSCL, Việt Nam', lat: 10.0452, lon: 105.7469 },
-  { pattern: /\b(việt nam|vietnam|vn-index|nhnn)\b/i, name: 'Việt Nam', lat: 16.0, lon: 107.8 },
-  { pattern: /\b(hormuz)\b/i, name: 'Strait of Hormuz', lat: 26.5, lon: 56.5 },
-  { pattern: /\b(red sea|biển đỏ|bab el-mandeb|houthi|yemen)\b/i, name: 'Biển Đỏ / Bab el-Mandeb', lat: 14.5, lon: 42.5 },
-  { pattern: /\b(suez)\b/i, name: 'Kênh đào Suez', lat: 30.5, lon: 32.3 },
-  { pattern: /\b(malacca)\b/i, name: 'Eo biển Malacca', lat: 2.5, lon: 101.5 },
-  { pattern: /\b(taiwan|đài loan|taipei|đài bắc|tsmc)\b/i, name: 'Đài Loan', lat: 24.0, lon: 120.8 },
-  { pattern: /\b(ukraine|kyiv|kiev|kharkiv|odesa|crimea|zaporizhzhia|donetsk)\b/i, name: 'Ukraine', lat: 49.0, lon: 31.4 },
-  { pattern: /\b(gaza|israel|tel aviv|jerusalem|lebanon|beirut|hezbollah|syria|damascus)\b/i, name: 'Trung Đông / Levant', lat: 31.8, lon: 35.0 },
-  { pattern: /\b(iran|tehran|natanz)\b/i, name: 'Iran', lat: 32.4, lon: 53.7 },
-  { pattern: /\b(russia|moscow|nga|kremlin)\b/i, name: 'Nga (Moscow)', lat: 55.75, lon: 37.62 },
-  { pattern: /\b(north korea|triều tiên|pyongyang|bình nhưỡng)\b/i, name: 'Triều Tiên', lat: 39.03, lon: 125.75 },
-  { pattern: /\b(south korea|hàn quốc|seoul)\b/i, name: 'Hàn Quốc', lat: 37.56, lon: 126.98 },
-  { pattern: /\b(japan|nhật bản|tokyo|boj|nikkei)\b/i, name: 'Nhật Bản', lat: 35.68, lon: 139.76 },
-  { pattern: /\b(china|trung quốc|beijing|bắc kinh|shanghai|thượng hải)\b/i, name: 'Trung Quốc', lat: 35.86, lon: 104.19 },
-  { pattern: /\b(philippines|manila|luzon)\b/i, name: 'Philippines', lat: 14.6, lon: 120.98 },
-  { pattern: /\b(singapore)\b/i, name: 'Singapore', lat: 1.35, lon: 103.82 },
-  { pattern: /\b(indonesia|jakarta)\b/i, name: 'Indonesia', lat: -6.2, lon: 106.82 },
-  { pattern: /\b(thailand|thái lan|bangkok)\b/i, name: 'Thái Lan', lat: 13.75, lon: 100.5 },
-  { pattern: /\b(myanmar|yangon)\b/i, name: 'Myanmar', lat: 19.76, lon: 96.07 },
-  { pattern: /\b(panama)\b/i, name: 'Kênh đào Panama', lat: 9.1, lon: -79.7 },
-  { pattern: /\b(fed\b|federal reserve|washington|white house|pentagon|wall street|silicon valley|mỹ|hoa kỳ)\b/i, name: 'Hoa Kỳ', lat: 38.9, lon: -77.04 },
-  { pattern: /\b(ecb|frankfurt|germany|đức|berlin)\b/i, name: 'Đức / Khu vực Euro', lat: 50.11, lon: 8.68 },
-  { pattern: /\b(france|pháp|paris)\b/i, name: 'Pháp', lat: 48.85, lon: 2.35 },
-  { pattern: /\b(uk\b|britain|london|anh)\b/i, name: 'Vương quốc Anh', lat: 51.51, lon: -0.12 },
-  { pattern: /\b(india|ấn độ|new delhi|mumbai)\b/i, name: 'Ấn Độ', lat: 20.59, lon: 78.96 },
-];
-
-// A match report is not an event at a place worth plotting.
-const SPORTS_HEADLINE_RE =
-  /(?<!\p{L})(?:U1[5-9]|U2[0-3]|HCV|HCB|HCĐ|V-?League|World Cup|SEA Games|bóng đá|bóng chuyền|taekwondo|karate|cầu thủ|trận đấu|vòng đấu|bàn thắng|huy chương|football|soccer|premier league)(?!\p{L})/iu;
-
-export function matchGeoLocation(text: string): { name: string; lat: number; lon: number } | null {
-  if (!text || SPORTS_HEADLINE_RE.test(text)) return null;
-  for (const rule of GEO_GAZETTEER) {
-    if (rule.pattern.test(text)) {
-      return { name: rule.name, lat: rule.lat, lon: rule.lon };
-    }
-  }
-  return null;
-}
-
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '@_',
   trimValues: true,
 });
-
-const NAMED_HTML_ENTITIES: Record<string, string> = {
-  quot: '"',
-  apos: "'",
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  nbsp: ' ',
-  ndash: '–',
-  mdash: '—',
-  lsquo: '‘',
-  rsquo: '’',
-  ldquo: '“',
-  rdquo: '”',
-  hellip: '…',
-  agrave: 'à',
-  aacute: 'á',
-  acirc: 'â',
-  atilde: 'ã',
-  egrave: 'è',
-  eacute: 'é',
-  ecirc: 'ê',
-  igrave: 'ì',
-  iacute: 'í',
-  itilde: 'ĩ',
-  ograve: 'ò',
-  oacute: 'ó',
-  ocirc: 'ô',
-  otilde: 'õ',
-  ugrave: 'ù',
-  uacute: 'ú',
-  utilde: 'ũ',
-  yacute: 'ý',
-  Agrave: 'À',
-  Aacute: 'Á',
-  Acirc: 'Â',
-  Atilde: 'Ã',
-  Egrave: 'È',
-  Eacute: 'É',
-  Ecirc: 'Ê',
-  Igrave: 'Ì',
-  Iacute: 'Í',
-  Ograve: 'Ò',
-  Oacute: 'Ó',
-  Ocirc: 'Ô',
-  Otilde: 'Õ',
-  Ugrave: 'Ù',
-  Uacute: 'Ú',
-  Yacute: 'Ý',
-};
-
-export function decodeHtmlEntities(input: string): string {
-  return input
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => {
-      const code = parseInt(hex, 16);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
-    })
-    .replace(/&#(\d+);/g, (_, dec: string) => {
-      const code = parseInt(dec, 10);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
-    })
-    .replace(/&([a-zA-Z]+);/g, (full, name: string) => NAMED_HTML_ENTITIES[name] ?? full)
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 function cleanText(raw: unknown): string {
   if (typeof raw === 'string') {
@@ -439,14 +344,18 @@ export function parseRssFeedXml(
   sourceName: string,
   category: NewsCategory,
   fallbackNow = Date.now(),
+  feedUrl = '',
 ): NewsItem[] {
-  const parsed = xmlParser.parse(xml) as Record<string, any>;
+  const parsed = xmlParser.parse(truncateLargeRssOrAtomXml(xml, 16)) as Record<string, any>;
   const channelItems = parsed?.rss?.channel?.item ?? parsed?.feed?.entry ?? [];
   const list = Array.isArray(channelItems) ? channelItems : channelItems ? [channelItems] : [];
 
   const isGoogleSiteFeed =
+    feedUrl.includes('news.google.com/rss/') ||
     sourceName.startsWith('Google News') ||
     sourceName === 'VnEconomy Kinh tế' ||
+    sourceName === 'Báo Đầu Tư' ||
+    sourceName === 'Thời báo Ngân hàng' ||
     sourceName === 'Yahoo Finance';
 
   const out: NewsItem[] = [];
@@ -486,117 +395,103 @@ export function parseRssFeedXml(
   return out;
 }
 
-export interface FeedDefinition {
-  name: string;
-  category: NewsCategory;
-  url: string;
+interface UsgsSignificantFeed {
+  features?: Array<{
+    id?: string;
+    properties?: {
+      mag?: number | null;
+      title?: string | null;
+      place?: string | null;
+      time?: number | null;
+      url?: string | null;
+    };
+    geometry?: { coordinates?: number[] };
+  }>;
 }
 
-export const CURATED_RSS_FEEDS: readonly FeedDefinition[] = [
-  // Báo chí Chính thống Việt Nam (VnExpress, Tuổi Trẻ, Thanh Niên, Dân Trí)
-  { name: 'VnExpress Tin mới', category: 'vietnam', url: 'https://vnexpress.net/rss/tin-moi-nhat.rss' },
-  { name: 'VnExpress Thời sự', category: 'vietnam', url: 'https://vnexpress.net/rss/thoi-su.rss' },
-  { name: 'VnExpress Thế giới', category: 'vietnam', url: 'https://vnexpress.net/rss/the-gioi.rss' },
-  { name: 'VnExpress Kinh doanh', category: 'vietnam', url: 'https://vnexpress.net/rss/kinh-doanh.rss' },
-  { name: 'Tuổi Trẻ Tin mới', category: 'vietnam', url: 'https://tuoitre.vn/rss/tin-moi-nhat.rss' },
-  { name: 'Tuổi Trẻ Thế giới', category: 'vietnam', url: 'https://tuoitre.vn/rss/the-gioi.rss' },
-  { name: 'Tuổi Trẻ Kinh doanh', category: 'vietnam', url: 'https://tuoitre.vn/rss/kinh-doanh.rss' },
-  { name: 'Thanh Niên Thế giới', category: 'vietnam', url: 'https://thanhnien.vn/rss/the-gioi.rss' },
-  { name: 'Thanh Niên Kinh tế', category: 'vietnam', url: 'https://thanhnien.vn/rss/kinh-te.rss' },
-  { name: 'Dân Trí Thế giới', category: 'vietnam', url: 'https://dantri.com.vn/rss/the-gioi.rss' },
-  { name: 'Dân Trí Kinh doanh', category: 'vietnam', url: 'https://dantri.com.vn/rss/kinh-doanh.rss' },
+export function normalizeSignificantEarthquakeNews(payload: UsgsSignificantFeed, now = Date.now()): NewsItem[] {
+  if (!Array.isArray(payload?.features)) throw new Error('Malformed USGS significant earthquakes feed');
+  return payload.features.flatMap((feature) => {
+    const p = feature.properties;
+    if (!feature.id || !p?.title || !p.url?.startsWith('https://earthquake.usgs.gov/') ||
+      typeof p.mag !== 'number' || !Number.isFinite(p.mag) || p.mag <= 0 ||
+      typeof p.time !== 'number' || !Number.isFinite(p.time) ||
+      p.time <= 0 || p.time > now || p.time < now - 24 * 60 * 60 * 1_000) return [];
+    const coords = feature.geometry?.coordinates;
+    const lon = coords?.[0];
+    const lat = coords?.[1];
+    const hasLocation = typeof lat === 'number' && typeof lon === 'number' &&
+      Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+    return [{
+      id: `usgs-significant:${feature.id}`,
+      title: p.title,
+      source: 'USGS · Động đất đáng chú ý',
+      category: 'world' as const,
+      publishedAt: p.time,
+      url: p.url,
+      ...(hasLocation ? { matchedLat: lat, matchedLon: lon, matchedLocation: p.place || 'Tâm chấn' } : {}),
+    }];
+  });
+}
 
-  // Báo chí Địa chính trị Quốc tế, BBC Global Desks & Châu Á - Thái Bình Dương (tham chiếu Koala73)
-  { name: 'BBC World', category: 'world', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
-  { name: 'BBC Asia', category: 'world', url: 'https://feeds.bbci.co.uk/news/world/asia/rss.xml' },
-  { name: 'BBC Middle East', category: 'world', url: 'https://feeds.bbci.co.uk/news/world/middle_east/rss.xml' },
-  { name: 'BBC Europe', category: 'world', url: 'https://feeds.bbci.co.uk/news/world/europe/rss.xml' },
-  { name: 'BBC US & Canada', category: 'world', url: 'https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml' },
-  { name: 'BBC Business', category: 'finance', url: 'https://feeds.bbci.co.uk/news/business/rss.xml' },
-  { name: 'Al Jazeera', category: 'world', url: 'https://www.aljazeera.com/xml/rss/all.xml' },
-  { name: 'The Guardian World', category: 'world', url: 'https://www.theguardian.com/world/rss' },
-  { name: 'NYT World', category: 'world', url: 'https://rss.nytimes.com/services/xml/rss/nyt/World.xml' },
-  { name: 'DW World', category: 'world', url: 'https://rss.dw.com/xml/rss-en-world' },
-  { name: 'The Diplomat Asia', category: 'world', url: 'https://thediplomat.com/feed/' },
-  { name: 'South China Morning Post', category: 'world', url: 'https://www.scmp.com/rss/91/feed' },
-  { name: 'Channel NewsAsia', category: 'world', url: 'https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml' },
-  { name: 'Foreign Policy', category: 'world', url: 'https://foreignpolicy.com/feed/' },
-
-  // Tình báo Quốc phòng, Google News OSINT & Điểm nóng Hàng hải (Koala73 + Open RSS)
-  { name: 'Defense One', category: 'world', url: 'https://www.defenseone.com/rss/all/' },
-  { name: 'Breaking Defense', category: 'world', url: 'https://breakingdefense.com/feed/' },
-  { name: 'The War Zone', category: 'world', url: 'https://www.twz.com/feed' },
-  { name: 'Bellingcat OSINT', category: 'world', url: 'https://www.bellingcat.com/feed/' },
-  {
-    name: 'Google News · Biển Đông',
-    category: 'vietnam',
-    url: 'https://news.google.com/rss/search?q=%22Bi%E1%BB%83n+%C4%90%C3%B4ng%22+OR+%22Ho%C3%A0ng+Sa%22+OR+%22Tr%C6%B0%E1%BB%9Dng+Sa%22&hl=vi&gl=VN&ceid=VN:vi',
-  },
-  {
-    name: 'Google News · Chokepoints OSINT',
-    category: 'world',
-    url: 'https://news.google.com/rss/search?q=%22South+China+Sea%22+OR+%22Strait+of+Hormuz%22+OR+%22Taiwan+Strait%22+when:1d&hl=en-US&gl=US&ceid=US:en',
-  },
-
-  // Kinh tế, Tài chính & Chứng khoán Việt Nam (CafeF, VnEconomy, Vietstock)
-  { name: 'CafeF Chứng khoán', category: 'finance', url: 'https://cafef.vn/thi-truong-chung-khoan.rss' },
-  { name: 'CafeF Tài chính – NH', category: 'finance', url: 'https://cafef.vn/tai-chinh-ngan-hang.rss' },
-  { name: 'CafeF Doanh nghiệp', category: 'finance', url: 'https://cafef.vn/doanh-nghiep.rss' },
-  { name: 'CafeF Vĩ mô – Đầu tư', category: 'finance', url: 'https://cafef.vn/vi-mo-dau-tu.rss' },
-  {
-    name: 'VnEconomy Kinh tế',
-    category: 'finance',
-    url: 'https://news.google.com/rss/search?q=site:vneconomy.vn+when:3d&hl=vi&gl=VN&ceid=VN:vi',
-  },
-  { name: 'Vietstock Cổ phiếu', category: 'finance', url: 'https://vietstock.vn/830/chung-khoan/co-phieu.rss' },
-  { name: 'Vietstock Doanh nghiệp', category: 'finance', url: 'https://vietstock.vn/737/doanh-nghiep/hoat-dong-kinh-doanh.rss' },
-  { name: 'Vietstock Tài chính', category: 'finance', url: 'https://vietstock.vn/734/tai-chinh.rss' },
-
-  // Tài chính, Kinh tế, Phố Wall & Năng lượng Quốc tế (CNBC Finance, Yahoo Finance, MarketWatch)
-  { name: 'CNBC Finance', category: 'finance', url: 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664' },
-  { name: 'CNBC Economy', category: 'finance', url: 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258' },
-  { name: 'CNBC Markets', category: 'finance', url: 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114' },
-  {
-    name: 'Yahoo Finance',
-    category: 'finance',
-    url: 'https://news.google.com/rss/search?q=site:finance.yahoo.com+when:1d&hl=en-US&gl=US&ceid=US:en',
-  },
-  { name: 'MarketWatch', category: 'finance', url: 'https://feeds.content.dowjones.io/public/rss/mw_topstories' },
-  { name: 'MarketWatch Realtime', category: 'finance', url: 'https://feeds.content.dowjones.io/public/rss/mw_realtimeheadlines' },
-  { name: 'OilPrice Energy', category: 'finance', url: 'https://oilprice.com/rss/main' },
-];
+async function mapFeedsWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const out = new Array<PromiseSettledResult<R>>(items.length);
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      try {
+        out[idx] = { status: 'fulfilled', value: await worker(items[idx]) };
+      } catch (reason) {
+        out[idx] = { status: 'rejected', reason };
+      }
+    }
+  });
+  await Promise.all(runners);
+  return out;
+}
 
 export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   const now = Date.now();
-  const results = await Promise.allSettled(
-    CURATED_RSS_FEEDS.map(async (feed) => {
+  const [feedResults, usgsResult] = await Promise.all([
+    mapFeedsWithConcurrency(CURATED_RSS_FEEDS, 12, async (feed) => {
       const { text } = await fetchTextWithTimeout(feed.url, {
         timeoutMs: 8_000,
         retries: 0,
         userAgent: DEFAULT_BROWSER_UA,
         headers: { Accept: 'application/rss+xml, application/xml, text/xml, */*' },
       });
-      return parseRssFeedXml(text, feed.name, feed.category, now);
+      return parseRssFeedXml(text, feed.name, feed.category, now, feed.url);
     }),
-  );
+    Promise.allSettled([
+      fetchJsonWithTimeout<UsgsSignificantFeed>(
+        'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_day.geojson',
+        { timeoutMs: 8_000, retries: 0, userAgent: NAMED_APP_UA },
+      )
+        .then((data) => normalizeSignificantEarthquakeNews(data, now))
+        .catch((error: unknown) => {
+          console.warn('USGS significant earthquakes feed failed:', error);
+          throw error;
+        }),
+    ]),
+  ]);
 
-  const merged: NewsItem[] = [];
-  const seenUrls = new Set<string>();
-
-  for (const res of results) {
-    if (res.status !== 'fulfilled') continue;
-    for (const item of res.value) {
-      const cleanUrl = item.url.split('?')[0];
-      if (seenUrls.has(cleanUrl)) continue;
-      seenUrls.add(cleanUrl);
-      merged.push(item);
+  const collected: NewsItem[] = [];
+  for (const res of [...feedResults, ...usgsResult]) {
+    if (res.status === 'fulfilled') {
+      collected.push(...res.value);
     }
   }
 
-  if (merged.length === 0) {
+  if (collected.length === 0) {
     throw new Error('All curated RSS feeds failed or timed out');
   }
 
-  const sorted = merged.sort((a, b) => b.publishedAt - a.publishedAt).slice(0, 165);
+  const deduped = deduplicateNewsItems(collected);
+  const sorted = deduped.sort((a, b) => b.publishedAt - a.publishedAt).slice(0, 185);
   return globalViTranslator.enrichNewsItems(sorted);
 }

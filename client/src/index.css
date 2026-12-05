@@ -17,10 +17,42 @@
 
 :root {
   color-scheme: dark;
-  --bg-canvas: #070b12;
-  --bg-panel: #0b111c;
-  --bg-elevated: #101928;
-  --border-hairline: rgba(148, 163, 184, 0.14);
+  --bg-canvas: #0b101a;
+  --bg-panel: #121927;
+  --bg-elevated: #182134;
+  --bg-hover: #222e47;
+  --border-hairline: #2a3550;
+  --text-primary: #f1f5f9;
+  --text-secondary: #b6c2d4;
+  --text-muted: #94a3b8;
+}
+
+/* Dark theme: lift muted text and borders, and separate canvas, panel and card surfaces. */
+:root[data-theme="dark"] {
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e6ebf3;
+  --color-slate-300: #d5dde9;
+  --color-slate-400: #b6c2d4;
+  --color-slate-500: #94a3b8;
+  --color-slate-600: #7686a1;
+  --color-slate-700: #3b4966;
+  --color-slate-800: #2a3550;
+  --color-slate-900: #1b2438;
+  --color-slate-950: #0b101a;
+  scrollbar-color: #3b4966 transparent;
+}
+
+/* Arbitrary dark hex surfaces bypass the palette; map them onto the theme tokens. */
+:root :is([class^="bg-[#"], [class*=" bg-[#"]) {
+  background-color: var(--bg-elevated) !important;
+}
+
+:root [class*="hover:bg-[#"]:hover {
+  background-color: var(--bg-hover) !important;
+}
+
+:root :is(.app-shell, .intel-panel, .top-command-bar) {
+  background-color: var(--bg-panel) !important;
 }
 
 html,
@@ -30,7 +62,8 @@ body,
   width: 100%;
   margin: 0;
   padding: 0;
-  background-color: var(--bg-canvas);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
   font-family: var(--font-sans);
 }
 
@@ -102,7 +135,7 @@ body,
 
 .maplibregl-ctrl-attrib {
   background: rgba(7, 11, 18, 0.78) !important;
-  color: #64748b !important;
+  color: var(--text-muted) !important;
   font-size: 11px !important;
   border-top: 1px solid rgba(148, 163, 184, 0.12);
   border-left: 1px solid rgba(148, 163, 184, 0.12);
@@ -119,3 +152,86 @@ body,
   contain-intrinsic-size: auto 84px;
 }
 
+/* Light theme: flip the Tailwind palette itself, so every utility (including /opacity,
+   hover: and divide- variants) follows without per-class overrides. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #e2e8f0;
+  --bg-panel: #f1f5f9;
+  --bg-elevated: #ffffff;
+  --bg-hover: #e8eef6;
+  --border-hairline: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  scrollbar-color: #94a3b8 transparent;
+  --color-slate-50: #020617;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #0f172a;
+  --color-slate-300: #1e293b;
+  --color-slate-400: #334155;
+  --color-slate-500: #475569;
+  --color-slate-600: #64748b;
+  --color-slate-700: #b6c2d2;
+  --color-slate-800: #d3dce7;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #e8edf3;
+  --color-cyan-100: #155e75; --color-cyan-200: #155e75; --color-cyan-300: #155e75; --color-cyan-400: #155e75; --color-cyan-950: #cffafe;
+  --color-emerald-100: #065f46; --color-emerald-200: #065f46; --color-emerald-300: #065f46; --color-emerald-400: #065f46; --color-emerald-950: #d1fae5;
+  --color-sky-100: #075985; --color-sky-200: #075985; --color-sky-300: #075985; --color-sky-400: #075985; --color-sky-950: #e0f2fe;
+  --color-violet-100: #5b21b6; --color-violet-200: #5b21b6; --color-violet-300: #6d28d9; --color-violet-400: #6d28d9; --color-violet-950: #ede9fe;
+  --color-purple-100: #6b21a8; --color-purple-200: #6b21a8; --color-purple-300: #7e22ce; --color-purple-400: #7e22ce; --color-purple-950: #f3e8ff;
+  --color-indigo-100: #3730a3; --color-indigo-200: #3730a3; --color-indigo-300: #4338ca; --color-indigo-400: #4338ca; --color-indigo-950: #e0e7ff;
+  --color-fuchsia-100: #86198f; --color-fuchsia-200: #86198f; --color-fuchsia-300: #a21caf; --color-fuchsia-400: #a21caf; --color-fuchsia-950: #fae8ff;
+  --color-amber-100: #92400e; --color-amber-200: #92400e; --color-amber-300: #92400e; --color-amber-400: #92400e; --color-amber-950: #fef3c7;
+  --color-yellow-100: #854d0e; --color-yellow-200: #854d0e; --color-yellow-300: #a16207; --color-yellow-400: #a16207; --color-yellow-950: #fef9c3;
+  --color-orange-100: #9a3412; --color-orange-200: #9a3412; --color-orange-300: #9a3412; --color-orange-400: #9a3412; --color-orange-950: #ffedd5;
+  --color-rose-100: #9f1239; --color-rose-200: #9f1239; --color-rose-300: #9f1239; --color-rose-400: #9f1239; --color-rose-950: #ffe4e6;
+  --color-teal-100: #115e59; --color-teal-200: #115e59; --color-teal-300: #0f766e; --color-teal-400: #0f766e; --color-teal-950: #ccfbf1;
+  --color-red-100: #991b1b; --color-red-200: #991b1b; --color-red-300: #b91c1c; --color-red-400: #b91c1c; --color-red-950: #fee2e2;
+}
+
+:root[data-theme="light"] * {
+  scrollbar-color: #94a3b8 transparent;
+}
+
+:root[data-theme="light"] [class*="from-[#"] {
+  background-image: none;
+}
+
+:root[data-theme="light"] input::placeholder,
+:root[data-theme="light"] textarea::placeholder {
+  color: #475569;
+}
+
+:root[data-theme="light"] .maplibregl-popup-content {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #94a3b8 !important;
+  box-shadow: 0 12px 28px rgba(51, 65, 85, 0.22) !important;
+}
+
+:root[data-theme="light"] .maplibregl-popup-tip {
+  border-top-color: #ffffff !important;
+  border-bottom-color: #ffffff !important;
+}
+
+:root[data-theme="light"] .maplibregl-ctrl-group {
+  background: #ffffff !important;
+  border: 1px solid #94a3b8 !important;
+  box-shadow: 0 6px 18px rgba(51, 65, 85, 0.14) !important;
+}
+
+:root[data-theme="light"] .maplibregl-ctrl-group button {
+  filter: none;
+}
+
+:root[data-theme="light"] .maplibregl-ctrl-attrib {
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #475569 !important;
+  border-color: #cbd5e1;
+}
+
+:root[data-theme="light"] .maplibregl-ctrl-attrib a {
+  color: #334155 !important;
+}

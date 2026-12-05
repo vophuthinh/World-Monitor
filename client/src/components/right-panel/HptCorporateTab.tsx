@@ -71,8 +71,8 @@ const HptCorporateTab = memo(function HptCorporateTab({
   }, [hptIntel?.items, hptFilter, deferredHptQuery]);
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="shrink-0 space-y-2 border-b border-slate-800/90 bg-[#08101d] p-2.5">
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="space-y-2 border-b border-slate-800/90 bg-[#08101d] p-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="rounded border border-emerald-400/55 bg-emerald-500/20 px-1.5 py-0.5 font-mono text-xs font-bold text-emerald-200">
@@ -162,86 +162,89 @@ const HptCorporateTab = memo(function HptCorporateTab({
                 {hptIntel?.aiSentimentEnabled ? '🤖 AI PHÂN TÍCH TÍN HIỆU' : 'TỔNG HỢP ĐA NGUỒN'}
               </div>
               <div className="mt-0.5 text-slate-400 tabular-nums">
-                🟢 {sentimentStats.pos} · ⚪ {sentimentStats.neu} · 🔴 {sentimentStats.neg}
+                Tích cực {sentimentStats.pos} · Trung lập {sentimentStats.neu} · Tiêu cực {sentimentStats.neg}
               </div>
             </div>
           </div>
 
           {hptIntel?.stock?.fundamentals && (
-            <div className="grid grid-cols-4 gap-1 border-t border-slate-800/85 pt-1.5 text-xs tabular-nums">
-              <div>
-                <span className="text-slate-500">P/E </span>
-                <strong className="text-cyan-300">
-                  {hptIntel.stock.fundamentals.peRatio === undefined ? '—' : `${hptIntel.stock.fundamentals.peRatio.toFixed(2)}x`}
-                </strong>
+            <details className="border-t border-slate-800/85 pt-1.5 text-xs">
+              <summary className="cursor-pointer font-semibold text-slate-300">Định giá &amp; nguồn số liệu</summary>
+              <div className="mt-1.5 grid grid-cols-2 gap-2 text-xs tabular-nums">
+                <div>
+                  <span className="text-slate-500">P/E </span>
+                  <strong className="text-cyan-300">
+                    {hptIntel.stock.fundamentals.peRatio === undefined ? '—' : `${hptIntel.stock.fundamentals.peRatio.toFixed(2)}x`}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-500">P/B </span>
+                  <strong className="text-emerald-300">
+                    {hptIntel.stock.fundamentals.pbRatio === undefined ? '—' : `${hptIntel.stock.fundamentals.pbRatio.toFixed(2)}x`}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-500">Vốn hóa </span>
+                  <strong className="text-slate-200">
+                    {hptIntel.stock.fundamentals.marketCapBillionVnd
+                      ? `${hptIntel.stock.fundamentals.marketCapBillionVnd}tỷ`
+                      : '—'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-500">YTD </span>
+                  <strong
+                    className={
+                      hptIntel.stock.fundamentals.ytdChangePct === undefined
+                        ? 'text-slate-400'
+                        : hptIntel.stock.fundamentals.ytdChangePct >= 0
+                        ? 'text-emerald-300'
+                        : 'text-rose-300'
+                    }
+                  >
+                    {hptIntel.stock.fundamentals.ytdChangePct === undefined
+                      ? '—'
+                      : `${hptIntel.stock.fundamentals.ytdChangePct >= 0 ? '+' : ''}${hptIntel.stock.fundamentals.ytdChangePct}%`}
+                  </strong>
+                </div>
               </div>
-              <div>
-                <span className="text-slate-500">P/B </span>
-                <strong className="text-emerald-300">
-                  {hptIntel.stock.fundamentals.pbRatio === undefined ? '—' : `${hptIntel.stock.fundamentals.pbRatio.toFixed(2)}x`}
-                </strong>
-              </div>
-              <div>
-                <span className="text-slate-500">Vốn hóa </span>
-                <strong className="text-slate-200">
-                  {hptIntel.stock.fundamentals.marketCapBillionVnd
-                    ? `${hptIntel.stock.fundamentals.marketCapBillionVnd}tỷ`
-                    : '—'}
-                </strong>
-              </div>
-              <div className="text-right">
-                <span className="text-slate-500">YTD </span>
-                <strong
-                  className={
-                    hptIntel.stock.fundamentals.ytdChangePct === undefined
-                      ? 'text-slate-400'
-                      : hptIntel.stock.fundamentals.ytdChangePct >= 0
-                      ? 'text-emerald-300'
-                      : 'text-rose-300'
-                  }
-                >
-                  {hptIntel.stock.fundamentals.ytdChangePct === undefined
-                    ? '—'
-                    : `${hptIntel.stock.fundamentals.ytdChangePct >= 0 ? '+' : ''}${hptIntel.stock.fundamentals.ytdChangePct}%`}
-                </strong>
-              </div>
-            </div>
-          )}
 
-          {hptIntel?.stock?.fundamentals && (
-            <div>
-              <p className="text-xs text-slate-400">
-                P/B, vốn hóa: VNDirect{hptIntel.stock.fundamentals.valuationAsOf ? ` ngày ${viDate(hptIntel.stock.fundamentals.valuationAsOf)}` : ' (chưa lấy được)'}. YTD: Simplize.
-              </p>
-              {hptIntel.stock.fundamentals.peRatio === undefined && (
-                <p className="text-xs text-amber-200">
-                  P/E: chưa có số cập nhật{hptIntel.stock.fundamentals.peAsOf ? ` (VNDirect tính lần cuối ${viDate(hptIntel.stock.fundamentals.peAsOf)})` : ''}.
+              <div className="mt-1.5">
+                <p className="text-xs text-slate-400">
+                  P/B, vốn hóa: VNDirect{hptIntel.stock.fundamentals.valuationAsOf ? ` ngày ${viDate(hptIntel.stock.fundamentals.valuationAsOf)}` : ' (chưa lấy được)'}. YTD: Simplize.
                 </p>
-              )}
-            </div>
+                {hptIntel.stock.fundamentals.peRatio === undefined && (
+                  <p className="text-xs text-amber-200">
+                    P/E: chưa có số cập nhật{hptIntel.stock.fundamentals.peAsOf ? ` (VNDirect tính lần cuối ${viDate(hptIntel.stock.fundamentals.peAsOf)})` : ''}.
+                  </p>
+                )}
+              </div>
+            </details>
           )}
 
-          <div className="flex flex-wrap items-center gap-1 border-t border-slate-800/80 pt-1.5 text-xs">
-            <span className="text-slate-500">Tra cứu gốc:</span>
-            {[
-              { label: 'MuaSắmCông (Thầu)', href: 'https://muasamcong.mpi.gov.vn/' },
-              { label: 'Simplize HPT', href: 'https://simplize.vn/co-phieu/HPT' },
-              { label: 'Thuế GDT', href: 'https://tracuunnt.gdt.gov.vn/' },
-              { label: 'ĐKKD', href: 'https://dangkykinhdoanh.gov.vn/' },
-              { label: 'Bản án Tòa án', href: 'https://congbobanan.toaan.gov.vn/' },
-              { label: 'SHTT WIPO', href: 'http://wipopublish.ipvietnam.gov.vn/' },
-            ].map((ext) => (
-              <a
-                key={ext.label}
-                href={safeHref(ext.href)}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded border border-slate-700/90 bg-slate-900/90 px-1.5 py-0.2 text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
-              >
-                {ext.label} ↗
-              </a>
-            ))}
-          </div>
+          <details className="border-t border-slate-800/80 pt-1.5 text-xs">
+            <summary className="cursor-pointer font-semibold text-slate-300">Nguồn tra cứu gốc</summary>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1">
+              {[
+                { label: 'MuaSắmCông (Thầu)', href: 'https://muasamcong.mpi.gov.vn/' },
+                { label: 'Simplize HPT', href: 'https://simplize.vn/co-phieu/HPT' },
+                { label: 'Thuế GDT', href: 'https://tracuunnt.gdt.gov.vn/' },
+                { label: 'ĐKKD', href: 'https://dangkykinhdoanh.gov.vn/' },
+                { label: 'Bản án Tòa án', href: 'https://congbobanan.toaan.gov.vn/' },
+                { label: 'SHTT WIPO', href: 'http://wipopublish.ipvietnam.gov.vn/' },
+              ].map((ext) => (
+                <a
+                  key={ext.label}
+                  href={safeHref(ext.href)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded border border-slate-700/90 bg-slate-900/90 px-1.5 py-0.2 text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
+                >
+                  {ext.label} ↗
+                </a>
+              ))}
+            </div>
+          </details>
         </div>
 
         <div className="flex flex-wrap gap-1">
@@ -260,6 +263,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
             <button
               key={tab.id}
               type="button"
+              aria-pressed={hptFilter === tab.id}
               onClick={() => setHptFilter(tab.id)}
               className={`rounded border px-2 py-0.5 text-xs font-medium transition ${
                 hptFilter === tab.id
@@ -286,13 +290,16 @@ const HptCorporateTab = memo(function HptCorporateTab({
             className="w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-[13px] text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
           />
         </div>
+        <p className="text-xs text-slate-400" aria-live="polite">
+          {filteredHptItems.length} bài phù hợp trong {hptIntel?.items.length ?? 0} bài hiện có
+        </p>
       </div>
 
-      <div className="flex-1 divide-y divide-slate-800/80 overflow-y-auto bg-[#080f1c]">
+      <div className="divide-y divide-slate-800/80 bg-[#080f1c]">
         {filteredHptItems.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             {!hptIntel || hptIntel.items.length === 0
-              ? 'Đang thu thập thông tin CBTT, đấu thầu, báo chí & diễn đàn về HPT...'
+              ? 'Chưa có thông tin về HPT.'
               : 'Không có bài viết nào khớp điều kiện lọc.'}
           </div>
         ) : (

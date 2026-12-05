@@ -7,18 +7,20 @@ import type {
   VietnamLiveMacroPulse,
   VietnamMacroPulseFieldKey,
 } from '@shared/types';
-import { isFreshGoldComparison, isFreshMarketObservation } from '@shared/macro/core';
+import { isFreshDomesticGold, isFreshGoldComparison, isFreshMarketObservation } from '@shared/macro/core';
 import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
 import { FearGreedPayload, fetchCryptoQuotes, normalizeFearGreed } from './markets/crypto';
 import { FRED_SERIES_TARGETS, fetchFredMacroMetrics } from './markets/fred';
 import { crossCheckMarketQuotes } from './markets/cross-check';
 import { ErApiPayload, YahooChartPayload, computeTechnicalIndicators, normalizeErApiFx, normalizeYahooChartQuote } from './markets/fx-yahoo';
 import { dchartObservationTime, fetchVietnamDomesticGold, fetchVn30Leaders, type VndDchartPayload } from './markets/vn-gold-stocks';
+import { fetchVietnamDomesticFuel } from './markets/vn-fuel';
 import { fetchSimplizeVnIndexValuation, fetchVietnamAndGlobalMacroPulse } from './markets/vn-valuation-macro';
 
 export * from './markets/crypto';
 export * from './markets/fx-yahoo';
 export * from './markets/vn-gold-stocks';
+export * from './markets/vn-fuel';
 export * from './markets/vn-valuation-macro';
 export * from './markets/fred';
 
@@ -36,6 +38,19 @@ function isFreshMarketSession(observedAt: number | undefined, now: number): bool
   return observedAt !== undefined && Number.isFinite(observedAt) && observedAt > 0 &&
     observedAt <= now && now - observedAt <= MARKET_SESSION_MAX_AGE_MS;
 }
+/**
+ * An older response is usually a cached one and is rejected. Yahoo also moves a closed session's stamp
+ * backwards at the same price, which confirms the held quote: keep the newer stamp.
+ */
+function acceptYahooQuote(fresh: MarketQuote, held: MarketQuote | undefined): MarketQuote | null {
+  let observedAt = fresh.observedAt;
+  if (held?.observedAt && (!observedAt || observedAt < held.observedAt)) {
+    if (!observedAt || fresh.price !== held.price) return null;
+    observedAt = held.observedAt;
+  }
+  return { ...fresh, ...(observedAt ? { observedAt } : {}), retained: !isFreshMarketSession(observedAt, Date.now()) };
+}
+
 interface YahooTarget {
   yahooSymbol: string;
   displaySymbol: string;
@@ -370,6 +385,7 @@ export function markMarketSnapshotRetained(snapshot: MarketSnapshot, now = Date.
     crypto: snapshot.crypto.map((coin) => ({ ...expireCryptoMarketData(coin, now), retained: true })),
     fearGreed: snapshot.fearGreed ? { ...snapshot.fearGreed, retained: true } : null,
     vnGold: snapshot.vnGold?.map((quote) => ({ ...quote, retained: true })),
+    vnFuel: snapshot.vnFuel?.map((quote) => ({ ...quote, retained: true })),
     fred: mergeFredWithPrevious(undefined, snapshot.fred, now),
     vnMacroPulse: mergeVietnamMacroPulse(undefined, snapshot.vnMacroPulse, now),
     vn30: snapshot.vn30?.map((quote) => ({ ...quote, retained: true })),
@@ -412,7 +428,7 @@ export function getRetainedMarketSnapshot(
       ? resolved.fearGreed : null,
     vnGold: resolved.vnGold?.map((quote) => ({
       ...quote,
-      retained: Boolean(quote.retained) || !isFreshMarketObservation(quote.observedAt, now),
+      retained: Boolean(quote.retained) || !isFreshDomesticGold(quote.observedAt, now),
       ...(quote.worldParityPerLuongMillionVnd !== undefined
         ? { worldParityRetained: !isFreshGoldComparison(quote, gold, fx, now) } : {}),
     })),
@@ -530,14 +546,10 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
   if (marketQuotesRes.status === 'fulfilled') {
     for (const freshQuote of marketQuotesRes.value) {
       if (freshQuote.group === 'fx') {
-        if (audJpyQuote?.observedAt && (!freshQuote.observedAt || freshQuote.observedAt < audJpyQuote.observedAt)) continue;
-        audJpyQuote = { ...freshQuote, retained: !isFreshMarketSession(freshQuote.observedAt, Date.now()) };
+        audJpyQuote = acceptYahooQuote(freshQuote, audJpyQuote) ?? audJpyQuote;
       } else {
-        const oldQuote = mergedNonFxMap.get(freshQuote.symbol);
-        if (oldQuote?.observedAt && (!freshQuote.observedAt || freshQuote.observedAt < oldQuote.observedAt)) continue;
-        mergedNonFxMap.set(freshQuote.symbol, {
-          ...freshQuote, retained: !isFreshMarketSession(freshQuote.observedAt, Date.now()),
-        });
+        const accepted = acceptYahooQuote(freshQuote, mergedNonFxMap.get(freshQuote.symbol));
+        if (accepted) mergedNonFxMap.set(freshQuote.symbol, accepted);
       }
     }
   }
@@ -604,17 +616,29 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
       for (const quote of freshGold) {
         const old = vnGoldByCode.get(quote.code);
         if (old?.observedAt && (!quote.observedAt || quote.observedAt < old.observedAt)) continue;
-        const retained = !isFreshMarketObservation(quote.observedAt, checkedAt);
+        const retained = !isFreshDomesticGold(quote.observedAt, checkedAt);
         vnGoldByCode.set(quote.code, {
           ...quote,
           retained,
-          worldParityRetained: worldParityRetained || retained,
+          worldParityRetained: worldParityRetained || !isFreshMarketObservation(quote.observedAt, checkedAt),
         });
         if (!retained) hasFreshGold = true;
       }
     }
   } catch {
     // Retain previous vnGold snapshot
+  }
+
+  let vnFuel = (previous?.vnFuel ?? [])
+    .filter((quote) => recent(quote.updatedAt, quoteRetentionMs))
+    .map((quote) => ({ ...quote, retained: true }));
+  try {
+    const freshFuel = await fetchVietnamDomesticFuel(now);
+    if (freshFuel.length > 0) {
+      vnFuel = freshFuel.map((quote) => ({ ...quote, retained: false }));
+    }
+  } catch {
+    // Keep retained vnFuel if upstream fuel portals are unreachable
   }
 
   const vn30 = vn30Res.status === 'fulfilled'
@@ -690,6 +714,7 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
     fearGreed,
     macro: previous?.macro ?? [],
     vnGold,
+    ...(vnFuel.length > 0 ? { vnFuel } : {}),
     vn30,
     fred,
     ...(vnMacroPulse ? { vnMacroPulse } : {}),

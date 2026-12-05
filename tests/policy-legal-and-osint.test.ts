@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { buildTimLuatLookupUrl } from '../client/src/components/right-panel/PolicyLegalTab';
+import { areSameNewsStory, deduplicateNewsItems } from '../server/collectors/polymarket-news';
 import {
   classifyVietnameseLegalDoc,
+  computeLegalEffectiveStatus,
+  deduplicatePolicyLegalItems,
+  extractVietnameseEffectiveDate,
+  extractVietnameseLegalRelations,
+  normalizeVietnameseLegalText,
   parseCongBaoOrLegalRss,
   parseMstVanBanHtml,
+  parseVanBanChinhPhuDetailHtml,
   parseVanBanChinhPhuHtml,
 } from '../server/collectors/vietnam-policy-legal';
+import { parseFeedDate } from '../server/lib/feed-date';
 import {
   normalizeRedditPosts,
   normalizeSnapiArticles,
@@ -140,6 +149,148 @@ describe('Vietnam Policy & Legal Radar + Open OSINT (SNAPI, Reddit JSON, Google 
     expect(items[0].title).toContain('Luật Dữ liệu');
   });
 
+  it('normalizes Cyrillic homoglyph docCodes, extracts effective dates ("có hiệu lực từ..."), and builds exact TimLuat.vn lookup links', () => {
+    // Real quirk seen on vanban.chinhphu.vn: Cyrillic Р (\u0420) in "432/2026/NĐ-CР"
+    const homoglyphDoc = classifyVietnameseLegalDoc(
+      '432/2026/NĐ-C\u0420 — Sửa đổi quy định nghiệp vụ Ngân hàng Nhà nước',
+      '432/2026/NĐ-C\u0420',
+    );
+    expect(homoglyphDoc.docCode).toBe('432/2026/NĐ-CP');
+    expect(homoglyphDoc.docType).toBe('nghi_dinh');
+
+    const exactEff = extractVietnameseEffectiveDate(
+      'Quốc hội thông qua Bộ luật Hình sự (sửa đổi), có hiệu lực từ ngày 01/3/2027',
+    );
+    expect(exactEff.effectiveDate).toBe('01/03/2027');
+    expect(exactEff.isEffectiveWatch).toBe(true);
+
+    const monthEff = extractVietnameseEffectiveDate(
+      '8 chính sách mới có hiệu lực từ tháng 12/2026 doanh nghiệp cần lưu ý',
+    );
+    expect(monthEff.effectiveDate).toBe('Tháng 12/2026');
+    expect(monthEff.isEffectiveWatch).toBe(true);
+
+    const rssEff = parseCongBaoOrLegalRss(
+      `<?xml version="1.0" encoding="UTF-8"?>
+      <rss version="2.0"><channel><item>
+        <title>Nghị định 71/2026/NĐ-CP về đấu thầu qua mạng có hiệu lực từ ngày 15/01/2027 - Báo Chính phủ</title>
+        <description>Quy định mới áp dụng cho nhà thầu CNTT</description>
+        <pubDate>Fri, 04 Dec 2026 02:00:00 GMT</pubDate>
+        <link>https://baochinhphu.vn/nghi-dinh-71-2026-nd-cp.htm</link>
+      </item></channel></rss>`,
+      'Hiệu lực thi hành · Thuế · Đấu thầu · Dữ liệu & ATTT',
+    );
+    expect(rssEff).toHaveLength(1);
+    expect(rssEff[0].docCode).toBe('71/2026/NĐ-CP');
+    expect(rssEff[0].effectiveDate).toBe('15/01/2027');
+    expect(rssEff[0].isEffectiveWatch).toBe(true);
+    expect(rssEff[0].highlights[0]).toContain('Hiệu lực: 15/01/2027');
+
+    expect(buildTimLuatLookupUrl('71/2026/NĐ-CP', 'Nghị định đấu thầu')).toBe(
+      'https://timluat.vn/tim-kiem?q=71%2F2026%2FN%C4%90-CP',
+    );
+    expect(buildTimLuatLookupUrl(undefined, 'Chính sách thuế mới năm 2027')).toBe(
+      'https://timluat.vn/tim-kiem?q=Ch%C3%ADnh%20s%C3%A1ch%20thu%E1%BA%BF%20m%E1%BB%9Bi%20n%C4%83m%202027',
+    );
+  });
+
+  it('extracts vnlawkg legal relations (amends, repeals, replaces, guides + Điều 12a) and parses vanban.chinhphu.vn detail metadata', () => {
+    // 1. Latin Eth Ð (\u00D0) + soft hyphen normalization (from handonn2000/vnlawkg)
+    expect(normalizeVietnameseLegalText('Nghị định 40/2012/N\u00D0-CP\u00ad sửa đổi')).toBe(
+      'Nghị định 40/2012/NĐ-CP sửa đổi',
+    );
+
+    // 2. Compound amendment + repeal relation extraction without capturing selfDocCode
+    const compoundRels = extractVietnameseLegalRelations(
+      'Nghị định số 432/2026/NĐ-CP ngày 28/11/2026 của Chính phủ sửa đổi, bổ sung Điều 12a của Nghị định số 40/2012/NĐ-CP và bãi bỏ một phần Thông tư số 05/2020/TT-NHNN',
+      '432/2026/NĐ-CP',
+    );
+    expect(compoundRels).toEqual([
+      {
+        kind: 'amends',
+        label: 'Sửa đổi',
+        targetCode: '40/2012/NĐ-CP',
+        clauseRef: 'Điều 12a',
+      },
+      {
+        kind: 'repeals',
+        label: 'Bãi bỏ',
+        targetCode: '05/2020/TT-NHNN',
+      },
+    ]);
+
+    // 3. Guiding named law ("quy định chi tiết ... Luật Dữ liệu") + bare "thay thế" / "bãi bỏ" + parenthetical "(sửa đổi)" guard
+    const guidingRels = extractVietnameseLegalRelations(
+      'Nghị định số 388/2026/NĐ-CP quy định chi tiết điểm a khoản 2 Điều 15 của Luật Dữ liệu năm 2024',
+      '388/2026/NĐ-CP',
+    );
+    expect(guidingRels).toEqual([
+      {
+        kind: 'guides',
+        label: 'Hướng dẫn',
+        targetCode: 'Luật Dữ liệu',
+        clauseRef: 'điểm a khoản 2 Điều 15',
+      },
+    ]);
+
+    const replaceAndRepeal = extractVietnameseLegalRelations(
+      'Thông tư 15/2026/TT-BKHCN thay thế Thông tư 08/2019/TT-BKHCN và bãi bỏ Thông tư 02/2017/TT-BKHCN',
+      '15/2026/TT-BKHCN',
+    );
+    expect(replaceAndRepeal).toEqual([
+      { kind: 'replaces', label: 'Thay thế', targetCode: '08/2019/TT-BKHCN' },
+      { kind: 'repeals', label: 'Bãi bỏ', targetCode: '02/2017/TT-BKHCN' },
+    ]);
+
+    expect(
+      extractVietnameseLegalRelations(
+        'Quốc hội thông qua Bộ luật Hình sự (sửa đổi), có hiệu lực từ ngày 01/3/2027',
+      ),
+    ).toEqual([]);
+
+    // 4. Direct vanban.chinhphu.vn detail record metadata & effectiveStatus (inspired by pipeworx-io/mcp-vietnam-law)
+    const detailHtml = `
+      <div id="ctrl_190596_91_Content" class="Content">
+        <table style="width: 100%">
+          <tr><td class="col1">Số ký hiệu</td><td> 74/2026/TT-BKHCN</td></tr>
+          <tr><td class="col1">Ngày ban hành</td><td> 02-12-2026</td></tr>
+          <tr id="ctrl_190596_91_tr_ngaycohieuluc"><td class="col1">Ngày có hiệu lực</td><td> 01-02-2027</td></tr>
+          <tr><td class="col1">Loại văn bản</td><td> Thông tư</td></tr>
+          <tr><td class="col1">Cơ quan ban hành</td><td> Bộ Khoa học và Công nghệ</td></tr>
+          <tr><td class="col1">Người ký</td><td> Vũ Hải Quân</td></tr>
+          <tr><td class="col1">Trích yếu</td><td> Quy định về thời giờ làm việc của nhân viên bức xạ</td></tr>
+          <tr class="doc-list"><td class="col1">Tài liệu đính kèm</td><td>
+            <a href="https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/74-bkhcn.signed.pdf">74-bkhcn.signed.pdf</a>
+          </td></tr>
+        </table>
+      </div>
+    `;
+    const meta = parseVanBanChinhPhuDetailHtml(detailHtml);
+    expect(meta).toEqual({
+      docCode: '74/2026/TT-BKHCN',
+      issuedDate: '02/12/2026',
+      effectiveDate: '01/02/2027',
+      issuingBody: 'Bộ Khoa học và Công nghệ',
+      signer: 'Vũ Hải Quân',
+      abstractText: 'Quy định về thời giờ làm việc của nhân viên bức xạ',
+      pdfUrl: 'https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/74-bkhcn.signed.pdf',
+    });
+
+    const refNow = Date.UTC(2026, 11, 5, 0, 0, 0); // 2026-12-05
+    expect(computeLegalEffectiveStatus('01/02/2027', refNow)).toEqual({
+      effectiveStatus: 'upcoming',
+      isEffectiveWatch: true,
+    });
+    expect(computeLegalEffectiveStatus('25/11/2026', refNow)).toEqual({
+      effectiveStatus: 'recent_active',
+      isEffectiveWatch: true,
+    });
+    expect(computeLegalEffectiveStatus('01/01/2025', refNow)).toEqual({
+      effectiveStatus: 'active',
+      isEffectiveWatch: false,
+    });
+  });
+
   it('normalizes Spaceflight News API v4 (SNAPI) and Reddit / ArcticShift OSINT JSON posts', () => {
     const snapi = normalizeSnapiArticles({
       results: [
@@ -173,5 +324,107 @@ describe('Vietnam Policy & Legal Radar + Open OSINT (SNAPI, Reddit JSON, Google 
     expect(reddit).toHaveLength(1);
     expect(reddit[0].streamSource).toBe('reddit');
     expect(reddit[0].matchedLocation).toContain('Biển Đỏ');
+  });
+
+  it('parses Vietnamese localized pubDate (LuatVietnam), filters provincial QĐ-UBND noise, and deduplicates across News & Policy feeds', () => {
+    const lvTs = parseFeedDate('Sáu, 04 Thg12 2026 10:23:41GMT');
+    // The feed writes Vietnam time under a "GMT" label.
+    expect(lvTs).toBe(Date.parse('2026-12-04T10:23:41+07:00'));
+
+    const lvItems = parseCongBaoOrLegalRss(
+      `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>
+        <item>
+          <title>Quyết định 5315/QĐ-UBND của Ủy ban nhân dân tỉnh An Giang về thủ tục hành chính</title>
+          <link>https://luatvietnam.vn/giao-duc/quyet-dinh-5315-qd-ubnd.html</link>
+          <pubDate>Sáu, 04 Thg12 2026 10:23:41GMT</pubDate>
+        </item>
+        <item>
+          <title>Văn bản hợp nhất 119/2026/VBHN-TT-BNNMT hợp nhất Thông tư quản lý cơ sở dữ liệu quốc gia</title>
+          <link>https://luatvietnam.vn/nong-nghiep/van-ban-hop-nhat-119.html</link>
+          <pubDate>Sáu, 04 Thg12 2026 10:20:00GMT</pubDate>
+        </item>
+      </channel></rss>`,
+      'LuatVietnam (Văn bản mới)',
+    );
+    expect(lvItems).toHaveLength(1);
+    expect(lvItems[0].docCode).toBe('119/2026/VBHN-TT-BNNMT');
+
+    // Same docCode across Công báo, LuatVietnam, and Cổng Văn bản Chính phủ collapses to 1 official entry
+    const dedupedPolicy = deduplicatePolicyLegalItems([
+      {
+        id: 'legal:LuatVietnam:1',
+        title: 'Nghị định 432/2026/NĐ-CP sửa đổi Nghị định 40/2012/NĐ-CP',
+        docCode: '432/2026/NĐ-CP',
+        docType: 'nghi_dinh',
+        typeBadge: 'NGHỊ ĐỊNH',
+        sector: 'Tài chính',
+        source: 'LuatVietnam (Văn bản mới)',
+        legalRelations: [{ kind: 'amends', label: 'Sửa đổi', targetCode: '40/2012/NĐ-CP' }],
+        publishedAt: 1_000,
+        url: 'https://luatvietnam.vn/tai-chinh/nghi-dinh-432-2026-nd-cp.html',
+        highlights: ['A'],
+      },
+      {
+        id: 'vbcp:432/2026/NĐ-CP',
+        title: 'Sửa đổi, bổ sung một số điều của Nghị định số 40/2012/NĐ-CP',
+        docCode: '432/2026/NĐ-CP',
+        docType: 'nghi_dinh',
+        typeBadge: 'NGHỊ ĐỊNH',
+        sector: 'Tài chính',
+        source: 'Hệ thống Văn bản Chính phủ',
+        pdfUrl: 'https://datafiles.chinhphu.vn/432.signed.pdf',
+        effectiveDate: '15/01/2027',
+        publishedAt: 1_000,
+        url: 'https://vanban.chinhphu.vn/?pageid=27160&docid=220400&classid=1',
+        highlights: ['B'],
+      },
+    ]);
+    expect(dedupedPolicy).toHaveLength(1);
+    expect(dedupedPolicy[0].source).toBe('Hệ thống Văn bản Chính phủ');
+    expect(dedupedPolicy[0].pdfUrl).toContain('432.signed.pdf');
+    expect(dedupedPolicy[0].legalRelations?.[0]?.targetCode).toBe('40/2012/NĐ-CP');
+
+    // News deduplication collapses wrapped Google News redirect + direct publisher link with same headline
+    const dedupedNews = deduplicateNewsItems([
+      {
+        id: 'gnews:1',
+        title: 'Xuất khẩu điện tử Việt Nam vượt mốc kỷ lục mới trong quý cuối năm',
+        source: 'Google News · Biển Đông',
+        category: 'vietnam',
+        publishedAt: 2_000,
+        url: 'https://news.google.com/rss/articles/CBMiX2h0dHBzOi8vY29uZ3RodW9uZy52bg',
+      },
+      {
+        id: 'direct:1',
+        title: 'Xuất khẩu điện tử Việt Nam vượt mốc kỷ lục mới trong quý cuối năm - Báo Công Thương',
+        source: 'Báo Công Thương',
+        category: 'finance',
+        publishedAt: 1_900,
+        url: 'https://congthuong.vn/xuat-khau-dien-tu-viet-nam-vuot-moc-ky-luc.html?utm_source=rss',
+      },
+    ]);
+    expect(dedupedNews).toHaveLength(1);
+    expect(dedupedNews[0].url).toContain('congthuong.vn');
+
+    // Near-duplicate detection: catches Google News "..." truncated titles & syndicated rewrites,
+    // while NEVER merging distinct numbered resolutions (NQ 57 vs NQ 68)
+    const t0 = Date.parse('2026-12-05T01:00:00Z');
+    expect(
+      areSameNewsStory(
+        'Thủ tướng chỉ đạo đẩy nhanh tiến độ giải ngân vốn đầu tư công các dự án trọng điểm...',
+        t0,
+        'Thủ tướng chỉ đạo đẩy nhanh tiến độ giải ngân vốn đầu tư công các dự án trọng điểm quốc gia',
+        t0 + 600_000,
+      ),
+    ).toBe(true);
+
+    expect(
+      areSameNewsStory(
+        'Triển khai chương trình hành động thực hiện Nghị quyết 57 của Bộ Chính trị',
+        t0,
+        'Triển khai chương trình hành động thực hiện Nghị quyết 68 của Bộ Chính trị',
+        t0 + 60_000,
+      ),
+    ).toBe(false);
   });
 });

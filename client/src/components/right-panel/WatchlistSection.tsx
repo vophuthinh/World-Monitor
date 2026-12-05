@@ -61,7 +61,7 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
                 className="inline-flex items-center gap-1 font-semibold"
               >
                 <span>{term}</span>
-                <span className="rounded bg-black/30 px-1 text-xs">{count}</span>
+                <span className="rounded bg-slate-950/60 px-1 text-xs">{count}</span>
               </button>
               <button
                 type="button"

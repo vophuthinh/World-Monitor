@@ -4,7 +4,7 @@ import {
   type IntelTopicId,
   classifyLiveIntelTopics,
   computeCountryInstabilityScores,
-  computeGlobalThreatLevel,
+  computeGlobalThreat24h,
   computeTheaterPostures,
   detectTrendingSpikes,
   selectTopHotPolymarket,
@@ -19,6 +19,7 @@ import type {
   NewsItem,
   PolicyLegalSnapshot,
   PredictionItem,
+  SpaceWeatherSnapshot,
   TechCyberSnapshot,
   VietnamEnvSnapshot,
 } from '@shared/types';
@@ -32,6 +33,7 @@ import { GoogleTrendsSection } from './GoogleTrendsSection';
 import { IntelFeedsSection } from './IntelFeedsSection';
 import { PolymarketSection } from './PolymarketSection';
 import { VietnamEnvSection } from './VietnamEnvSection';
+import { SpaceWeatherSection } from './SpaceWeatherSection';
 import { CountryLookupSection } from './CountryLookupSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
 
@@ -42,12 +44,16 @@ export interface LiveIntelTabProps {
   techCyber?: TechCyberSnapshot;
   policyLegal?: PolicyLegalSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
+  spaceWeather?: SpaceWeatherSnapshot;
   aiSitrep?: AiSitrepSnapshot;
   military: GeoPointFeature[];
   vessels: GeoPointFeature[];
   earthquakes: GeoPointFeature[];
+  /** Unfiltered layers for the global score. */
+  threatLayers?: Parameters<typeof computeGlobalThreat24h>[0];
   geopolitics: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
+  gpsOutages?: GeoPointFeature[];
   predictionFlashes: Record<string, FlashDirection>;
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
@@ -67,12 +73,15 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   techCyber,
   policyLegal,
   vietnamEnv,
+  spaceWeather,
   aiSitrep,
   military,
   vessels,
   earthquakes,
+  threatLayers,
   geopolitics,
   cyberThreats,
+  gpsOutages,
   predictionFlashes,
   refreshingIds,
   onForceRefresh,
@@ -89,23 +98,27 @@ export const LiveIntelTab = memo(function LiveIntelTab({
 
   const [localSitrep, setLocalSitrep] = useState<AiSitrepSnapshot | null>(null);
   const [sitrepRefreshing, setSitrepRefreshing] = useState(false);
+  const [sitrepError, setSitrepError] = useState<string | null>(null);
   const [askInput, setAskInput] = useState('');
   const [askLoading, setAskLoading] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
   const [askReply, setAskReply] = useState<AiAskResponse | null>(null);
 
-  const effectiveSitrep = localSitrep ?? aiSitrep ?? null;
+  const currentSitrep = aiSitrep?.format === 'daily-v2' ? aiSitrep : null;
+  const effectiveSitrep = localSitrep && (!currentSitrep || localSitrep.generatedAt >= currentSitrep.generatedAt)
+    ? localSitrep : currentSitrep;
 
   const refreshAiSitrep = useCallback(async () => {
     setSitrepRefreshing(true);
+    setSitrepError(null);
     try {
       const resp = await fetch('/api/ai-sitrep/refresh', { method: 'POST' });
-      if (resp.ok) {
-        const snap = (await resp.json()) as AiSitrepSnapshot;
-        setLocalSitrep(snap);
-      }
-    } catch {
-      // Keep current sitrep
+      const body = await resp.json() as AiSitrepSnapshot & { error?: string };
+      if (!resp.ok) throw new Error(body.error || `HTTP ${resp.status}`);
+      if (body.format !== 'daily-v2') throw new Error('Bản tin chưa đúng định dạng mới. Hãy thử lại.');
+      setLocalSitrep(body);
+    } catch (error) {
+      setSitrepError(error instanceof Error ? error.message : 'Không thể cập nhật bản tin.');
     } finally {
       setSitrepRefreshing(false);
     }
@@ -118,6 +131,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       if (overridePrompt) setAskInput(overridePrompt);
       setAskLoading(true);
       setAskError(null);
+      setAskReply(null);
       try {
         const resp = await fetch('/api/ai-ask', {
           method: 'POST',
@@ -169,14 +183,8 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   );
 
   const globalThreat = useMemo(
-    () =>
-      computeGlobalThreatLevel({
-        theaterPostures,
-        cyberCount: cyberThreats.length,
-        earthquakeMajorCount: earthquakes.filter((e) => (e.magnitude ?? 0) >= 5.0).length,
-        geopoliticsCriticalCount: geopolitics.filter((g) => g.severity === 'critical').length,
-      }),
-    [theaterPostures, cyberThreats.length, earthquakes, geopolitics],
+    () => computeGlobalThreat24h(threatLayers ?? { military, vessels, geopolitics, cyberThreats, earthquakes }, Date.now()),
+    [threatLayers, military, vessels, geopolitics, cyberThreats, earthquakes],
   );
 
   const ciiScores = useMemo(
@@ -250,14 +258,29 @@ export const LiveIntelTab = memo(function LiveIntelTab({
 
   return (
     <div className="flex-1 space-y-3.5 overflow-y-auto p-2.5">
+      <header className="rounded-md border border-slate-700 bg-slate-900 p-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Live Intel</p>
+        <h2 className="mt-1 text-base font-semibold text-slate-100">Tổng quan tình hình</h2>
+        <p className="mt-1 text-xs text-slate-400">Bản tin, thông tin khu vực và các chủ đề đang theo dõi.</p>
+        <nav aria-label="Đi tới mục Live Intel" className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-cyan-300">
+          <a className="underline underline-offset-2" href="#intel-briefing">Bản tin AI</a>
+          <a className="underline underline-offset-2" href="#intel-region">Khu vực &amp; thời tiết</a>
+          <a className="underline underline-offset-2" href="#intel-watchlist">Theo dõi chủ đề</a>
+          <a className="underline underline-offset-2" href="#intel-feeds">Tin &amp; tín hiệu</a>
+        </nav>
+      </header>
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}
       <ThreatSummaryBar globalThreat={globalThreat} military={military} vessels={vessels} cyberThreats={cyberThreats} translateVi={translateVi} onToggleTranslateVi={onToggleTranslateVi} />
 
       {/* 0. Groq LPU AI Executive Sitrep & Interactive "Ask Monitor" Copilot */}
-      <AiSitrepCopilotSection effectiveSitrep={effectiveSitrep} sitrepRefreshing={sitrepRefreshing} refreshAiSitrep={refreshAiSitrep} askInput={askInput} setAskInput={setAskInput} askLoading={askLoading} askError={askError} askReply={askReply} setAskReply={setAskReply} submitAiQuestion={submitAiQuestion} />
+      <div id="intel-briefing" className="scroll-mt-3">
+        <AiSitrepCopilotSection effectiveSitrep={effectiveSitrep} sitrepRefreshing={sitrepRefreshing} sitrepError={sitrepError} refreshAiSitrep={refreshAiSitrep} askInput={askInput} setAskInput={setAskInput} askLoading={askLoading} askError={askError} askReply={askReply} setAskReply={setAskReply} submitAiQuestion={submitAiQuestion} />
+      </div>
 
       {/* 1. AI Strategic Theater Posture (6 Operational Theaters) */}
-      <TheaterPostureSection theaterPostures={theaterPostures} onFlyToLocation={onFlyToLocation} />
+      <div id="intel-region" className="scroll-mt-3">
+        <TheaterPostureSection theaterPostures={theaterPostures} onFlyToLocation={onFlyToLocation} />
+      </div>
 
       {/* 1b. Vietnam Marine Weather, UV/Rain, AQI & NCHMF Storm Alerts */}
       <CountryLookupSection />
@@ -267,6 +290,14 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           onFlyToLocation={onFlyToLocation}
           onForceRefresh={onForceRefresh}
           onOpenWindy={onOpenWindy}
+          refreshingIds={refreshingIds}
+        />
+      )}
+      {spaceWeather && (
+        <SpaceWeatherSection
+          spaceWeather={spaceWeather}
+          gpsOutagesCount={gpsOutages?.length ?? 0}
+          onForceRefresh={onForceRefresh}
           refreshingIds={refreshingIds}
         />
       )}
@@ -294,10 +325,14 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       />
 
       {/* 4. Custom Watchlist Keyword Alerts */}
-      <WatchlistSection watchlistTerms={watchlistTerms} setWatchlistTerms={setWatchlistTerms} newWatchTerm={newWatchTerm} setNewWatchTerm={setNewWatchTerm} selectedWatchTerm={selectedWatchTerm} setSelectedWatchTerm={setSelectedWatchTerm} watchlistHitsMap={watchlistHitsMap} />
+      <div id="intel-watchlist" className="scroll-mt-3">
+        <WatchlistSection watchlistTerms={watchlistTerms} setWatchlistTerms={setWatchlistTerms} newWatchTerm={newWatchTerm} setNewWatchTerm={setNewWatchTerm} selectedWatchTerm={selectedWatchTerm} setSelectedWatchTerm={setSelectedWatchTerm} watchlistHitsMap={watchlistHitsMap} />
+      </div>
 
       {/* 5. Surging Keywords & CVE Spike Detector */}
-      <TrendingSpikesSection trendingSpikes={trendingSpikes} onJumpToNews={onJumpToNews} onJumpToTechCyber={onJumpToTechCyber} />
+      <div id="intel-feeds" className="scroll-mt-3">
+        <TrendingSpikesSection trendingSpikes={trendingSpikes} onJumpToNews={onJumpToNews} onJumpToTechCyber={onJumpToTechCyber} />
+      </div>
 
       {/* 6. Live Intelligence Feeds & Cyber IOCs */}
       <IntelFeedsSection

@@ -67,7 +67,8 @@ const LAYER_META: ReadonlyArray<{
   { id: 'cables', label: 'Cáp quang Biển', dotColor: 'bg-teal-400', Icon: ShareNetwork },
   { id: 'weatherRadar', label: 'Radar Mưa/Bão', dotColor: 'bg-blue-400', Icon: CloudRain },
   { id: 'cyclones', label: 'Bão & Áp thấp (JTWC)', dotColor: 'bg-red-400', Icon: Hurricane },
-  { id: 'satellite', label: 'Vệ tinh Himawari IR', dotColor: 'bg-slate-300', Icon: Planet },
+  { id: 'satellite', label: 'Mây Hồng ngoại Himawari', dotColor: 'bg-slate-300', Icon: Planet },
+  { id: 'orbits', label: 'Quỹ đạo Vệ tinh (SGP4)', dotColor: 'bg-yellow-300', Icon: RocketLaunch },
 ];
 
 const MILITARY_ROLE_LEGEND = [
@@ -179,7 +180,7 @@ export const LayerControlDock = memo(function LayerControlDock({
             type="button"
             onClick={() => onApplyPreset('all')}
             title="Bật toàn bộ 14 lớp dữ liệu"
-            className="rounded border border-slate-700 bg-slate-900 py-1 font-semibold text-slate-300 transition hover:border-slate-500 hover:text-white"
+            className="rounded border border-slate-700 bg-slate-900 py-1 font-semibold text-slate-300 transition hover:border-slate-500 hover:text-slate-50"
           >
             Tất cả
           </button>
@@ -198,7 +199,7 @@ export const LayerControlDock = memo(function LayerControlDock({
               className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs transition ${
                 active
                   ? 'bg-slate-800/75 text-slate-100'
-                  : 'text-slate-500 hover:bg-slate-900/70 hover:text-slate-300'
+                  : 'text-slate-400 hover:bg-slate-900/70 hover:text-slate-300'
               }`}
             >
               <span className="flex min-w-0 items-center gap-2">
@@ -207,12 +208,12 @@ export const LayerControlDock = memo(function LayerControlDock({
                     active ? dotColor : 'bg-slate-700'
                   }`}
                 />
-                <Icon size={14} className={active ? 'shrink-0 text-slate-300' : 'shrink-0 text-slate-600'} />
+                <Icon size={14} className={active ? 'shrink-0 text-slate-300' : 'shrink-0 text-slate-500'} />
                 <span className="truncate">{label}</span>
               </span>
               <span
                 className={`ml-1.5 rounded px-1.5 py-0.2 font-mono text-[11px] tabular-nums ${
-                  active ? 'bg-slate-900/90 text-slate-300' : 'text-slate-600'
+                  active ? 'bg-slate-900/90 text-slate-300' : 'text-slate-500'
                 }`}
               >
                 {id === 'weatherRadar' ? (weatherRadar ? 'LIVE' : '—') : count}
@@ -229,7 +230,7 @@ export const LayerControlDock = memo(function LayerControlDock({
             <span className="font-semibold text-emerald-200">LIVE WS</span>
           </div>
         ) : (
-          <div className="mt-1.5 rounded border border-emerald-500/25 bg-emerald-950/30 px-2 py-1 font-mono text-[11px] text-emerald-300/90">
+          <div className="mt-1.5 rounded border border-emerald-500/25 bg-emerald-950/30 px-2 py-1 font-mono text-[11px] text-emerald-300">
             Open AIS đang bật · Thêm <code className="text-emerald-200">AISSTREAM_API_KEY</code> vào{' '}
             <code className="text-emerald-200">.env</code> để mở thêm AIS Biển Đông/Hormuz.
           </div>

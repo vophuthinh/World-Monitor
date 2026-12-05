@@ -26,7 +26,8 @@
     "hono": "^4.7.0",
     "maplibre-gl": "^5.24.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "satellite.js": "^6.0.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

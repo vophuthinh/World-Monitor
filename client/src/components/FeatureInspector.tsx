@@ -53,6 +53,7 @@ const LAYER_LABELS: Record<string, string> = {
   nuclear: 'CƠ SỞ HẠT NHÂN',
   financeCenters: 'TRUNG TÂM TÀI CHÍNH',
   cables: 'CÁP QUANG BIỂN',
+  orbits: 'VỆ TINH QUỸ ĐẠO LIVE (SGP4)',
 };
 
 function formatMetaLabel(key: string): string {
@@ -174,7 +175,7 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
             <span
               className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
                 pt.layer === 'sovereignty'
-                  ? 'border-amber-400/50 bg-red-600/25 text-amber-200'
+                  ? 'border-amber-400/50 bg-red-600/10 text-amber-200'
                   : sev.className
               }`}
             >
@@ -238,7 +239,7 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
               href={safeHref(pt.url)}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:text-white"
+              className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:text-slate-50"
             >
               Nguồn
               <ArrowSquareOut size={13} />
