@@ -1,156 +1,49 @@
 import { parseFeedDate } from '../lib/feed-date';
 import { XMLParser } from 'fast-xml-parser';
-import type { LegalDocType, PolicyLegalItem, PolicyLegalSnapshot } from '@shared/types';
-import { callGroqChatCompletion } from '../lib/groq-intel';
+import type {
+  LegalDocType,
+  LegalEffectiveStatus,
+  PolicyLegalItem,
+  PolicyLegalSnapshot,
+} from '@shared/types';
 import { DEFAULT_BROWSER_UA, fetchTextWithTimeout } from '../lib/http';
-import { setBounded } from '../lib/bounded-map';
-import { decodeHtmlEntities } from './polymarket-news';
+import { decodeHtmlEntities } from './news/dedup';
+import {
+  attachCachedOnDemandAiSummaries,
+  deduplicatePolicyLegalItems,
+  summarizeSinglePolicyItemWithAi,
+} from './legal/ai-summary';
+import {
+  type LegalRssFeedDef,
+  MST_VANBAN_LIST_URL,
+  PILLAR_RESOLUTION_CONTEXT,
+  SECTOR_RULES,
+  VANBAN_CHINHPHU_LIST_URL,
+  VIETNAM_LEGAL_FEEDS,
+} from './legal/feeds';
+import {
+  computeLegalEffectiveStatus,
+  enrichVanBanChinhPhuItems,
+  extractVietnameseClauseRef,
+  extractVietnameseLegalRelations,
+  normalizeDocCodeHomoglyphs,
+  normalizeVietnameseLegalText,
+  parseVanBanChinhPhuDetailHtml,
+} from './legal/vn-legal-graph';
 
-const VANBAN_CHINHPHU_LIST_URL = 'https://vanban.chinhphu.vn/he-thong-van-ban?classid=1&mode=1';
-const MST_VANBAN_LIST_URL = 'https://mst.gov.vn/van-ban-phap-luat.htm';
-
-interface LegalRssFeedDef {
-  name: string;
-  url: string;
-  maxItems: number;
-}
-
-export const VIETNAM_LEGAL_FEEDS: readonly LegalRssFeedDef[] = [
-  // 1. Official Government Gazette & Policy Portals
-  {
-    name: 'Công báo Chính phủ (Văn bản mới)',
-    url: 'https://congbao.chinhphu.vn/cac-van-ban-moi-ban-hanh.rss',
-    maxItems: 14,
-  },
-  {
-    name: 'Công báo Chính phủ (Số mới đăng)',
-    url: 'https://congbao.chinhphu.vn/cac-so-cong-bao-moi-dang.rss',
-    maxItems: 8,
-  },
-  {
-    name: 'Xây dựng Chính sách & Pháp luật',
-    url: 'https://xaydungchinhsach.chinhphu.vn/chinh-sach-moi.rss',
-    maxItems: 10,
-  },
-  {
-    name: 'Cổng Chính sách & Pháp luật (Tin mới)',
-    url: 'https://xaydungchinhsach.chinhphu.vn/tin-moi-nhat.rss',
-    maxItems: 8,
-  },
-  {
-    name: 'Báo Điện tử Chính phủ (Chính sách)',
-    url: 'https://baochinhphu.vn/chinh-sach-va-cuoc-song.rss',
-    maxItems: 8,
-  },
-  {
-    name: 'Thư Viện Pháp Luật',
-    url: 'https://thuvienphapluat.vn/rss.xml',
-    maxItems: 10,
-  },
-
-  // 2. Official Bộ Khoa học và Công nghệ (mst.gov.vn + Tia Sáng + Chính phủ KH&CN)
-  {
-    name: 'Bộ Khoa học & Công nghệ (Tiêu điểm CS)',
-    url: 'https://mst.gov.vn/rss/tieu-diem-chinh-sach.rss',
-    maxItems: 12,
-  },
-  {
-    name: 'Bộ Khoa học & Công nghệ (mst.gov.vn)',
-    url: 'https://mst.gov.vn/rss/tin-tuc-su-kien.rss',
-    maxItems: 10,
-  },
-  {
-    name: 'Tạp chí Tia Sáng (Bộ KH&CN)',
-    url: 'https://tiasang.com.vn/rss/nen-tang-kien-tao.rss',
-    maxItems: 8,
-  },
-  {
-    name: 'Báo Chính phủ · Khoa học & Công nghệ',
-    url: 'https://baochinhphu.vn/khoa-hoc-cong-nghe.rss',
-    maxItems: 8,
-  },
-  {
-    name: 'Xây dựng Chính sách · KH&CN',
-    url: 'https://xaydungchinhsach.chinhphu.vn/khoa-hoc-cong-nghe.rss',
-    maxItems: 8,
-  },
-  {
-    name: 'Google News · Bộ Khoa học & Công nghệ',
-    url: 'https://news.google.com/rss/search?q=%22B%E1%BB%99+Khoa+h%E1%BB%8Dc+v%C3%A0+C%C3%B4ng+ngh%E1%BB%87%22+OR+%22TT-BKHCN%22+OR+%22Q%C4%90-BKHCN%22&hl=vi&gl=VN&ceid=VN:vi',
-    maxItems: 10,
-  },
-
-  // 3. "Bộ tứ Nghị quyết Chiến lược" (Nghị quyết 57, 59, 66, 68) + Nghị định mới
-  {
-    name: 'Nghị quyết 57 · KHCN & Chuyển đổi số',
-    url: 'https://news.google.com/rss/search?q=%22Ngh%E1%BB%8B+quy%E1%BA%BFt+57%22+OR+%2257-NQ%2FTW%22&hl=vi&gl=VN&ceid=VN:vi',
-    maxItems: 10,
-  },
-  {
-    name: 'Nghị quyết 59 · Hội nhập quốc tế',
-    url: 'https://news.google.com/rss/search?q=%22Ngh%E1%BB%8B+quy%E1%BA%BFt+59%22+OR+%2259-NQ%2FTW%22&hl=vi&gl=VN&ceid=VN:vi',
-    maxItems: 9,
-  },
-  {
-    name: 'Nghị quyết 66 · Thể chế & Pháp luật',
-    url: 'https://news.google.com/rss/search?q=%22Ngh%E1%BB%8B+quy%E1%BA%BFt+66%22+OR+%2266-NQ%2FTW%22&hl=vi&gl=VN&ceid=VN:vi',
-    maxItems: 9,
-  },
-  {
-    name: 'Nghị quyết 68 · Kinh tế tư nhân',
-    url: 'https://news.google.com/rss/search?q=%22Ngh%E1%BB%8B+quy%E1%BA%BFt+68%22+OR+%2268-NQ%2FTW%22&hl=vi&gl=VN&ceid=VN:vi',
-    maxItems: 10,
-  },
-  {
-    name: 'Google News · Nghị định & Nghị quyết mới',
-    url: 'https://news.google.com/rss/search?q=%22Ngh%E1%BB%8B+%C4%91%E1%BB%8Bnh%22+OR+%22Ngh%E1%BB%8B+quy%E1%BA%BFt%22+Ch%C3%ADnh+ph%E1%BB%A7&hl=vi&gl=VN&ceid=VN:vi',
-    maxItems: 8,
-  },
-];
-
-const SECTOR_RULES: ReadonlyArray<{ label: string; pattern: RegExp }> = [
-  {
-    label: 'Hội nhập Quốc tế trong tình hình mới (NQ 59)',
-    pattern: /\b(nghị quyết\s*(?:số\s*)?59\b|59-nq\/tw|hội nhập quốc tế)\b/i,
-  },
-  {
-    label: 'Phát triển Kinh tế tư nhân (NQ 68)',
-    pattern: /\b(nghị quyết\s*(?:số\s*)?68\b|68-nq\/tw|kinh tế tư nhân)\b/i,
-  },
-  {
-    label: 'Cải cách Thể chế & Pháp luật (NQ 66)',
-    pattern: /\b(nghị quyết\s*(?:số\s*)?66\b|66-nq\/tw|thủ tục hành chính|tổ chức bộ máy|tinh gọn|phân cấp|phân quyền)\b/i,
-  },
-  {
-    label: 'Khoa học - Công nghệ & Đổi mới sáng tạo',
-    pattern:
-      /\b(khoa học|công nghệ|đổi mới sáng tạo|bán dẫn|trí tuệ nhân tạo|ai\b|nghiên cứu|phóng xạ|hạt nhân|sở hữu trí tuệ|tiêu chuẩn đo lường|nghị quyết\s*(?:số\s*)?57\b|57-nq\/tw|bkhcn)\b/i,
-  },
-  {
-    label: 'Chuyển đổi số · Viễn thông · Dữ liệu',
-    pattern: /\b(chuyển đổi số|dữ liệu|viễn thông|tần số|băng tần|mạng|chính phủ số|giao dịch điện tử|căn cước|định danh)\b/i,
-  },
-  {
-    label: 'Tài chính · Thuế · Ngân hàng · Tín dụng',
-    pattern: /\b(tài chính|thuế|ngân sách|tín dụng|ngân hàng|lãi suất|chứng khoán|trái phiếu|hải quan|kho bạc|tiền tệ)\b/i,
-  },
-  {
-    label: 'Đất đai · Xây dựng · Nhà ở · Bất động sản',
-    pattern: /\b(đất đai|nhà ở|bất động sản|xây dựng|quy hoạch|đô thị|giải phóng mặt bằng)\b/i,
-  },
-  {
-    label: 'Đầu tư công · Hạ tầng · Năng lượng',
-    pattern: /\b(đầu tư công|cao tốc|đường sắt|sân bay|điện lực|năng lượng|dầu khí|giao thông|cảng biển)\b/i,
-  },
-  {
-    label: 'Doanh nghiệp · Thương mại · Xuất nhập khẩu',
-    pattern: /\b(doanh nghiệp|thương mại|xuất khẩu|nhập khẩu|đầu tư)\b/i,
-  },
-  {
-    label: 'Lao động · Tiền lương · An sinh · Y tế · Giáo dục',
-    pattern: /\b(tiền lương|bảo hiểm|lao động|y tế|giáo dục|đào tạo|học phí|người có công|dân tộc thiểu số)\b/i,
-  },
-];
+export {
+  type LegalRssFeedDef,
+  VIETNAM_LEGAL_FEEDS,
+  computeLegalEffectiveStatus,
+  deduplicatePolicyLegalItems,
+  enrichVanBanChinhPhuItems,
+  extractVietnameseClauseRef,
+  extractVietnameseLegalRelations,
+  normalizeDocCodeHomoglyphs,
+  normalizeVietnameseLegalText,
+  parseVanBanChinhPhuDetailHtml,
+  summarizeSinglePolicyItemWithAi,
+};
 
 export interface ClassifiedLegalInfo {
   docCode?: string;
@@ -181,21 +74,74 @@ function detectPillarResolution(
   return undefined;
 }
 
+export function extractVietnameseEffectiveDate(
+  rawText: string,
+  sourceName = '',
+  now = Date.now(),
+): {
+  effectiveDate?: string;
+  effectiveStatus?: LegalEffectiveStatus;
+  isEffectiveWatch: boolean;
+} {
+  const text = normalizeVietnameseLegalText(rawText);
+  const exactDateMatch =
+    /(?:có\s+hiệu\s+lực(?:\s+thi\s+hành)?|bắt\s+đầu\s+áp\s+dụng|áp\s+dụng)\s+(?:kể\s+)?từ\s+ngày\s+(\d{1,2})[/-](\d{1,2})[/-](20\d{2})/i.exec(
+      text,
+    );
+  if (exactDateMatch) {
+    const dd = exactDateMatch[1].padStart(2, '0');
+    const mm = exactDateMatch[2].padStart(2, '0');
+    const yyyy = exactDateMatch[3];
+    const effectiveDate = `${dd}/${mm}/${yyyy}`;
+    const state = computeLegalEffectiveStatus(effectiveDate, now);
+    return {
+      effectiveDate,
+      ...(state.effectiveStatus ? { effectiveStatus: state.effectiveStatus } : {}),
+      isEffectiveWatch: true,
+    };
+  }
+
+  const monthMatch =
+    /(?:có\s+hiệu\s+lực(?:\s+thi\s+hành)?|áp\s+dụng)\s+(?:kể\s+)?từ\s+(?:đầu\s+)?tháng\s+(\d{1,2})[/-](20\d{2})/i.exec(
+      text,
+    );
+  if (monthMatch) {
+    const mm = monthMatch[1].padStart(2, '0');
+    const yyyy = monthMatch[2];
+    const effectiveDate = `Tháng ${mm}/${yyyy}`;
+    const state = computeLegalEffectiveStatus(effectiveDate, now);
+    return {
+      effectiveDate,
+      ...(state.effectiveStatus ? { effectiveStatus: state.effectiveStatus } : {}),
+      isEffectiveWatch: true,
+    };
+  }
+
+  const isEffectiveFeedOrHeadline =
+    sourceName.startsWith('Hiệu lực thi hành') ||
+    /\b(?:chính\s+sách\s+mới\s+có\s+hiệu\s+lực|văn\s+bản\s+(?:mới\s+)?có\s+hiệu\s+lực|sắp\s+có\s+hiệu\s+lực|hiệu\s+lực\s+thi\s+hành)\b/i.test(
+      text,
+    );
+
+  return { isEffectiveWatch: isEffectiveFeedOrHeadline };
+}
+
 export function classifyVietnameseLegalDoc(
   rawText: string,
   explicitCode?: string,
   sourceName = '',
 ): ClassifiedLegalInfo {
-  const text = rawText.trim();
+  const text = normalizeDocCodeHomoglyphs(rawText.trim());
+  const cleanExplicit = explicitCode ? normalizeDocCodeHomoglyphs(explicitCode.trim()) : undefined;
 
   const stdCodeMatch =
-    /\b(\d{1,4}\/\d{4}\/(?:VBHN-)?(?:NĐ-CP|NQ-CP|QĐ-TTg|QH\d+|UBTVQH\d+|TT-[A-ZĐ0-9-]+|QĐ-[A-ZĐ0-9-]+|TTL[T]?-[A-ZĐ0-9-]+))\b/i.exec(
-      explicitCode || text,
+    /\b(\d{1,4}\/\d{4}\/(?:VBHN-[A-ZĐ0-9-]+|(?:VBHN-)?(?:NĐ-CP|NQ-CP|QĐ-TTg|QH\d+|UBTVQH\d+|TT-[A-ZĐ0-9-]+|QĐ-[A-ZĐ0-9-]+|TTL[T]?-[A-ZĐ0-9-]+)))\b/i.exec(
+      cleanExplicit || text,
     ) ??
-    /\b(\d{1,3}-NQ\/TW)\b/i.exec(explicitCode || text) ??
-    /\b(\d{1,4}\/(?:NQ-CP|QĐ-TTg|CT-TTg))\b/i.exec(explicitCode || text);
+    /\b(\d{1,3}-NQ\/TW)\b/i.exec(cleanExplicit || text) ??
+    /\b(\d{1,4}\/(?:NQ-CP|QĐ-TTg|CT-TTg))\b/i.exec(cleanExplicit || text);
 
-  let docCode = explicitCode?.trim() || (stdCodeMatch ? stdCodeMatch[1].toUpperCase() : undefined);
+  let docCode = cleanExplicit || (stdCodeMatch ? stdCodeMatch[1].toUpperCase() : undefined);
   const pillarResolution = detectPillarResolution(text, docCode);
 
   if (!docCode && pillarResolution) {
@@ -264,13 +210,6 @@ function parseVnDate(ddmmyyyy?: string, fallbackNow = Date.now()): number {
   return Number.isFinite(ts) ? ts : fallbackNow;
 }
 
-const PILLAR_RESOLUTION_CONTEXT: Record<'57' | '59' | '66' | '68', string> = {
-  '57': 'Trụ cột Nghị quyết 57-NQ/TW: Đột phá phát triển khoa học, công nghệ, đổi mới sáng tạo & chuyển đổi số quốc gia.',
-  '59': 'Trụ cột Nghị quyết 59-NQ/TW: Chủ động, tích cực hội nhập quốc tế sâu rộng trong tình hình mới.',
-  '66': 'Trụ cột Nghị quyết 66-NQ/TW: Đổi mới toàn diện công tác xây dựng và thi hành pháp luật kỷ nguyên mới.',
-  '68': 'Trụ cột Nghị quyết 68-NQ/TW: Phát triển kinh tế tư nhân trở thành một động lực quan trọng nhất của nền kinh tế.',
-};
-
 function buildStructuredHighlights(params: {
   title: string;
   description?: string;
@@ -278,6 +217,7 @@ function buildStructuredHighlights(params: {
   typeBadge: string;
   sector: string;
   issuedDate?: string;
+  effectiveDate?: string;
   hasPdf?: boolean;
   isMost?: boolean;
   pillarResolution?: '57' | '59' | '66' | '68';
@@ -288,8 +228,10 @@ function buildStructuredHighlights(params: {
     bullets.push(PILLAR_RESOLUTION_CONTEXT[params.pillarResolution]);
   } else if (params.docCode) {
     bullets.push(
-      `Văn bản: ${params.typeBadge} số ${params.docCode}${params.issuedDate ? ` (ban hành ${params.issuedDate})` : ''}.`,
+      `Văn bản: ${params.typeBadge} số ${params.docCode}${params.issuedDate ? ` (ban hành ${params.issuedDate})` : ''}${params.effectiveDate ? ` · Hiệu lực: ${params.effectiveDate}` : ''}.`,
     );
+  } else if (params.effectiveDate) {
+    bullets.push(`Mốc hiệu lực áp dụng: ${params.effectiveDate} · Trọng tâm ${params.sector}.`);
   } else {
     bullets.push(`Nhóm chính sách: ${params.typeBadge} · Trọng tâm ${params.sector}.`);
   }
@@ -324,8 +266,8 @@ export function parseVanBanChinhPhuHtml(html: string, fallbackNow = Date.now()):
     const summaryMatch = /<span[^>]*class="[^"]*substract[^"]*"[^>]*>([\s\S]*?)<\/span>/i.exec(rowHtml);
     if (!codeMatch || !summaryMatch) continue;
 
-    const docCode = decodeHtmlEntities(codeMatch[1]).trim();
-    const summary = decodeHtmlEntities(summaryMatch[1]).trim();
+    const docCode = normalizeDocCodeHomoglyphs(decodeHtmlEntities(codeMatch[1]).trim());
+    const summary = normalizeVietnameseLegalText(decodeHtmlEntities(summaryMatch[1]));
     if (!docCode || !summary) continue;
 
     const dateMatch = /<span[^>]*class="[^"]*issued-date[^"]*"[^>]*>([\s\S]*?)<\/span>/i.exec(rowHtml);
@@ -342,17 +284,24 @@ export function parseVanBanChinhPhuHtml(html: string, fallbackNow = Date.now()):
 
     const fullTitle = `${docCode} — ${summary}`;
     const classified = classifyVietnameseLegalDoc(fullTitle, docCode, 'Hệ thống Văn bản Chính phủ');
+    const resolvedCode = classified.docCode ?? docCode;
+    const eff = extractVietnameseEffectiveDate(summary, 'Hệ thống Văn bản Chính phủ', fallbackNow);
+    const legalRelations = extractVietnameseLegalRelations(summary, resolvedCode);
     const publishedAt = parseVnDate(issuedDate, fallbackNow);
 
     out.push({
-      id: `vbcp:${docCode}`,
+      id: `vbcp:${resolvedCode}`,
       title: summary,
-      docCode: classified.docCode ?? docCode,
+      docCode: resolvedCode,
       docType: classified.docType,
       typeBadge: classified.typeBadge,
       sector: classified.sector,
       source: 'Hệ thống Văn bản Chính phủ',
       issuedDate,
+      ...(eff.effectiveDate ? { effectiveDate: eff.effectiveDate } : {}),
+      ...(eff.effectiveStatus ? { effectiveStatus: eff.effectiveStatus } : {}),
+      ...(eff.isEffectiveWatch ? { isEffectiveWatch: true } : {}),
+      ...(legalRelations.length > 0 ? { legalRelations } : {}),
       publishedAt,
       url: detailUrl,
       pdfUrl,
@@ -360,10 +309,11 @@ export function parseVanBanChinhPhuHtml(html: string, fallbackNow = Date.now()):
       ...(classified.pillarResolution ? { pillarResolution: classified.pillarResolution } : {}),
       highlights: buildStructuredHighlights({
         title: summary,
-        docCode: classified.docCode ?? docCode,
+        docCode: resolvedCode,
         typeBadge: classified.typeBadge,
         sector: classified.sector,
         issuedDate,
+        effectiveDate: eff.effectiveDate,
         hasPdf: Boolean(pdfUrl),
         isMost: classified.isMost,
         pillarResolution: classified.pillarResolution,
@@ -387,14 +337,19 @@ export function parseMstVanBanHtml(html: string, fallbackNow = Date.now()): Poli
     const contentTdMatch = /<td[^>]*class="[^"]*\bnd\b[^"]*"[^>]*>([\s\S]*?)<\/td>/i.exec(rowHtml);
     if (!codeMatch || !contentTdMatch) continue;
 
-    const docCode = decodeHtmlEntities(codeMatch[1]).trim();
+    const docCode = normalizeDocCodeHomoglyphs(decodeHtmlEntities(codeMatch[1]).trim());
     const contentHtml = contentTdMatch[1];
     const pMatch = /<p[^>]*>([\s\S]*?)<\/p>/i.exec(contentHtml);
-    const summary = decodeHtmlEntities(pMatch ? pMatch[1] : contentHtml)
-      .replace(/\bXem chi tiết\b/gi, '')
-      .trim();
+    const summary = normalizeVietnameseLegalText(
+      decodeHtmlEntities(pMatch ? pMatch[1] : contentHtml).replace(/\bXem chi tiết\b/gi, ''),
+    );
 
     if (!docCode || !summary) continue;
+
+    const agencyMatch = /<td[^>]*class="[^"]*\bcq\b[^"]*"[^>]*>([\s\S]*?)<\/td>/i.exec(rowHtml);
+    const issuingBody = agencyMatch
+      ? normalizeVietnameseLegalText(decodeHtmlEntities(agencyMatch[1]))
+      : undefined;
 
     const fieldMatch = /<td[^>]*class="[^"]*\blv\b[^"]*"[^>]*>([\s\S]*?)<\/td>/i.exec(rowHtml);
     const explicitField = fieldMatch ? decodeHtmlEntities(fieldMatch[1]).trim() : '';
@@ -414,28 +369,37 @@ export function parseMstVanBanHtml(html: string, fallbackNow = Date.now()): Poli
       docCode,
       sourceName,
     );
+    const resolvedCode = classified.docCode ?? docCode;
     const sector = explicitField || classified.sector;
+    const eff = extractVietnameseEffectiveDate(summary, sourceName, fallbackNow);
+    const legalRelations = extractVietnameseLegalRelations(summary, resolvedCode);
     const publishedAt = parseVnDate(issuedDate, fallbackNow);
 
     out.push({
-      id: `mst-vb:${docCode}`,
+      id: `mst-vb:${resolvedCode}`,
       title: summary,
-      docCode: classified.docCode ?? docCode,
+      docCode: resolvedCode,
       docType: classified.docType,
       typeBadge: classified.typeBadge,
       sector,
       source: sourceName,
+      ...(issuingBody ? { issuingBody } : {}),
       issuedDate,
+      ...(eff.effectiveDate ? { effectiveDate: eff.effectiveDate } : {}),
+      ...(eff.effectiveStatus ? { effectiveStatus: eff.effectiveStatus } : {}),
+      ...(eff.isEffectiveWatch ? { isEffectiveWatch: true } : {}),
+      ...(legalRelations.length > 0 ? { legalRelations } : {}),
       publishedAt,
       url: detailUrl,
       isMost: true,
       ...(classified.pillarResolution ? { pillarResolution: classified.pillarResolution } : {}),
       highlights: buildStructuredHighlights({
         title: summary,
-        docCode: classified.docCode ?? docCode,
+        docCode: resolvedCode,
         typeBadge: classified.typeBadge,
         sector,
         issuedDate,
+        effectiveDate: eff.effectiveDate,
         isMost: true,
         pillarResolution: classified.pillarResolution,
       }),
@@ -490,16 +454,32 @@ export function parseCongBaoOrLegalRss(
 
   const out: PolicyLegalItem[] = [];
   const isGoogleSearchFeed =
-    sourceName.startsWith('Google News') || sourceName.startsWith('Nghị quyết ');
+    sourceName.startsWith('Google News') ||
+    sourceName.startsWith('Nghị quyết ') ||
+    sourceName.startsWith('Hiệu lực thi hành') ||
+    sourceName.startsWith('Đại biểu Nhân dân') ||
+    sourceName.startsWith('Thời báo Tài chính') ||
+    sourceName.startsWith('Báo Kiểm toán') ||
+    sourceName.startsWith('Thời báo Ngân hàng') ||
+    sourceName.startsWith('Báo Đấu Thầu') ||
+    sourceName.startsWith('Báo Công Thương');
 
   for (const entry of entries.slice(0, maxItems)) {
     const rawTitle = readXmlText(entry?.title);
     const rawDesc = readXmlText(entry?.description ?? entry?.summary);
 
     // Crucial: Công báo điện tử Chính phủ leaves <title></title> empty and puts full text in <description>!
-    let title = rawTitle || rawDesc;
+    let title = normalizeVietnameseLegalText(rawTitle || rawDesc);
     if (isGoogleSearchFeed) {
       title = title.replace(/\s+-\s+[^-]{2,42}$/, '').trim();
+    }
+
+    // Keep national policy radar focused: skip routine provincial UBND/HĐND procedural decisions from general legal portals
+    if (
+      sourceName === 'LuatVietnam (Văn bản mới)' &&
+      /(?:\/QĐ-UBND\b|\/NQ-HĐND\b|Ủy\s+ban\s+nhân\s+dân\s+(?:tỉnh|thành\s+phố))/iu.test(title)
+    ) {
+      continue;
     }
 
     const url = readXmlLink(entry?.link) || readXmlText(entry?.guid);
@@ -509,7 +489,11 @@ export function parseCongBaoOrLegalRss(
     const parsedTs = rawDate ? parseFeedDate(rawDate) : Number.NaN;
     const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
 
-    const classified = classifyVietnameseLegalDoc(`${title} ${rawDesc}`, undefined, sourceName);
+    const cleanDesc = normalizeVietnameseLegalText(rawDesc);
+    const combinedText = `${title} ${cleanDesc}`;
+    const classified = classifyVietnameseLegalDoc(combinedText, undefined, sourceName);
+    const eff = extractVietnameseEffectiveDate(combinedText, sourceName, fallbackNow);
+    const legalRelations = extractVietnameseLegalRelations(combinedText, classified.docCode);
 
     out.push({
       id: `legal:${sourceName}:${url}`,
@@ -519,16 +503,21 @@ export function parseCongBaoOrLegalRss(
       typeBadge: classified.typeBadge,
       sector: classified.sector,
       source: sourceName,
+      ...(eff.effectiveDate ? { effectiveDate: eff.effectiveDate } : {}),
+      ...(eff.effectiveStatus ? { effectiveStatus: eff.effectiveStatus } : {}),
+      ...(eff.isEffectiveWatch ? { isEffectiveWatch: true } : {}),
+      ...(legalRelations.length > 0 ? { legalRelations } : {}),
       publishedAt,
       url,
       isMost: classified.isMost,
       ...(classified.pillarResolution ? { pillarResolution: classified.pillarResolution } : {}),
       highlights: buildStructuredHighlights({
         title,
-        description: rawDesc !== title ? rawDesc : undefined,
+        description: cleanDesc !== title ? cleanDesc : undefined,
         docCode: classified.docCode,
         typeBadge: classified.typeBadge,
         sector: classified.sector,
+        effectiveDate: eff.effectiveDate,
         isMost: classified.isMost,
         pillarResolution: classified.pillarResolution,
       }),
@@ -536,86 +525,6 @@ export function parseCongBaoOrLegalRss(
   }
 
   return out;
-}
-
-const aiSummaryCache = new Map<string, string[]>();
-
-export async function summarizeSinglePolicyItemWithAi(input: {
-  id: string;
-  title: string;
-  docCode?: string;
-  sector?: string;
-  source?: string;
-}): Promise<{ id: string; highlights: string[]; model: string; latencyMs: number }> {
-  const existing = aiSummaryCache.get(input.id);
-  if (existing && existing.length >= 2) {
-    return { id: input.id, highlights: existing, model: 'groq-cache', latencyMs: 1 };
-  }
-
-  const prompt = [
-    'Tóm tắt ĐÚNG 3 gạch đầu dòng tiếng Việt ngắn gọn (mỗi dòng 14–24 từ, không có lời mở đầu) theo cấu trúc:',
-    '1. Nội dung cốt lõi / quy định mới',
-    '2. Đối tượng / lĩnh vực chịu tác động',
-    '3. Ý nghĩa thực thi hoặc mốc cần lưu ý',
-    input.docCode ? `Số hiệu văn bản: ${input.docCode}` : '',
-    input.sector ? `Lĩnh vực: ${input.sector}` : '',
-    input.source ? `Nguồn: ${input.source}` : '',
-    `Tiêu đề / Trích yếu: ${input.title}`,
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  const llm = await callGroqChatCompletion(
-    [
-      {
-        role: 'system',
-        content: 'Bạn là Chuyên gia Pháp chế & Chính sách Việt Nam. Chỉ xuất đúng 3 gạch đầu dòng súc tích, rõ ý.',
-      },
-      { role: 'user', content: prompt },
-    ],
-    { maxTokens: 320, temperature: 0.15, timeoutMs: 8_000 },
-  );
-
-  if (!llm) {
-    throw new Error('Chưa kết nối được dịch vụ AI tóm tắt văn bản.');
-  }
-
-  const bullets = llm.text
-    .split(/\r?\n/)
-    .map((l) => l.replace(/^[-*•\d.)\s]+/, '').replace(/\*\*/g, '').trim())
-    .filter((l) => l.length >= 12)
-    .slice(0, 3);
-
-  if (bullets.length < 2) {
-    throw new Error('Phản hồi AI quá ngắn, vui lòng thử lại.');
-  }
-
-  setBounded(aiSummaryCache, input.id, bullets, 500);
-  return {
-    id: input.id,
-    highlights: bullets,
-    model: llm.model,
-    latencyMs: llm.latencyMs,
-  };
-}
-
-function attachCachedOnDemandAiSummaries(items: PolicyLegalItem[]): {
-  items: PolicyLegalItem[];
-  aiEnabled: boolean;
-} {
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const groqKey = process.env.GROQ_API_KEY?.trim();
-  const aiEnabled = Boolean(geminiKey || groqKey);
-
-  // Never auto-summarize in the background to conserve API quota.
-  // Only attach 3-bullet AI summaries for documents explicitly requested by the user via /api/policy-summarize.
-  return {
-    aiEnabled,
-    items: items.map((item) => {
-      const cached = aiSummaryCache.get(item.id);
-      return cached ? { ...item, highlights: cached, aiSummarized: true } : item;
-    }),
-  };
 }
 
 export async function fetchVietnamPolicyLegal(): Promise<PolicyLegalSnapshot> {
@@ -673,27 +582,14 @@ export async function fetchVietnamPolicyLegal(): Promise<PolicyLegalSnapshot> {
     throw new Error('All Vietnam Policy & Legal Radar sources failed or timed out');
   }
 
-  // Deduplicate by official docCode or normalized URL/title while preferring signed PDF entries
-  const byIdentity = new Map<string, PolicyLegalItem>();
-  for (const item of collected) {
-    const isOfficialTable =
-      item.source === 'Hệ thống Văn bản Chính phủ' ||
-      item.source === 'Bộ Khoa học & Công nghệ (mst.gov.vn)';
-    const key =
-      item.docCode && isOfficialTable
-        ? `official:${item.docCode}`
-        : `title:${item.title.toLowerCase().slice(0, 90)}`;
-    const existing = byIdentity.get(key);
-    if (!existing || (!existing.pdfUrl && item.pdfUrl)) {
-      byIdentity.set(key, item);
-    }
-  }
+  const deduped = deduplicatePolicyLegalItems(collected);
 
-  const sorted = [...byIdentity.values()]
+  const sorted = deduped
     .sort((a, b) => b.publishedAt - a.publishedAt)
     .slice(0, 160);
 
-  const enriched = attachCachedOnDemandAiSummaries(sorted);
+  const detailEnriched = await enrichVanBanChinhPhuItems(sorted, now);
+  const enriched = attachCachedOnDemandAiSummaries(detailEnriched);
 
   return {
     items: enriched.items,

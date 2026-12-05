@@ -7,6 +7,7 @@ import {
   decodePngRgba,
   dropGlitchedRadarFrames,
   fetchWeatherRadar,
+  hasGridLines,
   hasSolidExtremeBlock,
   isAllowedRadarTileUrl,
   normalizeRainViewerRadar,
@@ -131,6 +132,21 @@ describe('hasSolidExtremeBlock', () => {
     for (const c of [small, thin, scattered, otherColour, faint]) {
       expect(hasSolidExtremeBlock({ width: 256, height: 256, data: c.data })).toBe(false);
     }
+  });
+});
+
+describe('hasGridLines', () => {
+  const tile = (name: string) => decodePngRgba(readFileSync(join(__dirname, 'fixtures', name)))!;
+
+  it('flags the real tile where a radar painted its graticule as echoes', () => {
+    expect(hasGridLines(tile('rainviewer-grid-z4.png'))).toBe(true);
+  });
+
+  it('does not flag real rain, nor lines in one direction only', () => {
+    expect(hasGridLines(tile('rainviewer-rain-z4.png'))).toBe(false);
+    const beams = canvas(512, 512);
+    for (let i = 0; i < 8; i += 1) beams.block(40 + i * 40, 100, 1, 200, [0, 150, 200, 255]);
+    expect(hasGridLines({ width: 512, height: 512, data: beams.data })).toBe(false);
   });
 });
 

@@ -12,7 +12,7 @@ import type {
 import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
 import { decodeHtmlEntities, matchGeoLocation } from './polymarket-news';
 
-interface VietnamStationDef {
+export interface VietnamStationDef {
   id: string;
   name: string;
   region: 'mainland' | 'maritime';
@@ -20,13 +20,24 @@ interface VietnamStationDef {
   lon: number;
 }
 
-const VIETNAM_STATIONS: readonly VietnamStationDef[] = [
+// Keep indices 0..5 in exact legacy order for backward compatibility with existing unit tests,
+// followed by 9 regional & island stations spanning Mekong Delta, Central Highlands, North-Central & Gulf islands.
+export const VIETNAM_STATIONS: readonly VietnamStationDef[] = [
   { id: 'vn-hcmc', name: 'TP.HCM', region: 'mainland', lat: 10.7769, lon: 106.7009 },
   { id: 'vn-hanoi', name: 'Hà Nội', region: 'mainland', lat: 21.0285, lon: 105.8542 },
   { id: 'vn-danang', name: 'Đà Nẵng', region: 'mainland', lat: 16.0544, lon: 108.2022 },
   { id: 'vn-haiphong', name: 'Hải Phòng · VBB', region: 'mainland', lat: 20.8449, lon: 106.6881 },
   { id: 'vn-hoang-sa', name: 'QĐ. Hoàng Sa', region: 'maritime', lat: 16.53, lon: 111.62 },
   { id: 'vn-truong-sa', name: 'QĐ. Trường Sa', region: 'maritime', lat: 8.64, lon: 111.92 },
+  { id: 'vn-cantho', name: 'Cần Thơ · ĐBSCL', region: 'mainland', lat: 10.0452, lon: 105.7469 },
+  { id: 'vn-camau', name: 'Mũi Cà Mau', region: 'mainland', lat: 8.814, lon: 105.033 },
+  { id: 'vn-nhatrang', name: 'Nha Trang', region: 'mainland', lat: 12.2388, lon: 109.1967 },
+  { id: 'vn-pleiku', name: 'Pleiku · Tây Nguyên', region: 'mainland', lat: 13.9833, lon: 108.0 },
+  { id: 'vn-hue', name: 'Huế', region: 'mainland', lat: 16.4637, lon: 107.5909 },
+  { id: 'vn-vinh', name: 'Vinh · Bắc Trung Bộ', region: 'mainland', lat: 18.6796, lon: 105.6813 },
+  { id: 'vn-phuquoc', name: 'Đảo Phú Quốc', region: 'maritime', lat: 10.227, lon: 103.963 },
+  { id: 'vn-condao', name: 'Côn Đảo', region: 'maritime', lat: 8.685, lon: 106.608 },
+  { id: 'vn-bachlongvi', name: 'Đảo Bạch Long Vĩ', region: 'maritime', lat: 20.133, lon: 107.721 },
 ];
 
 const NCHMF_WEATHER_RSS_URL =
@@ -93,14 +104,14 @@ export function normalizeRiverDischarge(payload: unknown): NonNullable<VietnamEn
   });
 }
 
-function degToCompassVi(deg?: number): string | undefined {
+export function degToCompassVi(deg?: number): string | undefined {
   if (deg === undefined || !Number.isFinite(deg)) return undefined;
   const dirs = ['B', 'ĐB', 'Đ', 'ĐN', 'N', 'TN', 'T', 'TB'];
   const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
   return dirs[idx];
 }
 
-function kmhToBeaufort(kmh: number): number {
+export function kmhToBeaufort(kmh: number): number {
   if (kmh < 2) return 0;
   if (kmh < 6) return 1;
   if (kmh < 12) return 2;
@@ -116,13 +127,16 @@ function kmhToBeaufort(kmh: number): number {
   return 12;
 }
 
-function classifyWeatherCodeVi(code: number): string {
+// WMO weather interpretation codes, as returned by Open-Meteo.
+export function classifyWeatherCodeVi(code: number): string {
   if (code === 0) return 'Quang mây';
-  if (code <= 3) return 'Ít mây';
+  if (code <= 2) return 'Ít mây';
+  if (code === 3) return 'Nhiều mây';
   if (code >= 45 && code <= 48) return 'Sương mù';
-  if (code >= 51 && code <= 67) return 'Mưa rào';
-  if (code >= 80 && code <= 82) return 'Mưa lớn';
-  if (code >= 95) return 'Dông / Áp thấp';
+  if (code >= 51 && code <= 57) return 'Mưa phùn';
+  if (code >= 61 && code <= 67) return 'Mưa';
+  if (code >= 80 && code <= 82) return 'Mưa rào';
+  if (code >= 95) return 'Dông';
   return 'Có mây';
 }
 

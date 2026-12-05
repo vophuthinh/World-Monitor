@@ -15,11 +15,13 @@ export type MapLayerId =
   | 'cables'
   | 'weatherRadar'
   | 'cyclones'
-  | 'satellite';
+  | 'satellite'
+  | 'orbits';
 
 export type PointLayerId =
   | Exclude<MapLayerId, 'cables' | 'cyberArcs' | 'weatherRadar' | 'cyclones' | 'satellite'>
-  | 'sovereignty';
+  | 'sovereignty'
+  | 'weatherStation';
 
 export type SeverityLevel = 'low' | 'medium' | 'high' | 'critical' | 'info';
 
@@ -38,6 +40,8 @@ export type CollectorId =
   | 'weather-radar'
   | 'tropical-cyclones'
   | 'weather-satellite'
+  | 'orbital-satellites'
+  | 'space-weather'
   | 'vietnam-env'
   | 'markets-crypto'
   | 'macro-worldbank'
@@ -192,6 +196,69 @@ export interface WeatherSatelliteSnapshot {
   frames: WeatherSatelliteFrame[];
 }
 
+export type SatelliteMissionRole = 'vietnam' | 'space_station' | 'sar_recon' | 'earth_obs' | 'weather_geo';
+
+/** CelesTrak GP OMM orbital element record used for SGP4 propagation (`satellite.js`). */
+export interface OrbitalOmmRecord {
+  OBJECT_NAME: string;
+  OBJECT_ID: string;
+  EPOCH: string;
+  MEAN_MOTION: number;
+  ECCENTRICITY: number;
+  INCLINATION: number;
+  RA_OF_ASC_NODE: number;
+  ARG_OF_PERICENTER: number;
+  MEAN_ANOMALY: number;
+  EPHEMERIS_TYPE?: number;
+  CLASSIFICATION_TYPE?: string;
+  NORAD_CAT_ID: number;
+  ELEMENT_SET_NO?: number;
+  REV_AT_EPOCH?: number;
+  BSTAR: number;
+  MEAN_MOTION_DOT: number;
+  MEAN_MOTION_DDOT: number;
+}
+
+export interface OrbitalSatelliteEntry {
+  noradId: number;
+  name: string;
+  shortLabel: string;
+  country: string;
+  operator: string;
+  role: SatelliteMissionRole;
+  missionSummary: string;
+  omm: OrbitalOmmRecord;
+}
+
+export interface OrbitalSatelliteSnapshot {
+  satellites: OrbitalSatelliteEntry[];
+  updatedAt: number;
+}
+
+export interface SpaceWeatherKpBar {
+  timeTag: string;
+  kp: number;
+}
+
+export interface SpaceWeatherSnapshot {
+  kpCurrent: number;
+  kpMax24h: number;
+  kpHistory24h: SpaceWeatherKpBar[];
+  gScale: number;
+  rScale: number;
+  sScale: number;
+  forecastGScale24h?: number;
+  forecastRMinorProbPct?: number;
+  forecastRMajorProbPct?: number;
+  forecastSProbPct?: number;
+  solarWindSpeedKms?: number;
+  imfBtNt?: number;
+  imfBzNt?: number;
+  solarFluxF107?: number;
+  observedAt: number;
+  updatedAt: number;
+}
+
 export interface MarketQuote {
   symbol: string;
   name: string;
@@ -279,6 +346,112 @@ export interface FredMacroMetric {
   fetchedAt?: number;
   retained?: boolean;
   sparkline: number[];
+}
+
+export interface VnFuelQuote {
+  code: string;
+  name: string;
+  zone1Vnd: number;
+  zone2Vnd?: number;
+  changeVnd?: number | null;
+  unit: 'đ/lít';
+  source: string;
+  priceDate?: string;
+  updatedAt: number;
+  retained?: boolean;
+}
+
+export interface MarketOhlcBar {
+  /** Trading session date YYYY-MM-DD (UTC/exchange day). */
+  time: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume?: number;
+}
+
+export interface MarketChartSeries {
+  symbol: string;
+  name: string;
+  unit?: string;
+  bars: MarketOhlcBar[];
+  observedAt?: number;
+  updatedAt: number;
+  retained?: boolean;
+}
+
+export interface HoseForeignFlowLeader {
+  symbol: string;
+  name: string;
+  sector?: string;
+  netValueBillionVnd: number;
+  changePercent: number | null;
+}
+
+export interface HoseSectorFlowItem {
+  id: string;
+  name: string;
+  tradedValueBillionVnd: number;
+  foreignNetBillionVnd: number;
+  changePercentWeighted: number;
+  advances: number;
+  declines: number;
+  stockCount: number;
+}
+
+export interface HoseMicrostructureSnapshot {
+  indexValue: number;
+  changePercent: number | null;
+  advances: number;
+  declines: number;
+  unchanged: number;
+  ceiling: number;
+  floor: number;
+  matchedValueBillionVnd: number;
+  putThroughValueBillionVnd: number;
+  totalValueBillionVnd: number;
+  foreignBuyBillionVnd: number;
+  foreignSellBillionVnd: number;
+  foreignNetBillionVnd: number;
+  foreignParticipationPct?: number;
+  topForeignNetBuy: HoseForeignFlowLeader[];
+  topForeignNetSell: HoseForeignFlowLeader[];
+  sectorFlows: HoseSectorFlowItem[];
+  observedAt?: number;
+  updatedAt: number;
+  source: string;
+  retained?: boolean;
+}
+
+export interface CryptoDerivativesItem {
+  symbol: 'BTC' | 'ETH' | 'SOL';
+  markPriceUsd: number;
+  /** 8-hour perpetual funding rate in percent (e.g. 0.01 = 0.01%). */
+  fundingRate8hPct: number;
+  /** Annualized 3x/day funding rate in percent. */
+  fundingAnnualizedPct: number;
+  /** Perpetual mark vs spot index basis in bps. */
+  markIndexBasisBps?: number;
+  openInterestBillionUsd?: number;
+  longShortAccountRatio?: number;
+  longAccountPct?: number;
+}
+
+export interface StablecoinSupplySnapshot {
+  totalSupplyBillionUsd: number;
+  change7dBillionUsd?: number;
+  change7dPct?: number;
+  change30dBillionUsd?: number;
+  change30dPct?: number;
+  observedAt?: number;
+}
+
+export interface CryptoDerivativesSnapshot {
+  contracts: CryptoDerivativesItem[];
+  stablecoinSupply?: StablecoinSupplySnapshot;
+  updatedAt: number;
+  retained?: boolean;
 }
 
 export interface CryptoQuote {
@@ -546,7 +719,11 @@ export interface MarketSnapshot {
   fearGreed: FearGreedSnapshot | null;
   macro: MacroCountryIndicator[];
   vnGold?: VnGoldQuote[];
+  vnFuel?: VnFuelQuote[];
   vn30?: Vn30StockQuote[];
+  hoseMicrostructure?: HoseMicrostructureSnapshot;
+  cryptoDerivatives?: CryptoDerivativesSnapshot;
+  chartSeries?: MarketChartSeries[];
   fred?: FredMacroMetric[];
   vnMacroPulse?: VietnamLiveMacroPulse;
   expiredMacroNotices?: { vn: ExpiredMacroMetricNotice[]; us: ExpiredMacroMetricNotice[] };
@@ -639,12 +816,47 @@ export interface VietnamEnvSnapshot {
   updatedAt: number;
 }
 
+export interface SpotWeatherHourlyPoint {
+  time: string;
+  tempC: number | null;
+  rainMm: number | null;
+  rainProbPct: number | null;
+  windKmh: number | null;
+}
+
+export interface SpotWeatherResult {
+  lat: number;
+  lon: number;
+  placeHint?: string;
+  tempC: number;
+  feelsLikeC?: number;
+  humidityPct?: number;
+  precipMm: number;
+  rainProbPct?: number;
+  uvIndex?: number;
+  cloudCoverPct?: number;
+  windKmh: number;
+  windGustKmh: number;
+  windDirDeg?: number;
+  windDirLabel?: string;
+  beaufortScale: number;
+  weatherCode: number;
+  weatherLabel: string;
+  stormWarning: boolean;
+  waveHeightM?: number;
+  wavePeriodS?: number;
+  seaSurfaceTempC?: number;
+  hourly: SpotWeatherHourlyPoint[];
+  observedAt: number;
+}
+
 export interface AiSitrepBullet {
   tag: string;
   text: string;
 }
 
 export interface AiSitrepSnapshot {
+  format?: 'daily-v2';
   headline: string;
   bullets: AiSitrepBullet[];
   provider: 'groq-lpu' | 'gemini' | 'deterministic';
@@ -769,6 +981,8 @@ export interface GoogleTrendItem {
   matchedLat?: number;
   matchedLon?: number;
   matchedLocation?: string;
+  corroborationCount?: number;
+  corroboratedSources?: string[];
 }
 
 export interface GoogleTrendsSnapshot {
@@ -781,11 +995,9 @@ export type NewsCategory = 'world' | 'finance' | 'vietnam' | 'tech' | 'osint_liv
 
 export type NewsStreamSource =
   | 'rss'
-  | 'gdelt'
   | 'wikimedia'
   | 'hackernews'
-  | 'reddit'
-  | 'snapi';
+  | 'reddit';
 
 export interface NewsItem {
   id: string;
@@ -800,15 +1012,15 @@ export interface NewsItem {
   matchedLat?: number;
   matchedLon?: number;
   matchedLocation?: string;
+  corroborationCount?: number;
+  corroboratedSources?: string[];
 }
 
 export interface NewsStreamStats {
   wikimediaConnected: boolean;
   wikimediaCount: number;
-  gdeltCount: number;
   hnCount: number;
   redditCount: number;
-  snapiCount: number;
   rssCount: number;
 }
 
@@ -828,19 +1040,22 @@ export interface TechCyberItem {
   severity?: SeverityLevel;
   cveId?: string;
   cvssScore?: number;
+  epssPercent?: number;
   mitreTtps?: MitreTechniqueTag[];
   publishedAt: number;
   url: string;
   matchedLat?: number;
   matchedLon?: number;
   matchedLocation?: string;
+  corroborationCount?: number;
+  corroboratedSources?: string[];
 }
 
 export interface IocLookupResult {
   kind: 'ip' | 'cve';
   query: string;
   riskLevel: SeverityLevel;
-  // IP fields (Shodan InternetDB + Geo/ASN)
+  // IP fields (Shodan InternetDB + Geo/ASN + GreyNoise Community)
   ports?: number[];
   vulns?: string[];
   cpes?: string[];
@@ -849,9 +1064,17 @@ export interface IocLookupResult {
   country?: string;
   city?: string;
   org?: string;
-  // CVE fields (NIST NVD 2.0)
+  greynoiseClassification?: 'malicious' | 'benign' | 'unknown';
+  greynoiseScannerNoise?: boolean;
+  greynoiseRiot?: boolean;
+  greynoiseActorName?: string;
+  greynoiseLastSeen?: string;
+  greynoiseUrl?: string;
+  // CVE fields (NIST NVD 2.0 + FIRST.org EPSS)
   cvssScore?: number;
   cvssSeverity?: string;
+  epssPercent?: number;
+  epssPercentile?: number;
   vectorString?: string;
   description?: string;
   descriptionVi?: string;
@@ -905,6 +1128,26 @@ export type LegalDocType =
   | 'quyet_dinh_tt'
   | 'phan_tich';
 
+export type LegalRelationKind = 'amends' | 'replaces' | 'repeals' | 'guides' | 'consolidates';
+
+export type LegalEffectiveStatus = 'upcoming' | 'recent_active' | 'active';
+
+export interface LegalValidityMatch {
+  title: string;
+  agency?: string;
+  status?: string;
+  effectiveFrom?: string;
+  effectiveTo?: string;
+  url: string;
+}
+
+export interface PolicyLegalRelation {
+  kind: LegalRelationKind;
+  label: string;
+  targetCode: string;
+  clauseRef?: string;
+}
+
 export interface PolicyLegalItem {
   id: string;
   title: string;
@@ -913,7 +1156,13 @@ export interface PolicyLegalItem {
   typeBadge: string;
   sector: string;
   source: string;
+  issuingBody?: string;
+  signer?: string;
   issuedDate?: string;
+  effectiveDate?: string;
+  effectiveStatus?: LegalEffectiveStatus;
+  isEffectiveWatch?: boolean;
+  legalRelations?: PolicyLegalRelation[];
   publishedAt: number;
   url: string;
   pdfUrl?: string;
@@ -1021,6 +1270,7 @@ export interface BootstrapResponse {
   weatherRadar: WeatherRadarSnapshot | null;
   tropicalCyclones?: TropicalCycloneSnapshot;
   weatherSatellite?: WeatherSatelliteSnapshot;
+  orbitalSatellites?: OrbitalSatelliteSnapshot;
   markets: MarketSnapshot;
   predictions: PredictionItem[];
   news: NewsItem[];
@@ -1032,6 +1282,7 @@ export interface BootstrapResponse {
   policyLegal?: PolicyLegalSnapshot;
   googleTrends?: GoogleTrendsSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
+  spaceWeather?: SpaceWeatherSnapshot;
   hptIntel?: HptCompanyIntelSnapshot;
   aiSitrep?: AiSitrepSnapshot;
   regimeHistory?: RegimeHistoryPoint[];
@@ -1045,17 +1296,22 @@ export interface LiveFastResponse {
   weatherRadar: WeatherRadarSnapshot | null;
   tropicalCyclones?: TropicalCycloneSnapshot;
   weatherSatellite?: WeatherSatelliteSnapshot;
+  orbitalSatellites?: OrbitalSatelliteSnapshot;
   quotes: MarketQuote[];
   crypto: CryptoQuote[];
   fearGreed: FearGreedSnapshot | null;
   vnGold: VnGoldQuote[];
+  vnFuel?: VnFuelQuote[];
   vn30: Vn30StockQuote[];
+  hoseMicrostructure?: HoseMicrostructureSnapshot;
+  cryptoDerivatives?: CryptoDerivativesSnapshot;
   fred: FredMacroMetric[];
   crossChecks?: DataCrossCheck[];
   vnMacroPulse?: VietnamLiveMacroPulse;
   expiredMacroNotices?: { vn: ExpiredMacroMetricNotice[]; us: ExpiredMacroMetricNotice[] };
   predictions?: PredictionItem[];
   googleTrends?: GoogleTrendsSnapshot | null;
+  spaceWeather?: SpaceWeatherSnapshot;
   health: SourceHealth[];
 }
 

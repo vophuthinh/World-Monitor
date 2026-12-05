@@ -23,6 +23,14 @@ it('shows missing YTD as unknown and labels retained HPT data', async () => {
       sentimentStats={{ pos: 0, neg: 0, neu: 0, total: 0 }} onFlyToLocation={() => {}} />));
     expect(container.textContent).toContain('YTD —');
     expect(container.textContent).toContain('Giữ lại dữ liệu cũ: giá HPT, tin HPT');
+    const details = [...container.querySelectorAll('details')];
+    expect(details.map((item) => item.querySelector('summary')?.textContent)).toEqual([
+      'Định giá & nguồn số liệu', 'Nguồn tra cứu gốc',
+    ]);
+    expect(details.every((item) => !item.open)).toBe(true);
+    await act(async () => details[0]?.querySelector('summary')?.click());
+    expect(details[0]?.open).toBe(true);
+    expect(container.textContent).toContain('Tích cực 0 · Trung lập 0 · Tiêu cực 0');
     await act(async () => root.render(<HptCorporateTab hptIntel={snapshot} sourceStale
       sentimentStats={{ pos: 0, neg: 0, neu: 0, total: 0 }} onFlyToLocation={() => {}} />));
     expect(container.textContent).toContain('Nguồn HPT lỗi; dữ liệu có thể đã cũ');

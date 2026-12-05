@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useCallback, useMemo, useState } from 'react';
+import { Suspense, lazy, memo, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Buildings,
   ChartLineUp,
@@ -20,8 +20,10 @@ import type {
   PolicyLegalSnapshot,
   PredictionItem,
   RegimeHistoryPoint,
+  SpaceWeatherSnapshot,
   TechCyberSnapshot,
   VietnamEnvSnapshot,
+  BootstrapResponse,
 } from '@shared/types';
 import type { FlashDirection } from '../hooks/useMonitorData';
 import { LiveIntelTab } from './right-panel/LiveIntelTab';
@@ -29,11 +31,33 @@ import type { NewsJumpPayload } from './right-panel/NewsFirehoseTab';
 import type { TechCyberJumpPayload } from './right-panel/TechCyberTab';
 import type { RightTabId } from './right-panel/shared';
 
-const TechCyberTab = lazy(() => import('./right-panel/TechCyberTab'));
-const NewsFirehoseTab = lazy(() => import('./right-panel/NewsFirehoseTab'));
-const PolicyLegalTab = lazy(() => import('./right-panel/PolicyLegalTab'));
-const MarketsMacroTab = lazy(() => import('./right-panel/MarketsMacroTab'));
-const HptCorporateTab = lazy(() => import('./right-panel/HptCorporateTab'));
+const loadTechCyberTab = () => import('./right-panel/TechCyberTab');
+const loadNewsFirehoseTab = () => import('./right-panel/NewsFirehoseTab');
+const loadPolicyLegalTab = () => import('./right-panel/PolicyLegalTab');
+const loadMarketsMacroTab = () => import('./right-panel/MarketsMacroTab');
+const loadHptCorporateTab = () => import('./right-panel/HptCorporateTab');
+
+const TechCyberTab = lazy(loadTechCyberTab);
+const NewsFirehoseTab = lazy(loadNewsFirehoseTab);
+const PolicyLegalTab = lazy(loadPolicyLegalTab);
+const MarketsMacroTab = lazy(loadMarketsMacroTab);
+const HptCorporateTab = lazy(loadHptCorporateTab);
+
+const TAB_PRELOADERS: Partial<Record<RightTabId, () => Promise<unknown>>> = {
+  techCyber: loadTechCyberTab,
+  news: loadNewsFirehoseTab,
+  policy: loadPolicyLegalTab,
+  markets: loadMarketsMacroTab,
+  hpt: loadHptCorporateTab,
+};
+
+const MAX_CACHED_TABS = 3;
+const EMPTY_FLASHES: Record<string, FlashDirection> = {};
+
+function pushRecentTab(list: readonly RightTabId[], tab: RightTabId): RightTabId[] {
+  const next = [tab, ...list.filter((t) => t !== tab)];
+  return next.slice(0, MAX_CACHED_TABS);
+}
 
 export interface RightIntelPanelProps {
   markets: MarketSnapshot;
@@ -43,6 +67,7 @@ export interface RightIntelPanelProps {
   techCyber?: TechCyberSnapshot;
   policyLegal?: PolicyLegalSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
+  spaceWeather?: SpaceWeatherSnapshot;
   hptIntel?: HptCompanyIntelSnapshot;
   hptSourceStale?: boolean;
   aiSitrep?: AiSitrepSnapshot;
@@ -50,8 +75,10 @@ export interface RightIntelPanelProps {
   military: GeoPointFeature[];
   vessels: GeoPointFeature[];
   earthquakes?: GeoPointFeature[];
+  threatLayers?: BootstrapResponse['layers'];
   geopolitics: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
+  gpsOutages?: GeoPointFeature[];
   newsStreamStats?: NewsStreamStats;
   freshNewsIds?: ReadonlySet<string>;
   priceFlashes: Record<string, FlashDirection>;
@@ -62,6 +89,13 @@ export interface RightIntelPanelProps {
   onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   onOpenWindy?: () => void;
   onClose?: () => void;
+  externalNavRequest?: {
+    seq: number;
+    tab: RightTabId;
+    scanIoc?: string;
+    stockSymbol?: string;
+  } | null;
+  onActiveTabChange?: (tab: RightTabId) => void;
 }
 
 function TabLoadingFallback() {
@@ -80,6 +114,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   techCyber,
   policyLegal,
   vietnamEnv,
+  spaceWeather,
   hptIntel,
   hptSourceStale,
   aiSitrep,
@@ -87,8 +122,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   military,
   vessels,
   earthquakes = [],
+  threatLayers,
   geopolitics,
   cyberThreats,
+  gpsOutages = [],
   newsStreamStats,
   freshNewsIds,
   priceFlashes,
@@ -99,31 +136,96 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   onFlyToLocation,
   onOpenWindy,
   onClose,
+  externalNavRequest = null,
+  onActiveTabChange,
 }: RightIntelPanelProps) {
   const [activeTab, setActiveTab] = useState<RightTabId>('intel');
+  const [cachedTabs, setCachedTabs] = useState<RightTabId[]>(['intel']);
   const [translateVi, setTranslateVi] = useState<boolean>(true);
   const [techJumpPayload, setTechJumpPayload] = useState<TechCyberJumpPayload | null>(null);
   const [newsJumpPayload, setNewsJumpPayload] = useState<NewsJumpPayload | null>(null);
+  const [stockJumpPayload, setStockJumpPayload] = useState<{ symbol: string; seq: number } | null>(null);
+
+  const activateTabWithLru = useCallback((nextTab: RightTabId) => {
+    setActiveTab(nextTab);
+    setCachedTabs((prev) => pushRecentTab(prev, nextTab));
+  }, []);
+
+  const selectTab = useCallback(
+    (nextTab: RightTabId) => {
+      void TAB_PRELOADERS[nextTab]?.();
+      startTransition(() => {
+        activateTabWithLru(nextTab);
+      });
+      onActiveTabChange?.(nextTab);
+    },
+    [activateTabWithLru, onActiveTabChange],
+  );
+
+  const handleJumpToMarketsStock = useCallback(
+    (symbol: string) => {
+      void loadMarketsMacroTab();
+      startTransition(() => {
+        activateTabWithLru('markets');
+        setStockJumpPayload((prev) => ({ symbol, seq: (prev?.seq ?? 0) + 1 }));
+      });
+      onActiveTabChange?.('markets');
+    },
+    [activateTabWithLru, onActiveTabChange],
+  );
+
+  useEffect(() => {
+    if (!externalNavRequest) return;
+    const { tab, scanIoc, stockSymbol } = externalNavRequest;
+    void TAB_PRELOADERS[tab]?.();
+    startTransition(() => {
+      activateTabWithLru(tab);
+      if (tab === 'techCyber' && scanIoc) {
+        setTechJumpPayload((prev) => ({ seq: (prev?.seq ?? 0) + 1, scanIoc }));
+      }
+      if (tab === 'markets' && stockSymbol) {
+        setStockJumpPayload((prev) => ({ symbol: stockSymbol, seq: (prev?.seq ?? 0) + 1 }));
+      }
+    });
+  }, [activateTabWithLru, externalNavRequest]);
+
+  const warmTab = useCallback((tab: RightTabId) => {
+    void TAB_PRELOADERS[tab]?.();
+  }, []);
 
   const toggleTranslateVi = useCallback(() => {
     setTranslateVi((v) => !v);
   }, []);
 
-  const handleJumpToTechCyber = useCallback((opts: { query?: string; scanIoc?: string }) => {
-    setActiveTab('techCyber');
-    setTechJumpPayload((prev) => ({
-      seq: (prev?.seq ?? 0) + 1,
-      ...opts,
-    }));
-  }, []);
+  const handleJumpToTechCyber = useCallback(
+    (opts: { query?: string; scanIoc?: string }) => {
+      void loadTechCyberTab();
+      startTransition(() => {
+        activateTabWithLru('techCyber');
+        setTechJumpPayload((prev) => ({
+          seq: (prev?.seq ?? 0) + 1,
+          ...opts,
+        }));
+      });
+      onActiveTabChange?.('techCyber');
+    },
+    [activateTabWithLru, onActiveTabChange],
+  );
 
-  const handleJumpToNews = useCallback((query: string) => {
-    setActiveTab('news');
-    setNewsJumpPayload((prev) => ({
-      seq: (prev?.seq ?? 0) + 1,
-      query,
-    }));
-  }, []);
+  const handleJumpToNews = useCallback(
+    (query: string) => {
+      void loadNewsFirehoseTab();
+      startTransition(() => {
+        activateTabWithLru('news');
+        setNewsJumpPayload((prev) => ({
+          seq: (prev?.seq ?? 0) + 1,
+          query,
+        }));
+      });
+      onActiveTabChange?.('news');
+    },
+    [activateTabWithLru, onActiveTabChange],
+  );
 
   const hptSentimentStats = useMemo(() => {
     const list = hptIntel?.items ?? [];
@@ -147,10 +249,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
     <aside className="intel-panel flex h-full w-full flex-col border-l border-slate-800/95 bg-[#090e18] lg:w-[454px] xl:w-[494px] 2xl:w-[548px]">
       {/* Command Header: Live Intel · AI & ML · Tin nóng · Chính sách · Thị trường · HPT */}
       <div className="flex shrink-0 items-stretch border-b border-slate-800/95 bg-[#070b12]">
-        <nav aria-label="Chuyên mục bảng Intel" className="flex min-w-0 flex-1 items-stretch overflow-x-auto">
+        <nav aria-label="Chuyên mục bảng Intel" className="grid min-w-0 flex-1 grid-cols-3 items-stretch lg:flex lg:overflow-x-auto">
         <button
           type="button"
-          onClick={() => setActiveTab('intel')}
+          onClick={() => selectTab('intel')}
           aria-pressed={activeTab === 'intel'}
           className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
             activeTab === 'intel'
@@ -163,7 +265,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
         </button>
         <button
           type="button"
-          onClick={() => setActiveTab('techCyber')}
+          onPointerEnter={() => warmTab('techCyber')}
+          onFocus={() => warmTab('techCyber')}
+          onClick={() => selectTab('techCyber')}
           aria-pressed={activeTab === 'techCyber'}
           className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
             activeTab === 'techCyber'
@@ -176,7 +280,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
         </button>
         <button
           type="button"
-          onClick={() => setActiveTab('news')}
+          onPointerEnter={() => warmTab('news')}
+          onFocus={() => warmTab('news')}
+          onClick={() => selectTab('news')}
           aria-pressed={activeTab === 'news'}
           className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
             activeTab === 'news'
@@ -189,7 +295,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
         </button>
         <button
           type="button"
-          onClick={() => setActiveTab('policy')}
+          onPointerEnter={() => warmTab('policy')}
+          onFocus={() => warmTab('policy')}
+          onClick={() => selectTab('policy')}
           aria-pressed={activeTab === 'policy'}
           className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
             activeTab === 'policy'
@@ -202,7 +310,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
         </button>
         <button
           type="button"
-          onClick={() => setActiveTab('markets')}
+          onPointerEnter={() => warmTab('markets')}
+          onFocus={() => warmTab('markets')}
+          onClick={() => selectTab('markets')}
           aria-pressed={activeTab === 'markets'}
           className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
             activeTab === 'markets'
@@ -215,7 +325,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
         </button>
         <button
           type="button"
-          onClick={() => setActiveTab('hpt')}
+          onPointerEnter={() => warmTab('hpt')}
+          onFocus={() => warmTab('hpt')}
+          onClick={() => selectTab('hpt')}
           aria-pressed={activeTab === 'hpt'}
           className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
             activeTab === 'hpt'
@@ -251,93 +363,142 @@ export const RightIntelPanel = memo(function RightIntelPanel({
         )}
       </div>
 
-      {activeTab === 'intel' && (
-        <LiveIntelTab
-          predictions={predictions}
-          googleTrends={googleTrends}
-          news={news}
-          techCyber={techCyber}
-          policyLegal={policyLegal}
-          vietnamEnv={vietnamEnv}
-          aiSitrep={aiSitrep}
-          military={military}
-          vessels={vessels}
-          earthquakes={earthquakes}
-          geopolitics={geopolitics}
-          cyberThreats={cyberThreats}
-          predictionFlashes={predictionFlashes}
-          refreshingIds={refreshingIds}
-          onForceRefresh={onForceRefresh}
-          streamConnected={streamConnected}
-          onFlyToLocation={onFlyToLocation}
-          onOpenWindy={onOpenWindy}
-          translateVi={translateVi}
-          onToggleTranslateVi={toggleTranslateVi}
-          onJumpToTechCyber={handleJumpToTechCyber}
-          onJumpToNews={handleJumpToNews}
-        />
-      )}
-
-      {activeTab !== 'intel' && (
-        <Suspense fallback={<TabLoadingFallback />}>
-          {activeTab === 'techCyber' && (
-            <TechCyberTab
-              techCyber={techCyber}
-              cyberThreats={cyberThreats}
-              refreshingIds={refreshingIds}
-              onForceRefresh={onForceRefresh}
-              onFlyToLocation={onFlyToLocation}
-              translateVi={translateVi}
-              onToggleTranslateVi={toggleTranslateVi}
-              jumpPayload={techJumpPayload}
-            />
-          )}
-          {activeTab === 'news' && (
-            <NewsFirehoseTab
-              news={news}
-              newsStreamStats={newsStreamStats}
-              freshNewsIds={freshNewsIds}
-              onFlyToLocation={onFlyToLocation}
-              translateVi={translateVi}
-              onToggleTranslateVi={toggleTranslateVi}
-              jumpPayload={newsJumpPayload}
-            />
-          )}
-          {activeTab === 'policy' && (
-            <PolicyLegalTab
-              policyLegal={policyLegal}
-              refreshingIds={refreshingIds}
-              onForceRefresh={onForceRefresh}
-            />
-          )}
-          {activeTab === 'markets' && (
-            <MarketsMacroTab
-              markets={markets}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {(activeTab === 'intel' || cachedTabs.includes('intel')) && (
+          <div
+            className={activeTab === 'intel' ? 'spa-tab-active' : 'spa-tab-inactive'}
+            aria-hidden={activeTab !== 'intel'}
+            inert={activeTab !== 'intel' ? true : undefined}
+          >
+            <LiveIntelTab
               predictions={predictions}
-              regimeHistory={regimeHistory}
+              googleTrends={googleTrends}
+              news={news}
+              techCyber={techCyber}
+              policyLegal={policyLegal}
+              vietnamEnv={vietnamEnv}
+              spaceWeather={spaceWeather}
+              aiSitrep={aiSitrep}
               military={military}
               vessels={vessels}
+              earthquakes={earthquakes}
+              threatLayers={threatLayers}
               geopolitics={geopolitics}
-              priceFlashes={priceFlashes}
+              cyberThreats={cyberThreats}
+              gpsOutages={gpsOutages}
+              predictionFlashes={activeTab === 'intel' ? predictionFlashes : EMPTY_FLASHES}
               refreshingIds={refreshingIds}
               onForceRefresh={onForceRefresh}
               streamConnected={streamConnected}
               onFlyToLocation={onFlyToLocation}
+              onOpenWindy={onOpenWindy}
               translateVi={translateVi}
+              onToggleTranslateVi={toggleTranslateVi}
+              onJumpToTechCyber={handleJumpToTechCyber}
+              onJumpToNews={handleJumpToNews}
             />
-          )}
-          {activeTab === 'hpt' && (
-            <HptCorporateTab
-              hptIntel={hptIntel}
-              sourceStale={hptSourceStale}
-              sentimentStats={hptSentimentStats}
-              refreshingIds={refreshingIds}
-              onForceRefresh={onForceRefresh}
-              onFlyToLocation={onFlyToLocation}
-            />
-          )}
-        </Suspense>
-      )}
+          </div>
+        )}
+
+        {(activeTab === 'techCyber' || cachedTabs.includes('techCyber')) && (
+          <div
+            className={activeTab === 'techCyber' ? 'spa-tab-active' : 'spa-tab-inactive'}
+            aria-hidden={activeTab !== 'techCyber'}
+            inert={activeTab !== 'techCyber' ? true : undefined}
+          >
+            <Suspense fallback={<TabLoadingFallback />}>
+              <TechCyberTab
+                techCyber={techCyber}
+                cyberThreats={cyberThreats}
+                refreshingIds={refreshingIds}
+                onForceRefresh={onForceRefresh}
+                onFlyToLocation={onFlyToLocation}
+                translateVi={translateVi}
+                onToggleTranslateVi={toggleTranslateVi}
+                jumpPayload={techJumpPayload}
+              />
+            </Suspense>
+          </div>
+        )}
+        {(activeTab === 'news' || cachedTabs.includes('news')) && (
+          <div
+            className={activeTab === 'news' ? 'spa-tab-active' : 'spa-tab-inactive'}
+            aria-hidden={activeTab !== 'news'}
+            inert={activeTab !== 'news' ? true : undefined}
+          >
+            <Suspense fallback={<TabLoadingFallback />}>
+              <NewsFirehoseTab
+                news={news}
+                newsStreamStats={newsStreamStats}
+                freshNewsIds={freshNewsIds}
+                onFlyToLocation={onFlyToLocation}
+                translateVi={translateVi}
+                onToggleTranslateVi={toggleTranslateVi}
+                jumpPayload={newsJumpPayload}
+              />
+            </Suspense>
+          </div>
+        )}
+        {(activeTab === 'policy' || cachedTabs.includes('policy')) && (
+          <div
+            className={activeTab === 'policy' ? 'spa-tab-active' : 'spa-tab-inactive'}
+            aria-hidden={activeTab !== 'policy'}
+            inert={activeTab !== 'policy' ? true : undefined}
+          >
+            <Suspense fallback={<TabLoadingFallback />}>
+              <PolicyLegalTab
+                policyLegal={policyLegal}
+                refreshingIds={refreshingIds}
+                onForceRefresh={onForceRefresh}
+              />
+            </Suspense>
+          </div>
+        )}
+        {(activeTab === 'markets' || cachedTabs.includes('markets')) && (
+          <div
+            className={activeTab === 'markets' ? 'spa-tab-active' : 'spa-tab-inactive'}
+            aria-hidden={activeTab !== 'markets'}
+            inert={activeTab !== 'markets' ? true : undefined}
+          >
+            <Suspense fallback={<TabLoadingFallback />}>
+              <MarketsMacroTab
+                markets={markets}
+                predictions={predictions}
+                regimeHistory={regimeHistory}
+                military={military}
+                vessels={vessels}
+                geopolitics={geopolitics}
+                priceFlashes={activeTab === 'markets' ? priceFlashes : EMPTY_FLASHES}
+                refreshingIds={refreshingIds}
+                onForceRefresh={onForceRefresh}
+                streamConnected={streamConnected}
+                onFlyToLocation={onFlyToLocation}
+                translateVi={translateVi}
+                jumpStockPayload={stockJumpPayload}
+              />
+            </Suspense>
+          </div>
+        )}
+        {(activeTab === 'hpt' || cachedTabs.includes('hpt')) && (
+          <div
+            className={activeTab === 'hpt' ? 'spa-tab-active' : 'spa-tab-inactive'}
+            aria-hidden={activeTab !== 'hpt'}
+            inert={activeTab !== 'hpt' ? true : undefined}
+          >
+            <Suspense fallback={<TabLoadingFallback />}>
+              <HptCorporateTab
+                hptIntel={hptIntel}
+                sourceStale={hptSourceStale}
+                sentimentStats={hptSentimentStats}
+                refreshingIds={refreshingIds}
+                onForceRefresh={onForceRefresh}
+                onFlyToLocation={onFlyToLocation}
+                onOpenStockChart={handleJumpToMarketsStock}
+              />
+            </Suspense>
+          </div>
+        )}
+      </div>
     </aside>
   );
 });

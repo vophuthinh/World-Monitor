@@ -69,9 +69,24 @@ export const HPT_EXTERNAL_FEEDS: readonly ExternalRssFeedDef[] = [
     url: 'https://news.google.com/rss/search?q=site:facebook.com+-site:facebook.com/HPTVietnamCorp+-site:facebook.com/LifeAtHPT+(%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22+OR+%22HPT+Cyber+Security%22+OR+%22c%C3%B4ng+ty+HPT%22+OR+%22c%E1%BB%95+phi%E1%BA%BFu+HPT%22+OR+%22HPT+Vietnam%22+OR+%220301447436%22)&hl=vi&gl=VN&ceid=VN:vi',
   },
   {
+    name: 'VSDC · HNX UPCoM (Lưu ký, Cổ tức & Chốt quyền HPT)',
+    defaultCategory: 'exchange_filing',
+    url: 'https://news.google.com/rss/search?q=(site:vsd.vn+OR+site:hnx.vn)+(%22HPT%22+OR+%220301447436%22)&hl=vi&gl=VN&ceid=VN:vi',
+  },
+  {
     name: 'Vietstock · FireAnt · 24hMoney · Tin nhanh Chứng khoán',
     defaultCategory: 'exchange_filing',
     url: 'https://news.google.com/rss/search?q=(site:vietstock.vn+OR+site:fireant.vn+OR+site:24hmoney.vn+OR+site:stockbiz.vn+OR+site:tinnhanhchungkhoan.vn+OR+site:nguoiquansat.vn)+(%22HPT%22+OR+%220301447436%22)&hl=vi&gl=VN&ceid=VN:vi',
+  },
+  {
+    name: 'Báo Đầu Tư · Công Thương · Diễn đàn Doanh nghiệp · NLĐ',
+    defaultCategory: 'it_press_partner',
+    url: 'https://news.google.com/rss/search?q=(site:baodautu.vn+OR+site:congthuong.vn+OR+site:diendandoanhnghiep.vn+OR+site:nld.com.vn+OR+site:tienphong.vn+OR+site:sggp.org.vn)+(%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22+OR+%22c%E1%BB%95+phi%E1%BA%BFu+HPT%22+OR+%220301447436%22)&hl=vi&gl=VN&ceid=VN:vi',
+  },
+  {
+    name: 'Thời báo Ngân hàng · Tạp chí Tài chính (Khối NH & Tài chính)',
+    defaultCategory: 'bidding_project',
+    url: 'https://news.google.com/rss/search?q=(site:thoibaonganhang.vn+OR+site:tapchitaichinh.vn+OR+site:thitruongtaichinhtiente.vn)+(%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22+OR+%22HSOC%22+OR+%220301447436%22)&hl=vi&gl=VN&ceid=VN:vi',
   },
 ];
 
@@ -82,6 +97,8 @@ export const DEFAULT_HPT_TELEGRAM_CHANNELS: readonly string[] = [
   'cafef_official',
   'chungkhoanvietnam',
   'antoanthongtinvn',
+  'hsc_official',
+  'vps_official',
 ];
 
 // ============================================================================

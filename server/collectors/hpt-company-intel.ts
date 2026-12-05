@@ -187,6 +187,7 @@ function flattenSerperSlots(state: SerperDiskCacheState, freshAfter?: number): H
 const SERPER_HPT_QUERIES: readonly string[] = [
   '(site:facebook.com OR site:linkedin.com/posts OR site:linkedin.com/pulse OR site:threads.net OR site:tiktok.com) -site:facebook.com/HPTVietnamCorp -site:facebook.com/LifeAtHPT -site:linkedin.com/posts/hpt-vietnam-corporation ("Công nghệ Tin học HPT" OR "HPT Cyber Security" OR "cổ phiếu HPT" OR "0301447436")',
   '(site:fireant.vn/bai-viet OR site:f319.com OR site:f247.com OR site:voz.vn OR site:tinhte.vn OR site:spiderum.com) ("cổ phiếu HPT" OR "Công nghệ Tin học HPT" OR "0301447436")',
+  '(site:baodautu.vn OR site:congthuong.vn OR site:diendandoanhnghiep.vn OR site:thoibaonganhang.vn OR site:baodauthau.vn) ("Công nghệ Tin học HPT" OR "cổ phiếu HPT" OR "0301447436")',
 ];
 
 async function fetchOptionalSerperMentions(now: number): Promise<OptionalSearchResult> {
@@ -260,6 +261,7 @@ const SEARXNG_HPT_QUERIES: readonly string[] = [
   'site:facebook.com "Công nghệ Tin học HPT" -site:facebook.com/HPTVietnamCorp -site:facebook.com/LifeAtHPT',
   SEARXNG_GENERAL_QUERY,
   '(site:fireant.vn/bai-viet OR site:f319.com OR site:f247.com OR site:voz.vn OR site:tinhte.vn) ("cổ phiếu HPT" OR "Công nghệ Tin học HPT")',
+  '(site:baodautu.vn OR site:congthuong.vn OR site:diendandoanhnghiep.vn OR site:thoibaonganhang.vn) ("Công nghệ Tin học HPT" OR "0301447436")',
 ];
 
 function flattenCachedSearxngItems(freshAfter?: number): HptCompanyItem[] {

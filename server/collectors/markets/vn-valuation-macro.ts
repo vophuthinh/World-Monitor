@@ -507,7 +507,9 @@ export function parseVietnamOfficialYtdContext(params: {
     }
   }
 
-  if (out.ytdTradeBalanceBillionUsd === undefined && params.tradeRssXml) {
+  // NSO's page can lag a month behind the press: look there too when its trade period trails its CPI period.
+  const nsoTradeMonths = Number(fieldMeta.ytdTradeBalanceBillionUsd?.period?.match(/^(\d+)T/)?.[1] ?? 0);
+  if ((out.ytdTradeBalanceBillionUsd === undefined || nsoTradeMonths < (out.ytdCpiMonths ?? 0)) && params.tradeRssXml) {
     const items = extractRssItems(params.tradeRssXml);
     const targetMonths = out.ytdCpiMonths ?? maxPublishedMonths;
     const expectedGsoReleaseMonth = targetMonths === 12 ? 1 : targetMonths + 1;
@@ -558,13 +560,13 @@ export function parseVietnamOfficialYtdContext(params: {
         score = 25 + pubMonth;
       }
 
-      if (score > bestTradeScore) {
+      const resolved = explicitMonths >= 2 ? explicitMonths : targetMonths;
+      if (score > bestTradeScore && resolved > nsoTradeMonths) {
         bestTradeScore = score;
         out.ytdTradeBalanceBillionUsd = signedVal;
-        const resolvedMonths = explicitMonths >= 2 ? explicitMonths : targetMonths;
         fieldMeta.ytdTradeBalanceBillionUsd = {
           source: 'Hải quan / GSO (RSS)',
-          period: `${resolvedMonths}T/${targetStatYear}`,
+          period: `${resolved}T/${targetStatYear}`,
           fetchedAt: ts,
           retained: false,
         };

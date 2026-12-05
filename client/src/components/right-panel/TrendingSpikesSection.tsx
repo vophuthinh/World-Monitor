@@ -35,7 +35,7 @@ export function TrendingSpikesSection({ trendingSpikes, onJumpToNews, onJumpToTe
             }`}
           >
             <span className="font-semibold">{sp.term}</span>
-            <span className="opacity-75">×{sp.mentions}</span>
+            <span>×{sp.mentions}</span>
           </button>
         ))}
       </div>

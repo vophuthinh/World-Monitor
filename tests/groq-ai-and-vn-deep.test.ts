@@ -1,7 +1,8 @@
+import type { MarketSnapshot } from '../shared/types';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildMarketCatalystCalendar,
   evaluateChokepointMarketImpacts,
@@ -43,13 +44,16 @@ import {
 import {
   normalizeAdsbGpsJammingZone,
   normalizeRipeBgpCountryAnomaly,
+  classifyWeatherCodeVi,
   normalizeVietnamEnvLocations,
   parseNchmfWeatherRss,
 } from '../server/collectors/vietnam-env-outages';
 import {
   GROQ_MODEL_CHAIN,
+  answerMonitorQuestion,
   buildDeterministicSitrep,
   buildMonitorLiveContext,
+  generateAiSitrep,
   parseSitrepResponseText,
 } from '../server/lib/groq-intel';
 import { RegimeHistoryLedger } from '../server/lib/regime-ledger';
@@ -78,6 +82,22 @@ it('does not fabricate missing ERP or four-week net liquidity change in AI conte
   expect(context).toContain('biến động 4T không rõ');
   expect(context).not.toContain('ERP 0%');
   expect(context).not.toContain('0B$ 4T');
+});
+
+it('gives AI context the fuel prices, every VN30 stock, quote dates and stale flags', () => {
+  const now = Date.now();
+  const store = new SnapshotStore('/tmp/wm-ai-context-unused');
+  const quote = (symbol: string) => ({ symbol, name: symbol, group: 'index', price: 1, changePercent24h: 1, updatedAt: now, source: 'test' });
+  store.set('markets-crypto', {
+    quotes: [{ ...quote('Gold'), observedAt: Date.UTC(2026, 11, 4), retained: true }],
+    vn30: Array.from({ length: 30 }, (_, i) => ({ symbol: `S${i}`, name: 'x', sector: 'x', priceThousandVnd: 1, changePercent: 0, volume: null, sparkline: [1], updatedAt: now })),
+    vnFuel: [{ code: 'r', name: 'RON 95', zone1Vnd: 20880, unit: 'đ/lít', source: 'test', updatedAt: now }],
+    crypto: [], fearGreed: null, macro: [], updatedAt: now,
+  }, 3_600_000, 1, now);
+  const context = buildMonitorLiveContext(store, now);
+  expect(context).toContain('[vàng thế giới, USD/oz; ngày 2026-12-04; dữ liệu cũ hoặc chưa rõ]');
+  expect(context).toContain('S29 1.00k');
+  expect(context).toContain('RON 95: 20880 đ/lít');
 });
 
 it('marks missing VN-Index and VN30 changes as unknown in AI context', () => {
@@ -163,7 +183,14 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
       now,
     );
 
+    const snapshot = store.get<MarketSnapshot>('markets-crypto', now)!;
+    const quote = (symbol: string) => ({ symbol, name: symbol, group: 'index' as const, price: 1, changePercent24h: 0, updatedAt: now, source: 'x' });
+    snapshot.quotes.splice(1, 0, quote('PAXG'), ...Array.from({ length: 10 }, (_, i) => quote(`IDX${i}`)));
+    snapshot.quotes.push(quote('Gold'));
+
     const ctx = buildMonitorLiveContext(store, now);
+    expect(ctx).toContain('Gold: 1');
+    expect(ctx).not.toContain('PAXG');
     expect(ctx).toContain('VN-Index: 1288.5');
     expect(ctx).toContain('USD/VND: 25480');
     expect(ctx).toContain('133.5');
@@ -171,8 +198,83 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
 
     const fallback = buildDeterministicSitrep(store, now);
     expect(fallback.provider).toBe('deterministic');
-    expect(fallback.bullets.length).toBe(4);
+    expect(fallback.bullets.length).toBe(6);
     expect(fallback.bullets.find((bullet) => bullet.tag.includes('VÀNG'))?.text).toContain('dữ liệu cũ hoặc chưa rõ');
+  });
+
+  it('covers the six requested topics without aircraft or vessel tracking data', () => {
+    const now = Date.now();
+    const store = new SnapshotStore('/tmp/wm-ai-context-unused');
+    store.set('military-flights', [{ title: 'AIRCRAFT_SENTINEL' }], 3_600_000, 1, now);
+    store.set('maritime-vessels', [{ title: 'VESSEL_SENTINEL' }], 3_600_000, 1, now);
+    store.set('rss-news', [{ id: 'a', url: 'https://a.vn/x', title: 'Tin mới', source: 'Báo A' }], 3_600_000, 1, now);
+    store.set('policy-legal', { items: [{ title: 'Chính sách mới', source: 'Nguồn A' }] }, 3_600_000, 1, now);
+    store.set('vietnam-env', { locations: [{ id: 'vn-hanoi', name: 'Hà Nội', tempC: 25, windKmh: 8, windGustKmh: 12, beaufortScale: 2 }] }, 3_600_000, 1, now);
+    store.set('tech-cyber', { items: [{ title: 'Tin công nghệ', source: 'Báo B' }] }, 3_600_000, 1, now);
+    store.set('hpt-intel', { stock: null, items: [{ title: 'Tin HPT', badge: 'TIN', sentiment: 'neutral' }] }, 3_600_000, 1, now);
+
+    const context = buildMonitorLiveContext(store, now);
+    expect(context).not.toMatch(/AIRCRAFT_SENTINEL|VESSEL_SENTINEL|Máy bay QS|Tàu AIS|DEFCON/);
+    const summary = buildDeterministicSitrep(store, now);
+    expect(summary.format).toBe('daily-v2');
+    expect(summary.bullets.map((bullet) => bullet.tag)).toEqual([
+      'TIN NỔI BẬT', 'THỊ TRƯỜNG & VÀNG SJC', 'CHÍNH SÁCH',
+      'THỜI TIẾT & MÔI TRƯỜNG', 'CÔNG NGHỆ', 'HPT',
+    ]);
+    expect(summary.bullets.map((bullet) => bullet.text).join(' ')).toContain('Tin HPT');
+    expect(summary.bullets[1]?.text).toContain('Chưa có dữ liệu');
+    expect(JSON.stringify(summary)).not.toMatch(/AIRCRAFT_SENTINEL|VESSEL_SENTINEL/);
+  });
+
+  it('does not present a deterministic summary as an AI answer', async () => {
+    vi.stubEnv('GROQ_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    try {
+      const store = new SnapshotStore('/tmp/wm-ai-context-unused');
+      const answer = await answerMonitorQuestion('Điều gì mới?', store, 'fallback-test');
+      expect(answer.provider).toBe('deterministic');
+      expect(answer.answer).toContain('không phải câu trả lời cho câu hỏi của bạn');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('sends the six-topic instructions and excludes flight and vessel snapshots from AI requests', async () => {
+    vi.stubEnv('GROQ_API_KEY', 'test-key');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({
+      choices: [{ message: { content: [
+        'HEADLINE: Tổng hợp dữ liệu mới nhất.',
+        '- [TIN NỔI BẬT] Tin mới từ báo A.',
+        '- [THỊ TRƯỜNG & VÀNG SJC] Chưa có dữ liệu.',
+        '- [CHÍNH SÁCH] Chưa có dữ liệu.',
+        '- [THỜI TIẾT & MÔI TRƯỜNG] Chưa có dữ liệu.',
+        '- [CÔNG NGHỆ] CISA cảnh báo lỗ hổng. HPT đạt danh hiệu mới.',
+        '- [HPT] Chưa có dữ liệu.',
+      ].join('\n') } }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const store = new SnapshotStore('/tmp/wm-ai-context-unused');
+      store.set('military-flights', [{ title: 'AIRCRAFT_SENTINEL' }], 3_600_000);
+      store.set('maritime-vessels', [{ title: 'VESSEL_SENTINEL' }], 3_600_000);
+      store.set('gps-outages', [{ title: 'Nhiễu GPS/GNSS: Baltic', subtitle: '4/53 máy bay mất độ chính xác', severity: 'high' }], 3_600_000);
+      const result = await generateAiSitrep(store, true);
+      expect(result.provider).toBe('groq-lpu');
+      expect(result.bullets).toHaveLength(6);
+      // The market line is built from data, whatever the model wrote.
+      expect(result.bullets[1]?.text).toBe('Chưa có dữ liệu tỷ giá, vàng SJC và chứng khoán.');
+      expect(result.bullets[4]?.text).toBe('CISA cảnh báo lỗ hổng.');
+      const request = String(fetchMock.mock.calls[0]?.[1]?.body);
+      expect(request).toContain('[TIN NỔI BẬT]');
+      expect(request).toContain('[HPT]');
+      expect(request).toContain('Baltic (high)');
+      expect(request).not.toContain('máy bay mất');
+      expect(request).not.toMatch(/AIRCRAFT_SENTINEL|VESSEL_SENTINEL|Máy bay QS|Tàu AIS|DEFCON/);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('normalizes Vietnam domestic gold (SJC & 9999) in triệu VND/lượng + computes world gold parity spread', () => {
@@ -249,6 +351,10 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
     expect(fpt?.priceThousandVnd).toBe(45);
     expect(fpt?.sparkline.length).toBe(7);
     expect(fpt?.changePercent).toBeLessThan(0);
+  });
+
+  it('names WMO weather codes correctly', () => {
+    expect([2, 3, 51, 63, 80, 95].map(classifyWeatherCodeVi)).toEqual(['Ít mây', 'Nhiều mây', 'Mưa phùn', 'Mưa', 'Mưa rào', 'Dông']);
   });
 
   it('normalizes Open-Meteo Vietnam AQI, UV, Rain Prob, Hoàng Sa / Trường Sa wave heights & NCHMF / NWS / NHC alerts', () => {
@@ -1274,4 +1380,18 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
     const future = buildMarketCatalystCalendar(Date.UTC(2027, 11, 18));
     expect(future.find((e) => e.id === 'fomc-rate')).toBeUndefined();
   });
+});
+
+it('builds the sitrep headline and HPT line from data, without inventing moves or causes', () => {
+  const now = Date.now();
+  const store = new SnapshotStore('/tmp/wm-ai-context-unused');
+  const quote = (symbol: string, changePercent24h: number | null) => ({ symbol, name: symbol, group: 'index', price: 1, changePercent24h, observedAt: now, updatedAt: now, source: 'test' });
+  store.set('markets-crypto', {
+    quotes: [quote('VN-Index', 0.59), quote('USD/VND', null), quote('VIX', 17.39), quote('VIX 3M', 10.98), quote('Copper', 1)],
+    crypto: [], fearGreed: null, macro: [], updatedAt: now,
+  }, 3_600_000, 1, now);
+  store.set('hpt-intel', { stock: { priceThousandVnd: 22, changePercent: -10.57 }, items: [{ title: 'Sửa đổi điều lệ' }] }, 3_600_000, 1, now);
+  const summary = buildDeterministicSitrep(store, now);
+  expect(summary.headline).toBe('VN-Index +0.59% · Biến động mạnh: VIX +17.39%');
+  expect(summary.bullets.at(-1)?.text).toBe('Giá HPT: 22.00 nghìn đồng (-10.57%). Tin mới nhất: Sửa đổi điều lệ');
 });

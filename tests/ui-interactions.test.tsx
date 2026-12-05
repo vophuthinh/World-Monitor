@@ -8,6 +8,8 @@ import { CryptoSentimentSection } from '../client/src/components/right-panel/mar
 import { IndicesCommoditiesSection } from '../client/src/components/right-panel/markets/IndicesCommoditiesSection';
 import { VnGoldSection } from '../client/src/components/right-panel/markets/VnGoldSection';
 import { Vn30Section } from '../client/src/components/right-panel/markets/Vn30Section';
+import TechCyberTab from '../client/src/components/right-panel/TechCyberTab';
+import PolicyLegalTab from '../client/src/components/right-panel/PolicyLegalTab';
 import type { EconomyHealthReport, MarketSnapshot } from '../shared/types';
 
 vi.mock('../client/src/components/right-panel/LiveIntelTab', () => ({ LiveIntelTab: () => <div>Intel content</div> }));
@@ -40,6 +42,42 @@ describe('market UI interactions', () => {
     </>));
     expect(container.textContent?.match(/không rõ/g)?.length).toBeGreaterThanOrEqual(2);
     expect(container.textContent).not.toContain('0.00%');
+  });
+
+  describe('content tab navigation', () => {
+    it('updates technology result counts and selected category', async () => {
+      const techCyber = {
+        items: [
+          { id: 'ai', title: 'Tin AI', source: 'Nguồn', subCategory: 'ai' as const, publishedAt: 1, url: 'https://example.com/ai' },
+          { id: 'cyber', title: 'Tin bảo mật', source: 'Nguồn', subCategory: 'cyber' as const, publishedAt: 1, url: 'https://example.com/cyber' },
+        ], infraStatus: [], activeSourceCount: 1, updatedAt: 1,
+      };
+      await act(async () => root.render(<TechCyberTab techCyber={techCyber} cyberThreats={[]} onFlyToLocation={vi.fn()} translateVi={false} onToggleTranslateVi={vi.fn()} jumpPayload={null} />));
+      const button = [...container.querySelectorAll('button')].find((item) => item.textContent?.includes('AI & ML (1)'));
+      await act(async () => button?.click());
+      expect(button?.getAttribute('aria-pressed')).toBe('true');
+      expect(container.textContent).toContain('1 tin phù hợp trong 2 tin hiện có');
+      expect(container.textContent).toContain('Tin AI');
+      expect(container.textContent).not.toContain('Tin bảo mật');
+    });
+
+    it('updates policy counts and selected category without inventing a source count', async () => {
+      await act(async () => root.render(<PolicyLegalTab />));
+      expect(container.textContent).toContain('Chưa có thông tin nguồn');
+      const policyLegal = {
+        items: [
+          { id: '1', title: 'Văn bản nghị định', docType: 'nghi_dinh' as const, typeBadge: 'NĐ', sector: 'Kinh tế', source: 'Nguồn', publishedAt: 1, url: 'https://example.com/1', highlights: [] },
+          { id: '2', title: 'Văn bản luật', docType: 'luat_qh' as const, typeBadge: 'Luật', sector: 'Kinh tế', source: 'Nguồn', publishedAt: 1, url: 'https://example.com/2', highlights: [] },
+        ], activeSourceCount: 1, aiSummaryEnabled: false, updatedAt: 1,
+      };
+      await act(async () => root.render(<PolicyLegalTab policyLegal={policyLegal} />));
+      const button = [...container.querySelectorAll('button')].find((item) => item.textContent?.includes('Nghị định'));
+      await act(async () => button?.click());
+      expect(button?.getAttribute('aria-pressed')).toBe('true');
+      expect(container.textContent).toContain('1 văn bản phù hợp trong 2 văn bản hiện có');
+      expect(container.textContent).toContain('Văn bản nghị định');
+      expect(container.textContent).not.toContain('Văn bản luật');
+    });
   });
 
   it('displays missing market cap and warns when price or gold comparison freshness is unknown', async () => {

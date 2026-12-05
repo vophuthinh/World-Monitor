@@ -10,7 +10,7 @@ import type {
 } from '@shared/types';
 
 export type RightTabId = 'intel' | 'techCyber' | 'news' | 'policy' | 'markets' | 'hpt';
-export type NewsFilterId = 'all' | 'bbc' | NewsCategory;
+export type NewsFilterId = 'all' | 'hot_multi' | 'bbc' | NewsCategory;
 
 export function formatCompactUsd(val: number | null): string {
   if (val === null || !Number.isFinite(val) || val <= 0) return '—';
@@ -39,14 +39,8 @@ export function sourceBadgeStyle(item: NewsItem): string {
   if (item.streamSource === 'wikimedia') {
     return 'border border-purple-500/40 bg-purple-500/15 text-purple-300';
   }
-  if (item.streamSource === 'gdelt') {
-    return 'border border-rose-500/40 bg-rose-500/15 text-rose-300';
-  }
   if (item.streamSource === 'reddit') {
     return 'border border-orange-500/45 bg-orange-600/20 text-orange-200';
-  }
-  if (item.streamSource === 'snapi') {
-    return 'border border-indigo-500/45 bg-indigo-500/20 text-indigo-200';
   }
   if (item.streamSource === 'hackernews') {
     return 'border border-orange-500/40 bg-orange-500/15 text-orange-300';
@@ -104,7 +98,7 @@ export const INTEL_TOPIC_TABS: ReadonlyArray<{ id: IntelTopicId | 'c2_ioc'; labe
 
 export function legalBadgeStyle(item: PolicyLegalItem): string {
   if (item.docType === 'nq_tw_cp') {
-    return 'border border-amber-400/50 bg-red-600/25 text-amber-200';
+    return 'border border-amber-400/50 bg-red-600/10 text-amber-200';
   }
   if (item.docType === 'nghi_dinh') {
     return 'border border-emerald-500/45 bg-emerald-500/18 text-emerald-200';
@@ -130,9 +124,18 @@ export const VN_ENV_DISPLAY_ORDER: Record<string, number> = {
   'vn-hcmc': 0,
   'vn-hanoi': 1,
   'vn-danang': 2,
-  'vn-haiphong': 3,
+  'vn-cantho': 3,
   'vn-hoang-sa': 4,
   'vn-truong-sa': 5,
+  'vn-haiphong': 6,
+  'vn-vinh': 7,
+  'vn-hue': 8,
+  'vn-nhatrang': 9,
+  'vn-pleiku': 10,
+  'vn-camau': 11,
+  'vn-phuquoc': 12,
+  'vn-condao': 13,
+  'vn-bachlongvi': 14,
 };
 
 export function MiniSparkline({ values, positive }: { values?: number[]; positive: boolean }) {
@@ -292,7 +295,7 @@ export function renderInlineMarkdown(raw: string): ReactNode[] {
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-white">
+        <strong key={idx} className="font-semibold text-slate-50">
           {part.slice(2, -2)}
         </strong>
       );

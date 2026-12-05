@@ -29,10 +29,10 @@ export function CountryLookupSection() {
       <h2 className="font-mono text-xs font-semibold tracking-wider text-slate-200">TRA CỨU QUỐC GIA · REST COUNTRIES</h2>
       <form onSubmit={search} className="mt-2 flex gap-2">
         <label className="sr-only" htmlFor="country-search">Tên quốc gia</label>
-        <input id="country-search" value={query} onChange={(event) => setQuery(event.target.value)} minLength={2} maxLength={80}
-          placeholder="Tên quốc gia, ví dụ Vietnam" className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[13px] text-slate-100" />
+        <input id="country-search" name="countrySearch" value={query} onChange={(event) => setQuery(event.target.value)} minLength={2} maxLength={80}
+          placeholder="Tên quốc gia, ví dụ Vietnam" className="min-h-9 min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-base text-slate-100 sm:min-h-0 sm:text-[13px]" />
         <button type="submit" disabled={loading || query.trim().length < 2}
-          className="rounded border border-sky-600 px-2 py-1 text-[13px] text-sky-200 disabled:opacity-50">
+          className="min-h-9 rounded border border-sky-600 px-2.5 py-1 text-[13px] text-sky-200 disabled:opacity-50 sm:min-h-0 sm:px-2">
           {loading ? 'Đang tìm…' : 'Tìm'}
         </button>
       </form>

@@ -1,4 +1,6 @@
 import type {
+  MarketChartSeries,
+  MarketOhlcBar,
   MarketQuote,
 } from '@shared/types';
 
@@ -71,7 +73,11 @@ export interface YahooChartPayload {
       timestamp?: Array<number | null>;
       indicators?: {
         quote?: Array<{
+          open?: Array<number | null>;
+          high?: Array<number | null>;
+          low?: Array<number | null>;
           close?: Array<number | null>;
+          volume?: Array<number | null>;
         }>;
       };
     }>;
@@ -171,7 +177,7 @@ export function normalizeYahooChartQuote(
     symbol: displaySymbol,
     name,
     group,
-    price: Number(price.toFixed(price >= 100 ? 2 : 3)),
+    price: Number(price.toFixed(price >= 100 ? 2 : group === 'fx' ? 4 : 3)),
     changePercent24h: changePct === null ? null : Number(changePct.toFixed(2)),
     unit,
     sparkline: closes.length >= 2 ? closes.slice(-10).map((v) => Number(v.toFixed(2))) : undefined,
@@ -183,3 +189,79 @@ export function normalizeYahooChartQuote(
 }
 
 // 1 lượng (cây vàng Việt Nam) = 37.5 grams = 1.205653027 troy ounces
+
+export function extractYahooChartSeries(
+  displaySymbol: string,
+  name: string,
+  payload: YahooChartPayload,
+  unit?: string,
+  now = Date.now(),
+  maxBars = 240,
+): MarketChartSeries | null {
+  const result = payload?.chart?.result?.[0];
+  const timestamps = result?.timestamp;
+  const q = result?.indicators?.quote?.[0];
+  if (!result || !Array.isArray(timestamps) || !q || !Array.isArray(q.close)) return null;
+
+  const gmtoffset = result.meta?.gmtoffset ?? 0;
+  const byDay = new Map<string, MarketOhlcBar>();
+  let latestObserved = 0;
+
+  for (let i = 0; i < timestamps.length; i += 1) {
+    const tsSec = timestamps[i];
+    const close = q.close[i];
+    if (
+      typeof tsSec !== 'number' ||
+      !Number.isFinite(tsSec) ||
+      tsSec <= 0 ||
+      tsSec * 1000 > now + 86_400_000 ||
+      typeof close !== 'number' ||
+      !Number.isFinite(close) ||
+      close <= 0
+    ) {
+      continue;
+    }
+    const openRaw = q.open?.[i];
+    const highRaw = q.high?.[i];
+    const lowRaw = q.low?.[i];
+    const volRaw = q.volume?.[i];
+
+    const open = typeof openRaw === 'number' && Number.isFinite(openRaw) && openRaw > 0 ? openRaw : close;
+    const high =
+      typeof highRaw === 'number' && Number.isFinite(highRaw) && highRaw > 0
+        ? Math.max(highRaw, open, close)
+        : Math.max(open, close);
+    const low =
+      typeof lowRaw === 'number' && Number.isFinite(lowRaw) && lowRaw > 0
+        ? Math.min(lowRaw, open, close)
+        : Math.min(open, close);
+    const decimals = close >= 100 ? 2 : 3;
+    const day = new Date((tsSec + gmtoffset) * 1000).toISOString().slice(0, 10);
+
+    byDay.set(day, {
+      time: day,
+      open: Number(open.toFixed(decimals)),
+      high: Number(high.toFixed(decimals)),
+      low: Number(low.toFixed(decimals)),
+      close: Number(close.toFixed(decimals)),
+      ...(typeof volRaw === 'number' && Number.isFinite(volRaw) && volRaw >= 0
+        ? { volume: Math.round(volRaw) }
+        : {}),
+    });
+    if (tsSec * 1000 > latestObserved && tsSec * 1000 <= now) {
+      latestObserved = tsSec * 1000;
+    }
+  }
+
+  const bars = [...byDay.values()].sort((a, b) => a.time.localeCompare(b.time)).slice(-maxBars);
+  if (bars.length < 15) return null;
+
+  return {
+    symbol: displaySymbol,
+    name,
+    ...(unit ? { unit } : {}),
+    bars,
+    ...(latestObserved > 0 ? { observedAt: latestObserved } : {}),
+    updatedAt: now,
+  };
+}

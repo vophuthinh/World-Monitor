@@ -8,6 +8,10 @@ const SANS_TOP_ATTACKERS_URL = 'https://isc.sans.edu/api/sources/attacks/30?json
 const FIREHOL_LEVEL1_URL =
   'https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset';
 const BLOCKLIST_DE_SSH_URL = 'https://lists.blocklist.de/lists/ssh.txt';
+const STAMPARM_IPSUM_LEVEL5_URL =
+  'https://raw.githubusercontent.com/stamparm/ipsum/master/levels/5.txt';
+const EMERGING_THREATS_COMPROMISED_URL =
+  'https://rules.emergingthreats.net/blockrules/compromised-ips.txt';
 const IP_API_BATCH_URL =
   'http://ip-api.com/batch?fields=status,country,countryCode,city,lat,lon,isp,org,as,query';
 
@@ -85,7 +89,7 @@ export const APT_THREAT_GROUP_FEATURES: readonly GeoPointFeature[] = [
     meta: {
       shortName: 'Mustang Panda',
       threatType: 'APT Maritime/Diplomatic',
-      targets: 'ASEAN Governments, South China Sea Ops',
+      targets: 'ASEAN Governments, Biển Đông Maritime Ops',
       country: 'CN',
     },
   },
@@ -337,6 +341,51 @@ export function parseBlocklistDeIps(rawText: string, maxItems = 18): RawCyberIoc
   return out;
 }
 
+export function parseIpsumMultiBlacklistIps(
+  rawText: string,
+  maxItems = 22,
+): RawCyberIocCandidate[] {
+  if (!rawText) return [];
+  const out: RawCyberIocCandidate[] = [];
+  for (const rawLine of rawText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const parts = line.split(/\s+/);
+    const ip = parts[0] ?? '';
+    if (!isPublicIpv4Host(ip)) continue;
+    const hitCount = Number(parts[1]) || 5;
+    out.push({
+      ip,
+      iocLabel: `Multi-Intel Malicious Host (${hitCount} blacklist xác nhận)`,
+      sourceName: 'Stamparm IPSUM Threat Feed',
+      severity: hitCount >= 7 ? 'critical' : 'high',
+      attackVolume: hitCount,
+    });
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+export function parseEmergingThreatsCompromisedIps(
+  rawText: string,
+  maxItems = 18,
+): RawCyberIocCandidate[] {
+  if (!rawText) return [];
+  const out: RawCyberIocCandidate[] = [];
+  for (const rawLine of rawText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#') || !isPublicIpv4Host(line)) continue;
+    out.push({
+      ip: line,
+      iocLabel: 'Proofpoint ET Compromised Host',
+      sourceName: 'Emerging Threats Compromised',
+      severity: 'high',
+    });
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
 export function buildCyberThreatFeatures(
   candidates: readonly RawCyberIocCandidate[],
   geoLookup: ReadonlyMap<string, IpGeoRecord>,
@@ -397,8 +446,6 @@ async function resolveIpGeolocations(ips: readonly string[]): Promise<Map<string
 
   if (uncached.length > 0) {
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 6_500);
       const resp = await fetch(IP_API_BATCH_URL, {
         method: 'POST',
         headers: {
@@ -406,9 +453,8 @@ async function resolveIpGeolocations(ips: readonly string[]): Promise<Map<string
           'User-Agent': NAMED_APP_UA,
         },
         body: JSON.stringify(uncached),
-        signal: ctrl.signal,
+        signal: AbortSignal.timeout(6_500),
       });
-      clearTimeout(timer);
 
       if (resp.ok) {
         const rows = (await resp.json()) as IpApiBatchResponseItem[];
@@ -442,7 +488,7 @@ async function resolveIpGeolocations(ips: readonly string[]): Promise<Map<string
 
 export async function fetchCyberThreats(): Promise<GeoPointFeature[]> {
   const now = Date.now();
-  const [feodoRes, c2Res, sansRes, fireholRes, sshRes] = await Promise.allSettled([
+  const [feodoRes, c2Res, sansRes, ipsumRes, etRes, fireholRes, sshRes] = await Promise.allSettled([
     fetchJsonWithTimeout<unknown>(FEODO_BLOCKLIST_URL, {
       timeoutMs: 7_000,
       retries: 0,
@@ -454,6 +500,16 @@ export async function fetchCyberThreats(): Promise<GeoPointFeature[]> {
       userAgent: NAMED_APP_UA,
     }),
     fetchJsonWithTimeout<unknown>(SANS_TOP_ATTACKERS_URL, {
+      timeoutMs: 7_000,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+    }),
+    fetchTextWithTimeout(STAMPARM_IPSUM_LEVEL5_URL, {
+      timeoutMs: 7_000,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+    }),
+    fetchTextWithTimeout(EMERGING_THREATS_COMPROMISED_URL, {
       timeoutMs: 7_000,
       retries: 0,
       userAgent: NAMED_APP_UA,
@@ -480,11 +536,17 @@ export async function fetchCyberThreats(): Promise<GeoPointFeature[]> {
   if (sansRes.status === 'fulfilled') {
     candidates.push(...parseSansTopAttackers(sansRes.value));
   }
+  if (ipsumRes.status === 'fulfilled') {
+    candidates.push(...parseIpsumMultiBlacklistIps(ipsumRes.value.text, 22));
+  }
+  if (etRes.status === 'fulfilled') {
+    candidates.push(...parseEmergingThreatsCompromisedIps(etRes.value.text, 16));
+  }
   if (fireholRes.status === 'fulfilled') {
-    candidates.push(...parseFireholNetset(fireholRes.value.text, 18));
+    candidates.push(...parseFireholNetset(fireholRes.value.text, 14));
   }
   if (sshRes.status === 'fulfilled') {
-    candidates.push(...parseBlocklistDeIps(sshRes.value.text, 18));
+    candidates.push(...parseBlocklistDeIps(sshRes.value.text, 14));
   }
 
   const uniqueIps = [...new Set(candidates.map((c) => c.ip))].slice(0, 100);

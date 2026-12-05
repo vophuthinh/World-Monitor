@@ -19,7 +19,7 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
         <div className="flex items-center justify-between gap-1.5">
           <h2 className="flex items-center gap-1 font-mono text-xs font-semibold tracking-wider text-fuchsia-200">
             <ShieldWarning size={12} className="text-fuchsia-400" weight="fill" />
-            <span>QUÉT IOC / IP / CVE TRỰC TIẾP (SHODAN + NVD)</span>
+            <span>QUÉT IOC / IP / CVE TRỰC TIẾP (SHODAN + GREYNOISE + NVD + EPSS)</span>
           </h2>
           <div className="flex items-center gap-1 font-mono text-xs">
             <button
@@ -53,16 +53,19 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
           className="mt-1.5 flex items-center gap-1.5"
         >
           <input
+            id="ioc-live-scan-input"
+            name="iocQuery"
+            aria-label="Nhập địa chỉ IP hoặc mã CVE để quét trực tiếp"
             type="text"
             value={iocQuery}
             onChange={(e) => setIocQuery(e.target.value)}
             placeholder="Nhập IP (45.148.10.240) hoặc CVE-2024-38477..."
-            className="min-w-0 flex-1 rounded border border-slate-700/95 bg-[#070b12] px-2 py-1 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-fuchsia-400 focus:outline-none"
+            className="min-h-9 min-w-0 flex-1 rounded border border-slate-700/95 bg-[#070b12] px-2.5 py-1 font-mono text-base text-slate-100 placeholder:text-slate-500 focus:border-fuchsia-400 focus:outline-none sm:min-h-0 sm:px-2 sm:text-xs"
           />
           <button
             type="submit"
             disabled={iocLoading}
-            className="shrink-0 rounded border border-fuchsia-500/50 bg-fuchsia-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-fuchsia-100 transition hover:bg-fuchsia-500/30 disabled:opacity-50"
+            className="min-h-9 shrink-0 rounded border border-fuchsia-500/50 bg-fuchsia-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-fuchsia-100 transition hover:bg-fuchsia-500/30 disabled:opacity-50 sm:min-h-0"
           >
             {iocLoading ? 'Đang quét...' : 'Quét Live'}
           </button>
@@ -92,6 +95,20 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                     ? `CVSS ${iocResult.cvssScore} · ${iocResult.cvssSeverity}`
                     : `RISK: ${iocResult.riskLevel}`}
                 </span>
+                {iocResult.kind === 'cve' && iocResult.epssPercent !== undefined && (
+                  <span
+                    title={`Xác suất bị khai thác thực tế trong 30 ngày tới (FIRST.org EPSS)${iocResult.epssPercentile !== undefined ? ` · phân vị ${iocResult.epssPercentile}%` : ''}`}
+                    className={`rounded px-1.5 py-0.2 text-xs font-bold ${
+                      iocResult.epssPercent >= 25
+                        ? 'border border-rose-400/55 bg-rose-500/20 text-rose-100'
+                        : iocResult.epssPercent >= 5
+                          ? 'border border-amber-400/50 bg-amber-500/20 text-amber-200'
+                          : 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                    }`}
+                  >
+                    EPSS {iocResult.epssPercent}%
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => setIocResult(null)}
@@ -109,6 +126,29 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                     {[iocResult.city, iocResult.country, iocResult.org]
                       .filter(Boolean)
                       .join(' · ')}
+                  </div>
+                )}
+                {(iocResult.greynoiseScannerNoise !== undefined || iocResult.greynoiseRiot !== undefined) && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="text-slate-500">GreyNoise:</span>
+                    {iocResult.greynoiseClassification === 'malicious' ? (
+                      <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.2 font-bold text-rose-200">
+                        MALICIOUS MASS SCANNER
+                      </span>
+                    ) : iocResult.greynoiseRiot ? (
+                      <span className="rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.2 font-semibold text-emerald-200">
+                        RIOT · HẠ TẦNG HỢP PHÁP{iocResult.greynoiseActorName ? ` (${iocResult.greynoiseActorName})` : ''}
+                      </span>
+                    ) : iocResult.greynoiseScannerNoise ? (
+                      <span className="rounded border border-amber-500/45 bg-amber-500/18 px-1.5 py-0.2 font-semibold text-amber-200">
+                        INTERNET SCANNER{iocResult.greynoiseActorName ? ` · ${iocResult.greynoiseActorName}` : ''}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">Chưa ghi nhận quét diện rộng</span>
+                    )}
+                    {iocResult.greynoiseLastSeen && (
+                      <span className="text-slate-400">· thấy lần cuối {iocResult.greynoiseLastSeen}</span>
+                    )}
                   </div>
                 )}
                 <div className="text-slate-300">
@@ -153,7 +193,17 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
               </>
             )}
 
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-3">
+              {iocResult.greynoiseUrl && (
+                <a
+                  href={safeHref(iocResult.greynoiseUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-0.5 text-xs text-cyan-300 hover:underline"
+                >
+                  GreyNoise <ArrowSquareOut size={10} />
+                </a>
+              )}
               <a
                 href={safeHref(iocResult.referenceUrl)}
                 target="_blank"

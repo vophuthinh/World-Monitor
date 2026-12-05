@@ -1,6 +1,7 @@
+import type { GeoPointFeature } from '../shared/types';
 import { describe, expect, it } from 'vitest';
 import { advanceCyberArcPackets, buildCyberAttackArcs } from '../shared/cyber-arcs';
-import { computeGlobalThreatLevel, detectMitreTechniques } from '../shared/intelligence';
+import { computeGlobalThreat24h, computeGlobalThreatLevel, detectMitreTechniques } from '../shared/intelligence';
 import { parseBlocklistDeIps, parseFireholNetset } from '../server/collectors/cyber-threats';
 import { parseNasaFirmsCsv } from '../server/collectors/natural-events';
 import { normalizeNvdCveLookup, normalizeShodanInternetDb } from '../server/lib/ioc-scanner';
@@ -95,6 +96,21 @@ describe('OSINT & Cyber Ecosystem Upgrades (Attack Arcs, MITRE ATT&CK, Shodan/NV
     expect(hotspots).toHaveLength(2);
     expect(hotspots[0].source).toContain('NASA FIRMS');
     expect(hotspots[0].severity).toBe('high');
+  });
+
+  it('does not call an IP risky just for having open ports', () => {
+    expect(normalizeShodanInternetDb('8.8.8.8', { ports: [53, 80, 443, 853, 8080, 8443] })?.riskLevel).toBe('low');
+  });
+
+  it('scores DEFCON from the last 24 hours only', () => {
+    const now = 1_800_000_000_000;
+    const quake = (timestamp: number) => ({ id: 'q', lat: 0, lon: 0, title: 'q', magnitude: 6, timestamp }) as GeoPointFeature;
+    const layers = { military: [], vessels: [], geopolitics: [], cyberThreats: [] };
+    // Four M6 quakes add 8 points, enough to clear the score floor of 12.
+    const quakes = (ageHours: number) => Array.from({ length: 4 }, () => quake(now - ageHours * 3_600_000));
+    const score = (ageHours: number) => computeGlobalThreat24h({ ...layers, earthquakes: quakes(ageHours) }, now).score;
+    expect(score(23)).toBe(13);
+    expect(score(25)).toBe(12);
   });
 
   it('detects MITRE ATT&CK TTPs on cyber headlines and computes Global Threat Level (DEFCON)', () => {

@@ -87,7 +87,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
               ? tr.topNewsTitleVi || tr.topNewsTitle
               : tr.topNewsTitle;
             return (
-              <div key={tr.id} className="px-2.5 py-2 transition hover:bg-[#111c30]">
+              <div key={tr.id} className="perf-card px-2.5 py-2 transition hover:bg-[#111c30]">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span

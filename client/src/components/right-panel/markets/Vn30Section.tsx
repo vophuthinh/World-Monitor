@@ -1,12 +1,15 @@
 import { MiniSparkline } from '../shared';
 import type { MarketSnapshot, Vn30StockQuote } from '@shared/types';
 
-function renderCard(st: Vn30StockQuote) {
+function renderCard(st: Vn30StockQuote, onPickSymbol?: (symbol: string) => void) {
   const up = st.changePercent != null && st.changePercent >= 0;
   return (
-    <div
+    <button
       key={st.symbol}
-      className="flex items-center justify-between gap-1.5 rounded border border-slate-800/95 bg-[#0d1524] px-2.5 py-1.5"
+      type="button"
+      onClick={() => onPickSymbol?.(st.symbol)}
+      title={`Bấm để xem biểu đồ nến & RSI của ${st.symbol}`}
+      className="flex w-full items-center justify-between gap-1.5 rounded border border-slate-800/95 bg-[#0d1524] px-2.5 py-1.5 text-left transition hover:border-cyan-400/55"
     >
       <div className="min-w-0">
         <div className="flex items-center gap-1.5">
@@ -34,12 +37,16 @@ function renderCard(st: Vn30StockQuote) {
           {st.changePercent == null ? 'không rõ' : `${up ? '+' : ''}${st.changePercent.toFixed(2)}%`}
         </div>
       </div>
-    </div>
+    </button>
   );
 }
 
-export function Vn30Section({ markets }: {
+export function Vn30Section({
+  markets,
+  onPickSymbol,
+}: {
   markets: MarketSnapshot;
+  onPickSymbol?: (symbol: string) => void;
 }) {
   if (!(markets.vn30 && markets.vn30.length > 0)) return null;
   // Live label only while ticks are recent (the feed stops after the close).
@@ -49,15 +56,19 @@ export function Vn30Section({ markets }: {
     <section>
       <div className="flex items-center justify-between">
         <h2 className="font-mono text-xs font-semibold tracking-wider text-emerald-300">
-          RỔ VN30 (HOSE · NGHÌN ₫)
+          RỔ VN30 (HOSE · NGHÌN ₫ · BẤM MÃ XEM NẾN)
         </h2>
         <span className="font-mono text-xs text-slate-500">{liveAt > 0 ? `● Trong phiên · ${new Date(liveAt).toLocaleTimeString('vi-VN')} (SSI)` : 'Sparkline 10 phiên'}</span>
       </div>
-      <div className="mt-1.5 grid grid-cols-2 gap-1.5">{markets.vn30.slice(0, 10).map(renderCard)}</div>
+      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+        {markets.vn30.slice(0, 10).map((st) => renderCard(st, onPickSymbol))}
+      </div>
       {markets.vn30.length > 10 && (
         <details className="mt-1.5">
           <summary className="cursor-pointer text-[13px] text-slate-300">Xem thêm {markets.vn30.length - 10} mã</summary>
-          <div className="mt-1.5 grid grid-cols-2 gap-1.5">{markets.vn30.slice(10).map(renderCard)}</div>
+          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+            {markets.vn30.slice(10).map((st) => renderCard(st, onPickSymbol))}
+          </div>
         </details>
       )}
     </section>

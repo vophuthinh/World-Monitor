@@ -55,7 +55,7 @@ export function FredSection({ markets }: {
                       ⟳ Giữ lại
                     </span>
                   ) : (
-                    <span className="text-emerald-400/80">Lấy thành công</span>
+                    <span className="text-emerald-400">Lấy thành công</span>
                   )}
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-1">

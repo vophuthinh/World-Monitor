@@ -1,0 +1,377 @@
+import { detectMitreTechniques } from '@shared/intelligence';
+import type {
+  GitHubTrendingPeriod,
+  GitHubTrendingRepo,
+  InfraStatusLevel,
+  TechCyberItem,
+  TechInfraStatus,
+} from '@shared/types';
+import { decodeHtmlEntities } from '../news/dedup';
+import { matchGeoLocation } from '../news/feeds';
+
+export interface CisaKevPayload {
+  vulnerabilities?: Array<{
+    cveID?: string;
+    vendorProject?: string;
+    product?: string;
+    vulnerabilityName?: string;
+    dateAdded?: string;
+    shortDescription?: string;
+    knownRansomwareCampaignUse?: string;
+  }>;
+}
+
+export function normalizeCisaKevCatalog(
+  payload: CisaKevPayload,
+  fallbackNow = Date.now(),
+): TechCyberItem[] {
+  const list = payload?.vulnerabilities;
+  if (!Array.isArray(list)) return [];
+
+  const sorted = [...list]
+    .filter((v) => v?.cveID && v?.vulnerabilityName)
+    .sort((a, b) => String(b.dateAdded ?? '').localeCompare(String(a.dateAdded ?? '')))
+    .slice(0, 8);
+
+  return sorted.map((v) => {
+    const cveId = String(v.cveID).trim().toUpperCase();
+    const vendor = (v.vendorProject ?? '').trim();
+    const vulnName = (v.vulnerabilityName ?? '').trim();
+    const isRansomware = v.knownRansomwareCampaignUse === 'Known';
+    const parsedDate = v.dateAdded ? Date.parse(`${v.dateAdded}T12:00:00Z`) : Number.NaN;
+    const publishedAt = Number.isFinite(parsedDate) ? parsedDate : fallbackNow;
+
+    const titleText = `${cveId} (${vendor}): ${vulnName}${isRansomware ? ' [Active Ransomware]' : ''}`;
+    const mitreTtps = detectMitreTechniques(`${titleText} ${v.shortDescription ?? ''}`);
+
+    return {
+      id: `cisa-kev:${cveId}`,
+      title: titleText,
+      source: 'CISA KEV Exploit',
+      subCategory: 'cyber',
+      severity: isRansomware ? 'critical' : 'high',
+      cveId,
+      ...(mitreTtps.length > 0 ? { mitreTtps } : {}),
+      publishedAt,
+      url: `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(cveId)}`,
+    };
+  });
+}
+
+export interface StatuspageSummaryPayload {
+  status?: {
+    indicator?: string;
+    description?: string;
+  };
+}
+
+export function normalizeStatuspageSummary(
+  name: string,
+  url: string,
+  payload: StatuspageSummaryPayload,
+): TechInfraStatus {
+  const indicator = (payload?.status?.indicator ?? 'none').toLowerCase();
+  const description = (payload?.status?.description ?? 'Operational').trim();
+
+  let level: InfraStatusLevel = 'operational';
+  if (indicator === 'major' || indicator === 'critical') {
+    level = 'outage';
+  } else if (indicator !== 'none' || /degraded|partial|minor|incident/i.test(description)) {
+    level = 'degraded';
+  }
+
+  return {
+    name,
+    level,
+    description,
+    url,
+  };
+}
+
+export interface HuggingFaceDailyPaperEntry {
+  title?: string;
+  publishedAt?: string;
+  paper?: {
+    id?: string;
+    title?: string;
+    upvotes?: number;
+  };
+}
+
+export function normalizeHuggingFaceDailyPapers(
+  payload: unknown,
+  fallbackNow = Date.now(),
+): TechCyberItem[] {
+  if (!Array.isArray(payload)) return [];
+  const out: TechCyberItem[] = [];
+
+  for (const raw of payload.slice(0, 6)) {
+    const entry = raw as HuggingFaceDailyPaperEntry;
+    const paperId = String(entry?.paper?.id ?? '').trim();
+    const title = decodeHtmlEntities(String(entry?.title ?? entry?.paper?.title ?? '').trim());
+    if (!paperId || !title) continue;
+
+    const upvotes = Number(entry?.paper?.upvotes ?? 0);
+    const parsedTs = entry?.publishedAt ? Date.parse(entry.publishedAt) : Number.NaN;
+    const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
+    const sourceLabel =
+      Number.isFinite(upvotes) && upvotes > 0
+        ? `HF Daily Papers (▲${upvotes})`
+        : 'HF Daily Papers';
+
+    out.push({
+      id: `hf-paper:${paperId}`,
+      title,
+      source: sourceLabel,
+      subCategory: 'ai',
+      publishedAt,
+      url: `https://huggingface.co/papers/${encodeURIComponent(paperId)}`,
+    });
+  }
+
+  return out;
+}
+
+export interface RansomwareLiveVictim {
+  victim?: string;
+  group?: string;
+  country?: string;
+  activity?: string;
+  description?: string;
+  discovered?: string;
+  attackdate?: string;
+  url?: string;
+}
+
+const APAC_PRIORITY_COUNTRIES = new Set(['VN', 'SG', 'TH', 'PH', 'ID', 'MY', 'TW', 'JP', 'KR']);
+const COUNTRY_CODE_TO_GAZETTEER_HINT: Record<string, string> = {
+  VN: 'Việt Nam',
+  SG: 'Singapore',
+  TH: 'Thái Lan',
+  PH: 'Philippines',
+  ID: 'Indonesia',
+  TW: 'Đài Loan',
+  JP: 'Nhật Bản',
+  KR: 'Hàn Quốc',
+  CN: 'Trung Quốc',
+  IN: 'Ấn Độ',
+  US: 'Hoa Kỳ',
+  GB: 'Vương quốc Anh',
+  UK: 'Vương quốc Anh',
+  FR: 'Pháp',
+  DE: 'Đức',
+};
+
+export function normalizeRansomwareLiveVictims(
+  payload: unknown,
+  fallbackNow = Date.now(),
+): TechCyberItem[] {
+  if (!Array.isArray(payload)) return [];
+
+  const valid = (payload as RansomwareLiveVictim[]).filter((row) => {
+    const victim = String(row?.victim ?? '').trim();
+    const group = String(row?.group ?? '').trim();
+    const desc = String(row?.description ?? '');
+    if (!victim || !group) return false;
+    if (victim.includes('...') || /redacted/i.test(`${victim} ${desc}`)) return false;
+    return true;
+  });
+
+  // Prioritize Vietnam & APAC victims first, then newest global disclosures
+  const prioritized = valid
+    .toSorted((a, b) => {
+      const aApac = APAC_PRIORITY_COUNTRIES.has(String(a.country ?? '').toUpperCase()) ? 1 : 0;
+      const bApac = APAC_PRIORITY_COUNTRIES.has(String(b.country ?? '').toUpperCase()) ? 1 : 0;
+      if (aApac !== bApac) return bApac - aApac;
+      const tsA = Date.parse(String(a.discovered ?? a.attackdate ?? '')) || 0;
+      const tsB = Date.parse(String(b.discovered ?? b.attackdate ?? '')) || 0;
+      return tsB - tsA;
+    })
+    .slice(0, 6);
+
+  return prioritized.map((row) => {
+    const victim = decodeHtmlEntities(String(row.victim ?? '').trim());
+    const group = decodeHtmlEntities(String(row.group ?? '').trim());
+    const cc = String(row.country ?? '').trim().toUpperCase();
+    const sector = String(row.activity ?? '').trim();
+    const sectorNote = sector && sector.toLowerCase() !== 'not found' ? ` · ${sector}` : '';
+    const isApac = APAC_PRIORITY_COUNTRIES.has(cc);
+    const parsedTs = Date.parse(String(row.discovered ?? row.attackdate ?? ''));
+    const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
+    const url =
+      typeof row.url === 'string' && row.url.startsWith('http')
+        ? row.url
+        : 'https://www.ransomware.live';
+    const title = `Ransomware [${group}]: Nạn nhân mới công bố — ${victim}${cc ? ` (${cc})` : ''}${sectorNote}`;
+    const geoHint = COUNTRY_CODE_TO_GAZETTEER_HINT[cc] ?? victim;
+    const loc = matchGeoLocation(geoHint);
+
+    return {
+      id: `ransomware:${group.toLowerCase()}:${victim.toLowerCase().slice(0, 40)}`,
+      title,
+      source: 'Ransomware.live',
+      subCategory: 'cyber',
+      severity: isApac ? 'critical' : 'high',
+      mitreTtps: [{ id: 'T1486', name: 'Data Encrypted for Impact' }],
+      publishedAt,
+      url,
+      ...(loc
+        ? {
+            matchedLat: loc.lat,
+            matchedLon: loc.lon,
+            matchedLocation: loc.name,
+          }
+        : {}),
+    };
+  });
+}
+
+export interface RawGitHubSecurityAdvisory {
+  ghsa_id?: string;
+  cve_id?: string | null;
+  summary?: string;
+  html_url?: string;
+  published_at?: string;
+  type?: string;
+  severity?: string;
+  cvss?: {
+    score?: number | null;
+  };
+  vulnerabilities?: Array<{
+    package?: {
+      ecosystem?: string;
+      name?: string;
+    };
+  }>;
+}
+
+export function normalizeGitHubSecurityAdvisories(
+  reviewedPayload: unknown,
+  malwarePayload: unknown,
+  fallbackNow = Date.now(),
+): TechCyberItem[] {
+  const out: TechCyberItem[] = [];
+  const seenIds = new Set<string>();
+
+  const processList = (rawList: unknown, isMalwareFeed: boolean) => {
+    if (!Array.isArray(rawList)) return;
+    for (const raw of rawList.slice(0, 6)) {
+      const adv = raw as RawGitHubSecurityAdvisory;
+      const ghsaId = String(adv?.ghsa_id ?? '').trim().toUpperCase();
+      const summary = decodeHtmlEntities(String(adv?.summary ?? '').trim());
+      if (!ghsaId || !summary || seenIds.has(ghsaId)) continue;
+      seenIds.add(ghsaId);
+
+      const cveRaw = typeof adv.cve_id === 'string' ? adv.cve_id.trim().toUpperCase() : '';
+      const cveId = /^CVE-\d{4}-\d{4,}$/.test(cveRaw) ? cveRaw : undefined;
+      const pkg = adv.vulnerabilities?.[0]?.package;
+      const eco = pkg?.ecosystem ? pkg.ecosystem.toUpperCase() : '';
+      const pkgName = pkg?.name ? pkg.name.trim() : '';
+      const pkgBadge = eco && pkgName ? `[${eco}: ${pkgName}] ` : eco ? `[${eco}] ` : '';
+
+      const cvssScore =
+        typeof adv.cvss?.score === 'number' && Number.isFinite(adv.cvss.score) && adv.cvss.score > 0
+          ? Number(adv.cvss.score.toFixed(1))
+          : undefined;
+
+      const parsedTs = adv.published_at ? Date.parse(adv.published_at) : Number.NaN;
+      const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
+      const url =
+        typeof adv.html_url === 'string' && adv.html_url.startsWith('http')
+          ? adv.html_url
+          : `https://github.com/advisories/${encodeURIComponent(ghsaId)}`;
+
+      const title = isMalwareFeed
+        ? `Gói mã độc chuỗi cung ứng ${pkgBadge}— ${summary} (${ghsaId})`
+        : `${cveId ?? ghsaId} ${pkgBadge}— ${summary}`;
+
+      const mitre = detectMitreTechniques(`${title} ${summary}`);
+      const supplyChainTag = { id: 'T1195.002', name: 'Compromise Software Supply Chain' };
+      const mitreTtps = isMalwareFeed
+        ? [supplyChainTag, ...mitre.filter((t) => t.id !== 'T1195.002')]
+        : mitre;
+
+      out.push({
+        id: `ghsa:${ghsaId}`,
+        title,
+        source: isMalwareFeed ? 'GitHub Supply-Chain Malware' : 'GitHub Security Advisories',
+        subCategory: 'cyber',
+        severity: 'critical',
+        ...(cveId ? { cveId } : {}),
+        ...(cvssScore !== undefined ? { cvssScore } : {}),
+        ...(mitreTtps.length > 0 ? { mitreTtps } : {}),
+        publishedAt,
+        url,
+      });
+    }
+  };
+
+  processList(reviewedPayload, false);
+  processList(malwarePayload, true);
+  return out;
+}
+
+export function parseGitHubTrendingHtml(
+  html: string,
+  period: GitHubTrendingPeriod = 'daily',
+  maxRepos = 20,
+): GitHubTrendingRepo[] {
+  if (!html) return [];
+  const articles = [...html.matchAll(/<article[^>]*class="[^"]*Box-row[^"]*"[^>]*>([\s\S]*?)<\/article>/gi)];
+  const out: GitHubTrendingRepo[] = [];
+
+  for (const match of articles) {
+    const block = match[1];
+    const fullNameRaw = block.match(/<h2\b[^>]*>[\s\S]*?<a\b[^>]*href="\/([^"/?#]+\/[^"/?#]+)"/i)?.[1];
+    if (!fullNameRaw) continue;
+
+    const fullName = fullNameRaw.trim();
+    const slashIdx = fullName.indexOf('/');
+    if (slashIdx <= 0) continue;
+    const owner = fullName.slice(0, slashIdx).trim();
+    const repoName = fullName.slice(slashIdx + 1).trim();
+    if (!owner || !repoName) continue;
+
+    // Must use <p\b so SVG <path> tags inside Octicons are never matched
+    const rawDesc = block.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i)?.[1] ?? '';
+    const description = decodeHtmlEntities(rawDesc.replace(/<[^>]+>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const language = block
+      .match(/itemprop="programmingLanguage"[^>]*>([^<]+)</i)?.[1]
+      ?.trim();
+    const languageColor = block
+      .match(/repo-language-color"[^>]*style="background-color:\s*([^";]+)"/i)?.[1]
+      ?.trim();
+
+    const rawStars = block.match(/href="\/[^"]+\/stargazers"[^>]*>[\s\S]*?([\d,]+)\s*<\/a>/i)?.[1] ?? '0';
+    const rawForks = block.match(/href="\/[^"]+\/forks"[^>]*>[\s\S]*?([\d,]+)\s*<\/a>/i)?.[1] ?? '0';
+    const rawPeriodStars =
+      block.match(/([\d,]+)\s+stars\s+(?:today|this week|this month)/i)?.[1] ?? '0';
+
+    const totalStars = Number(rawStars.replace(/,/g, '')) || 0;
+    const forks = Number(rawForks.replace(/,/g, '')) || 0;
+    const periodStars = Number(rawPeriodStars.replace(/,/g, '')) || 0;
+
+    out.push({
+      id: `gh-trending:${period}:${fullName}`,
+      rank: out.length + 1,
+      fullName,
+      owner,
+      repoName,
+      description,
+      ...(language ? { language: decodeHtmlEntities(language) } : {}),
+      ...(languageColor ? { languageColor } : {}),
+      totalStars,
+      forks,
+      periodStars,
+      period,
+      url: `https://github.com/${fullName}`,
+    });
+
+    if (out.length >= maxRepos) break;
+  }
+
+  return out;
+}

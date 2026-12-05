@@ -205,6 +205,17 @@ export function usableMacroInputs(markets: MarketSnapshot, now: number): MarketS
     vn30: markets.vn30?.filter((quote) => !expiredRetained(true, quote.updatedAt, now) &&
       !expiredRetained(true, quote.observedAt, now)),
     vnGold: markets.vnGold?.filter((quote) => !expiredRetained(true, quote.updatedAt, now)),
+    hoseMicrostructure:
+      markets.hoseMicrostructure &&
+      !expiredRetained(markets.hoseMicrostructure.retained, markets.hoseMicrostructure.updatedAt, now) &&
+      !expiredRetained(true, markets.hoseMicrostructure.observedAt ?? markets.hoseMicrostructure.updatedAt, now)
+        ? markets.hoseMicrostructure
+        : undefined,
+    cryptoDerivatives:
+      markets.cryptoDerivatives &&
+      !expiredRetained(markets.cryptoDerivatives.retained, markets.cryptoDerivatives.updatedAt, now)
+        ? markets.cryptoDerivatives
+        : undefined,
     vnMacroPulse: pulse,
   };
 }

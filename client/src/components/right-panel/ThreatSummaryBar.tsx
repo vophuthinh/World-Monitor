@@ -44,6 +44,9 @@ export function ThreatSummaryBar({ globalThreat, military, vessels, cyberThreats
         <Translate size={11} weight="bold" />
         <span>{translateVi ? 'VI: BẬT' : 'VI: TẮT'}</span>
       </button>
+      <p className="w-full text-[11px] text-slate-400">
+        Điểm DEFCON tính theo lượng tín hiệu thu được trong 24 giờ, không phải mức cảnh báo chính thức.
+      </p>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import type {
   MarketQuote,
   VietnamLiveMacroPulse,
 } from '../types';
-import { VN_CPI_TARGET_PCT, clampScore, classifyMacroQuadrant, classifyRegime, computeVietnamEquityRiskPremium, isFreshVietnamMonthlyPeriod, smoothFactorScore, weightedMean } from './core';
+import { VN_CPI_TARGET_PCT, VN_MACRO_CALIBRATION, clampScore, classifyMacroQuadrant, classifyRegime, computeVietnamEquityRiskPremium, isFreshVietnamMonthlyPeriod, smoothFactorScore, weightedMean } from './core';
 export function buildVietnamMacroHealth(
   vn: MacroCountryIndicator | undefined,
   usdVndRate?: number,
@@ -33,7 +33,7 @@ export function buildVietnamMacroHealth(
 
   // Prefer live Quarterly GDP & Monthly CPI/PMI when available, falling back seamlessly to World Bank annual
   const hasLiveQuarterlyGdp = pulse?.quarterlyGdpPct !== undefined;
-  const gdp = pulse?.quarterlyGdpPct ?? vn.gdpGrowthPct ?? 6.8;
+  const gdp = (pulse?.quarterlyGdpPct ?? vn.gdpGrowthPct)!;
   const gdpPrev = pulse?.quarterlyGdpPrevPct ?? vn.gdpPrevPct ?? undefined;
   const gdpMeta = fm?.quarterlyGdpPct;
   const gdpPeriod = hasLiveQuarterlyGdp
@@ -41,14 +41,14 @@ export function buildVietnamMacroHealth(
     : formatWbYear(vn.gdpGrowthYear);
   const gdpSource = hasLiveQuarterlyGdp ? gdpMeta?.source ?? 'NSO / TE' : 'World Bank';
   const gdpRetained = hasLiveQuarterlyGdp ? Boolean(gdpMeta?.retained) : wbRetained;
-  const gdpBenchmark = 6.8;
+  const gdpBenchmark = VN_MACRO_CALIBRATION.gdpBenchmarkPct;
   const gdpDelta = Number((gdp - gdpBenchmark).toFixed(2));
   const gdpTrend = gdpPrev !== null && gdpPrev !== undefined ? Number((gdp - gdpPrev).toFixed(2)) : undefined;
 
   const hasLivePmi = pulse?.manufacturingPmi !== undefined;
   const pmi = pulse?.manufacturingPmi;
   const manf = vn.manufacturingGrowthPct ?? undefined;
-  const manfBenchmark = 8.0;
+  const manfBenchmark = VN_MACRO_CALIBRATION.manufacturingBenchmarkPct;
 
   // CRITICAL ECONOMETRIC ALIGNMENT:
   // Quốc hội's 4.5% CPI target applies strictly to FULL-YEAR / YTD AVERAGE CPI (CPI bình quân),
@@ -115,15 +115,21 @@ export function buildVietnamMacroHealth(
 
   const manfZ =
     hasLivePmi && pmi !== undefined
-      ? (pmi - 50.0) / 2.2
+      ? (pmi - VN_MACRO_CALIBRATION.pmiExpansionPts) / 2.2
       : manf !== undefined
         ? (manf - manfBenchmark) / 2.2
         : 0;
   const growthZ = Number(
     Math.max(-3, Math.min(3, ((gdp - gdpBenchmark) / 1.2) * 0.6 + manfZ * 0.4)).toFixed(2),
   );
-  const fxStressZ = usdVndRate && usdVndRate > 15_000 ? (usdVndRate - 25_550) / 450 : 0;
-  const interbankStressZ = interbank !== undefined ? (interbank - 5.2) / 2.2 : 0;
+  const fxStressZ =
+    usdVndRate && usdVndRate > 15_000
+      ? (usdVndRate - VN_MACRO_CALIBRATION.usdVndZCenter) / VN_MACRO_CALIBRATION.usdVndZScale
+      : 0;
+  const interbankStressZ =
+    interbank !== undefined
+      ? (interbank - VN_MACRO_CALIBRATION.interbankZCenterPct) / VN_MACRO_CALIBRATION.interbankZScalePct
+      : 0;
   const effectiveCpiForZ =
     cpiValue !== undefined && coreCpi !== undefined
       ? cpiValue * 0.65 + coreCpi * 0.35
@@ -133,7 +139,9 @@ export function buildVietnamMacroHealth(
       -3,
       Math.min(
         3,
-        (effectiveCpiForZ !== undefined ? ((effectiveCpiForZ - 3.9) / 0.75) * 0.6 : 0) +
+        (effectiveCpiForZ !== undefined
+          ? ((effectiveCpiForZ - VN_MACRO_CALIBRATION.cpiZCenterPct) / VN_MACRO_CALIBRATION.cpiZScalePct) * 0.6
+          : 0) +
           fxStressZ * 0.25 +
           interbankStressZ * 0.15,
       ),
@@ -203,8 +211,8 @@ export function buildVietnamMacroHealth(
         actual: pulse.tradeBalanceBillionUsd,
         unit: 'B$',
         benchmarkLabel: 'Thặng dư tháng',
-        benchmarkValue: 1.5,
-        deltaVsBenchmark: Number((pulse.tradeBalanceBillionUsd - 1.5).toFixed(2)),
+        benchmarkValue: VN_MACRO_CALIBRATION.monthlyTradeSurplusBenchmarkB,
+        deltaVsBenchmark: Number((pulse.tradeBalanceBillionUsd - VN_MACRO_CALIBRATION.monthlyTradeSurplusBenchmarkB).toFixed(2)),
         trendLabel:
           ytdTradeB !== undefined
             ? `Lũy kế ${ytdTradePeriod ?? (pulse?.ytdCpiMonths ? `${pulse.ytdCpiMonths}T` : 'năm')}: ${ytdTradeB >= 0 ? '+' : ''}${ytdTradeB.toFixed(2)}B$ (${ytdTradeB < 0 ? 'nhập siêu' : 'xuất siêu'})`
@@ -236,8 +244,8 @@ export function buildVietnamMacroHealth(
         actual: Number(exportsGdp.toFixed(1)),
         unit: '% GDP',
         benchmarkLabel: 'Trung bình ASEAN',
-        benchmarkValue: 75.0,
-        deltaVsBenchmark: Number((exportsGdp - 75.0).toFixed(1)),
+        benchmarkValue: VN_MACRO_CALIBRATION.exportsGdpBenchmarkPct,
+        deltaVsBenchmark: Number((exportsGdp - VN_MACRO_CALIBRATION.exportsGdpBenchmarkPct).toFixed(1)),
         periodLabel: formatWbYear(vn.exportsYear ?? vn.gdpGrowthYear),
         sourceLabel: 'World Bank',
         retained: wbRetained,
@@ -275,7 +283,7 @@ export function buildVietnamMacroHealth(
         : 'Trần BQ Quốc hội',
       benchmarkValue: cpiCeiling,
       deltaVsBenchmark: Number((cpiValue - cpiCeiling).toFixed(2)),
-      zScore: Number(((cpiValue - 3.9) / 0.75).toFixed(2)),
+      zScore: Number(((cpiValue - VN_MACRO_CALIBRATION.cpiZCenterPct) / VN_MACRO_CALIBRATION.cpiZScalePct).toFixed(2)),
       trendSlope: cpiTrend,
       trendLabel: cpiSubParts.length > 0 ? cpiSubParts.join(' · ') : undefined,
       periodLabel: hasYtdAvgCpi
@@ -302,7 +310,7 @@ export function buildVietnamMacroHealth(
     }];
 
   if (usdVndRate && usdVndRate > 15_000) {
-    const fxBenchmark = 25_500;
+    const fxBenchmark = VN_MACRO_CALIBRATION.usdVndBenchmark;
     const fxPctDiff = Number((((usdVndRate - fxBenchmark) / fxBenchmark) * 100).toFixed(2));
     const fxQuote = provenance?.fxQuote;
     const vcbMeta = fm?.vcbSellUsdVnd;
@@ -323,19 +331,25 @@ export function buildVietnamMacroHealth(
         : (fxQuote?.source ?? 'ER-API'),
       retained: Boolean(fxQuote?.retained || (vcbSell !== undefined && vcbMeta?.retained)),
       fetchedAt: fxQuote?.updatedAt,
-      status: usdVndRate <= 25_650 ? 'good' : usdVndRate <= 26_100 ? 'watch' : 'warn',
+      status:
+        usdVndRate <= VN_MACRO_CALIBRATION.usdVndGoodMax
+          ? 'good'
+          : usdVndRate <= VN_MACRO_CALIBRATION.usdVndWatchMax
+            ? 'watch'
+            : 'warn',
     });
   }
 
   if (interbank !== undefined) {
+    const ibBench = VN_MACRO_CALIBRATION.interbankEquilibriumPct;
     inflationMetrics.push({
       id: 'vn-interbank',
       name: 'Lãi suất Liên ngân hàng VND qua đêm',
       actual: interbank,
       unit: '%',
       benchmarkLabel: 'Vùng cân bằng',
-      benchmarkValue: 4.5,
-      deltaVsBenchmark: Number((interbank - 4.5).toFixed(2)),
+      benchmarkValue: ibBench,
+      deltaVsBenchmark: Number((interbank - ibBench).toFixed(2)),
       trendLabel: vn10y !== undefined ? `TPCP 10Y: ${vn10y.toFixed(2)}% · Điều tiết OMO` : undefined,
       periodLabel: fm?.interbankRatePct?.period ?? 'Qua đêm',
       sourceLabel: fm?.interbankRatePct?.source ?? 'Báo chí · thị trường LNH',
@@ -347,6 +361,7 @@ export function buildVietnamMacroHealth(
 
   if (pulse?.interbankTermRatePct !== undefined) {
     const meta = fm?.interbankTermRatePct;
+    const policyRef = pulse.sbvPolicyRatePct ?? VN_MACRO_CALIBRATION.sbvPolicyRefPct;
     inflationMetrics.push({
       id: 'vn-interbank-term',
       scored: false,
@@ -354,8 +369,8 @@ export function buildVietnamMacroHealth(
       actual: pulse.interbankTermRatePct,
       unit: '%',
       benchmarkLabel: 'So lãi điều hành',
-      benchmarkValue: pulse.sbvPolicyRatePct ?? 4.5,
-      deltaVsBenchmark: Number((pulse.interbankTermRatePct - (pulse.sbvPolicyRatePct ?? 4.5)).toFixed(2)),
+      benchmarkValue: policyRef,
+      deltaVsBenchmark: Number((pulse.interbankTermRatePct - policyRef).toFixed(2)),
       periodLabel: meta?.period ?? 'Chưa rõ kỳ',
       sourceLabel: meta?.source ?? 'TradingEconomics',
       retained: Boolean(meta?.retained),
@@ -399,8 +414,8 @@ export function buildVietnamMacroHealth(
         actual: Number(currentAccount.toFixed(2)),
         unit: '% GDP',
         benchmarkLabel: 'Thặng dư an toàn',
-        benchmarkValue: 2.0,
-        deltaVsBenchmark: Number((currentAccount - 2.0).toFixed(2)),
+        benchmarkValue: VN_MACRO_CALIBRATION.cabSafeSurplusPct,
+        deltaVsBenchmark: Number((currentAccount - VN_MACRO_CALIBRATION.cabSafeSurplusPct).toFixed(2)),
         trendLabel: 'Số liệu năm cũ hoặc chưa rõ kỳ; không dùng để đánh giá cán cân vãng lai hiện tại',
         periodLabel: formatWbYear(cabYear),
         sourceLabel: 'World Bank',
@@ -414,8 +429,8 @@ export function buildVietnamMacroHealth(
         actual: Number(currentAccount.toFixed(2)),
         unit: '% GDP',
         benchmarkLabel: 'Thặng dư an toàn',
-        benchmarkValue: 2.0,
-        deltaVsBenchmark: Number((currentAccount - 2.0).toFixed(2)),
+        benchmarkValue: VN_MACRO_CALIBRATION.cabSafeSurplusPct,
+        deltaVsBenchmark: Number((currentAccount - VN_MACRO_CALIBRATION.cabSafeSurplusPct).toFixed(2)),
         periodLabel: formatWbYear(cabYear ?? vn.gdpGrowthYear),
         sourceLabel: 'World Bank',
         retained: wbRetained,
@@ -431,8 +446,8 @@ export function buildVietnamMacroHealth(
       actual: Number(fdi.toFixed(2)),
       unit: '% GDP',
       benchmarkLabel: 'Ngưỡng thu hút tốt',
-      benchmarkValue: 3.5,
-      deltaVsBenchmark: Number((fdi - 3.5).toFixed(2)),
+      benchmarkValue: VN_MACRO_CALIBRATION.fdiBenchmarkPct,
+      deltaVsBenchmark: Number((fdi - VN_MACRO_CALIBRATION.fdiBenchmarkPct).toFixed(2)),
       periodLabel: formatWbYear(vn.fdiYear),
       sourceLabel: 'World Bank',
       retained: wbRetained,
@@ -448,8 +463,8 @@ export function buildVietnamMacroHealth(
       actual: Number(creditPctGdp.toFixed(1)),
       unit: '% GDP',
       benchmarkLabel: 'Ngưỡng nhạy lãi',
-      benchmarkValue: 130.0,
-      deltaVsBenchmark: Number((creditPctGdp - 130.0).toFixed(1)),
+      benchmarkValue: VN_MACRO_CALIBRATION.creditGdpSensitivePct,
+      deltaVsBenchmark: Number((creditPctGdp - VN_MACRO_CALIBRATION.creditGdpSensitivePct).toFixed(1)),
       periodLabel: formatWbYear(vn.creditYear),
       sourceLabel: 'World Bank',
       retained: wbRetained,
@@ -464,8 +479,8 @@ export function buildVietnamMacroHealth(
       actual: Number(unemp.toFixed(2)),
       unit: '%',
       benchmarkLabel: 'Trần ổn định',
-      benchmarkValue: 2.5,
-      deltaVsBenchmark: Number((unemp - 2.5).toFixed(2)),
+      benchmarkValue: VN_MACRO_CALIBRATION.unemploymentCeilingPct,
+      deltaVsBenchmark: Number((unemp - VN_MACRO_CALIBRATION.unemploymentCeilingPct).toFixed(2)),
       periodLabel: formatWbYear(vn.unemploymentYear),
       sourceLabel: 'World Bank',
       retained: wbRetained,
@@ -480,8 +495,8 @@ export function buildVietnamMacroHealth(
       actual: erp.erpPct,
       unit: '%',
       benchmarkLabel: vn10y !== undefined ? `Vs TPCP 10Y (${vn10y}%)` : 'Hấp dẫn vs Lãi TK',
-      benchmarkValue: 2.5,
-      deltaVsBenchmark: Number((erp.erpPct - 2.5).toFixed(2)),
+      benchmarkValue: VN_MACRO_CALIBRATION.erpAttractivePct,
+      deltaVsBenchmark: Number((erp.erpPct - VN_MACRO_CALIBRATION.erpAttractivePct).toFixed(2)),
       trendLabel: vniQuote.pbRatio ? `P/B ${vniQuote.pbRatio.toFixed(2)}x · E/P ${erp.earningsYieldPct}%` : undefined,
       periodLabel: 'Hiện hành',
       sourceLabel: `${vniQuote.source} · ${vniQuote.valuationSource ?? 'Simplize'}`,
@@ -513,18 +528,34 @@ export function buildVietnamMacroHealth(
       ? [{
           score: smoothFactorScore(
             cpiValue,
-            isMonthlyOnlyCpi ? 3.9 : cpiCeiling,
-            isMonthlyOnlyCpi ? 0.75 : 1.15,
+            isMonthlyOnlyCpi ? VN_MACRO_CALIBRATION.cpiZCenterPct : cpiCeiling,
+            isMonthlyOnlyCpi ? VN_MACRO_CALIBRATION.cpiZScalePct : 1.15,
             true,
           ),
           weight: 0.55,
         }]
       : []),
     ...(usdVndRate && usdVndRate > 15_000
-      ? [{ score: smoothFactorScore(usdVndRate, 25_950, 500, true), weight: 0.25 }]
+      ? [{
+          score: smoothFactorScore(
+            usdVndRate,
+            VN_MACRO_CALIBRATION.usdVndScoreCenter,
+            VN_MACRO_CALIBRATION.usdVndScoreScale,
+            true,
+          ),
+          weight: 0.25,
+        }]
       : []),
     ...(interbank !== undefined
-      ? [{ score: smoothFactorScore(interbank, 6.2, 2.2, true), weight: 0.2 }]
+      ? [{
+          score: smoothFactorScore(
+            interbank,
+            VN_MACRO_CALIBRATION.interbankScoreCenterPct,
+            VN_MACRO_CALIBRATION.interbankScoreScalePct,
+            true,
+          ),
+          weight: 0.2,
+        }]
       : []),
   ]);
 
@@ -648,7 +679,7 @@ export function buildVietnamMacroHealth(
     }
   }
 
-  if (usdVndRate && usdVndRate >= 25_700) {
+  if (usdVndRate && usdVndRate >= VN_MACRO_CALIBRATION.usdVndPressureWarn) {
     const spreadTxt =
       vn10y !== undefined && us10yYield !== undefined
         ? ` (Chênh lợi suất VN10Y−US10Y: ${Math.round((vn10y - us10yYield) * 100)} bps)`

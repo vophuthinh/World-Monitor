@@ -35,32 +35,32 @@ cp .env.example .env
 
 ### Bản đồ
 
-Chuyển trực tiếp giữa Mercator 2D và địa cầu 3D. Có sẵn các góc nhìn `Global`, `VN · Biển Đông`, `Trung Đông`, `Châu Âu`, `Đông Á`, `Châu Mỹ`; nút `GLIDE` nội suy vị trí tàu và máy bay theo hướng đang đi; có thêm lớp gió và sóng Windy và khung xem truyền hình trực tiếp. Mốc chủ quyền Hoàng Sa, Trường Sa luôn hiện trên bản đồ.
+Chuyển trực tiếp giữa Mercator 2D và địa cầu 3D. Có sẵn các góc nhìn `Global`, `VN · Biển Đông`, `Trung Đông`, `Châu Âu`, `Đông Á`, `Châu Mỹ`; nút `GLIDE` nội suy vị trí tàu và máy bay theo hướng đang đi; **thước đo hải lý (`nm`/`km`), phương vị, thời gian tiếp cận (`ETA`) & vòng bán kính `12 nm` / `200 nm EEZ`**; **thanh tua ngược diễn biến 24 giờ**; **hộp lệnh nhanh `⌘K` / `Ctrl+K`** (lưu góc nhìn qua URL, xuất báo cáo tổng hợp `.md` / PDF); cùng lớp gió và sóng Windy và khung xem truyền hình trực tiếp. Mốc chủ quyền Hoàng Sa, Trường Sa luôn hiện trên bản đồ.
 
 | Nhóm | Lớp dữ liệu | Nguồn |
 | :--- | :--- | :--- |
-| Quân sự và hàng hải | Máy bay quân sự, tàu AIS | `adsb.fi` / `adsb.lol` (tự chuyển dự phòng), `AISStream` khi có khóa |
-| An ninh mạng | Máy chủ C2/APT, tuyến tấn công, nhiễu GPS và sự cố BGP | Nguồn mở về mối đe dọa, chỉ số NIC hàng không, RIPE |
-| Thời tiết và thiên nhiên | Động đất, thiên tai và điểm nóng nhiệt, radar mưa, **bão và áp thấp nhiệt đới đang hoạt động** (đường đi, vùng dự báo), **ảnh vệ tinh hồng ngoại Himawari-9** (tắt mặc định) | USGS, NASA EONET, GDACS, NOAA NHC, NASA FIRMS, RainViewer, dữ liệu bão JTWC qua GDACS, Himawari-9 của JMA |
+| Quân sự, hàng hải và vũ trụ | Máy bay quân sự, tàu AIS, **quỹ đạo vệ tinh thời gian thực SGP4** (`VNREDSat-1`, `VINASAT-1/2`, `ISS`, `Tiangong`, `Sentinel-1A/2A`, `Landsat 9`, `NOAA-20`, `Himawari-9`) | `adsb.fi` / `adsb.lol` (tự chuyển dự phòng), `AISStream` khi có khóa, CelesTrak NORAD GP + `satellite.js` |
+| An ninh mạng | Máy chủ C2/APT, host xâm nhập đa blacklist, tuyến tấn công, nhiễu GPS và sự cố BGP | Feodo Tracker, C2IntelFeeds, SANS ISC DShield, Stamparm IPSUM, Proofpoint Emerging Threats, FireHOL, Blocklist.de, chỉ số NIC hàng không, RIPE |
+| Thời tiết và thiên nhiên | Động đất, thiên tai và điểm nóng nhiệt, **radar mưa 512px kèm thang chú giải cường độ & 15 trạm khí tượng trực tiếp trên bản đồ** (bấm điểm bất kỳ để đo mưa/gió 6 giờ tới), **bão và áp thấp nhiệt đới đang hoạt động** (đường đi, vùng dự báo), **ảnh vệ tinh hồng ngoại Himawari-9** (tắt mặc định) | USGS, NASA EONET, GDACS, NOAA NHC, NASA FIRMS, RainViewer, Open-Meteo, dữ liệu bão JTWC qua GDACS, Himawari-9 của JMA |
 | Địa chính trị | Điểm nóng xung đột | GDELT |
 | Dữ liệu tĩnh | Căn cứ quân sự và bãi phóng, trung tâm dữ liệu AI và đất hiếm, eo biển chiến lược, cơ sở hạt nhân, sàn chứng khoán và ngân hàng trung ương, cáp quang biển | Bộ dữ liệu trong `shared/registries/` |
 
 ### Khung bên phải
 
-Chỉ tab đầu được tải khi mở trang; 5 tab còn lại nạp khi bạn bấm vào.
+Chỉ tab đầu được tải khi mở trang; 5 tab còn lại nạp khi bạn bấm vào. Các tab cuộn thống nhất; bộ lọc và số kết quả nằm trước danh sách, còn Live Intel có lối tắt tới các mục chính.
 
 | Tab | Nội dung chính |
 | :--- | :--- |
-| **Live Intel** | Mức cảnh báo chung, bản tin tóm tắt bằng AI và khung hỏi đáp trên dữ liệu đang mở, trạng thái các khu vực nóng, thời tiết biển và chất lượng không khí Việt Nam kèm **dự báo 24 giờ từ 6 mô hình** (trung bình, khoảng dao động và mức đồng thuận giữa các mô hình), 5 hợp đồng Polymarket biến động mạnh nhất, Google Trends, từ khóa theo dõi, chỉ số bất ổn quốc gia |
-| **AI & ML** | Trạng thái các nền tảng AI và Cloud lớn, GitHub Trending, tra cứu IP hoặc CVE (Shodan InternetDB, NVD, CISA KEV), lọc theo kỹ thuật MITRE ATT&CK |
-| **Tin nóng** | Luồng tin gộp từ Wikimedia, GDELT, Hacker News, Reddit và báo chí trong nước lẫn quốc tế; dịch tự động tiêu đề sang tiếng Việt; bấm tin để bản đồ bay tới tọa độ sự kiện |
-| **Chính sách** | Văn bản mới từ Cổng Thông tin Chính phủ, Công báo, Bộ Khoa học và Công nghệ, nhóm Nghị quyết 57, 59, 66, 68. Tóm tắt 3 ý bằng AI khi bạn yêu cầu |
-| **Thị trường** | Sức khỏe vĩ mô Việt Nam và Mỹ, khẩu vị rủi ro và tín hiệu thị trường, lịch sự kiện, tác động khi nghẽn eo biển, giá vàng SJC, rổ VN30, tỷ giá, lãi suất Mỹ, VIX, stablecoin và crypto theo thời gian thực |
-| **HPT** | Theo dõi riêng Công ty Cổ phần Dịch vụ Công nghệ Tin học HPT (UPCoM: `HPT`): giá và định giá, công bố thông tin, thông báo đấu thầu, tin tài chính, diễn đàn và mạng xã hội. Tự loại tin từ chính HPT và tin tuyển dụng, phân loại sắc thái, hiện chấm báo khi có tin mới trong 24 giờ |
+| **Live Intel** | **Thẻ biến động từ lần mở trước (`Delta Briefing`)**; mức cảnh báo chung; bản tin và trợ lý AI; trạng thái các khu vực nóng & **tương quan cảnh báo chéo không gian** (cáp quang biển VN × động đất/tàu rà chậm, bão × luồng hàng hải, nhiễu GPS × máy bay quân sự); thời tiết biển và chất lượng không khí 15 trạm Việt Nam kèm **dự báo 24 giờ từ 6 mô hình**, **thời tiết không gian & bão từ NOAA SWPC** (chỉ số `Kp`, thang bão `G0–G5` / mất sóng ngắn `R0–R5`, gió Mặt Trời L1, từ trường `IMF Bz`), 5 hợp đồng Polymarket biến động mạnh nhất, Google Trends, từ khóa theo dõi, chỉ số bất ổn quốc gia |
+| **AI & ML** | Tin công nghệ và nghiên cứu từ OpenAI, Anthropic, DeepMind, Hugging Face Daily Papers, GenK, VietnamPlus, IEEE Spectrum, Nature; cảnh báo CERT khu vực & quốc tế (`Cục ATTT · VNCERT/NCA VN`, `SingCERT`, `ACSC`, `HKCERT`, `TWCERT/CC`, `CERT-FR`, `BSI`, `CISA`, `UK NCSC`, `JPCERT/CC`), phòng lab APT/0-day/Cloud (`Kaspersky Securelist`, `ESET`, `watchTowr`, `Check Point`, `Wiz`, `Rapid7`, `Red Canary`, `Huntress`, `Mandiant`, `CrowdStrike`, `SentinelOne`, `Unit 42`, `BleepingComputer`), mã độc chuỗi cung ứng mã nguồn mở `GitHub Security Advisories` (`npm`/`PyPI`/`Go`/`Rust`) & nạn nhân `Ransomware.live`; trạng thái AI và Cloud, GitHub Trending, tra cứu IP hoặc CVE kèm **EPSS %** và phân loại scanner **GreyNoise Community / RIOT** (Shodan InternetDB, GreyNoise, NVD, FIRST.org EPSS), lọc theo MITRE ATT&CK |
+| **Tin nóng** | Luồng tin gộp, đếm **độ nóng đa nguồn** (`🔥 N nguồn` khi nhiều tòa soạn độc lập cùng đưa một sự kiện) và khử trùng lặp (theo URL gốc, tiêu đề rút gọn và độ tương đồng nội dung) từ báo chí trong nước (VnExpress, Tuổi Trẻ, Thanh Niên, Dân Trí, Báo Chính phủ, VietnamPlus, VTV, VietNamNet, Báo Công Thương, Báo Đầu Tư, Thời báo Ngân hàng, NLĐ, Tiền Phong, SGGP), định chế quốc tế gốc (Fed, BIS, IAEA, Crisis Group, UN News, ASEAN, WHO), hàng hải Biển Đông & chiến lược (AMTI CSIS, Naval News, gCaptain, War on the Rocks), ASEAN & Đông Á (Straits Times, Taipei Times, Yonhap, Nikkei Asia, NHK World, Inquirer, Bangkok Post, Antara, BBC, Euronews, Le Monde, RTÉ), cùng Wikimedia, GDELT, Hacker News, Reddit và động đất đáng chú ý của USGS xảy ra trong 24 giờ trước lúc thu thập; tìm kiếm và lọc theo nhóm, nguồn, thời gian, địa điểm được nhận diện hoặc loại luồng; dịch tự động tiêu đề sang tiếng Việt; bấm tin để bản đồ bay tới tọa độ sự kiện. Tin mới hoặc động đất đáng chú ý không mặc nhiên là cảnh báo khẩn cấp; tham khảo cơ quan chức năng địa phương. |
+| **Chính sách** | Văn bản mới ban hành và sắp/vừa có hiệu lực từ Cổng Thông tin Chính phủ (kèm ngày có hiệu lực, cơ quan ban hành, người ký từ trang chi tiết chính thức), Công báo, Bộ Khoa học và Công nghệ, Báo Đại biểu Nhân dân (Quốc hội), Thời báo Tài chính VN (Bộ Tài chính), Báo Kiểm toán, LuatVietnam, Thời báo Ngân hàng, Báo Đấu Thầu, Báo Công Thương và nhóm Nghị quyết 57, 59, 66, 68; khử trùng lặp theo số hiệu văn bản và độ tương đồng tiêu đề, tự bóc tách quan hệ sửa đổi, thay thế, bãi bỏ, hướng dẫn văn bản khác và mở nhanh đối chiếu hiệu lực trên TimLuat.vn; tóm tắt 3 ý bằng AI khi bạn yêu cầu |
+| **Thị trường** | Toàn cảnh giá VN-Index, USD/VND, vàng SJC và thế giới, **giá xăng dầu bán lẻ trong nước** (`RON 95-V/III`, `E5 RON 92`, `DO` Vùng 1 & Vùng 2 đặt cạnh `WTI / Brent`), S&P 500 và Bitcoin; **đồ thị nến tương tác `TradingView Lightweight Charts` cho cả chỉ số lẫn từng mã cổ phiếu Việt Nam (`VN30`, `HPT`, `HOSE/HNX/UPCoM`)** kèm `MA50/MA200`, `RSI(14)`, khối lượng, `Drawdown %` & **Watchlist cá nhân**; **vi cấu trúc HOSE**; **quản trị rủi ro định lượng `QuantStats`**; **đòn bẩy phái sinh & dòng vốn Stablecoin**; cùng phân tích sức khỏe vĩ mô, khẩu vị rủi ro và lịch sự kiện |
+| **HPT** | Theo dõi riêng Công ty Cổ phần Dịch vụ Công nghệ Tin học HPT (UPCoM: `HPT`): giá và định giá, lưu ký & chốt quyền VSDC/HNX, công bố thông tin, thông báo đấu thầu, báo chí tài chính - doanh nghiệp (CafeF, Vietstock, Báo Đầu Tư, Công Thương, Thời báo Ngân hàng, Diễn đàn Doanh nghiệp), diễn đàn, kênh Telegram chứng khoán và mạng xã hội. Tự khử trùng lặp chéo nguồn, loại tin từ chính HPT và tin tuyển dụng, phân loại sắc thái, hiện chấm báo khi có tin mới trong 24 giờ |
 
 ## Dữ liệu và độ tin cậy
 
-- **20 bộ thu thập** chạy theo chu kỳ từ 30 giây đến 6 giờ (xem `server/index.ts`). Nếu một lượt quét chưa xong thì lượt sau không chạy chồng.
+- **22 bộ thu thập** chạy theo chu kỳ từ 30 giây đến 6 giờ (xem `server/index.ts`). Nếu một lượt quét chưa xong thì lượt sau không chạy chồng.
 - **Cache hai tầng:** đọc ghi trên RAM, ghi nguyên tử xuống `.cache/*.json`. Khi nguồn lỗi, hệ thống giữ lại bản trước đó và đánh dấu là cũ.
 - **Thiếu hoặc quá cũ thì không bịa:** chỉ tiêu vĩ mô thiếu dữ liệu bị bỏ khỏi điểm số. Dữ liệu giữ lại quá 7 ngày không được dùng để chấm điểm. Kỳ quan sát cũ (FRED theo ngày, tuần, tháng, quý lần lượt 14, 30, 120, 240 ngày; World Bank hơn 3 năm) được cảnh báo rõ trên giao diện.
 - **Giá và thời điểm nguồn:** tỷ giá ER-API giữ riêng thời điểm quan sát và thời điểm tải; thiếu thời điểm hoặc quá 48 giờ được đánh dấu cũ. Giá phiên Yahoo và VN-Index không rõ thời điểm hoặc quá 7 ngày được đánh dấu cũ. Thiếu giá đóng cửa phiên trước thì biến động VN-Index và VN30 hiển thị không rõ. Giá vàng Mi Hồng không rõ hoặc quá 6 giờ được đánh dấu tham khảo cũ và không tạo cảnh báo chênh lệch; Fear & Greed thiếu thời điểm hoặc quá 7 ngày không được coi là mới.
@@ -76,9 +76,9 @@ Chỉ tab đầu được tải khi mở trang; 5 tab còn lại nạp khi bạn
 ```text
 server/
   app.ts          Định tuyến Hono, kiểm tra bảo mật, giới hạn tần suất, SSE
-  index.ts        Đăng ký 20 collector, luồng thời gian thực, khởi động HTTP
+  index.ts        Đăng ký 22 collector, luồng thời gian thực, khởi động HTTP
   cache/          Bộ lập lịch và kho lưu trữ RAM + .cache/*.json
-  collectors/     Thu thập theo nguồn (markets/ và hpt/ là các module con)
+  collectors/     Thu thập theo nguồn (markets/, hpt/, legal/ là các module con)
   realtime/       SSE hub, WebSocket Binance và Polymarket, luồng tin hợp nhất
   lib/            AI Groq/Gemini, tra cứu IOC/CVE, sổ cái pha vĩ mô, dịch, Telegram
 shared/

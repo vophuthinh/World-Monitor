@@ -13,12 +13,21 @@ export function scoreLevel(score: number): 'low' | 'medium' | 'high' {
   return score >= 65 ? 'high' : score >= 46 ? 'medium' : 'low';
 }
 
-/** Quốc hội CPI target, applies to full-year / YTD average CPI. */
-export const VN_CPI_TARGET_PCT = 4.5;
+export {
+  US_MACRO_BENCHMARKS,
+  VN_CPI_TARGET_PCT,
+  VN_MACRO_CALIBRATION,
+} from './calibration';
 
 export function isFreshMarketObservation(observedAt: number | undefined, now: number): boolean {
   return observedAt !== undefined && Number.isFinite(observedAt) && observedAt > 0 &&
     observedAt <= now && now - observedAt <= 6 * 3_600_000;
+}
+
+/** Shops keep one price overnight and over weekends, so domestic gold ages far slower than exchange ticks. */
+export function isFreshDomesticGold(observedAt: number | undefined, now: number): boolean {
+  return observedAt !== undefined && Number.isFinite(observedAt) && observedAt > 0 &&
+    observedAt <= now && now - observedAt <= 48 * 3_600_000;
 }
 
 export function isFreshGoldComparison(

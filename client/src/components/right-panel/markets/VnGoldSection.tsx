@@ -1,6 +1,6 @@
 import { ArrowsClockwise, Coins } from '@phosphor-icons/react';
 import type { CollectorId, MarketSnapshot } from '@shared/types';
-import { isFreshGoldComparison, isFreshMarketObservation } from '@shared/macro/core';
+import { isFreshDomesticGold, isFreshGoldComparison } from '@shared/macro/core';
 
 export function VnGoldSection({ markets, onForceRefresh, refreshingIds }: {
   markets: MarketSnapshot;
@@ -43,12 +43,14 @@ export function VnGoldSection({ markets, onForceRefresh, refreshingIds }: {
                     {g.code}
                   </span>
                   <span className="text-[13px] leading-tight font-semibold text-slate-100">{g.name}</span>
-                  {(g.retained || !isFreshMarketObservation(g.observedAt, now)) && <span className="text-xs text-amber-300">dữ liệu cũ hoặc chưa rõ</span>}
+                  {(g.retained || !isFreshDomesticGold(g.observedAt, now)) && <span className="text-xs text-amber-300">dữ liệu cũ hoặc chưa rõ</span>}
                 </div>
                 {g.worldParityPerLuongMillionVnd !== undefined &&
                   g.premiumVsWorldMillionVnd !== undefined && (
                     <div className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
-                      Quy đổi TG{!isFreshGoldComparison(g, gold, fx, now) ? ' (tham chiếu cũ hoặc chưa rõ)' : ''}: {g.worldParityPerLuongMillionVnd.toFixed(2)} tr · Chênh{' '}
+                      Quy đổi TG{isFreshGoldComparison(g, gold, fx, now) ? ''
+                        : g.retained || !gold || gold.retained || !fx || fx.retained ? ' (tham chiếu cũ hoặc chưa rõ)'
+                        : ' (so với giá đóng cửa gần nhất)'}: {g.worldParityPerLuongMillionVnd.toFixed(2)} tr · Chênh{' '}
                       <span
                         className={
                           g.premiumVsWorldMillionVnd >= 0 ? 'text-amber-300' : 'text-emerald-300'
@@ -67,7 +69,7 @@ export function VnGoldSection({ markets, onForceRefresh, refreshingIds }: {
                   <strong className="text-emerald-300">
                     {g.buyPerLuongMillionVnd.toFixed(2)}
                   </strong>
-                  <span className="mx-1 text-slate-600">|</span>
+                  <span className="mx-1 text-slate-500">|</span>
                   <span className="text-xs text-slate-400">Bán </span>
                   <strong className="text-amber-300">
                     {g.sellPerLuongMillionVnd.toFixed(2)}

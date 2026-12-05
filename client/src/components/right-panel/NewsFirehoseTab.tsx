@@ -1,12 +1,14 @@
+import { createSearchMatcher } from '@shared/search';
 import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   ArrowSquareOut,
   Crosshair,
+  Fire,
   Lightning,
   MagnifyingGlass,
   Translate,
 } from '@phosphor-icons/react';
-import type { NewsItem, NewsStreamStats } from '@shared/types';
+import type { NewsItem, NewsStreamSource, NewsStreamStats } from '@shared/types';
 import { type NewsFilterId, formatRelativeTime, sourceBadgeStyle } from './shared';
 import { safeHref } from '../../lib/safe-href';
 
@@ -25,6 +27,13 @@ export interface NewsFirehoseTabProps {
   jumpPayload: NewsJumpPayload | null;
 }
 
+const STREAM_LABELS: Record<NewsStreamSource, string> = {
+  rss: 'RSS',
+  wikimedia: 'Wikimedia',
+  hackernews: 'Hacker News',
+  reddit: 'Reddit',
+};
+
 const NewsFirehoseTab = memo(function NewsFirehoseTab({
   news,
   newsStreamStats,
@@ -37,21 +46,54 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
   const [newsFilter, setNewsFilter] = useState<NewsFilterId>('all');
   const [newsQuery, setNewsQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(25);
+  const [sourceFilter, setSourceFilter] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
+  const [streamFilter, setStreamFilter] = useState('');
+  const [hoursFilter, setHoursFilter] = useState('');
+  const [now, setNow] = useState(Date.now);
 
   const deferredNewsQuery = useDeferredValue(newsQuery);
 
   useEffect(() => {
     setVisibleLimit(25);
-  }, [newsFilter, deferredNewsQuery]);
+  }, [newsFilter, deferredNewsQuery, sourceFilter, locationFilter, streamFilter, hoursFilter]);
+
+  useEffect(() => {
+    if (!hoursFilter) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [hoursFilter]);
 
   useEffect(() => {
     if (!jumpPayload) return;
     setNewsFilter('all');
     setNewsQuery(jumpPayload.query);
+    setSourceFilter('');
+    setLocationFilter('');
+    setStreamFilter('');
+    setHoursFilter('');
   }, [jumpPayload?.seq, jumpPayload]);
+
+  const sources = useMemo(() => {
+    const values = new Set(news.map((item) => item.source).filter(Boolean));
+    if (sourceFilter) values.add(sourceFilter);
+    return [...values].sort((a, b) => a.localeCompare(b, 'vi'));
+  }, [news, sourceFilter]);
+
+  const locations = useMemo(() => {
+    const values = new Set(news.flatMap((item) => item.matchedLocation ? [item.matchedLocation] : []));
+    if (locationFilter) values.add(locationFilter);
+    return [...values].sort((a, b) => a.localeCompare(b, 'vi'));
+  }, [news, locationFilter]);
 
   const bbcCount = useMemo(
     () => news.filter((n) => n.source.startsWith('BBC ')).length,
+    [news],
+  );
+
+  const multiSourceCount = useMemo(
+    () => news.filter((n) => (n.corroborationCount ?? 1) >= 2).length,
     [news],
   );
 
@@ -61,55 +103,55 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
   );
 
   const filteredNews = useMemo(() => {
-    const q = deferredNewsQuery.trim().toLowerCase();
-    return news.filter((item) => {
-      if (newsFilter === 'bbc') {
+    const q = deferredNewsQuery.trim();
+    const matches = createSearchMatcher(q);
+    const currentTime = Date.now();
+    const matched = news.filter((item) => {
+      if (newsFilter === 'hot_multi') {
+        if ((item.corroborationCount ?? 1) < 2) return false;
+      } else if (newsFilter === 'bbc') {
         if (!item.source.startsWith('BBC ')) return false;
       } else if (newsFilter !== 'all' && item.category !== newsFilter) {
         return false;
       }
+      if (sourceFilter && item.source !== sourceFilter) return false;
+      if (locationFilter && item.matchedLocation !== locationFilter) return false;
+      if (streamFilter && item.streamSource !== streamFilter) return false;
+      if (hoursFilter && (!Number.isFinite(item.publishedAt) || item.publishedAt <= 0 ||
+        item.publishedAt < currentTime - Number(hoursFilter) * 3_600_000 || item.publishedAt > currentTime)) return false;
       if (
         q &&
-        !`${item.title} ${item.titleVi ?? ''} ${item.source} ${item.matchedLocation ?? ''}`
-          .toLowerCase()
-          .includes(q)
+        !matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${(item.corroboratedSources ?? []).join(' ')} ${item.matchedLocation ?? ''}`)
       ) {
         return false;
       }
       return true;
     });
-  }, [news, newsFilter, deferredNewsQuery]);
+
+    if (newsFilter === 'hot_multi') {
+      return matched.toSorted(
+        (a, b) =>
+          (b.corroborationCount ?? 1) - (a.corroborationCount ?? 1) ||
+          b.publishedAt - a.publishedAt,
+      );
+    }
+    return matched;
+  }, [news, newsFilter, deferredNewsQuery, sourceFilter, locationFilter, streamFilter, hoursFilter, now]);
+
+  const extraFilterCount = [sourceFilter, locationFilter, streamFilter, hoursFilter].filter(Boolean).length;
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="space-y-2 border-b border-slate-800/90 p-2.5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Tin nóng</p>
+          <h2 className="mt-1 text-base font-semibold text-slate-100">Tin tức mới nhất</h2>
+          <p className="mt-1 text-xs text-slate-400">Tin mới không đồng nghĩa cảnh báo khẩn cấp. Kiểm tra hướng dẫn từ cơ quan chức năng địa phương.</p>
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-slate-800/90 bg-[#0d1524] px-2 py-1.5">
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
-            <span
-              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 ${
-                newsStreamStats?.wikimediaConnected
-                  ? 'bg-purple-500/15 text-purple-300'
-                  : 'bg-slate-800 text-slate-400'
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  newsStreamStats?.wikimediaConnected ? 'animate-pulse bg-purple-400' : 'bg-slate-500'
-                }`}
-              />
-              Wiki {newsStreamStats?.wikimediaCount ?? 0}
-            </span>
-
-            <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-rose-300">
-              GDELT {newsStreamStats?.gdeltCount ?? 0}
-            </span>
-
             <span className="rounded bg-orange-600/20 px-1.5 py-0.5 text-orange-200">
               Reddit {newsStreamStats?.redditCount ?? 0}
-            </span>
-
-            <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-indigo-200">
-              Space {newsStreamStats?.snapiCount ?? 0}
             </span>
 
             <span className="rounded bg-red-600/20 px-1.5 py-0.5 text-red-200">
@@ -135,6 +177,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
           {(
             [
               { id: 'all', label: `Tất cả (${news.length})` },
+              { id: 'hot_multi', label: `🔥 Đa nguồn (${multiSourceCount})` },
               { id: 'bbc', label: `🔴 BBC World (${bbcCount})` },
               { id: 'osint_live', label: '⚡ Live OSINT' },
               { id: 'vietnam', label: 'Việt Nam' },
@@ -145,12 +188,15 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             <button
               key={cat.id}
               type="button"
+              aria-pressed={newsFilter === cat.id}
               onClick={() => setNewsFilter(cat.id)}
               className={`rounded px-2 py-1 text-xs font-medium transition ${
                 newsFilter === cat.id
                   ? cat.id === 'bbc'
                     ? 'border border-red-500/55 bg-red-600/25 text-red-100'
-                    : 'border border-cyan-500/40 bg-cyan-500/20 text-cyan-200'
+                    : cat.id === 'hot_multi'
+                      ? 'border border-amber-400/55 bg-amber-500/20 text-amber-100'
+                      : 'border border-cyan-500/40 bg-cyan-500/20 text-cyan-200'
                   : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -165,17 +211,75 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
+            id="news-firehose-search"
+            name="newsQuery"
             type="text"
             value={newsQuery}
             onChange={(e) => setNewsQuery(e.target.value)}
             placeholder="Tìm BBC World, tin Tiếng Việt, OSINT hoặc địa danh..."
             aria-label="Tìm tin tức"
-            className="w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-[13px] text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+            className="min-h-9 w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-[13px]"
           />
         </div>
+
+        <details className="rounded border border-slate-800 bg-slate-900">
+          <summary className="cursor-pointer px-2 py-1 text-xs font-medium text-slate-200">
+            Bộ lọc bổ sung{extraFilterCount > 0 ? ` (${extraFilterCount} đang chọn)` : ''}
+          </summary>
+          <div className="grid grid-cols-2 gap-2 border-t border-slate-800 p-2 text-xs">
+            <label className="flex min-w-0 flex-col gap-1 text-slate-300">
+              Nguồn báo
+              <select id="news-source-filter" name="newsSource" aria-label="Nguồn báo" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}
+                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
+                <option value="">Tất cả nguồn</option>
+                {sources.map((source) => <option key={source} value={source}>{source}</option>)}
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1 text-slate-300">
+              Thời gian
+              <select id="news-hours-filter" name="newsHours" aria-label="Thời gian" value={hoursFilter} onChange={(e) => setHoursFilter(e.target.value)}
+                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
+                <option value="">Mọi thời gian</option>
+                <option value="1">1 giờ qua</option>
+                <option value="6">6 giờ qua</option>
+                <option value="24">24 giờ qua</option>
+                <option value="168">7 ngày qua</option>
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1 text-slate-300">
+              Địa điểm được nhận diện
+              <select id="news-location-filter" name="newsLocation" aria-label="Địa điểm được nhận diện" value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}
+                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
+                <option value="">Tất cả địa điểm</option>
+                {locations.map((location) => <option key={location} value={location}>{location}</option>)}
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1 text-slate-300">
+              Loại luồng
+              <select id="news-stream-filter" name="newsStream" aria-label="Loại luồng" value={streamFilter} onChange={(e) => setStreamFilter(e.target.value)}
+                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
+                <option value="">Tất cả luồng</option>
+                {Object.entries(STREAM_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+            {extraFilterCount > 0 && (
+              <button type="button" onClick={() => {
+                setSourceFilter('');
+                setLocationFilter('');
+                setStreamFilter('');
+                setHoursFilter('');
+              }} className="col-span-2 justify-self-start text-cyan-300 hover:text-cyan-200">
+                Xóa bộ lọc bổ sung
+              </button>
+            )}
+          </div>
+        </details>
+        <p className="text-xs text-slate-400" aria-live="polite">
+          {filteredNews.length} tin phù hợp trong {news.length} tin hiện có
+        </p>
       </div>
 
-      <div className="flex-1 divide-y divide-slate-800/80 overflow-y-auto">
+      <div className="divide-y divide-slate-800/80">
         {filteredNews.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             Không có bản tin nào khớp điều kiện lọc.
@@ -191,7 +295,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
               return (
                 <article
                   key={item.id}
-                  className={`px-3 py-2.5 transition-colors duration-500 hover:bg-slate-900/65 ${
+                  className={`perf-card px-3 py-2.5 transition-colors duration-500 hover:bg-slate-900/65 ${
                     isFresh ? 'bg-cyan-500/12' : ''
                   }`}
                 >
@@ -200,6 +304,19 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                       <span className={`truncate rounded px-1.5 py-0.2 font-semibold ${sourceBadgeStyle(item)}`}>
                         {item.source}
                       </span>
+                      {(item.corroborationCount ?? 1) >= 2 && (
+                        <span
+                          title={
+                            item.corroboratedSources && item.corroboratedSources.length > 0
+                              ? `Cùng đưa tin: ${item.corroboratedSources.join(', ')}`
+                              : `${item.corroborationCount} tòa soạn độc lập cùng đưa tin`
+                          }
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-amber-400/50 bg-amber-500/18 px-1.5 py-0.2 text-xs font-semibold text-amber-200"
+                        >
+                          <Fire size={10} weight="fill" className="text-orange-400" />
+                          {item.corroborationCount} nguồn
+                        </span>
+                      )}
                       {item.isLiveStream && (
                         <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-cyan-500/15 px-1 py-0.2 text-xs font-semibold text-cyan-300">
                           <Lightning size={9} weight="fill" />
