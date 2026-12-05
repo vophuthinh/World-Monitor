@@ -88,6 +88,46 @@ export function normalizeStatuspageSummary(
   };
 }
 
+const AZURE_OUTAGE_TITLE_RE =
+  /(?<!\bno\s)(?<!\bnot\s)(?<!\bnon[-\s])\b(?:major\s+outage|service\s+outage|outages?|critical|unavailable|service\s+disruption|(?:is|are)\s+down)\b/i;
+
+export function normalizeAzureStatusRss(
+  xml: string,
+  pageUrl = 'https://azure.status.microsoft/en-us/status',
+): TechInfraStatus {
+  if (!/<rss\b|<channel\b/i.test(xml)) {
+    throw new Error('Invalid Azure Status RSS payload');
+  }
+
+  const activeTitles: string[] = [];
+  for (const match of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+    const rawTitle = match[1]
+      .match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]
+      ?.replace(/<!\[CDATA\[|\]\]>/g, '')
+      .trim();
+    const cleaned = rawTitle ? decodeHtmlEntities(rawTitle).trim() : '';
+    if (!cleaned || /^\s*\[?\s*(?:resolved|mitigated)\b/i.test(cleaned)) continue;
+    activeTitles.push(cleaned);
+  }
+
+  if (activeTitles.length === 0) {
+    return {
+      name: 'Azure',
+      level: 'operational',
+      description: 'Operational',
+      url: pageUrl,
+    };
+  }
+
+  const outageTitle = activeTitles.find((t) => AZURE_OUTAGE_TITLE_RE.test(t));
+  return {
+    name: 'Azure',
+    level: outageTitle ? 'outage' : 'degraded',
+    description: outageTitle ?? activeTitles[0],
+    url: pageUrl,
+  };
+}
+
 export interface HuggingFaceDailyPaperEntry {
   title?: string;
   publishedAt?: string;

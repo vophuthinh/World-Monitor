@@ -1,8 +1,28 @@
-import { ArrowSquareOut, Crosshair, MagnifyingGlass } from '@phosphor-icons/react';
+import type { ReactNode } from 'react';
+import {
+  Anchor,
+  ArrowSquareOut,
+  Crosshair,
+  Detective,
+  GlobeHemisphereEast,
+  MagnifyingGlass,
+  Prohibit,
+  Radioactive,
+  ShieldWarning,
+} from '@phosphor-icons/react';
 import { INTEL_TOPIC_TABS, formatRelativeTime } from './shared';
 import type { GeoPointFeature } from '@shared/types';
 import type { IntelTopicId, classifyLiveIntelTopics } from '@shared/intelligence';
 import { safeHref } from '../../lib/safe-href';
+
+const INTEL_TOPIC_ICONS: Record<IntelTopicId | 'c2_ioc', ReactNode> = {
+  cyber: <ShieldWarning size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-300" />,
+  c2_ioc: <GlobeHemisphereEast size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-fuchsia-300" />,
+  maritime: <Anchor size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
+  nuclear: <Radioactive size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-yellow-300" />,
+  sanctions: <Prohibit size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-orange-300" />,
+  intelligence: <Detective size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-indigo-300" />,
+};
 
 export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, intelTopicBuckets, translateVi, onFlyToLocation, onJumpToTechCyber }: {
   cyberThreats: GeoPointFeature[];
@@ -27,13 +47,16 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
               key={tab.id}
               type="button"
               onClick={() => setIntelTopic(tab.id)}
-              className={`rounded px-2 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition ${
                 intelTopic === tab.id
                   ? 'border border-fuchsia-500/50 bg-fuchsia-500/20 text-fuchsia-200'
                   : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
               }`}
             >
-              {tab.label} ({count})
+              {INTEL_TOPIC_ICONS[tab.id]}
+              <span>
+                {tab.label} ({count})
+              </span>
             </button>
           );
         })}

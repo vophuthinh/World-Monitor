@@ -1,5 +1,5 @@
 import { scoreLevel } from '@shared/macro/core';
-import { Target } from '@phosphor-icons/react';
+import { Lightning, Target, Warning } from '@phosphor-icons/react';
 import { RegimeHistoryTimelineChart } from './shared';
 import type { InvestmentCompassReport, RegimeHistoryPoint } from '@shared/types';
 
@@ -47,7 +47,7 @@ export function InvestmentCompassSection({
           </div>
           {investmentCompass.dualConfirmationLabel && (
             <div
-              className={`mt-1.5 rounded border px-2 py-1 font-mono text-xs font-semibold ${
+              className={`mt-1.5 flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-xs font-semibold ${
                 investmentCompass.dualConfirmation === 'confirmed_bull'
                   ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-300'
                   : investmentCompass.dualConfirmation === 'confirmed_bear'
@@ -55,7 +55,8 @@ export function InvestmentCompassSection({
                     : 'border-amber-500/40 bg-amber-950/30 text-amber-200'
               }`}
             >
-              ⚡ {investmentCompass.dualConfirmationLabel}
+              <Lightning size={13} weight="fill" aria-hidden="true" className="shrink-0" />
+              <span>{investmentCompass.dualConfirmationLabel}</span>
             </div>
           )}
           {investmentCompass.marketConfirmations && (
@@ -66,8 +67,9 @@ export function InvestmentCompassSection({
             </ul>
           )}
           {investmentCompass.capitulationSignal && investmentCompass.capitulationLabel && (
-            <div className="mt-1 rounded border border-cyan-500/45 bg-cyan-950/35 px-2 py-1 font-mono text-xs font-semibold text-cyan-200">
-              🎯 {investmentCompass.capitulationLabel}
+            <div className="mt-1 flex items-center gap-1.5 rounded border border-cyan-500/45 bg-cyan-950/35 px-2 py-1 font-mono text-xs font-semibold text-cyan-200">
+              <Target size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />
+              <span>{investmentCompass.capitulationLabel}</span>
             </div>
           )}
           <ul aria-label="Số liệu chính" className="mt-2 grid grid-cols-2 gap-x-3 text-[13px] text-slate-100">
@@ -81,8 +83,11 @@ export function InvestmentCompassSection({
               </li>
             ))}
           </ul>
-          <p className="mt-2 rounded border border-amber-500/45 bg-amber-950/35 px-2 py-1 text-xs leading-snug text-amber-200">
-            ⚠️ Chỉ mô tả trạng thái, không phải khuyến nghị đầu tư: kiểm định 2019–2026 (thiếu một số đầu vào) cho thấy <strong>điểm cao không báo trước lợi nhuận cao hơn</strong>.
+          <p className="mt-2 flex items-start gap-1.5 rounded border border-amber-500/45 bg-amber-950/35 px-2 py-1 text-xs leading-snug text-amber-200">
+            <Warning size={14} weight="duotone" aria-hidden="true" className="mt-0.5 shrink-0 text-amber-300" />
+            <span>
+              Chỉ mô tả trạng thái, không phải khuyến nghị đầu tư: kiểm định 2019–2026 (thiếu một số đầu vào) cho thấy <strong>điểm cao không báo trước lợi nhuận cao hơn</strong>.
+            </span>
           </p>
 
           {investmentCompass.factorPillars && investmentCompass.factorPillars.length > 0 && (

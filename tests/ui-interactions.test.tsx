@@ -118,7 +118,7 @@ describe('market UI interactions', () => {
   it('switches tabs and invokes the mobile close control', async () => {
     const onClose = vi.fn();
     await act(async () => root.render(
-      <RightIntelPanel markets={markets} predictions={[]} news={[]} military={[]} vessels={[]} geopolitics={[]} cyberThreats={[]} priceFlashes={{}} streamConnected={false} onFlyToLocation={vi.fn()} onClose={onClose} />,
+      <RightIntelPanel markets={markets} predictions={[]} news={[]} vessels={[]} geopolitics={[]} cyberThreats={[]} priceFlashes={{}} streamConnected={false} onFlyToLocation={vi.fn()} onClose={onClose} />,
     ));
     const marketButton = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Thị trường'));
     await act(async () => marketButton?.click());

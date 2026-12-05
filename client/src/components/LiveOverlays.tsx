@@ -1,10 +1,14 @@
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {
   BellSlash,
   Broadcast,
+  CloudLightning,
   Crosshair,
+  Hurricane,
   Television,
   WarningOctagon,
+  Waves,
   Wind,
   X,
 } from '@phosphor-icons/react';
@@ -176,11 +180,11 @@ export function LiveTvPipWindow({ open, onClose }: { open: boolean; onClose: () 
 
 type WindyOverlayId = 'wind' | 'rain' | 'waves' | 'pressure';
 
-const WINDY_OVERLAYS: ReadonlyArray<{ id: WindyOverlayId; label: string }> = [
-  { id: 'wind', label: '💨 Gió' },
-  { id: 'rain', label: '🌧️ Mưa/Sét' },
-  { id: 'waves', label: '🌊 Sóng biển' },
-  { id: 'pressure', label: '🌀 Áp suất' },
+const WINDY_OVERLAYS: ReadonlyArray<{ id: WindyOverlayId; label: string; icon: ReactNode }> = [
+  { id: 'wind', label: 'Gió', icon: <Wind size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" /> },
+  { id: 'rain', label: 'Mưa/Sét', icon: <CloudLightning size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-300" /> },
+  { id: 'waves', label: 'Sóng biển', icon: <Waves size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" /> },
+  { id: 'pressure', label: 'Áp suất', icon: <Hurricane size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-violet-300" /> },
 ];
 
 export function WindyWeatherWindow({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -217,13 +221,14 @@ export function WindyWeatherWindow({ open, onClose }: { open: boolean; onClose: 
               key={ov.id}
               type="button"
               onClick={() => setOverlay(ov.id)}
-              className={`rounded py-0.5 text-center font-mono text-[11px] font-semibold transition ${
+              className={`inline-flex items-center justify-center gap-1 rounded py-0.5 text-center font-mono text-[11px] font-semibold transition ${
                 overlay === ov.id
                   ? 'border border-sky-400/55 bg-sky-500/25 text-sky-100'
                   : 'border border-slate-800 bg-slate-900/90 text-slate-400 hover:text-slate-200'
               }`}
             >
-              {ov.label}
+              {ov.icon}
+              <span>{ov.label}</span>
             </button>
           ))}
         </div>

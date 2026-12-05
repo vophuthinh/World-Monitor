@@ -1,4 +1,4 @@
-import { inflateSync } from 'node:zlib';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import type { WeatherRadarFrame, WeatherRadarSnapshot } from '@shared/types';
 import { setBounded } from '../lib/bounded-map';
 import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout } from '../lib/http';
@@ -176,28 +176,67 @@ export function hasSolidExtremeBlock(img: RgbaImage, minRun = 20, minRows = 3): 
   return false;
 }
 
+export type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
+
 /**
- * True when a radar's map graticule leaked into the composite as echoes (2026-12-05 09:00 UTC, over
- * southern Vietnam): several thin straight lines in BOTH directions. A line pixel is opaque with
- * transparent pixels 3 px to each side. Calibrated on 512 px zoom-4 tiles: the glitch had 11 columns
- * and 11 rows with 45+ line pixels, clean tiles at most 1 and 0.
+ * A radar's map graticule can leak into the composite as echoes (2026-12-05, over southern Vietnam,
+ * for hours): several thin straight lines in BOTH directions, plus range rings inside them. A line
+ * pixel is opaque with transparent pixels 3 px to each side. Calibrated on 512 px zoom-4 tiles: the
+ * glitch had 11 columns and 11 rows with 45+ line pixels, clean tiles at most 1 and 0.
+ * Once confirmed, weaker lines (25+ pixels, broken up by rain or fading with the radar) widen the
+ * box. Returns the pixel box spanned by the graticule, or null.
  */
-export function hasGridLines(img: RgbaImage, minPixels = 45, minLines = 4): boolean {
+export function findGridBox(img: RgbaImage, minPixels = 45, minLines = 4, extentPixels = 25): Rect | null {
   const { width, height, data } = img;
   const opaque = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && data[(y * width + x) * 4 + 3] > 0;
-  const gridded = (vertical: boolean): boolean => {
-    let lines = 0;
+  const gridLines = (vertical: boolean): number[] | null => {
+    const lines: number[] = [];
+    let strong = 0;
     for (let a = 0; a < (vertical ? width : height); a += 1) {
       let count = 0;
       for (let b = 0; b < (vertical ? height : width); b += 1) {
         const at = (o: number) => (vertical ? opaque(a + o, b) : opaque(b, a + o));
         if (at(0) && !at(-3) && !at(3)) count += 1;
       }
-      if (count >= minPixels) lines += 1;
+      if (count >= extentPixels) lines.push(a);
+      if (count >= minPixels) strong += 1;
     }
-    return lines >= minLines;
+    return strong >= minLines ? lines : null;
   };
-  return gridded(true) && gridded(false);
+  const cols = gridLines(true);
+  const rows = gridLines(false);
+  if (!cols || !rows) return null;
+  return [cols[0], rows[0], cols[cols.length - 1] + 1, rows[rows.length - 1] + 1];
+}
+
+export function hasGridLines(img: RgbaImage): boolean {
+  return findGridBox(img) !== null;
+}
+
+export function encodePngRgba({ width, height, data }: RgbaImage): Uint8Array<ArrayBuffer> {
+  const chunk = (type: string, body: Buffer) => {
+    const out = Buffer.alloc(body.length + 12);
+    out.writeUInt32BE(body.length, 0);
+    out.write(type, 4, 'latin1');
+    body.copy(out, 8);
+    out.writeUInt32BE(crc32(out.subarray(4, 8 + body.length)), 8 + body.length);
+    return out;
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  const raw = Buffer.alloc((width * 4 + 1) * height); // filter byte 0 on every row
+  for (let y = 0; y < height; y += 1) raw.set(data.subarray(y * width * 4, (y + 1) * width * 4), y * (width * 4 + 1) + 1);
+  return new Uint8Array(
+    Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', ihdr),
+      chunk('IDAT', deflateSync(raw)),
+      chunk('IEND', Buffer.alloc(0)),
+    ]),
+  );
 }
 
 const RADAR_TILE_HOST = /^([a-z0-9-]+\.)*rainviewer\.com$/i;
@@ -222,6 +261,25 @@ const RADAR_SAMPLE_TILES: ReadonlyArray<readonly [number, number, number]> = [12
   [5, 6, 7, 8].map((y) => [4, x, y] as const),
 );
 
+async function fetchRadarTile(url: string): Promise<RgbaImage | null> {
+  try {
+    if (!isAllowedRadarTileUrl(url)) return null;
+    const resp = await fetch(url, {
+      headers: { 'User-Agent': DEFAULT_BROWSER_UA },
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!resp.ok) return null;
+    const declared = Number(resp.headers.get('content-length') ?? 0);
+    if (declared > MAX_RADAR_TILE_BYTES) return null;
+    const body = new Uint8Array(await resp.arrayBuffer());
+    if (body.length > MAX_RADAR_TILE_BYTES) return null;
+    return decodePngRgba(body);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * true = glitch found, false = every sample tile checked and clean,
  * null = some tile could not be checked and none showed a glitch (inconclusive).
@@ -229,25 +287,12 @@ const RADAR_SAMPLE_TILES: ReadonlyArray<readonly [number, number, number]> = [12
 async function radarFrameHasGlitch(frame: WeatherRadarFrame): Promise<boolean | null> {
   const results = await Promise.all(
     RADAR_SAMPLE_TILES.map(async ([z, x, y]): Promise<boolean | null> => {
-      try {
-        // 512 px: thin graticule lines blur away in the 256 px rendering.
-        const url = frame.tileUrlTemplate.replace('/256/', '/512/').replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
-        if (!isAllowedRadarTileUrl(url)) return null;
-        const resp = await fetch(url, {
-          headers: { 'User-Agent': DEFAULT_BROWSER_UA },
-          redirect: 'error',
-          signal: AbortSignal.timeout(10_000),
-        });
-        if (!resp.ok) return null;
-        const declared = Number(resp.headers.get('content-length') ?? 0);
-        if (declared > MAX_RADAR_TILE_BYTES) return null;
-        const body = new Uint8Array(await resp.arrayBuffer());
-        if (body.length > MAX_RADAR_TILE_BYTES) return null;
-        const img = decodePngRgba(body);
-        return img ? hasSolidExtremeBlock(img) || hasGridLines(img) : null;
-      } catch {
-        return null;
-      }
+      // 512 px: the glitch thresholds are checked against this rendering.
+      const url = frame.tileUrlTemplate.replace('/256/', '/512/').replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
+      const img = await fetchRadarTile(url);
+      if (!img) return null;
+      if (findGridBox(img)) setBounded(gridFramePaths, frame.path, true, 128);
+      return hasSolidExtremeBlock(img);
     }),
   );
   if (results.some((r) => r === true)) return true;
@@ -255,6 +300,8 @@ async function radarFrameHasGlitch(frame: WeatherRadarFrame): Promise<boolean | 
 }
 
 const glitchVerdictByPath = new Map<string, boolean>();
+/** Frames whose sample tiles carry a graticule, so the legend can say an area is erased. */
+const gridFramePaths = new Map<string, boolean>();
 
 async function cachedRadarGlitchVerdict(frame: WeatherRadarFrame): Promise<boolean | null> {
   const known = glitchVerdictByPath.get(frame.path);
@@ -287,11 +334,92 @@ export async function dropGlitchedRadarFrames(
   };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Tile proxy: a graticule glitch lasts for hours, so dropping frames would blank the radar
+// everywhere. Instead only the gridded area is erased; untouched tiles redirect to RainViewer.
+// ---------------------------------------------------------------------------------------------
+
+const RADAR_ORIGIN = 'https://tilecache.rainviewer.com';
+const radarTileUrl = (id: string, size: number, z: number, x: number, y: number) =>
+  `${RADAR_ORIGIN}/v2/radar/${id}/${size}/${z}/${x}/${y}/6/1_1.png`;
+
+const gridBoxByTile = new Map<string, Promise<Rect | null>>();
+
+/** Gridded area of one zoom-4 tile, as world fractions (0..1). Throws when the tile cannot be read. */
+function gridArea(id: string, x: number, y: number): Promise<Rect | null> {
+  const key = `${id}/${x}/${y}`;
+  let area = gridBoxByTile.get(key);
+  if (!area) {
+    area = fetchRadarTile(radarTileUrl(id, 512, 4, x, y)).then((img) => {
+      if (!img) throw new Error('radar probe tile unavailable');
+      // ponytail: a grid straddling two zoom-4 tiles is only erased where each side has 4+ lines.
+      const box = findGridBox(img);
+      if (!box) return null;
+      const pad = 8; // faint outer lines fall below the line threshold
+      const fx = (px: number) => (x + Math.min(img.width, Math.max(0, px)) / img.width) / 16;
+      const fy = (py: number) => (y + Math.min(img.height, Math.max(0, py)) / img.height) / 16;
+      return [fx(box[0] - pad), fy(box[1] - pad), fx(box[2] + pad), fy(box[3] + pad)] as const;
+    });
+    area.catch(() => gridBoxByTile.delete(key)); // retry next request
+    setBounded(gridBoxByTile, key, area, 512);
+  }
+  return area;
+}
+
+/** Throws instead of serving an unchecked tile. */
+export async function radarTile(
+  id: string,
+  size: 256 | 512,
+  z: number,
+  x: number,
+  y: number,
+): Promise<{ redirect?: string; png?: Uint8Array<ArrayBuffer> }> {
+  const scale = 2 ** z;
+  const [left, top, right, bottom] = [x / scale, y / scale, (x + 1) / scale, (y + 1) / scale];
+  // Zoomed in: check the one zoom-4 parent. World view: only the monitored theatre.
+  const parents: ReadonlyArray<readonly [number, number]> =
+    z >= 4
+      ? [[x >> (z - 4), y >> (z - 4)]]
+      : RADAR_SAMPLE_TILES.map(([, px, py]) => [px, py] as const).filter(
+          ([px, py]) => px >> (4 - z) === x && py >> (4 - z) === y,
+        );
+  // An unreadable probe fails the tile only inside the monitored theatre; elsewhere serve it as is.
+  const probe = (px: number, py: number) =>
+    gridArea(id, px, py).catch((error: unknown) => {
+      if (RADAR_SAMPLE_TILES.some(([, sx, sy]) => sx === px && sy === py)) throw error;
+      return null;
+    });
+  const areas = (await Promise.all(parents.map(([px, py]) => probe(px, py)))).filter(
+    (a): a is Rect => a !== null && a[0] < right && a[2] > left && a[1] < bottom && a[3] > top,
+  );
+  const url = radarTileUrl(id, size, z, x, y);
+  if (areas.length === 0) return { redirect: url };
+  const img = await fetchRadarTile(url);
+  if (!img) throw new Error('radar tile unavailable');
+  const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));
+  for (const [x0, y0, x1, y1] of areas) {
+    const from = clamp(Math.floor((x0 - left) * scale * img.width), img.width);
+    const to = clamp(Math.ceil((x1 - left) * scale * img.width), img.width);
+    const rowEnd = clamp(Math.ceil((y1 - top) * scale * img.height), img.height);
+    for (let row = clamp(Math.floor((y0 - top) * scale * img.height), img.height); row < rowEnd; row += 1) {
+      img.data.fill(0, (row * img.width + from) * 4, (row * img.width + to) * 4);
+    }
+  }
+  return { png: encodePngRgba(img) };
+}
+
 export async function fetchWeatherRadar(): Promise<WeatherRadarSnapshot> {
   const payload = await fetchJsonWithTimeout<RainViewerPayload>(RAINVIEWER_MAPS_URL, {
     timeoutMs: 10_000,
     retries: 1,
     userAgent: DEFAULT_BROWSER_UA,
   });
-  return dropGlitchedRadarFrames(normalizeRainViewerRadar(payload, Date.now()), cachedRadarGlitchVerdict);
+  const snapshot = await dropGlitchedRadarFrames(normalizeRainViewerRadar(payload, Date.now()), cachedRadarGlitchVerdict);
+  // Clients load tiles through /api/radar-tile (see radarTile).
+  const proxied = (path: string) => `/api/radar-tile${path}/256/{z}/{x}/{y}.png`;
+  return {
+    ...snapshot,
+    tileUrlTemplate: proxied(snapshot.path),
+    pastFrames: snapshot.pastFrames.map((f) => ({ ...f, tileUrlTemplate: proxied(f.path), masked: gridFramePaths.has(f.path) })),
+  };
 }

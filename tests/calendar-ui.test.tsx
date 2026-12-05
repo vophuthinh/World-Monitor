@@ -17,7 +17,7 @@ it('updates the calendar when the Vietnam calendar day changes', async () => {
     await act(async () => root.render(
       <MarketsMacroTab
         markets={{ quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: 0 }}
-        predictions={[]} regimeHistory={[]} military={[]} vessels={[]} geopolitics={[]}
+        predictions={[]} regimeHistory={[]} vessels={[]} geopolitics={[]}
         priceFlashes={{}} streamConnected={false} onFlyToLocation={vi.fn()} translateVi={false}
       />,
     ));
@@ -40,7 +40,7 @@ it('does not recalculate macro reports for crypto or PAXG ticks', async () => {
     quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: Date.now(),
   };
   const props = {
-    predictions: [], regimeHistory: [], military: [], vessels: [], geopolitics: [],
+    predictions: [], regimeHistory: [], vessels: [], geopolitics: [],
     priceFlashes: {}, streamConnected: true, onFlyToLocation: vi.fn(), translateVi: false,
   };
   const container = document.createElement('div');

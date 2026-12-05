@@ -27,6 +27,14 @@ import {
 } from './news/dedup';
 import { matchGeoLocation } from './news/feeds';
 import {
+  AZURE_UPDATES_FALLBACK_URL,
+  AZURE_UPDATES_MCP_URL,
+  fetchAzureUpdatesRss,
+} from './tech/release-comms';
+import { isBlocked, noteBlock, politeFetch } from './tech/polite-fetch';
+import {
+  AZURE_STATUS_PAGE_URL,
+  AZURE_STATUS_RSS_URL,
   CISA_KEV_JSON_URL,
   GITHUB_CRITICAL_ADVISORIES_URL,
   GITHUB_MALWARE_ADVISORIES_URL,
@@ -44,6 +52,7 @@ import {
   type RansomwareLiveVictim,
   type RawGitHubSecurityAdvisory,
   type StatuspageSummaryPayload,
+  normalizeAzureStatusRss,
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
   normalizeHuggingFaceDailyPapers,
@@ -60,6 +69,7 @@ export {
   type StatuspageSummaryPayload,
   TECH_CYBER_FEEDS,
   type TechFeedDefinition,
+  normalizeAzureStatusRss,
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
   normalizeHuggingFaceDailyPapers,
@@ -75,7 +85,12 @@ const xmlParser = new XMLParser({
 });
 
 function cleanNodeText(raw: unknown): string {
-  if (typeof raw === 'string') return decodeHtmlEntities(raw);
+  if (typeof raw === 'string') {
+    return decodeHtmlEntities(raw)
+      .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
   if (raw && typeof raw === 'object' && '#text' in (raw as Record<string, unknown>)) {
     return cleanNodeText((raw as Record<string, unknown>)['#text']);
   }
@@ -119,44 +134,109 @@ function inferTechSeverity(title: string, subCategory: TechSubCategory): Severit
   return undefined;
 }
 
+function isMsLearnStaticHubUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.toLowerCase();
+    if (host !== 'learn.microsoft.com' && !host.endsWith('.learn.microsoft.com')) return false;
+    const segments = u.pathname
+      .replace(/\/+$/, '')
+      .split('/')
+      .filter(Boolean);
+    if (segments.length <= 2) return true;
+    if (segments.length === 3 && !/whats-new|release-notes|overview-/i.test(segments[2])) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function isMsLearnNoiseTitle(title: string): boolean {
+  return (
+    /\bdocumentation(?:\s+-\s+.+)?$/i.test(title) ||
+    /\bExam\s+[A-Z]{2}-\d{3}\b/i.test(title) ||
+    /^(.+?)\s+for\s+(?:Microsoft|Azure)\s+-\s+\1$/i.test(title)
+  );
+}
+
+const MS_GAMING_NOISE_RE =
+  /\b(xbox|halo|call of duty|fortnite|minecraft|bethesda|activision|blizzard|flight simulator|starfield|elder scrolls|forza|gears of war|game pass)\b/i;
+
+function isMicrosoftFeedNoise(title: string, url: string, feed: TechFeedDefinition): boolean {
+  if (feed.subCategory !== 'microsoft') return false;
+  if (AD_TITLE_RE.test(title)) return true;
+  if (MS_GAMING_NOISE_RE.test(title) || /\/games\//i.test(url)) return true;
+  if (
+    feed.msOrigin === 'community' &&
+    /\b(macos|iphone|ipad|watchos|visionos)\b/i.test(title) &&
+    !/\b(microsoft|azure|windows|intune|entra|defender|teams|copilot|office|m365|\.net|c#)\b/i.test(
+      title,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function parseTechFeedXml(
   xml: string,
   feed: TechFeedDefinition,
   fallbackNow = Date.now(),
 ): TechCyberItem[] {
   const limit = feed.maxItems ?? 4;
-  const parsed = xmlParser.parse(truncateLargeRssOrAtomXml(xml, limit + 4)) as Record<string, any>;
+  const isMsLearnSearchRss = feed.url.includes('learn.microsoft.com/api/search/rss');
+  const isYouTubeFeed = feed.url.includes('youtube.com/feeds/videos.xml');
+  const scanCap = isMsLearnSearchRss ? 60 : feed.subCategory === 'microsoft' ? limit + 8 : limit;
+  const parsed = xmlParser.parse(truncateLargeRssOrAtomXml(xml, scanCap + 4)) as Record<string, any>;
   const rawEntries = parsed?.rss?.channel?.item ?? parsed?.feed?.entry ?? [];
   const entries = Array.isArray(rawEntries) ? rawEntries : rawEntries ? [rawEntries] : [];
   const isGoogleSiteFeed = feed.url.includes('news.google.com/rss/');
+  const isReleaseFeed = feed.subCategory === 'github_release' || feed.name.startsWith('Release · ');
+  const scanPool = entries.slice(0, scanCap);
 
   const out: TechCyberItem[] = [];
-  for (const entry of entries.slice(0, limit)) {
+  for (const entry of scanPool) {
     let title = cleanNodeText(entry?.title);
     if (isGoogleSiteFeed) {
       title = title.replace(/\s+-\s+[^-]{2,40}$/, '').trim();
     }
+    if (isMsLearnSearchRss || feed.msTopic === 'ms_learn') {
+      title = title.replace(/\s+-\s+Microsoft Learn$/i, '').trim();
+    }
+    if (isYouTubeFeed) {
+      title = title.replace(/(?:\s+#[\p{L}\p{N}_-]+)+\s*$/u, '').trim();
+    }
     const url = extractEntryUrl(entry?.link) || cleanNodeText(entry?.id) || cleanNodeText(entry?.guid);
     if (!title || !url || !url.startsWith('http')) continue;
+    if (isMsLearnSearchRss && isMsLearnStaticHubUrl(url)) continue;
+    if (feed.msTopic === 'ms_learn' && isMsLearnNoiseTitle(title)) continue;
+    if (isMicrosoftFeedNoise(title, url, feed)) continue;
 
     const rawDate = cleanNodeText(entry?.pubDate ?? entry?.published ?? entry?.updated);
     const parsedTs = rawDate ? parseFeedDate(rawDate) : Number.NaN;
-    const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
+    if (isMsLearnSearchRss && !Number.isFinite(parsedTs)) continue;
+    const publishedAt = Number.isFinite(parsedTs) ? Math.min(parsedTs, fallbackNow) : fallbackNow;
 
     const cveMatch = /\b(CVE-\d{4}-\d{4,7})\b/i.exec(title);
     const loc = matchGeoLocation(title);
     const mitreTtps = detectMitreTechniques(title);
+    const releaseLabel = feed.name.replace('Release · ', '');
     const displayTitle =
-      feed.subCategory === 'github_release' && !title.toLowerCase().includes(feed.name.replace('Release · ', '').toLowerCase())
-        ? `${feed.name.replace('Release · ', '')} phát hành phiên bản ${title}`
+      isReleaseFeed && !title.toLowerCase().includes(releaseLabel.toLowerCase())
+        ? `${releaseLabel} phát hành phiên bản ${title}`
         : title;
 
     out.push({
       id: `tech:${feed.name}:${url}`,
       title: displayTitle,
-      titleVi: feed.subCategory === 'vn_tech' || feed.subCategory === 'github_release' ? displayTitle : undefined,
+      titleVi: feed.subCategory === 'vn_tech' || isReleaseFeed ? displayTitle : undefined,
       source: feed.name,
       subCategory: feed.subCategory,
+      ...(feed.msTopic ? { msTopic: feed.msTopic } : {}),
+      ...(feed.msPillar ? { msPillar: feed.msPillar } : {}),
+      ...(feed.msOrigin ? { msOrigin: feed.msOrigin } : {}),
       severity: inferTechSeverity(displayTitle, feed.subCategory),
       cveId: cveMatch ? cveMatch[1].toUpperCase() : undefined,
       ...(mitreTtps.length > 0 ? { mitreTtps } : {}),
@@ -170,6 +250,11 @@ export function parseTechFeedXml(
         }
         : {}),
     });
+    if (!isMsLearnSearchRss && out.length >= limit) break;
+  }
+
+  if (isMsLearnSearchRss) {
+    return out.toSorted((a, b) => b.publishedAt - a.publishedAt).slice(0, limit);
   }
   return out;
 }
@@ -239,6 +324,7 @@ const STRUCTURED_CVE_SOURCES = new Set([
 export function mergeBalancedTechItems(
   items: readonly TechCyberItem[],
   maxPerSource = 4,
+  maxTotal = 420,
 ): TechCyberItem[] {
   // Sort CISA KEV & NIST NVD slightly ahead on ties so CVSS/active-ransomware metadata wins CVE dedup
   const sorted = items.toSorted((a, b) => {
@@ -284,7 +370,26 @@ export function mergeBalancedTechItems(
     out.push(item);
   }
 
-  return out.slice(0, 260);
+  if (out.length <= maxTotal) return out;
+  const head = out.slice(0, maxTotal);
+  const headIds = new Set(head.map((x) => x.id));
+  const candidateExtras = [
+    ...out.filter((x) => x.msTopic === 'use_cases').slice(0, 12),
+    ...out.filter((x) => x.msTopic === 'ms_learn').slice(0, 12),
+    ...out.filter((x) => x.msOrigin === 'community').slice(0, 12),
+    ...out.filter((x) => x.msPillar === 'security_it').slice(0, 4),
+    ...out.filter((x) => x.msPillar === 'data_bizapps').slice(0, 4),
+    ...out.filter((x) => x.msPillar === 'dev_oss').slice(0, 4),
+  ];
+  const seenExtraIds = new Set<string>();
+  const protectedExtras = candidateExtras.filter((x) => {
+    if (headIds.has(x.id) || seenExtraIds.has(x.id)) return false;
+    seenExtraIds.add(x.id);
+    return true;
+  });
+  if (protectedExtras.length === 0) return head;
+
+  return [...head.slice(0, Math.max(0, maxTotal - protectedExtras.length)), ...protectedExtras];
 }
 
 async function mapWithConcurrency<T, R>(
@@ -325,7 +430,8 @@ async function fetchGitHubTrendingPeriod(
 }
 
 /** Coupon and promo posts that publisher feeds mix in with their articles. */
-export const AD_TITLE_RE = /coupon|promo codes?|discount codes?|\d+% off\b|mã giảm giá|mã khuyến mãi|named (a )?leader|magic quadrant|frost radar|\bwebinar\b/i;
+export const AD_TITLE_RE =
+  /coupon|promo codes?|discount codes?|\d+% off\b|\bsave\s+\d+%|\bpre-order\s+now\b|\bin-person\s+courses?\b|mã giảm giá|mã khuyến mãi|named (a )?leader|magic quadrant|frost radar|\bwebinar\b/i;
 
 /** General-interest outlets: their "technology" feeds carry curiosities too, so require a tech keyword. */
 const GENERAL_PRESS_RE = /^(GenK|Dân Trí|Tuổi Trẻ|Thanh Niên|VietnamPlus|VnExpress|Tạp chí Tia Sáng|BBC |Nature |Wired$|The Verge$|Ars Technica)/;
@@ -337,17 +443,62 @@ const TECH_KEYWORD_RE = new RegExp(
   'iu',
 );
 
-/** CVE records and release notes are on topic by construction. */
-const needsJudging = (item: { source: string; cveId?: string }) => !item.cveId && !item.source.startsWith('Release ·');
+/** CVE records and software release notes read alike without being the same story. */
+export const canClusterTechStory = (item: {
+  source: string;
+  cveId?: string;
+  subCategory?: TechSubCategory;
+}): boolean => !item.cveId && !item.source.startsWith('Release ·');
 
-export function isTechArticle(item: { source: string; title: string; cveId?: string }): boolean {
+/** Curated Microsoft/Learn feeds are also on topic by construction, skipping narrow AI/chip LLM filtering. */
+const needsRelevanceJudging = (item: {
+  source: string;
+  cveId?: string;
+  subCategory?: TechSubCategory;
+}): boolean => canClusterTechStory(item) && item.subCategory !== 'microsoft';
+
+export function isTechArticle(item: {
+  source: string;
+  title: string;
+  cveId?: string;
+  subCategory?: TechSubCategory;
+}): boolean {
   if (AD_TITLE_RE.test(item.title)) return false;
-  if (!needsJudging(item)) return true;
+  if (!needsRelevanceJudging(item)) return true;
   const verdict = verdictFor('tech', item.title);
   if (verdict !== undefined) return verdict;
   if (!GENERAL_PRESS_RE.test(item.source)) return true;
   // "AI" must be upper case: lower-case "ai" is Vietnamese for "who".
   return TECH_KEYWORD_RE.test(item.title) || /(?<![\p{L}\p{N}])AI(?![\p{L}\p{N}])/u.test(item.title);
+}
+
+/** `GITHUB_TOKEN` is optional; it raises the API limit from 60 to 5,000 requests an hour. */
+function githubApiHeaders(): Record<string, string> {
+  const token = process.env.GITHUB_TOKEN?.trim();
+  return { Accept: 'application/vnd.github+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+}
+
+async function loadTechFeed(definition: TechFeedDefinition, now: number): Promise<TechCyberItem[]> {
+  let feed = definition;
+  if (feed.url === AZURE_UPDATES_MCP_URL) {
+    if (!isBlocked(AZURE_UPDATES_MCP_URL + '#call', now)) {
+      try {
+        return parseTechFeedXml(await fetchAzureUpdatesRss(now), feed, now);
+      } catch (error) {
+        noteBlock(AZURE_UPDATES_MCP_URL + '#call', error, now);
+      }
+    }
+    feed = { ...feed, url: AZURE_UPDATES_FALLBACK_URL };
+  }
+  const { text } = await fetchTextWithTimeout(feed.url, {
+    timeoutMs: 8_000,
+    retries: 0,
+    userAgent: DEFAULT_BROWSER_UA,
+    headers: {
+      Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
+    },
+  });
+  return parseTechFeedXml(text, feed, now);
 }
 
 export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
@@ -365,18 +516,13 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
     ghDailyRepos,
     ghWeeklyRepos,
     statusResults,
+    azureStatusResult,
   ] = await Promise.all([
-    mapWithConcurrency(TECH_CYBER_FEEDS, 12, async (feed) => {
-      const { text } = await fetchTextWithTimeout(feed.url, {
-        timeoutMs: 6_500,
-        retries: 0,
-        userAgent: DEFAULT_BROWSER_UA,
-        headers: {
-          Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
-        },
-      });
-      return parseTechFeedXml(text, feed, now);
-    }),
+    mapWithConcurrency(TECH_CYBER_FEEDS, 14, (feed) =>
+      feed.subCategory === 'microsoft'
+        ? politeFetch(feed.url, () => loadTechFeed(feed, now), now)
+        : loadTechFeed(feed, now),
+    ),
     fetchJsonWithTimeout<CisaKevPayload>(CISA_KEV_JSON_URL, {
       timeoutMs: 7_000,
       retries: 0,
@@ -387,13 +533,13 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
       timeoutMs: 6_500,
       retries: 0,
       userAgent: NAMED_APP_UA,
-      headers: { Accept: 'application/vnd.github+json' },
+      headers: githubApiHeaders(),
     }).catch(() => null),
     fetchJsonWithTimeout<unknown>(GITHUB_MALWARE_ADVISORIES_URL, {
       timeoutMs: 6_500,
       retries: 0,
       userAgent: NAMED_APP_UA,
-      headers: { Accept: 'application/vnd.github+json' },
+      headers: githubApiHeaders(),
     }).catch(() => null),
     fetchJsonWithTimeout<unknown>(HF_DAILY_PAPERS_URL, {
       timeoutMs: 6_500,
@@ -418,6 +564,13 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
         return normalizeStatuspageSummary(target.name, target.pageUrl, summary);
       }),
     ),
+    fetchTextWithTimeout(AZURE_STATUS_RSS_URL, {
+      timeoutMs: 5_000,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    })
+      .then(({ text }) => normalizeAzureStatusRss(text, AZURE_STATUS_PAGE_URL))
+      .catch(() => null),
   ]);
 
   let activeSourceCount = 0;
@@ -493,12 +646,20 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
   }
 
   // Judge twice as many per source as are shown, so rejected ones can be replaced.
-  const candidates = mergeBalancedTechItems(rawItems.filter((item) => !AD_TITLE_RE.test(item.title)), 8);
-  await judgeTitles('tech', candidates.filter(needsJudging).map((item) => item.title));
+  const candidates = mergeBalancedTechItems(
+    rawItems.filter((item) => !AD_TITLE_RE.test(item.title)),
+    8,
+    780,
+  );
+  await judgeTitles('tech', candidates.filter(needsRelevanceJudging).map((item) => item.title));
   const relevant = candidates.filter(isTechArticle);
   // CVE entries and releases read alike without being the same story, so only articles are folded.
-  const stories = clusterSameEvent(relevant.filter(needsJudging), { threshold: 0.26, namesOnly: true });
-  const balanced = mergeBalancedTechItems([...relevant.filter((item) => !needsJudging(item)), ...stories], 4);
+  const stories = clusterSameEvent(relevant.filter(canClusterTechStory), { threshold: 0.26, namesOnly: true });
+  const balanced = mergeBalancedTechItems(
+    [...relevant.filter((item) => !canClusterTechStory(item)), ...stories],
+    4,
+    420,
+  );
 
   // Batch-enrich all visible CVEs with FIRST.org EPSS 30-day exploitation probability in 1 single call
   const cveIds = balanced.map((i) => i.cveId).filter((id): id is string => Boolean(id));
@@ -543,6 +704,9 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
   }));
 
   const infraStatus: TechInfraStatus[] = [];
+  if (azureStatusResult) {
+    infraStatus.push(azureStatusResult);
+  }
   for (const sRes of statusResults) {
     if (sRes.status === 'fulfilled') {
       infraStatus.push(sRes.value);

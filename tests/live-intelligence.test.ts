@@ -16,7 +16,6 @@ import {
 } from '../shared/intelligence';
 import {
   AI_DATACENTER_FEATURES,
-  MILITARY_BASE_FEATURES,
   buildStaticGeoBundle,
 } from '../shared/registries/index';
 
@@ -65,14 +64,8 @@ describe('WorldMonitor Live Intelligence, Cyber Threats IOCs, BBC Suite & Strate
     expect(features.some((f) => f.id.startsWith('apt:'))).toBe(true);
   });
 
-  it('includes Military Bases + Spaceports (Cam Ranh, Guam, Starbase) and AI Datacenters + Rare Earths (TSMC, xAI, Viettel Hòa Lạc, Đông Pao)', () => {
-    expect(MILITARY_BASE_FEATURES.length).toBeGreaterThanOrEqual(20);
+  it('includes AI Datacenters + Rare Earths (TSMC, xAI, Viettel Hòa Lạc, Đông Pao) without military bases', () => {
     expect(AI_DATACENTER_FEATURES.length).toBeGreaterThanOrEqual(18);
-
-    const baseIds = new Set(MILITARY_BASE_FEATURES.map((f) => f.id));
-    expect(baseIds.has('base:cam-ranh')).toBe(true);
-    expect(baseIds.has('spaceport:boca_chica')).toBe(true);
-    expect(baseIds.has('base:guam-andersen')).toBe(true);
 
     const aiIds = new Set(AI_DATACENTER_FEATURES.map((f) => f.id));
     expect(aiIds.has('aidc:tsmc-hsinchu')).toBe(true);
@@ -81,7 +74,7 @@ describe('WorldMonitor Live Intelligence, Cyber Threats IOCs, BBC Suite & Strate
     expect(aiIds.has('mineral:dong-pao-vn')).toBe(true);
 
     const bundle = buildStaticGeoBundle();
-    expect(bundle.militaryBases.length).toBeGreaterThanOrEqual(20);
+    expect('militaryBases' in bundle).toBe(false);
     expect(bundle.aiDatacenters.length).toBeGreaterThanOrEqual(18);
   });
 
@@ -92,18 +85,18 @@ describe('WorldMonitor Live Intelligence, Cyber Threats IOCs, BBC Suite & Strate
     expect(bbcTech.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('computes live Theater Postures, Country Instability Index (CII), 6 Intel Topics, and Trending Spikes', () => {
-    const sampleFlights = [
+  it('computes live Theater Postures, Country Instability Index (CII), Intel Topics, and Trending Spikes', () => {
+    const sampleVessels = [
       {
-        id: 'mil:1',
-        layer: 'military' as const,
-        title: 'FORTE12',
-        category: 'drone',
-        severity: 'high' as const,
+        id: 'ais:574001',
+        layer: 'vessels' as const,
+        title: 'PACIFIC TANKER',
+        category: 'tanker',
+        severity: 'low' as const,
         lat: 15.2,
         lon: 112.4, // Biển Đông
         timestamp: 1_700_000_000_000,
-        source: 'adsb.lol',
+        source: 'AIS',
         meta: {},
       },
     ];
@@ -111,7 +104,7 @@ describe('WorldMonitor Live Intelligence, Cyber Threats IOCs, BBC Suite & Strate
       {
         id: 'gd:1',
         layer: 'geopolitics' as const,
-        title: 'Tehran, Iran — Military Alert',
+        title: 'Tehran, Iran — Security Alert',
         category: 'conflict',
         severity: 'critical' as const,
         lat: 26.4,
@@ -123,18 +116,16 @@ describe('WorldMonitor Live Intelligence, Cyber Threats IOCs, BBC Suite & Strate
     ];
 
     const postures = computeTheaterPostures({
-      military: sampleFlights,
-      vessels: [],
+      vessels: sampleVessels,
       geopolitics: sampleConflicts,
       cyberThreats: [],
     });
     expect(postures.length).toBeGreaterThanOrEqual(6);
     const eastSea = postures.find((p) => p.id === 'east-sea');
-    expect(eastSea?.airCount).toBe(1);
+    expect(eastSea?.seaCount).toBe(1);
 
     const cii = computeCountryInstabilityScores({
       geopolitics: sampleConflicts,
-      military: sampleFlights,
       cyberThreats: [],
       news: [],
     });

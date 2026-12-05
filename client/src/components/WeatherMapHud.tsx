@@ -14,7 +14,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 import type { SpotWeatherResult, WeatherRadarFrame, WeatherRadarSnapshot } from '@shared/types';
-import { weatherCodeIcon } from './map/weather-and-sovereignty-layers';
+import { WeatherConditionIcon } from './ui/TacticalIcons';
 
 export const RADAR_INTENSITY_LEGEND = [
   { label: 'Mưa nhỏ', rate: '<2.5 mm/h', color: '#38bdf8' },
@@ -73,6 +73,7 @@ export function WeatherMapHud({
         >
           <CloudRain size={15} weight="fill" className="text-sky-400" />
           <span>Thang mưa Radar{frameTimeLabel ? ` · ${frameTimeLabel}` : ''}</span>
+          {currentFrame?.masked && <span className="text-amber-300">· Đang che vùng radar lỗi</span>}
           <CaretUp size={13} />
         </button>
       </div>
@@ -151,6 +152,12 @@ export function WeatherMapHud({
           </button>
         </div>
       </div>
+
+      {currentFrame?.masked && (
+        <p role="status" className="mt-1 font-mono text-[11px] text-amber-300">
+          Đang che vùng radar lỗi
+        </p>
+      )}
 
       {/* Clear 4-tier Rain Intensity Color Bar */}
       <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -287,9 +294,11 @@ export function SpotWeatherCard({
           {/* Hero current condition */}
           <div className="flex items-center justify-between rounded border border-slate-800/90 bg-[#0d1524] px-2.5 py-2">
             <div className="flex items-center gap-2">
-              <span className="text-2xl leading-none" aria-hidden="true">
-                {weatherCodeIcon(data.weatherCode, data.stormWarning)}
-              </span>
+              <WeatherConditionIcon
+                code={data.weatherCode}
+                stormWarning={data.stormWarning}
+                size={24}
+              />
               <div>
                 <div className="font-mono text-lg font-bold leading-tight text-cyan-300 tabular-nums">
                   {data.tempC}°C

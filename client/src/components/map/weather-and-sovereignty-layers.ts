@@ -181,17 +181,6 @@ export function mapWeatherGlyph(code: number, stormWarning = false): string {
   return '☀';
 }
 
-export function weatherCodeIcon(code: number, stormWarning = false): string {
-  if (stormWarning || code >= 95) return '⛈';
-  if (code >= 80) return '🌧';
-  if (code >= 61) return '🌦';
-  if (code >= 51) return '💧';
-  if (code >= 45) return '🌫';
-  if (code === 3) return '☁';
-  if (code >= 1) return '⛅';
-  return '☀';
-}
-
 export function buildRadarZoomOpacity(baseOpacity: number): maplibregl.ExpressionSpecification {
   const clamped = Math.max(0.1, Math.min(0.95, baseOpacity));
   return [
@@ -233,7 +222,6 @@ export function vietnamWeatherStationsToFeatures(
           : 'low';
 
     const shortPlace = loc.name.replace(/\s*·.*$/, '');
-    const icon = weatherCodeIcon(loc.weatherCode, loc.stormWarning);
     const glGlyph = mapWeatherGlyph(loc.weatherCode, loc.stormWarning);
     const secondLine =
       loc.region === 'maritime'
@@ -261,7 +249,7 @@ export function vietnamWeatherStationsToFeatures(
     return {
       id: `wx:${loc.id}`,
       layer: 'weatherStation',
-      title: `${icon} ${loc.name} — ${loc.tempC}°C (${loc.weatherLabel})`,
+      title: `${loc.name} — ${loc.tempC}°C (${loc.weatherLabel})`,
       subtitle: subtitleParts.join(' · '),
       category: loc.region === 'maritime' ? 'maritime_weather' : 'mainland_weather',
       severity,
@@ -275,7 +263,7 @@ export function vietnamWeatherStationsToFeatures(
         minStationZoom,
         wxState: loc.stormWarning || loc.weatherCode >= 95 ? 'storm' : isRaining ? 'rain' : loc.weatherCode === 3 ? 'cloudy' : 'clear',
         nhietDo: `${loc.tempC}°C${loc.tempMinC !== undefined && loc.tempMaxC !== undefined ? ` (${loc.tempMinC}–${loc.tempMaxC}°C)` : ''}`,
-        trangThai: loc.stormWarning ? `⚠️ Cảnh báo dông/biển động · ${loc.weatherLabel}` : loc.weatherLabel,
+        trangThai: loc.stormWarning ? `Cảnh báo dông/biển động · ${loc.weatherLabel}` : loc.weatherLabel,
         luongMuaHienTai: loc.precipMm !== undefined ? `${loc.precipMm} mm` : '0 mm',
         xacSuatMua: loc.rainProbPct !== undefined ? `${loc.rainProbPct}%` : null,
         gioVaGiat: `Cấp ${loc.beaufortScale}${loc.windDirLabel ? ` hướng ${loc.windDirLabel}` : ''} (${loc.windKmh}–${loc.windGustKmh} km/h)`,
@@ -329,7 +317,8 @@ export function syncWeatherAndCycloneMapLayers(params: {
     if (map.getSource('radar-src')) map.removeSource('radar-src');
     map.addSource('radar-src', {
       type: 'raster',
-      tiles: [upgraded.url],
+      // MapLibre's worker needs an absolute URL; our proxy template is relative.
+      tiles: [upgraded.url.startsWith('/') ? `${window.location.origin}${upgraded.url}` : upgraded.url],
       tileSize: upgraded.tileSize,
       maxzoom: 7,
       attribution: 'RainViewer',

@@ -77,8 +77,7 @@ export class CollectorScheduler {
           } else {
             void this.refreshCollector(collector.id);
           }
-          // Put gps-outages further behind military-flights so ADS-B providers never get simultaneous boot bursts
-          startupDelayMs += collector.id === 'military-flights' ? 900 : 350;
+          startupDelayMs += 350;
         }
       }
 

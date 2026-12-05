@@ -51,7 +51,6 @@ export interface LiveIntelTabProps {
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
   aiSitrep?: AiSitrepSnapshot;
-  military: GeoPointFeature[];
   vessels: GeoPointFeature[];
   earthquakes: GeoPointFeature[];
   /** Unfiltered layers for the global score. */
@@ -80,7 +79,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   vietnamEnv,
   spaceWeather,
   aiSitrep,
-  military,
   vessels,
   earthquakes,
   threatLayers,
@@ -183,18 +181,18 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   const techItems = techCyber?.items ?? [];
 
   const theaterPostures = useMemo(
-    () => computeTheaterPostures({ military, vessels, geopolitics, cyberThreats }),
-    [military, vessels, geopolitics, cyberThreats],
+    () => computeTheaterPostures({ vessels, geopolitics, cyberThreats }),
+    [vessels, geopolitics, cyberThreats],
   );
 
   const globalThreat = useMemo(
-    () => computeGlobalThreat24h(threatLayers ?? { military, vessels, geopolitics, cyberThreats, earthquakes }, Date.now()),
-    [threatLayers, military, vessels, geopolitics, cyberThreats, earthquakes],
+    () => computeGlobalThreat24h(threatLayers ?? { vessels, geopolitics, cyberThreats, earthquakes }, Date.now()),
+    [threatLayers, vessels, geopolitics, cyberThreats, earthquakes],
   );
 
   const ciiScores = useMemo(
-    () => computeCountryInstabilityScores({ geopolitics, military, cyberThreats, news }),
-    [geopolitics, military, cyberThreats, news],
+    () => computeCountryInstabilityScores({ geopolitics, cyberThreats, news }),
+    [geopolitics, cyberThreats, news],
   );
 
   const intelTopicBuckets = useMemo(
@@ -275,7 +273,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         </nav>
       </header>
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}
-      <ThreatSummaryBar globalThreat={globalThreat} military={military} vessels={vessels} cyberThreats={cyberThreats} translateVi={translateVi} onToggleTranslateVi={onToggleTranslateVi} />
+      <ThreatSummaryBar globalThreat={globalThreat} vessels={vessels} cyberThreats={cyberThreats} translateVi={translateVi} onToggleTranslateVi={onToggleTranslateVi} />
 
       {/* 0. Groq LPU AI Executive Sitrep & Interactive "Ask Monitor" Copilot */}
       <div id="intel-briefing" className="scroll-mt-3">

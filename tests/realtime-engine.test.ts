@@ -6,6 +6,7 @@ import { SnapshotStore } from '../server/cache/snapshot-store';
 import {
   classifyMmsiCountry,
   extractWsPayloadText,
+  isMilitaryOrNavalVessel,
   MaritimeVesselStreamManager,
   normalizeDigitrafficVessels,
   parseAisStreamMessage,
@@ -16,19 +17,19 @@ import { RealtimeHub } from '../server/realtime/hub';
 import type { MarketSnapshot } from '../shared/types';
 
 describe('Realtime Streaming Engine (SSE Hub, Binance WS, AIS Vessels & Dead-Reckoning)', () => {
-  it('alerts when a previously ineligible aircraft enters the monitored region', () => {
+  it('alerts when a previously ineligible seismic event enters the monitored region and deduplicates repeats', () => {
     const hub = new RealtimeHub();
     const alerts: string[] = [];
     hub.subscribe((event) => { if (event.type === 'breaking_alert') alerts.push(event.alert.id); });
-    const plane = {
-      id: 'air:1', layer: 'military' as const, title: 'Aircraft', category: 'recon',
-      severity: 'high' as const, lat: 0, lon: 20, timestamp: 1, source: 'test',
-      meta: { speedKt: 300 },
+    const quake = {
+      id: 'eq:1', layer: 'earthquakes' as const, title: 'M 5.0 Quake', category: 'earthquake',
+      severity: 'high' as const, magnitude: 5.0, lat: 0, lon: 20, timestamp: 1, source: 'USGS',
+      meta: { depthKm: 15 },
     };
-    hub.ingestForAlerts('military-flights', [plane], 1);
-    hub.ingestForAlerts('military-flights', [{ ...plane, lat: 15, lon: 110 }], 2);
-    hub.ingestForAlerts('military-flights', [{ ...plane, lat: 15, lon: 110 }], 3);
-    expect(alerts).toEqual(['air:1']);
+    hub.ingestForAlerts('earthquakes', [quake], 1);
+    hub.ingestForAlerts('earthquakes', [{ ...quake, lat: 15, lon: 110 }], 2);
+    hub.ingestForAlerts('earthquakes', [{ ...quake, lat: 15, lon: 110 }], 3);
+    expect(alerts).toEqual(['eq:1']);
   });
 
   it('publishes events to RealtimeHub subscribers and cleans up on unsubscribe', () => {
@@ -150,12 +151,38 @@ describe('Realtime Streaming Engine (SSE Hub, Binance WS, AIS Vessels & Dead-Rec
     expect(vnShip?.meta.speedKt).toBe(12.4);
     expect(vnShip?.heading).toBe(42);
 
+    // Military, naval, and coast-guard vessels are filtered out completely so only commercial traffic remains
+    expect(isMilitaryOrNavalVessel('VIETNAM COAST GUARD 8001')).toBe(true);
+    expect(isMilitaryOrNavalVessel('PLA NAVY 171')).toBe(true);
+    expect(isMilitaryOrNavalVessel('UNKNOWN', 35)).toBe(true);
+    expect(isMilitaryOrNavalVessel('UNKNOWN', 55)).toBe(true);
+    expect(isMilitaryOrNavalVessel('PACIFIC CONTAINER', 70)).toBe(false);
+
+    expect(
+      parseAisStreamMessage(
+        JSON.stringify({
+          MessageType: 'PositionReport',
+          MetaData: {
+            MMSI: 574999888,
+            ShipName: 'VIETNAM COAST GUARD 8001',
+            latitude: 15.42,
+            longitude: 111.85,
+            time_utc: '2026-11-22 01:30:00.000000000 +0000 UTC',
+          },
+          Message: {
+            PositionReport: { Sog: 16.5, Cog: 128.0, TrueHeading: 129, NavigationalStatus: 0 },
+          },
+        }),
+        now,
+      ),
+    ).toBeNull();
+
     const aisWsShip = parseAisStreamMessage(
       JSON.stringify({
         MessageType: 'PositionReport',
         MetaData: {
           MMSI: 574123888,
-          ShipName: 'VIETNAM COAST GUARD 8001',
+          ShipName: 'PACIFIC CONTAINER',
           latitude: 15.42,
           longitude: 111.85,
           time_utc: '2026-11-22 01:30:00.000000000 +0000 UTC',
@@ -172,11 +199,10 @@ describe('Realtime Streaming Engine (SSE Hub, Binance WS, AIS Vessels & Dead-Rec
       now,
     );
     expect(aisWsShip?.id).toBe('ais:574123888');
-    expect(aisWsShip?.category).toBe('naval_patrol');
-    expect(aisWsShip?.severity).toBe('high');
+    expect(aisWsShip?.category).toBe('cargo');
     expect(aisWsShip?.lat).toBeCloseTo(15.42, 2);
 
-    // Static messages enrich an existing position, but cannot establish a fresh position.
+    // Static messages enrich an existing position, but cannot establish a fresh position; Type 35/55 evicts.
     const staticMsgJson = JSON.stringify({
       MessageType: 'ShipStaticData',
       MetaData: {
@@ -202,6 +228,13 @@ describe('Realtime Streaming Engine (SSE Hub, Binance WS, AIS Vessels & Dead-Rec
       expect(tanker?.category).toBe('tanker');
       expect(tanker?.title).toContain('SIDRA QATAR');
       expect(tanker).toMatchObject({ lat: 10, lon: 107, timestamp: now - 600_000, heading: existing.heading });
+
+      const navalStatic = JSON.stringify({
+        MessageType: 'ShipStaticData',
+        MetaData: { MMSI: 466012000, ShipName: 'GENERIC SHIP' },
+        Message: { ShipStaticData: { Type: 35 } },
+      });
+      expect(parseAisStreamMessage(navalStatic, now, cache, existing)).toBeNull();
     });
   });
 
@@ -247,7 +280,7 @@ describe('Realtime Streaming Engine (SSE Hub, Binance WS, AIS Vessels & Dead-Rec
   it('uses vessel course rather than heading and does not extrapolate or alert with unavailable AIS speed', () => {
     const now = Date.now();
     const parse = (Sog: number, Cog?: number) => parseAisStreamMessage(JSON.stringify({
-      MetaData: { MMSI: 574123888, ShipName: 'COAST GUARD', latitude: 10, longitude: 107, time_utc: new Date(now).toISOString() },
+      MetaData: { MMSI: 574123888, ShipName: 'PACIFIC TRADER', latitude: 10, longitude: 107, time_utc: new Date(now).toISOString() },
       Message: { PositionReport: { Sog, Cog, TrueHeading: 0 } },
     }), now)!;
     const moving = parse(10, 90);
@@ -276,31 +309,31 @@ describe('Realtime Streaming Engine (SSE Hub, Binance WS, AIS Vessels & Dead-Rec
 
   it('extrapolates spherical dead-reckoning positions accurately and clamps max drift', () => {
     const t0 = 1_700_000_000_000;
-    const jet = {
-      id: 'mil:AE1234',
-      layer: 'military' as const,
-      title: 'FORTE12',
-      category: 'drone',
-      severity: 'high' as const,
+    const vessel = {
+      id: 'ais:574999',
+      layer: 'vessels' as const,
+      title: 'FAST CARGO',
+      category: 'cargo',
+      severity: 'low' as const,
       lat: 15.0,
       lon: 112.0,
       timestamp: t0,
-      source: 'adsb.lol',
+      source: 'AIS',
       heading: 0, // Due North
-      meta: { speedKt: 360, onGround: false },
+      meta: { speedKt: 360, courseDeg: 0, onGround: false },
     };
 
     // 10 seconds at 360 knots (= 185.2 m/s -> 1,852 m = 1 nautical mile = 1/60 deg lat ~= 0.01665 deg)
-    const moved = advanceDeadReckoning([jet], t0 + 10_000, 25)[0];
+    const moved = advanceDeadReckoning([vessel], t0 + 10_000, 25)[0];
     expect(moved.lat).toBeGreaterThan(15.015);
     expect(moved.lat).toBeLessThan(15.018);
     expect(moved.lon).toBeCloseTo(112.0, 4);
 
     // Clamped at 25s even if 120s elapsed without new packet
-    const clamped = advanceDeadReckoning([jet], t0 + 120_000, 25)[0];
-    const at25s = advanceDeadReckoning([jet], t0 + 25_000, 25)[0];
+    const clamped = advanceDeadReckoning([vessel], t0 + 120_000, 25)[0];
+    const at25s = advanceDeadReckoning([vessel], t0 + 25_000, 25)[0];
     expect(clamped.lat).toBeCloseTo(at25s.lat, 5);
-    expect(advanceDeadReckoning([{ ...jet }], t0 + 180_000, 25)[0]).toEqual(clamped);
+    expect(advanceDeadReckoning([{ ...vessel }], t0 + 180_000, 25)[0]).toEqual(clamped);
   });
 
   it('streams SSE frames from GET /api/stream without gzip buffering', async () => {
@@ -336,7 +369,7 @@ describe('Realtime Streaming Engine (SSE Hub, Binance WS, AIS Vessels & Dead-Rec
     await reader.cancel().catch(() => {});
   });
 
-  it('filters breaking tactical alerts so 0-knot moored ships & distant US ports are suppressed while underway Biển Đông naval vessels & major earthquakes trigger', () => {
+  it('suppresses commercial maritime vessel alerts while triggering Asia M4.8+ / global M5.8+ earthquakes and critical disasters', () => {
     const hub = new RealtimeHub();
     const alerts: Array<{ id: string; badge: string; title: string }> = [];
     hub.subscribe((ev) => {
@@ -349,90 +382,90 @@ describe('Realtime Streaming Engine (SSE Hub, Binance WS, AIS Vessels & Dead-Rec
     // Initial cold-start pass seeds silently
     hub.ingestForAlerts('maritime-vessels', [], t0);
     hub.ingestForAlerts('earthquakes', [], t0);
+    hub.ingestForAlerts('natural-events', [], t0);
 
-    // 1) Moored US warship at 0 kn in San Diego + moored warship at 0 kn in Biển Đông -> BOTH suppressed
+    // 1) Commercial AIS vessels never trigger breaking alerts
     hub.ingestForAlerts(
       'maritime-vessels',
       [
         {
-          id: 'ais:us-parked',
+          id: 'ais:scs-tanker',
           layer: 'vessels',
-          title: 'WARSHIP 114 (USA)',
-          subtitle: 'Hải quân / Tuần duyên · 0 kn · Hướng 0°',
-          category: 'naval_patrol',
-          severity: 'high',
-          lat: 32.68,
-          lon: -117.13,
+          title: 'PACIFIC LNG',
+          subtitle: 'Tàu dầu / LNG · 16.5 kn · Hướng 115°',
+          category: 'tanker',
+          severity: 'info',
+          lat: 15.88,
+          lon: 111.45,
           timestamp: t0 + 10_000,
           source: 'AIS',
-          meta: { speedKt: 0, onGround: true },
-        },
-        {
-          id: 'ais:scs-moored',
-          layer: 'vessels',
-          title: 'COAST GUARD 8002',
-          subtitle: 'Hải quân / Tuần duyên · 0.4 kn · Hướng 90°',
-          category: 'naval_patrol',
-          severity: 'high',
-          lat: 16.05,
-          lon: 108.22,
-          timestamp: t0 + 10_000,
-          source: 'AIS',
-          meta: { speedKt: 0.4, onGround: true },
+          meta: { speedKt: 16.5, onGround: false, corridor: 'Biển Đông / Việt Nam' },
         },
       ],
       t0 + 10_000,
     );
     expect(alerts).toHaveLength(0);
 
-    // 2) Same Biển Đông vessel now gets underway at 14.5 kn -> triggers NAVAL AIS · CHÂU Á!
+    // 2) M5.1 earthquake in Biển Đông triggers SEISMIC ALERT while M5.1 outside Asia is suppressed
     hub.ingestForAlerts(
-      'maritime-vessels',
+      'earthquakes',
       [
         {
-          id: 'ais:scs-moored',
-          layer: 'vessels',
-          title: 'COAST GUARD 8002',
-          subtitle: 'Hải quân / Tuần duyên · 14.5 kn · Hướng 115°',
-          category: 'naval_patrol',
+          id: 'eq:distant-51',
+          layer: 'earthquakes',
+          title: 'M 5.1 - Offshore California',
+          category: 'earthquake',
+          severity: 'medium',
+          magnitude: 5.1,
+          lat: 32.68,
+          lon: -117.13,
+          timestamp: t0 + 30_000,
+          source: 'USGS',
+          meta: { depthKm: 12 },
+        },
+        {
+          id: 'eq:asia-51',
+          layer: 'earthquakes',
+          title: 'M 5.1 - Biển Đông',
+          category: 'earthquake',
           severity: 'high',
+          magnitude: 5.1,
           lat: 15.88,
           lon: 111.45,
           timestamp: t0 + 30_000,
-          source: 'AIS',
-          meta: { speedKt: 14.5, onGround: false, corridor: 'Biển Đông / Việt Nam' },
+          source: 'USGS',
+          meta: { depthKm: 18 },
         },
       ],
       t0 + 30_000,
     );
     expect(alerts).toHaveLength(1);
     expect(alerts[0]).toMatchObject({
-      id: 'ais:scs-moored',
-      badge: 'NAVAL AIS · CHÂU Á',
-      title: 'COAST GUARD 8002',
+      id: 'eq:asia-51',
+      badge: 'SEISMIC ALERT',
+      title: 'M 5.1 - Biển Đông',
     });
 
-    // 3) Major M6.1 earthquake globally -> triggers SEISMIC ALERT
+    // 3) Critical natural disaster triggers DISASTER ALERT
     hub.ingestForAlerts(
-      'earthquakes',
+      'natural-events',
       [
         {
-          id: 'eq:61',
-          layer: 'earthquakes',
-          title: 'M 6.1 - Mindanao, Philippines',
-          category: 'earthquake',
-          severity: 'high',
-          magnitude: 6.1,
-          lat: 6.8,
-          lon: 126.2,
+          id: 'nat:typhoon',
+          layer: 'natural',
+          title: 'Super Typhoon Approaches Luzon Strait',
+          category: 'severeStorms',
+          severity: 'critical',
+          lat: 19.2,
+          lon: 121.4,
           timestamp: t0 + 35_000,
-          source: 'USGS',
-          meta: { depthKm: 32 },
+          source: 'GDACS',
+          meta: {},
         },
       ],
       t0 + 35_000,
     );
     expect(alerts).toHaveLength(2);
-    expect(alerts[1].badge).toBe('SEISMIC ALERT');
+    expect(alerts[1].badge).toBe('DISASTER ALERT');
   });
 });

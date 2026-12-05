@@ -9,12 +9,10 @@ export function isInAsiaEastSeaTheater(lat: number, lon: number): boolean {
 
 function isAlertCandidate(f: GeoPointFeature): boolean {
   const inAsia = isInAsiaEastSeaTheater(f.lat, f.lon);
-  const speed = typeof f.meta?.speedKt === 'number' ? f.meta.speedKt : NaN;
-  return (f.layer === 'earthquakes' && ((f.magnitude ?? 0) >= 5.8 || (inAsia && (f.magnitude ?? 0) >= 4.8))) ||
-    (f.layer === 'natural' && f.severity === 'critical') ||
-    (f.layer === 'military' && inAsia && !f.meta?.onGround && speed >= 80 &&
-      ['bomber', 'awacs', 'recon', 'drone'].includes(f.category)) ||
-    (f.layer === 'vessels' && inAsia && speed > 2 && f.category === 'naval_patrol');
+  return (
+    (f.layer === 'earthquakes' && ((f.magnitude ?? 0) >= 5.8 || (inAsia && (f.magnitude ?? 0) >= 4.8))) ||
+    (f.layer === 'natural' && f.severity === 'critical')
+  );
 }
 
 export class RealtimeHub {
@@ -45,8 +43,6 @@ export class RealtimeHub {
 
   /**
    * Scans newly refreshed features and emits breaking_alert events ONLY for high-signal events:
-   * - Underway (> 2 kn) naval/coast-guard vessels in Biển Đông / Asia-Pacific (ignores 0 kn moored ships & distant US/EU ports)
-   * - Airborne strategic military aircraft (bomber/AWACS/recon/UAV) in Biển Đông / Asia-Pacific
    * - Major earthquakes (M5.8+ globally, or M4.8+ in Biển Đông / Asia) & critical natural disasters
    */
   ingestForAlerts(sourceKey: string, features: readonly GeoPointFeature[], now = Date.now()): void {
@@ -72,14 +68,7 @@ export class RealtimeHub {
       if (this.seenAlertIds.has(f.id) || !isAlertCandidate(f)) continue;
       this.seenAlertIds.add(f.id);
 
-      const badge =
-        f.layer === 'earthquakes'
-          ? 'SEISMIC ALERT'
-          : f.layer === 'natural'
-            ? 'DISASTER ALERT'
-            : f.layer === 'vessels'
-              ? 'NAVAL AIS · CHÂU Á'
-              : 'STRATEGIC AIR · CHÂU Á';
+      const badge = f.layer === 'earthquakes' ? 'SEISMIC ALERT' : 'DISASTER ALERT';
 
       const corridor = typeof f.meta?.corridor === 'string' ? f.meta.corridor : '';
       const baseSubtitle = f.subtitle ?? f.source;

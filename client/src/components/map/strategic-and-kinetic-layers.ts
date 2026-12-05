@@ -8,7 +8,6 @@ export function syncStrategicInfrastructureMapLayers(params: {
   chokepoints: GeoPointFeature[];
   financeCenters: GeoPointFeature[];
   nuclear: GeoPointFeature[];
-  militaryBases: GeoPointFeature[];
   aiDatacenters: GeoPointFeature[];
   upsertPointSource: (id: string, pts: GeoPointFeature[]) => boolean;
 }): void {
@@ -19,7 +18,6 @@ export function syncStrategicInfrastructureMapLayers(params: {
     chokepoints,
     financeCenters,
     nuclear,
-    militaryBases,
     aiDatacenters,
     upsertPointSource,
   } = params;
@@ -114,49 +112,7 @@ export function syncStrategicInfrastructureMapLayers(params: {
     map.setLayoutProperty('nuclear-circle', 'visibility', activeLayers.nuclear ? 'visible' : 'none');
   }
 
-  // 6b. Military Bases & Orbital Spaceports
-  if (upsertPointSource('milbases-src', militaryBases)) {
-    map.addLayer({
-      id: 'milbases-circle',
-      type: 'circle',
-      source: 'milbases-src',
-      paint: {
-        'circle-radius': ['case', ['==', ['get', 'isVietnam'], 1], 7, 5.2],
-        'circle-color': [
-          'match',
-          ['get', 'category'],
-          'spaceport',
-          '#38bdf8',
-          '#6366f1',
-        ],
-        'circle-stroke-width': 1.8,
-        'circle-stroke-color': ['case', ['==', ['get', 'isVietnam'], 1], '#fde047', '#e0e7ff'],
-        'circle-opacity': 0.9,
-      },
-    });
-    map.addLayer({
-      id: 'milbases-label',
-      type: 'symbol',
-      source: 'milbases-src',
-      minzoom: 3.6,
-      layout: {
-        'text-field': ['get', 'shortLabel'],
-        'text-size': 9.8,
-        'text-offset': [0, 1.05],
-        'text-anchor': 'top',
-      },
-      paint: {
-        'text-color': isLight ? '#3730a3' : '#a5b4fc',
-        'text-halo-color': isLight ? '#ffffff' : '#05080f',
-        'text-halo-width': 1.4,
-      },
-    });
-  }
-  const baseVis = activeLayers.militaryBases ? 'visible' : 'none';
-  if (map.getLayer('milbases-circle')) map.setLayoutProperty('milbases-circle', 'visibility', baseVis);
-  if (map.getLayer('milbases-label')) map.setLayoutProperty('milbases-label', 'visibility', baseVis);
-
-  // 6c. AI Superclusters, Semiconductor Fabs & Critical Minerals
+  // 6b. AI Superclusters, Semiconductor Fabs & Critical Minerals
   if (upsertPointSource('aidc-src', aiDatacenters)) {
     map.addLayer({
       id: 'aidc-circle',
@@ -208,7 +164,6 @@ export function syncKineticAndNaturalMapLayers(params: {
   natural: GeoPointFeature[];
   earthquakes: GeoPointFeature[];
   initialVessels: GeoPointFeature[];
-  initialMilitary: GeoPointFeature[];
   upsertPointSource: (id: string, pts: GeoPointFeature[]) => boolean;
 }): void {
   const {
@@ -218,7 +173,6 @@ export function syncKineticAndNaturalMapLayers(params: {
     natural,
     earthquakes,
     initialVessels,
-    initialMilitary,
     upsertPointSource,
   } = params;
 
@@ -299,7 +253,7 @@ export function syncKineticAndNaturalMapLayers(params: {
   if (map.getLayer('earthquakes-halo')) map.setLayoutProperty('earthquakes-halo', 'visibility', eqVis);
   if (map.getLayer('earthquakes-circle')) map.setLayoutProperty('earthquakes-circle', 'visibility', eqVis);
 
-  // 10. Maritime AIS Live Vessels
+  // 10. Commercial Maritime AIS Live Vessels
   if (upsertPointSource('vessels-src', initialVessels)) {
     map.addLayer({
       id: 'vessels-layer',
@@ -309,8 +263,6 @@ export function syncKineticAndNaturalMapLayers(params: {
         'icon-image': [
           'match',
           ['get', 'category'],
-          'naval_patrol',
-          'ship-naval',
           'tanker',
           'ship-tanker',
           'cargo',
@@ -327,41 +279,5 @@ export function syncKineticAndNaturalMapLayers(params: {
   }
   if (map.getLayer('vessels-layer')) {
     map.setLayoutProperty('vessels-layer', 'visibility', activeLayers.vessels ? 'visible' : 'none');
-  }
-
-  // 11. Military Aircraft (Topmost directional tactical layer)
-  if (upsertPointSource('military-src', initialMilitary)) {
-    map.addLayer({
-      id: 'military-layer',
-      type: 'symbol',
-      source: 'military-src',
-      layout: {
-        'icon-image': [
-          'match',
-          ['get', 'category'],
-          'bomber',
-          'jet-bomber',
-          'vip',
-          'jet-vip',
-          'awacs',
-          'jet-awacs',
-          ['recon', 'drone', 'special_ops'],
-          'jet-recon',
-          'fighter',
-          'jet-fighter',
-          'tanker',
-          'jet-tanker',
-          'jet-default',
-        ],
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 1.5, 0.55, 5, 0.78, 8, 0.95],
-        'icon-rotate': ['get', 'heading'],
-        'icon-rotation-alignment': 'map',
-        'icon-allow-overlap': true,
-        'icon-ignore-placement': true,
-      },
-    });
-  }
-  if (map.getLayer('military-layer')) {
-    map.setLayoutProperty('military-layer', 'visibility', activeLayers.military ? 'visible' : 'none');
   }
 }

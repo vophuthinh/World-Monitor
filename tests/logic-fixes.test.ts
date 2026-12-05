@@ -5,23 +5,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TelegramAlertEngine } from '../server/lib/telegram-alerter';
 import { CollectorScheduler } from '../server/cache/scheduler';
 import { SnapshotStore } from '../server/cache/snapshot-store';
-import { normalizeMilitaryFlights } from '../server/collectors/military-flights';
 import { advanceDeadReckoning } from '../shared/dead-reckoning';
 import type { GeoPointFeature } from '../shared/types';
 
 const base = (over: Partial<GeoPointFeature> & { meta?: Record<string, unknown> }): GeoPointFeature =>
   ({
     id: 'x',
-    layer: 'military',
+    layer: 'vessels',
     title: 't',
-    category: 'c',
+    category: 'cargo',
     severity: 'info',
     lat: 10,
     lon: 100,
     timestamp: 1_000,
     source: 's',
     ...over,
-    meta: { speedKt: 400, onGround: false, ...(over.meta ?? {}) },
+    meta: { speedKt: 20, courseDeg: over.heading ?? 0, onGround: false, ...(over.meta ?? {}) },
   }) as GeoPointFeature;
 
 describe('dead-reckoning heading handling', () => {
@@ -37,20 +36,6 @@ describe('dead-reckoning heading handling', () => {
     const north = advanceDeadReckoning([base({ heading: 0 })], 21_000)[0];
     expect(north.lat).toBeGreaterThan(10);
   });
-
-  it('flags ADS-B aircraft without a track as headingKnown=false', () => {
-    const payload = {
-      now: 1_700_000_000_000,
-      ac: [
-        { hex: 'AE5420', flight: 'RCH412', lat: 10, lon: 100, gs: 400, alt_baro: 30000 },
-        { hex: 'AE5421', flight: 'RCH413', lat: 11, lon: 101, gs: 400, alt_baro: 30000, track: 90 },
-      ],
-    };
-    const out = normalizeMilitaryFlights(payload as never, 1_700_000_000_000);
-    const byHex = Object.fromEntries(out.map((f) => [String(f.meta.icaoHex).toUpperCase(), f]));
-    expect(byHex.AE5420.meta.headingKnown).toBe(false);
-    expect(byHex.AE5421.meta.headingKnown).toBe(true);
-  });
 });
 
 describe('CollectorScheduler onSync hook', () => {
@@ -60,15 +45,15 @@ describe('CollectorScheduler onSync hook', () => {
     let fail = false;
     const scheduler = new CollectorScheduler(store, (_id, _data, succeeded) => calls.push(succeeded));
     scheduler.registerCollector({
-      id: 'military-flights', label: 'x', intervalMs: 1000, retainMs: 1_000_000,
+      id: 'maritime-vessels', label: 'x', intervalMs: 1000, retainMs: 1_000_000,
       countItems: (data: number[]) => data.length,
       fetcher: async () => { if (fail) throw new Error('offline'); return [1]; },
     });
-    await scheduler.refreshCollector('military-flights');
+    await scheduler.refreshCollector('maritime-vessels');
     fail = true;
-    expect(await scheduler.refreshCollector('military-flights')).toEqual([1]);
+    expect(await scheduler.refreshCollector('maritime-vessels')).toEqual([1]);
     expect(calls).toEqual([true, false]);
-    expect(store.getHealth('military-flights')?.status).toBe('stale');
+    expect(store.getHealth('maritime-vessels')?.status).toBe('stale');
   });
 
   it('does not reject refreshCollector when the hook throws and still stores the snapshot', async () => {

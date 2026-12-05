@@ -1,12 +1,15 @@
-import { ArrowsClockwise, Gauge } from '@phosphor-icons/react';
+import { ArrowsClockwise, Gauge, Warning, WarningOctagon } from '@phosphor-icons/react';
 import type { CollectorId, EconomyHealthReport, ExpiredMacroMetricNotice } from '@shared/types';
 
 export function ExpiredMacroNotices({ notices }: { notices: readonly ExpiredMacroMetricNotice[] }) {
   if (notices.length === 0) return null;
   return (
     <div className="mt-1.5 rounded border border-rose-500/45 bg-rose-950/35 px-2 py-1.5 font-mono text-[13px] text-rose-200">
-      <div className="font-semibold">
-        ⚠️ Không dùng {notices.length} chỉ báo trong điểm số (quá hạn hoặc không rõ kỳ/thời điểm lấy):
+      <div className="flex items-start gap-1.5 font-semibold">
+        <Warning size={14} weight="duotone" aria-hidden="true" className="mt-0.5 shrink-0 text-rose-300" />
+        <span>
+          Không dùng {notices.length} chỉ báo trong điểm số (quá hạn hoặc không rõ kỳ/thời điểm lấy):
+        </span>
       </div>
       <ul className="mt-0.5 space-y-0.5 text-[13px] text-rose-200">
         {notices.map((ex) => (
@@ -183,12 +186,16 @@ export function MacroHealthSection({
               {importantFlags.map((flag, idx) => (
                 <li
                   key={idx}
-                  className={`border-l-4 px-2 py-1.5 text-[13px] leading-snug text-slate-100 ${
+                  className={`flex items-start gap-1.5 border-l-4 px-2 py-1.5 text-[13px] leading-snug text-slate-100 ${
                     flag.severity === 'critical' ? 'border-l-rose-500' : 'border-l-amber-500'
                   }`}
                 >
-                  {flag.severity === 'critical' ? '🚨 ' : '⚠️ '}
-                  {flag.text}
+                  {flag.severity === 'critical' ? (
+                    <WarningOctagon size={14} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0 text-rose-400" />
+                  ) : (
+                    <Warning size={14} weight="duotone" aria-hidden="true" className="mt-0.5 shrink-0 text-amber-300" />
+                  )}
+                  <span>{flag.text}</span>
                 </li>
               ))}
             </ul>

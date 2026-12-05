@@ -48,7 +48,6 @@ export function App() {
     setAlertsMuted,
     deadReckoning,
     setDeadReckoning,
-    militaryAnchorMs,
     vesselsAnchorMs,
     activeLayers,
     toggleLayer,
@@ -588,18 +587,15 @@ export function App() {
             tropicalCyclones={data?.tropicalCyclones ?? null}
             weatherSatellite={data?.weatherSatellite ?? null}
             orbitalSatellites={data?.orbitalSatellites ?? null}
-            military={filteredData.military}
             vessels={filteredData.vessels}
             cyberThreats={replayFilteredLayers.cyberThreats}
             cyberArcs={cyberArcs}
             gpsOutages={replayFilteredLayers.gpsOutages}
-            militaryAnchorMs={militaryAnchorMs}
             vesselsAnchorMs={vesselsAnchorMs}
             deadReckoning={deadReckoning}
             earthquakes={replayFilteredLayers.earthquakes}
             natural={replayFilteredLayers.natural}
             geopolitics={replayFilteredLayers.geopolitics}
-            militaryBases={filteredData.militaryBases}
             aiDatacenters={filteredData.aiDatacenters}
             chokepoints={filteredData.chokepoints}
             nuclear={filteredData.nuclear}
@@ -835,7 +831,6 @@ export function App() {
               hptSourceStale={data?.health.some((source) => source.id === 'hpt-intel' && (source.status === 'stale' || source.status === 'error'))}
               aiSitrep={data?.aiSitrep}
               regimeHistory={data?.regimeHistory}
-              military={filteredData.military}
               vessels={filteredData.vessels}
               earthquakes={filteredData.earthquakes}
               geopolitics={filteredData.geopolitics}
@@ -888,7 +883,6 @@ export function App() {
               hptSourceStale={data?.health.some((source) => source.id === 'hpt-intel' && (source.status === 'stale' || source.status === 'error'))}
               aiSitrep={data?.aiSitrep}
               regimeHistory={data?.regimeHistory}
-              military={filteredData.military}
               vessels={filteredData.vessels}
               earthquakes={filteredData.earthquakes}
               geopolitics={filteredData.geopolitics}

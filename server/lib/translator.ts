@@ -66,7 +66,7 @@ async function defaultBatchTranslateToVi(lines: string[]): Promise<string[]> {
 }
 
 /** Product and company names the machine translator reads as common words ("Anthropic" → "nhân loại"). */
-const KEEP_NAMES_RE = /\b(Anthropic|Claude|Gemini|Copilot|Cursor|Mistral|Llama|Grok|Meta|Apple|Windows)\b/g;
+const KEEP_NAMES_RE = /\b(Anthropic|Claude|Gemini|Copilot|Cursor|Mistral|Llama|Grok|Meta|Apple|Windows|Azure|Foundry|Entra|Teams|Fabric|Sentinel|Defender|Purview|Intune|Playwright|SharePoint|Ignite|OneLake|PowerShell)\b/g;
 
 /** Swaps names for tokens the translator leaves alone; `restore` returns null if any token got lost. */
 function maskNames(text: string): { masked: string; restore: (translated: string) => string | null } {

@@ -2,9 +2,17 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } fro
 import {
   ArrowsClockwise,
   ArrowSquareOut,
+  Atom,
+  ClipboardText,
+  ClockCountdown,
   FilePdf,
+  HourglassHigh,
   MagnifyingGlass,
+  Scales,
+  Scroll,
   Sparkle,
+  SquaresFour,
+  Star,
 } from '@phosphor-icons/react';
 import type {
   CollectorId,
@@ -213,13 +221,41 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         <div className="flex flex-wrap gap-1">
           {(
             [
-              { id: 'all', label: `Tất cả (${policyItems.length})` },
-              { id: 'effective_watch', label: `⏳ Hiệu lực thi hành (${effectiveWatchCount})` },
-              { id: 'most', label: `🔬 Bộ KH&CN (${mostPolicyCount})` },
-              { id: 'nq_tw_cp', label: '⭐ Nghị quyết (57·59·66·68)' },
-              { id: 'nghi_dinh', label: '📜 Nghị định (NĐ-CP)' },
-              { id: 'luat_qh', label: '⚖️ Luật / QH' },
-              { id: 'quyet_dinh_tt', label: '📋 QĐ / Thông tư' },
+              {
+                id: 'all',
+                label: `Tất cả (${policyItems.length})`,
+                icon: <SquaresFour size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-slate-300" />,
+              },
+              {
+                id: 'effective_watch',
+                label: `Hiệu lực thi hành (${effectiveWatchCount})`,
+                icon: <HourglassHigh size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-teal-300" />,
+              },
+              {
+                id: 'most',
+                label: `Bộ KH&CN (${mostPolicyCount})`,
+                icon: <Atom size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-violet-300" />,
+              },
+              {
+                id: 'nq_tw_cp',
+                label: 'Nghị quyết (57·59·66·68)',
+                icon: <Star size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-300" />,
+              },
+              {
+                id: 'nghi_dinh',
+                label: 'Nghị định (NĐ-CP)',
+                icon: <Scroll size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-emerald-300" />,
+              },
+              {
+                id: 'luat_qh',
+                label: 'Luật / QH',
+                icon: <Scales size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-yellow-300" />,
+              },
+              {
+                id: 'quyet_dinh_tt',
+                label: 'QĐ / Thông tư',
+                icon: <ClipboardText size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
+              },
             ] as const
           ).map((cat) => (
             <button
@@ -230,7 +266,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                 setLegalFilter(cat.id);
                 if (cat.id === 'all') setLegalPillar(null);
               }}
-              className={`rounded px-2 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition ${
                 legalFilter === cat.id
                   ? cat.id === 'most'
                     ? 'border border-violet-400/55 bg-violet-500/20 text-violet-200'
@@ -240,7 +276,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                   : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
               }`}
             >
-              {cat.label}
+              {cat.icon}
+              <span>{cat.label}</span>
             </button>
           ))}
         </div>
@@ -373,7 +410,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                               ? 'Văn bản chưa tới ngày bắt đầu có hiệu lực thi hành'
                               : 'Đã tới ngày bắt đầu hiệu lực, chưa tính sửa đổi/bãi bỏ về sau'
                           }
-                          className={`shrink-0 rounded border px-1.5 py-0.2 font-semibold ${
+                          className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.2 font-semibold ${
                             doc.effectiveStatus === 'upcoming'
                               ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
                               : doc.effectiveStatus === 'recent_active'
@@ -381,11 +418,16 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                                 : 'border-slate-700 bg-slate-800/80 text-slate-300'
                           }`}
                         >
-                          {doc.effectiveStatus === 'upcoming'
-                            ? `⏳ Sắp hiệu lực: ${doc.effectiveDate}`
-                            : doc.effectiveStatus === 'recent_active'
-                              ? `Mới hiệu lực: ${doc.effectiveDate}`
-                              : `Hiệu lực: ${doc.effectiveDate}`}
+                          {doc.effectiveStatus === 'upcoming' ? (
+                            <>
+                              <ClockCountdown size={11} weight="bold" aria-hidden="true" className="shrink-0" />
+                              <span>Sắp hiệu lực: {doc.effectiveDate}</span>
+                            </>
+                          ) : doc.effectiveStatus === 'recent_active' ? (
+                            `Mới hiệu lực: ${doc.effectiveDate}`
+                          ) : (
+                            `Hiệu lực: ${doc.effectiveDate}`
+                          )}
                         </span>
                       )}
                       {doc.isMost && (

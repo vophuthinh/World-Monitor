@@ -2,10 +2,17 @@ import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   ArrowsClockwise,
   ArrowSquareOut,
+  Buildings,
   ChartLineUp,
   Crosshair,
   FilePdf,
+  Globe,
+  Handshake,
   MagnifyingGlass,
+  Scroll,
+  Sparkle,
+  SquaresFour,
+  WarningOctagon,
 } from '@phosphor-icons/react';
 import type {
   CollectorId,
@@ -172,8 +179,15 @@ const HptCorporateTab = memo(function HptCorporateTab({
             )}
 
             <div className="text-right text-xs">
-              <div className="font-semibold text-emerald-300">
-                {hptIntel?.aiSentimentEnabled ? '🤖 AI PHÂN TÍCH TÍN HIỆU' : 'TỔNG HỢP ĐA NGUỒN'}
+              <div className="inline-flex items-center justify-end gap-1 font-semibold text-emerald-300">
+                {hptIntel?.aiSentimentEnabled ? (
+                  <>
+                    <Sparkle size={12} weight="fill" aria-hidden="true" className="shrink-0 text-emerald-400" />
+                    <span>AI PHÂN TÍCH TÍN HIỆU</span>
+                  </>
+                ) : (
+                  'TỔNG HỢP ĐA NGUỒN'
+                )}
               </div>
               <div className="mt-0.5 text-slate-400 tabular-nums">
                 Tích cực {sentimentStats.pos} · Trung lập {sentimentStats.neu} · Tiêu cực {sentimentStats.neg}
@@ -252,9 +266,10 @@ const HptCorporateTab = memo(function HptCorporateTab({
                   href={safeHref(ext.href)}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded border border-slate-700/90 bg-slate-900/90 px-1.5 py-0.2 text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
+                  className="inline-flex items-center gap-0.5 rounded border border-slate-700/90 bg-slate-900/90 px-1.5 py-0.2 text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
                 >
-                  {ext.label} ↗
+                  <span>{ext.label}</span>
+                  <ArrowSquareOut size={10} aria-hidden="true" className="shrink-0" />
                 </a>
               ))}
             </div>
@@ -264,13 +279,39 @@ const HptCorporateTab = memo(function HptCorporateTab({
         <div className="flex flex-wrap gap-1">
           {(
             [
-              { id: 'all', label: `Tất cả (${hptIntel?.items.length ?? 0})` },
-              { id: 'filings', label: '📜 CBTT & Cổ đông' },
-              { id: 'bidding_project', label: '🏗️ Đấu thầu & Dự án' },
-              { id: 'it_press_partner', label: '🤝 Báo CNTT · Đối tác' },
-              { id: 'press_social', label: '🌐 Báo Mới · Reddit · YT · Diễn đàn' },
+              {
+                id: 'all',
+                label: `Tất cả (${hptIntel?.items.length ?? 0})`,
+                icon: <SquaresFour size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-slate-300" />,
+              },
+              {
+                id: 'filings',
+                label: 'CBTT & Cổ đông',
+                icon: <Scroll size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-emerald-300" />,
+              },
+              {
+                id: 'bidding_project',
+                label: 'Đấu thầu & Dự án',
+                icon: <Buildings size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
+              },
+              {
+                id: 'it_press_partner',
+                label: 'Báo CNTT · Đối tác',
+                icon: <Handshake size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />,
+              },
+              {
+                id: 'press_social',
+                label: 'Báo Mới · Reddit · YT · Diễn đàn',
+                icon: <Globe size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-indigo-300" />,
+              },
               ...(sentimentStats.neg > 0
-                ? [{ id: 'negative' as const, label: `🚨 Tiêu cực (${sentimentStats.neg})` }]
+                ? [
+                    {
+                      id: 'negative' as const,
+                      label: `Tiêu cực (${sentimentStats.neg})`,
+                      icon: <WarningOctagon size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-400" />,
+                    },
+                  ]
                 : []),
             ] as const
           ).map((tab) => (
@@ -279,13 +320,14 @@ const HptCorporateTab = memo(function HptCorporateTab({
               type="button"
               aria-pressed={hptFilter === tab.id}
               onClick={() => setHptFilter(tab.id)}
-              className={`rounded border px-2 py-0.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium transition ${
                 hptFilter === tab.id
                   ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
                   : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
               }`}
             >
-              {tab.label}
+              {tab.icon}
+              <span>{tab.label}</span>
             </button>
           ))}
         </div>
@@ -375,8 +417,9 @@ const HptCorporateTab = memo(function HptCorporateTab({
                   </a>
 
                   {item.aiSummary && (
-                    <p className="mt-1.5 rounded border border-slate-800/80 bg-[#0b1424] px-2.5 py-1.5 text-xs leading-snug text-emerald-200/90">
-                      🤖 {renderInlineMarkdown(item.aiSummary)}
+                    <p className="mt-1.5 flex items-start gap-1.5 rounded border border-slate-800/80 bg-[#0b1424] px-2.5 py-1.5 text-xs leading-snug text-emerald-200/90">
+                      <Sparkle size={13} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-400" />
+                      <span>{renderInlineMarkdown(item.aiSummary)}</span>
                     </p>
                   )}
 

@@ -1,6 +1,5 @@
 import { memo, useEffect, useState } from 'react';
 import {
-  AirplaneTilt,
   Anchor,
   Atom,
   Bank,
@@ -51,17 +50,15 @@ const LAYER_META: ReadonlyArray<{
   id: MapLayerId;
   label: string;
   dotColor: string;
-  Icon: typeof AirplaneTilt;
+  Icon: typeof Boat;
 }> = [
-  { id: 'military', label: 'Máy bay Quân sự', dotColor: 'bg-cyan-400', Icon: AirplaneTilt },
-  { id: 'vessels', label: 'Tàu biển AIS Live', dotColor: 'bg-emerald-400', Icon: Boat },
+  { id: 'vessels', label: 'Tàu hàng & Dầu AIS', dotColor: 'bg-emerald-400', Icon: Boat },
   { id: 'cyberThreats', label: 'Đe dọa Mạng C2/APT', dotColor: 'bg-fuchsia-400', Icon: ShieldWarning },
   { id: 'cyberArcs', label: 'Tuyến Tấn công Mạng', dotColor: 'bg-pink-400', Icon: ShareNetwork },
   { id: 'gpsOutages', label: 'Nhiễu GPS & Sự cố BGP', dotColor: 'bg-amber-300', Icon: Broadcast },
   { id: 'earthquakes', label: 'Động đất USGS', dotColor: 'bg-rose-500', Icon: Pulse },
   { id: 'natural', label: 'Thiên tai & Điểm nhiệt', dotColor: 'bg-amber-400', Icon: Fire },
   { id: 'geopolitics', label: 'Điểm nóng GDELT', dotColor: 'bg-orange-500', Icon: Target },
-  { id: 'militaryBases', label: 'Căn cứ QS & Vũ trụ', dotColor: 'bg-indigo-400', Icon: RocketLaunch },
   { id: 'aiDatacenters', label: 'AI DC · Fab · Đất hiếm', dotColor: 'bg-violet-400', Icon: Cpu },
   { id: 'chokepoints', label: 'Eo biển Chiến lược', dotColor: 'bg-sky-400', Icon: Anchor },
   { id: 'nuclear', label: 'Cơ sở Hạt nhân', dotColor: 'bg-yellow-400', Icon: Atom },
@@ -73,13 +70,10 @@ const LAYER_META: ReadonlyArray<{
   { id: 'orbits', label: 'Quỹ đạo Vệ tinh (SGP4)', dotColor: 'bg-yellow-300', Icon: RocketLaunch },
 ];
 
-const MILITARY_ROLE_LEGEND = [
-  { label: 'Bomber', color: '#f43f5e' },
-  { label: 'VIP / Cmd', color: '#facc15' },
-  { label: 'AWACS', color: '#22d3ee' },
-  { label: 'Recon/UAV', color: '#fb923c' },
-  { label: 'Fighter', color: '#38bdf8' },
-  { label: 'Vessel AIS', color: '#34d399' },
+const VESSEL_ROLE_LEGEND = [
+  { label: 'Tàu Hàng / Container', color: '#34d399' },
+  { label: 'Tàu Dầu / LNG', color: '#f59e0b' },
+  { label: 'Tàu Hàng hải AIS', color: '#38bdf8' },
 ];
 
 export const LayerControlDock = memo(function LayerControlDock({
@@ -187,11 +181,11 @@ export const LayerControlDock = memo(function LayerControlDock({
           </button>
           <button
             type="button"
-            onClick={() => onApplyPreset('military')}
-            title="Chế độ Quân sự & Biển (Máy bay + Tàu AIS + Căn cứ + Hạt nhân)"
+            onClick={() => onApplyPreset('maritime')}
+            title="Chế độ Hàng hải & Thương mại (Tàu hàng/dầu AIS + Eo biển + Cáp quang + Radar)"
             className="min-h-9 rounded border border-cyan-500/40 bg-cyan-500/12 py-1 font-semibold text-cyan-200 transition hover:bg-cyan-500/25 sm:min-h-0"
           >
-            Quân sự
+            Hàng hải
           </button>
           <button
             type="button"
@@ -349,13 +343,13 @@ export const LayerControlDock = memo(function LayerControlDock({
         </div>
       )}
 
-      {activeLayers.military && (
+      {activeLayers.vessels && (
         <div className="mt-2 border-t border-slate-800/90 pt-2">
           <div className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
-            PHÂN NHÓM QUÂN SỰ &amp; HÀNG HẢI
+            PHÂN NHÓM TÀU HÀNG HẢI THƯƠNG MẠI
           </div>
           <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-1">
-            {MILITARY_ROLE_LEGEND.map((item) => (
+            {VESSEL_ROLE_LEGEND.map((item) => (
               <div key={item.label} className="flex items-center gap-1.5 text-[11px] text-slate-300">
                 <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: item.color }} />
                 <span className="truncate">{item.label}</span>

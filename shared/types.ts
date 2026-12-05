@@ -1,5 +1,4 @@
 export type MapLayerId =
-  | 'military'
   | 'vessels'
   | 'cyberThreats'
   | 'cyberArcs'
@@ -7,7 +6,6 @@ export type MapLayerId =
   | 'earthquakes'
   | 'natural'
   | 'geopolitics'
-  | 'militaryBases'
   | 'aiDatacenters'
   | 'chokepoints'
   | 'nuclear'
@@ -30,7 +28,6 @@ export type TimeWindow = '6h' | '24h' | '7d' | 'all';
 export type BasemapTheme = 'dark-matter' | 'voyager' | 'positron';
 
 export type CollectorId =
-  | 'military-flights'
   | 'maritime-vessels'
   | 'cyber-threats'
   | 'gps-outages'
@@ -119,7 +116,6 @@ export interface StaticGeoBundle {
   chokepoints: GeoPointFeature[];
   nuclear: GeoPointFeature[];
   financeCenters: GeoPointFeature[];
-  militaryBases: GeoPointFeature[];
   aiDatacenters: GeoPointFeature[];
   cables: GeoLineFeature[];
   vietnamSovereignty: GeoPointFeature[];
@@ -132,6 +128,8 @@ export interface WeatherRadarFrame {
   path: string;
   tileUrlTemplate: string;
   isForecast?: boolean;
+  /** Part of this frame is erased by the tile proxy (faulty radar graticule). */
+  masked?: boolean;
 }
 
 export interface WeatherRadarSnapshot {
@@ -1024,7 +1022,24 @@ export interface NewsStreamStats {
   rssCount: number;
 }
 
-export type TechSubCategory = 'ai' | 'github_release' | 'cyber' | 'tech_infra' | 'vn_tech';
+export type TechSubCategory =
+  | 'ai'
+  | 'github_release'
+  | 'cyber'
+  | 'tech_infra'
+  | 'microsoft'
+  | 'vn_tech';
+
+export type MicrosoftTechTopic = 'product_news' | 'use_cases' | 'ms_learn';
+
+export type MicrosoftTechPillar =
+  | 'ai_copilot'
+  | 'azure_cloud'
+  | 'security_it'
+  | 'data_bizapps'
+  | 'dev_oss';
+
+export type MicrosoftSourceOrigin = 'official' | 'community';
 
 export interface MitreTechniqueTag {
   id: string; // e.g. 'T1190'
@@ -1037,6 +1052,9 @@ export interface TechCyberItem {
   titleVi?: string;
   source: string;
   subCategory: TechSubCategory;
+  msTopic?: MicrosoftTechTopic;
+  msPillar?: MicrosoftTechPillar;
+  msOrigin?: MicrosoftSourceOrigin;
   severity?: SeverityLevel;
   cveId?: string;
   cvssScore?: number;
@@ -1245,7 +1263,6 @@ export interface ChokepointMarketImpact {
   disruptionScore: number;
   status: 'critical' | 'elevated' | 'normal';
   statusLabel: string;
-  airCount: number;
   seaCount: number;
   conflictCount: number;
   polymarketNote?: string;
@@ -1254,7 +1271,6 @@ export interface ChokepointMarketImpact {
 }
 
 export interface LiveDynamicLayers {
-  military: GeoPointFeature[];
   vessels: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
   gpsOutages?: GeoPointFeature[];
@@ -1290,7 +1306,6 @@ export interface BootstrapResponse {
 
 export interface LiveFastResponse {
   serverTime: number;
-  military: GeoPointFeature[];
   vessels: GeoPointFeature[];
   earthquakes: GeoPointFeature[];
   weatherRadar: WeatherRadarSnapshot | null;
@@ -1363,11 +1378,6 @@ export type RealtimeServerEvent =
   | {
       type: 'price_tick';
       ticks: LivePriceTick[];
-      ts: number;
-    }
-  | {
-      type: 'military_update';
-      military: GeoPointFeature[];
       ts: number;
     }
   | {

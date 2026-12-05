@@ -66,6 +66,15 @@ export function techBadgeStyle(item: TechCyberItem): string {
   if (item.subCategory === 'ai') {
     return 'border border-violet-500/40 bg-violet-500/15 text-violet-300';
   }
+  if (item.subCategory === 'microsoft') {
+    if (item.msTopic === 'ms_learn') {
+      return 'border border-indigo-400/45 bg-indigo-500/18 text-indigo-200';
+    }
+    if (item.msTopic === 'use_cases') {
+      return 'border border-amber-400/45 bg-amber-500/15 text-amber-200';
+    }
+    return 'border border-sky-400/45 bg-sky-500/18 text-sky-200';
+  }
   if (item.subCategory === 'vn_tech') {
     return 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300';
   }
@@ -87,13 +96,12 @@ export const CII_BAND_STYLE: Record<CiiBand, { badge: string; bar: string }> = {
 };
 
 export const INTEL_TOPIC_TABS: ReadonlyArray<{ id: IntelTopicId | 'c2_ioc'; label: string }> = [
-  { id: 'cyber', label: '🔓 Cyber Threats' },
-  { id: 'c2_ioc', label: '🌐 Live C2 IOCs' },
-  { id: 'military', label: '⚔️ Quân sự' },
-  { id: 'maritime', label: '🚢 Hàng hải' },
-  { id: 'nuclear', label: '☢️ Hạt nhân' },
-  { id: 'sanctions', label: '🚫 Trừng phạt' },
-  { id: 'intelligence', label: '🕵️ Tình báo' },
+  { id: 'cyber', label: 'Cyber Threats' },
+  { id: 'c2_ioc', label: 'Live C2 IOCs' },
+  { id: 'maritime', label: 'Hàng hải' },
+  { id: 'nuclear', label: 'Hạt nhân' },
+  { id: 'sanctions', label: 'Trừng phạt' },
+  { id: 'intelligence', label: 'Tình báo' },
 ];
 
 export function legalBadgeStyle(item: PolicyLegalItem): string {

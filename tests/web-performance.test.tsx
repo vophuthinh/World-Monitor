@@ -100,7 +100,6 @@ describe('Modern Web Guidance performance & CRP optimizations', () => {
             onClose={vi.fn()}
             theaters={THEATER_PRESETS}
             activeLayers={{
-              military: true,
               vessels: true,
               cyberThreats: false,
               cyberArcs: false,
@@ -108,7 +107,6 @@ describe('Modern Web Guidance performance & CRP optimizations', () => {
               earthquakes: true,
               natural: false,
               geopolitics: true,
-              militaryBases: false,
               aiDatacenters: false,
               chokepoints: true,
               nuclear: false,
@@ -149,12 +147,11 @@ describe('Modern Web Guidance performance & CRP optimizations', () => {
     const now = Date.now();
     const bootstrap: BootstrapResponse = {
       serverTime: now,
-      layers: { military: [], vessels: [], cyberThreats: [], earthquakes: [], natural: [], geopolitics: [] },
+      layers: { vessels: [], cyberThreats: [], earthquakes: [], natural: [], geopolitics: [] },
       staticGeo: {
         chokepoints: [],
         nuclear: [],
         financeCenters: [],
-        militaryBases: [],
         aiDatacenters: [],
         cables: [],
         vietnamSovereignty: [],

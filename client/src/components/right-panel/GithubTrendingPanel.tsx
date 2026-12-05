@@ -1,4 +1,4 @@
-import { ArrowsClockwise, ArrowSquareOut, Fire } from '@phosphor-icons/react';
+import { ArrowsClockwise, ArrowSquareOut, Fire, RocketLaunch } from '@phosphor-icons/react';
 import { safeHref } from '../../lib/safe-href';
 import type { CollectorId, GitHubTrendingRepo, TechCyberItem } from '@shared/types';
 
@@ -160,8 +160,9 @@ export function GithubTrendingPanel({ activeGhTrending, filteredGhTrending, filt
       )}
 
       {filteredTech.length > 0 && (
-        <div className="border-t border-slate-800 bg-[#0d1524] px-3 py-1.5 font-mono text-xs font-bold text-violet-300">
-          🚀 PHIÊN BẢN PHÁT HÀNH MỚI · AI &amp; AGENT CLI ({filteredTech.length})
+        <div className="flex items-center gap-1.5 border-t border-slate-800 bg-[#0d1524] px-3 py-1.5 font-mono text-xs font-bold text-violet-300">
+          <RocketLaunch size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-violet-300" />
+          <span>PHIÊN BẢN PHÁT HÀNH MỚI · AI &amp; AGENT CLI ({filteredTech.length})</span>
         </div>
       )}
     </div>

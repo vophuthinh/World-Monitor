@@ -15,63 +15,11 @@ export const CARTO_STYLE_URLS: Record<BasemapTheme, string> = {
   positron: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
 };
 
-export const JET_PALETTE: Record<string, string> = {
-  'jet-bomber': '#f43f5e',
-  'jet-vip': '#facc15',
-  'jet-awacs': '#22d3ee',
-  'jet-recon': '#fb923c',
-  'jet-fighter': '#38bdf8',
-  'jet-tanker': '#34d399',
-  'jet-default': '#94a3b8',
-};
-
 export const VESSEL_PALETTE: Record<string, string> = {
-  'ship-naval': '#f43f5e',
   'ship-tanker': '#f59e0b',
   'ship-cargo': '#34d399',
   'ship-default': '#38bdf8',
 };
-
-export function createJetSprite(fillColor: string): { width: number; height: number; data: Uint8Array } {
-  const size = 44;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-
-  ctx.clearRect(0, 0, size, size);
-  ctx.beginPath();
-  ctx.moveTo(22, 3);
-  ctx.lineTo(25.5, 14);
-  ctx.lineTo(40, 25);
-  ctx.lineTo(40, 29.5);
-  ctx.lineTo(25.5, 24.5);
-  ctx.lineTo(25, 35);
-  ctx.lineTo(32, 39.5);
-  ctx.lineTo(32, 42);
-  ctx.lineTo(22, 39.5);
-  ctx.lineTo(12, 42);
-  ctx.lineTo(12, 39.5);
-  ctx.lineTo(19, 35);
-  ctx.lineTo(18.5, 24.5);
-  ctx.lineTo(4, 29.5);
-  ctx.lineTo(4, 25);
-  ctx.lineTo(18.5, 14);
-  ctx.closePath();
-
-  ctx.fillStyle = fillColor;
-  ctx.fill();
-  ctx.lineWidth = 2.4;
-  ctx.strokeStyle = '#05080f';
-  ctx.stroke();
-
-  const imageData = ctx.getImageData(0, 0, size, size);
-  return {
-    width: size,
-    height: size,
-    data: new Uint8Array(imageData.data.buffer),
-  };
-}
 
 export function createVesselSprite(fillColor: string): { width: number; height: number; data: Uint8Array } {
   const size = 36;
