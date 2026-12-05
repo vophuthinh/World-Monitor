@@ -19,7 +19,7 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
         <div className="flex items-center justify-between gap-1.5">
           <h2 className="flex items-center gap-1 font-mono text-xs font-semibold tracking-wider text-fuchsia-200">
             <ShieldWarning size={12} className="text-fuchsia-400" weight="fill" />
-            <span>QUÉT IOC / IP / CVE TRỰC TIẾP (SHODAN + NVD + EPSS)</span>
+            <span>QUÉT IOC / IP / CVE TRỰC TIẾP (SHODAN + GREYNOISE + NVD + EPSS)</span>
           </h2>
           <div className="flex items-center gap-1 font-mono text-xs">
             <button
@@ -125,6 +125,29 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                       .join(' · ')}
                   </div>
                 )}
+                {(iocResult.greynoiseScannerNoise !== undefined || iocResult.greynoiseRiot !== undefined) && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="text-slate-500">GreyNoise:</span>
+                    {iocResult.greynoiseClassification === 'malicious' ? (
+                      <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.2 font-bold text-rose-200">
+                        MALICIOUS MASS SCANNER
+                      </span>
+                    ) : iocResult.greynoiseRiot ? (
+                      <span className="rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.2 font-semibold text-emerald-200">
+                        RIOT · HẠ TẦNG HỢP PHÁP{iocResult.greynoiseActorName ? ` (${iocResult.greynoiseActorName})` : ''}
+                      </span>
+                    ) : iocResult.greynoiseScannerNoise ? (
+                      <span className="rounded border border-amber-500/45 bg-amber-500/18 px-1.5 py-0.2 font-semibold text-amber-200">
+                        INTERNET SCANNER{iocResult.greynoiseActorName ? ` · ${iocResult.greynoiseActorName}` : ''}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">Chưa ghi nhận quét diện rộng</span>
+                    )}
+                    {iocResult.greynoiseLastSeen && (
+                      <span className="text-slate-400">· thấy lần cuối {iocResult.greynoiseLastSeen}</span>
+                    )}
+                  </div>
+                )}
                 <div className="text-slate-300">
                   <span className="text-slate-500">Cổng mở (Ports): </span>
                   {iocResult.ports && iocResult.ports.length > 0
@@ -167,7 +190,17 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
               </>
             )}
 
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-3">
+              {iocResult.greynoiseUrl && (
+                <a
+                  href={safeHref(iocResult.greynoiseUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-0.5 text-xs text-cyan-300 hover:underline"
+                >
+                  GreyNoise <ArrowSquareOut size={10} />
+                </a>
+              )}
               <a
                 href={safeHref(iocResult.referenceUrl)}
                 target="_blank"

@@ -226,6 +226,91 @@ export function normalizeRansomwareLiveVictims(
   });
 }
 
+export interface RawGitHubSecurityAdvisory {
+  ghsa_id?: string;
+  cve_id?: string | null;
+  summary?: string;
+  html_url?: string;
+  published_at?: string;
+  type?: string;
+  severity?: string;
+  cvss?: {
+    score?: number | null;
+  };
+  vulnerabilities?: Array<{
+    package?: {
+      ecosystem?: string;
+      name?: string;
+    };
+  }>;
+}
+
+export function normalizeGitHubSecurityAdvisories(
+  reviewedPayload: unknown,
+  malwarePayload: unknown,
+  fallbackNow = Date.now(),
+): TechCyberItem[] {
+  const out: TechCyberItem[] = [];
+  const seenIds = new Set<string>();
+
+  const processList = (rawList: unknown, isMalwareFeed: boolean) => {
+    if (!Array.isArray(rawList)) return;
+    for (const raw of rawList.slice(0, 6)) {
+      const adv = raw as RawGitHubSecurityAdvisory;
+      const ghsaId = String(adv?.ghsa_id ?? '').trim().toUpperCase();
+      const summary = decodeHtmlEntities(String(adv?.summary ?? '').trim());
+      if (!ghsaId || !summary || seenIds.has(ghsaId)) continue;
+      seenIds.add(ghsaId);
+
+      const cveRaw = typeof adv.cve_id === 'string' ? adv.cve_id.trim().toUpperCase() : '';
+      const cveId = /^CVE-\d{4}-\d{4,}$/.test(cveRaw) ? cveRaw : undefined;
+      const pkg = adv.vulnerabilities?.[0]?.package;
+      const eco = pkg?.ecosystem ? pkg.ecosystem.toUpperCase() : '';
+      const pkgName = pkg?.name ? pkg.name.trim() : '';
+      const pkgBadge = eco && pkgName ? `[${eco}: ${pkgName}] ` : eco ? `[${eco}] ` : '';
+
+      const cvssScore =
+        typeof adv.cvss?.score === 'number' && Number.isFinite(adv.cvss.score) && adv.cvss.score > 0
+          ? Number(adv.cvss.score.toFixed(1))
+          : undefined;
+
+      const parsedTs = adv.published_at ? Date.parse(adv.published_at) : Number.NaN;
+      const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
+      const url =
+        typeof adv.html_url === 'string' && adv.html_url.startsWith('http')
+          ? adv.html_url
+          : `https://github.com/advisories/${encodeURIComponent(ghsaId)}`;
+
+      const title = isMalwareFeed
+        ? `Gói mã độc chuỗi cung ứng ${pkgBadge}— ${summary} (${ghsaId})`
+        : `${cveId ?? ghsaId} ${pkgBadge}— ${summary}`;
+
+      const mitre = detectMitreTechniques(`${title} ${summary}`);
+      const supplyChainTag = { id: 'T1195.002', name: 'Compromise Software Supply Chain' };
+      const mitreTtps = isMalwareFeed
+        ? [supplyChainTag, ...mitre.filter((t) => t.id !== 'T1195.002')]
+        : mitre;
+
+      out.push({
+        id: `ghsa:${ghsaId}`,
+        title,
+        source: isMalwareFeed ? 'GitHub Supply-Chain Malware' : 'GitHub Security Advisories',
+        subCategory: 'cyber',
+        severity: 'critical',
+        ...(cveId ? { cveId } : {}),
+        ...(cvssScore !== undefined ? { cvssScore } : {}),
+        ...(mitreTtps.length > 0 ? { mitreTtps } : {}),
+        publishedAt,
+        url,
+      });
+    }
+  };
+
+  processList(reviewedPayload, false);
+  processList(malwarePayload, true);
+  return out;
+}
+
 export function parseGitHubTrendingHtml(
   html: string,
   period: GitHubTrendingPeriod = 'daily',

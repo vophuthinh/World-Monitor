@@ -49,11 +49,40 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'Release · LangGraph', subCategory: 'github_release', url: 'https://github.com/langchain-ai/langgraph/releases.atom', maxItems: 2 },
   { name: 'Release · Cline AI', subCategory: 'github_release', url: 'https://github.com/cline/cline/releases.atom', maxItems: 2 },
 
-  // 2. National CERTs, APT Threat Labs & Zero-Days (23 primary & specialist feeds)
+  // 2. National CERTs, APT Threat Labs, Cloud/RCE & OSS Supply-Chain Security (42 verified feeds)
+  {
+    name: 'Cục ATTT · VNCERT & NCA VN',
+    subCategory: 'cyber',
+    url: 'https://news.google.com/rss/search?q=(%22C%E1%BB%A5c+An+to%C3%A0n+th%C3%B4ng+tin%22+OR+%22VNCERT%22+OR+%22Hi%E1%BB%87p+h%E1%BB%99i+An+ninh+m%E1%BA%A1ng+qu%E1%BB%91c+gia%22+OR+%22t%E1%BA%A5n+c%C3%B4ng+m%E1%BA%A1ng%22+Vi%E1%BB%87t+Nam)+when:7d&hl=vi&gl=VN&ceid=VN:vi',
+    maxItems: 4,
+  },
+  {
+    name: 'SingCERT (CSA Singapore)',
+    subCategory: 'cyber',
+    url: 'https://news.google.com/rss/search?q=site:csa.gov.sg+%22SingCERT%22+when:30d&hl=en-SG&gl=SG&ceid=SG:en',
+    maxItems: 3,
+  },
+  { name: 'ACSC Australia (Cyber)', subCategory: 'cyber', url: 'https://www.cyber.gov.au/rss/alerts', maxItems: 3 },
+  { name: 'HKCERT Advisories', subCategory: 'cyber', url: 'https://www.hkcert.org/getrss/security-bulletin', maxItems: 3 },
+  { name: 'TWCERT/CC (Taiwan)', subCategory: 'cyber', url: 'https://www.twcert.org.tw/en/rss-104-2.xml', maxItems: 3 },
+  { name: 'CERT-FR (ANSSI France)', subCategory: 'cyber', url: 'https://www.cert.ssi.gouv.fr/feed/', maxItems: 3 },
+  { name: 'BSI / CERT-Bund (Đức)', subCategory: 'cyber', url: 'https://wid.cert-bund.de/content/public/securityAdvisory/rss', maxItems: 3 },
+  { name: 'CISecurity Advisories', subCategory: 'cyber', url: 'https://www.cisecurity.org/feed/advisories', maxItems: 3 },
   { name: 'CISA Advisories', subCategory: 'cyber', url: 'https://www.cisa.gov/cybersecurity-advisories/all.xml', maxItems: 4 },
   { name: 'UK NCSC Advisories', subCategory: 'cyber', url: 'https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml', maxItems: 3 },
   { name: 'JPCERT/CC (APAC APT)', subCategory: 'cyber', url: 'https://blogs.jpcert.or.jp/en/atom.xml', maxItems: 3 },
   { name: 'MSRC Security Updates', subCategory: 'cyber', url: 'https://api.msrc.microsoft.com/update-guide/rss', maxItems: 4 },
+  { name: 'Kaspersky Securelist (APAC APT)', subCategory: 'cyber', url: 'https://securelist.com/feed/', maxItems: 4 },
+  { name: 'ESET WeLiveSecurity', subCategory: 'cyber', url: 'https://www.welivesecurity.com/en/rss/feed/', maxItems: 3 },
+  { name: 'watchTowr Labs (0-Day RCE)', subCategory: 'cyber', url: 'https://labs.watchtowr.com/rss/', maxItems: 3 },
+  { name: 'Check Point Research', subCategory: 'cyber', url: 'https://research.checkpoint.com/feed/', maxItems: 3 },
+  { name: 'Wiz Cloud Threat', subCategory: 'cyber', url: 'https://www.wiz.io/feed/rss.xml', maxItems: 3 },
+  { name: 'Rapid7 Security Research', subCategory: 'cyber', url: 'https://blog.rapid7.com/rss/', maxItems: 3 },
+  { name: 'Red Canary Threat Intel', subCategory: 'cyber', url: 'https://redcanary.com/feed/', maxItems: 3 },
+  { name: 'Huntress Threat Labs', subCategory: 'cyber', url: 'https://www.huntress.com/blog/rss.xml', maxItems: 3 },
+  { name: 'PortSwigger Web Security', subCategory: 'cyber', url: 'https://portswigger.net/research/rss', maxItems: 2 },
+  { name: 'BleepingComputer Security', subCategory: 'cyber', url: 'https://www.bleepingcomputer.com/feed/', maxItems: 4 },
+  { name: 'Sonatype OSS Malware', subCategory: 'cyber', url: 'https://www.sonatype.com/blog/rss.xml', maxItems: 3 },
   { name: 'Google Mandiant Intel', subCategory: 'cyber', url: 'https://cloudblog.withgoogle.com/topics/threat-intelligence/rss/', maxItems: 3 },
   { name: 'CrowdStrike Adversary', subCategory: 'cyber', url: 'https://www.crowdstrike.com/en-us/blog/feed', maxItems: 3 },
   { name: 'SentinelOne Labs', subCategory: 'cyber', url: 'https://www.sentinelone.com/labs/feed/', maxItems: 3 },
@@ -127,6 +156,10 @@ export const CISA_KEV_JSON_URL =
   'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
 export const HF_DAILY_PAPERS_URL = 'https://huggingface.co/api/daily_papers?limit=8';
 export const RANSOMWARE_LIVE_RECENT_URL = 'https://api.ransomware.live/v2/recentvictims';
+export const GITHUB_CRITICAL_ADVISORIES_URL =
+  'https://api.github.com/advisories?type=reviewed&severity=critical&per_page=6';
+export const GITHUB_MALWARE_ADVISORIES_URL =
+  'https://api.github.com/advisories?type=malware&per_page=6';
 export const GITHUB_TRENDING_DAILY_URL = 'https://github.com/trending?since=daily';
 export const GITHUB_TRENDING_WEEKLY_URL = 'https://github.com/trending?since=weekly';
 

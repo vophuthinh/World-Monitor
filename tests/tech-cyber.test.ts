@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { CURATED_RSS_FEEDS } from '../server/collectors/polymarket-news';
 import {
+  parseEmergingThreatsCompromisedIps,
+  parseIpsumMultiBlacklistIps,
+} from '../server/collectors/cyber-threats';
+import {
   TECH_CYBER_FEEDS,
   mergeBalancedTechItems,
   normalizeCisaKevCatalog,
+  normalizeGitHubSecurityAdvisories,
   normalizeHuggingFaceDailyPapers,
   normalizeStatuspageSummary,
   parseGitHubTrendingHtml,
   parseTechFeedXml,
 } from '../server/collectors/tech-cyber-intel';
+import { normalizeShodanInternetDb } from '../server/lib/ioc-scanner';
 
 describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collector (Koala73 + VN)', () => {
   it('configures 40+ verified AI, Cybersecurity, Tech/Chip/Cloud, and Vietnamese Tech RSS/Atom feeds', () => {
@@ -277,5 +283,158 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
     ]);
     expect(deduped).toHaveLength(1);
     expect(deduped[0].source).toBe('CISA KEV Exploit');
+  });
+
+  it('registers regional APAC/EU CERTs and tier-1 APT/RCE/supply-chain labs with zero duplicate URLs or names', () => {
+    const urls = TECH_CYBER_FEEDS.map((f) => f.url.trim().toLowerCase());
+    const names = TECH_CYBER_FEEDS.map((f) => f.name.trim().toLowerCase());
+    expect(new Set(urls).size).toBe(TECH_CYBER_FEEDS.length);
+    expect(new Set(names).size).toBe(TECH_CYBER_FEEDS.length);
+
+    const cyberFeeds = TECH_CYBER_FEEDS.filter((f) => f.subCategory === 'cyber');
+    expect(cyberFeeds.length).toBeGreaterThanOrEqual(42);
+
+    const cyberNames = cyberFeeds.map((f) => f.name).join(' | ');
+    for (const expected of [
+      'Cục ATTT · VNCERT & NCA VN',
+      'SingCERT (CSA Singapore)',
+      'ACSC Australia (Cyber)',
+      'HKCERT Advisories',
+      'TWCERT/CC (Taiwan)',
+      'CERT-FR (ANSSI France)',
+      'BSI / CERT-Bund (Đức)',
+      'CISecurity Advisories',
+      'Kaspersky Securelist (APAC APT)',
+      'ESET WeLiveSecurity',
+      'watchTowr Labs (0-Day RCE)',
+      'Check Point Research',
+      'Wiz Cloud Threat',
+      'Rapid7 Security Research',
+      'Red Canary Threat Intel',
+      'Huntress Threat Labs',
+      'PortSwigger Web Security',
+      'BleepingComputer Security',
+      'Sonatype OSS Malware',
+    ]) {
+      expect(cyberNames).toContain(expected);
+    }
+  });
+
+  it('normalizes GitHub Security Advisories for critical CVEs and open-source supply-chain malware (MITRE T1195.002)', () => {
+    const items = normalizeGitHubSecurityAdvisories(
+      [
+        {
+          ghsa_id: 'GHSA-xxxx-1111-2222',
+          cve_id: 'CVE-2026-88888',
+          summary: 'Unauthenticated Remote Code Execution in Kubernetes Ingress',
+          html_url: 'https://github.com/advisories/GHSA-xxxx-1111-2222',
+          published_at: '2026-12-05T02:00:00Z',
+          severity: 'critical',
+          cvss: { score: 9.8 },
+          vulnerabilities: [{ package: { ecosystem: 'go', name: 'k8s.io/ingress-nginx' } }],
+        },
+      ],
+      [
+        {
+          ghsa_id: 'GHSA-malw-9999-0000',
+          cve_id: null,
+          summary: 'Malicious credential stealer in typosquatted npm package',
+          html_url: 'https://github.com/advisories/GHSA-malw-9999-0000',
+          published_at: '2026-12-05T03:00:00Z',
+          type: 'malware',
+          severity: 'critical',
+          vulnerabilities: [{ package: { ecosystem: 'npm', name: 'vite-plugin-auth-helper' } }],
+        },
+      ],
+    );
+
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({
+      id: 'ghsa:GHSA-XXXX-1111-2222',
+      source: 'GitHub Security Advisories',
+      subCategory: 'cyber',
+      severity: 'critical',
+      cveId: 'CVE-2026-88888',
+      cvssScore: 9.8,
+    });
+    expect(items[0].title).toContain('[GO: k8s.io/ingress-nginx]');
+
+    expect(items[1]).toMatchObject({
+      id: 'ghsa:GHSA-MALW-9999-0000',
+      source: 'GitHub Supply-Chain Malware',
+      subCategory: 'cyber',
+      severity: 'critical',
+    });
+    expect(items[1].title).toContain('[NPM: vite-plugin-auth-helper]');
+    expect(items[1].mitreTtps?.some((t) => t.id === 'T1195.002')).toBe(true);
+  });
+
+  it('parses Stamparm IPSUM multi-blacklist & Proofpoint Emerging Threats IPs while filtering private ranges', () => {
+    const ipsum = parseIpsumMultiBlacklistIps(`
+      # IPSUM aggregated threat feed
+      193.47.62.152\t8
+      185.220.101.42\t5
+      10.0.0.8\t9
+      127.0.0.1\t9
+    `);
+    expect(ipsum).toHaveLength(2);
+    expect(ipsum[0]).toMatchObject({
+      ip: '193.47.62.152',
+      sourceName: 'Stamparm IPSUM Threat Feed',
+      severity: 'critical',
+      attackVolume: 8,
+    });
+    expect(ipsum[1].severity).toBe('high');
+
+    const et = parseEmergingThreatsCompromisedIps(`
+      # Proofpoint Emerging Threats compromised hosts
+      192.168.1.10
+      45.148.10.240
+    `);
+    expect(et).toHaveLength(1);
+    expect(et[0]).toMatchObject({
+      ip: '45.148.10.240',
+      sourceName: 'Emerging Threats Compromised',
+      severity: 'high',
+    });
+  });
+
+  it('enriches IP IOC risk levels with GreyNoise Community mass-scanner vs RIOT benign classification', () => {
+    const maliciousScanner = normalizeShodanInternetDb(
+      '193.47.62.152',
+      { ports: [22, 443], vulns: [] },
+      { country: 'Netherlands', city: 'Amsterdam', org: 'Example Hosting' },
+      {
+        ip: '193.47.62.152',
+        noise: true,
+        riot: false,
+        classification: 'malicious',
+        name: 'Mirai Scanner',
+        last_seen: '2026-12-05',
+        link: 'https://viz.greynoise.io/ip/193.47.62.152',
+      },
+    );
+    expect(maliciousScanner.riskLevel).toBe('critical');
+    expect(maliciousScanner.greynoiseClassification).toBe('malicious');
+    expect(maliciousScanner.greynoiseScannerNoise).toBe(true);
+    expect(maliciousScanner.greynoiseActorName).toBe('Mirai Scanner');
+    expect(maliciousScanner.greynoiseUrl).toBe('https://viz.greynoise.io/ip/193.47.62.152');
+
+    const riotBenignDns = normalizeShodanInternetDb(
+      '8.8.8.8',
+      { ports: [53, 443], vulns: [] },
+      { country: 'United States', org: 'Google LLC' },
+      {
+        ip: '8.8.8.8',
+        noise: false,
+        riot: true,
+        classification: 'benign',
+        name: 'Google Public DNS',
+        link: 'https://viz.greynoise.io/ip/8.8.8.8',
+      },
+    );
+    expect(riotBenignDns.riskLevel).toBe('low');
+    expect(riotBenignDns.greynoiseRiot).toBe(true);
+    expect(riotBenignDns.greynoiseClassification).toBe('benign');
   });
 });

@@ -24,6 +24,8 @@ import {
 import { matchGeoLocation } from './news/feeds';
 import {
   CISA_KEV_JSON_URL,
+  GITHUB_CRITICAL_ADVISORIES_URL,
+  GITHUB_MALWARE_ADVISORIES_URL,
   GITHUB_TRENDING_DAILY_URL,
   GITHUB_TRENDING_WEEKLY_URL,
   HF_DAILY_PAPERS_URL,
@@ -36,8 +38,10 @@ import {
   type CisaKevPayload,
   type HuggingFaceDailyPaperEntry,
   type RansomwareLiveVictim,
+  type RawGitHubSecurityAdvisory,
   type StatuspageSummaryPayload,
   normalizeCisaKevCatalog,
+  normalizeGitHubSecurityAdvisories,
   normalizeHuggingFaceDailyPapers,
   normalizeRansomwareLiveVictims,
   normalizeStatuspageSummary,
@@ -48,10 +52,12 @@ export {
   type CisaKevPayload,
   type HuggingFaceDailyPaperEntry,
   type RansomwareLiveVictim,
+  type RawGitHubSecurityAdvisory,
   type StatuspageSummaryPayload,
   TECH_CYBER_FEEDS,
   type TechFeedDefinition,
   normalizeCisaKevCatalog,
+  normalizeGitHubSecurityAdvisories,
   normalizeHuggingFaceDailyPapers,
   normalizeRansomwareLiveVictims,
   normalizeStatuspageSummary,
@@ -222,6 +228,7 @@ async function fetchNvdRecentHighCves(now: number): Promise<TechCyberItem[]> {
 const STRUCTURED_CVE_SOURCES = new Set([
   'CISA KEV Exploit',
   'NIST NVD CVE 2.0',
+  'GitHub Security Advisories',
   'MSRC Security Updates',
 ]);
 
@@ -273,7 +280,7 @@ export function mergeBalancedTechItems(
     out.push(item);
   }
 
-  return out.slice(0, 230);
+  return out.slice(0, 260);
 }
 
 async function mapWithConcurrency<T, R>(
@@ -320,6 +327,8 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
     feedResults,
     kevResult,
     nvdItems,
+    ghCritPayload,
+    ghMalwarePayload,
     hfPapersPayload,
     ransomwarePayload,
     hnResult,
@@ -327,7 +336,7 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
     ghWeeklyRepos,
     statusResults,
   ] = await Promise.all([
-    mapWithConcurrency(TECH_CYBER_FEEDS, 10, async (feed) => {
+    mapWithConcurrency(TECH_CYBER_FEEDS, 12, async (feed) => {
       const { text } = await fetchTextWithTimeout(feed.url, {
         timeoutMs: 6_500,
         retries: 0,
@@ -344,6 +353,18 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
       userAgent: NAMED_APP_UA,
     }).catch(() => null),
     fetchNvdRecentHighCves(now).catch(() => []),
+    fetchJsonWithTimeout<unknown>(GITHUB_CRITICAL_ADVISORIES_URL, {
+      timeoutMs: 6_500,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+      headers: { Accept: 'application/vnd.github+json' },
+    }).catch(() => null),
+    fetchJsonWithTimeout<unknown>(GITHUB_MALWARE_ADVISORIES_URL, {
+      timeoutMs: 6_500,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+      headers: { Accept: 'application/vnd.github+json' },
+    }).catch(() => null),
     fetchJsonWithTimeout<unknown>(HF_DAILY_PAPERS_URL, {
       timeoutMs: 6_500,
       retries: 0,
@@ -390,6 +411,14 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
   if (nvdItems.length > 0) {
     activeSourceCount += 1;
     rawItems.push(...nvdItems);
+  }
+
+  if (ghCritPayload || ghMalwarePayload) {
+    const ghsaItems = normalizeGitHubSecurityAdvisories(ghCritPayload, ghMalwarePayload, now);
+    if (ghsaItems.length > 0) {
+      activeSourceCount += (ghCritPayload ? 1 : 0) + (ghMalwarePayload ? 1 : 0);
+      rawItems.push(...ghsaItems);
+    }
   }
 
   if (hfPapersPayload) {

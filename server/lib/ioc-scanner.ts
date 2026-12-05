@@ -1,5 +1,5 @@
 import type { IocLookupResult, SeverityLevel } from '@shared/types';
-import { NAMED_APP_UA, fetchJsonWithTimeout } from './http';
+import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout } from './http';
 import { globalViTranslator } from './translator';
 
 interface RawShodanInternetDb {
@@ -17,10 +17,21 @@ interface RawIpGeoInfo {
   org?: string;
 }
 
+export interface RawGreyNoiseCommunity {
+  ip?: string;
+  noise?: boolean;
+  riot?: boolean;
+  classification?: string;
+  name?: string;
+  link?: string;
+  last_seen?: string;
+}
+
 export function normalizeShodanInternetDb(
   ip: string,
   payload: RawShodanInternetDb | null,
   geo?: RawIpGeoInfo | null,
+  greynoise?: RawGreyNoiseCommunity | null,
 ): IocLookupResult {
   const ports = Array.isArray(payload?.ports) ? payload.ports.slice(0, 24) : [];
   const vulns = Array.isArray(payload?.vulns) ? payload.vulns.slice(0, 20) : [];
@@ -30,14 +41,38 @@ export function normalizeShodanInternetDb(
   const hostnames = Array.isArray(payload?.hostnames) ? payload.hostnames.slice(0, 8) : [];
   const tags = Array.isArray(payload?.tags) ? payload.tags.slice(0, 10) : [];
 
+  const gnClassRaw = String(greynoise?.classification ?? '').toLowerCase();
+  const gnClassification: IocLookupResult['greynoiseClassification'] =
+    gnClassRaw === 'malicious' || gnClassRaw === 'benign' || gnClassRaw === 'unknown'
+      ? gnClassRaw
+      : undefined;
+  const gnNoise = typeof greynoise?.noise === 'boolean' ? greynoise.noise : undefined;
+  const gnRiot = typeof greynoise?.riot === 'boolean' ? greynoise.riot : undefined;
+  const gnActor =
+    typeof greynoise?.name === 'string' && greynoise.name.trim() && greynoise.name !== 'unknown'
+      ? greynoise.name.trim()
+      : undefined;
+  const gnLastSeen =
+    typeof greynoise?.last_seen === 'string' && greynoise.last_seen.trim()
+      ? greynoise.last_seen.trim()
+      : undefined;
+  const gnLink =
+    typeof greynoise?.link === 'string' && greynoise.link.startsWith('https://')
+      ? greynoise.link.trim()
+      : undefined;
+
   const hasMaliciousTag = tags.some((t) => /compromised|c2|malware|botnet|tor|scanner/i.test(t));
   let riskLevel: SeverityLevel = 'low';
-  if (vulns.length >= 2 || (vulns.length >= 1 && hasMaliciousTag)) {
+  if (
+    vulns.length >= 2 ||
+    (vulns.length >= 1 && hasMaliciousTag) ||
+    gnClassification === 'malicious'
+  ) {
     riskLevel = 'critical';
-  } else if (vulns.length === 1 || hasMaliciousTag) {
+  } else if (vulns.length === 1 || hasMaliciousTag || (gnNoise === true && gnRiot !== true)) {
     riskLevel = 'high';
   }
-  // Open ports alone are not a risk: public DNS and web servers must listen.
+  // Open ports alone or known GreyNoise RIOT business infrastructure without CVEs remain low risk.
 
   return {
     kind: 'ip',
@@ -51,6 +86,12 @@ export function normalizeShodanInternetDb(
     country: geo?.country,
     city: geo?.city,
     org: geo?.org,
+    ...(gnClassification ? { greynoiseClassification: gnClassification } : {}),
+    ...(gnNoise !== undefined ? { greynoiseScannerNoise: gnNoise } : {}),
+    ...(gnRiot !== undefined ? { greynoiseRiot: gnRiot } : {}),
+    ...(gnActor ? { greynoiseActorName: gnActor } : {}),
+    ...(gnLastSeen ? { greynoiseLastSeen: gnLastSeen } : {}),
+    ...(gnLink ? { greynoiseUrl: gnLink } : {}),
     referenceUrl: `https://www.shodan.io/host/${encodeURIComponent(ip)}`,
   };
 }
@@ -149,7 +190,23 @@ export async function lookupLiveIocOrCve(rawQuery: string): Promise<IocLookupRes
   const cveRe = /^CVE-\d{4}-\d{4,}$/i;
 
   if (ipv4Re.test(q)) {
-    const [shodanRes, geoRes] = await Promise.allSettled([
+    const fetchGreyNoise = async (): Promise<RawGreyNoiseCommunity | null> => {
+      try {
+        const resp = await fetch(
+          `https://api.greynoise.io/v3/community/${encodeURIComponent(q)}`,
+          {
+            headers: { 'User-Agent': DEFAULT_BROWSER_UA, Accept: 'application/json' },
+            signal: AbortSignal.timeout(4_500),
+          },
+        );
+        if (resp.status !== 200 && resp.status !== 404) return null;
+        return (await resp.json()) as RawGreyNoiseCommunity;
+      } catch {
+        return null;
+      }
+    };
+
+    const [shodanRes, geoRes, gnRes] = await Promise.allSettled([
       fetchJsonWithTimeout<RawShodanInternetDb>(
         `https://internetdb.shodan.io/${encodeURIComponent(q)}`,
         { timeoutMs: 6_500, retries: 0, userAgent: NAMED_APP_UA },
@@ -158,6 +215,7 @@ export async function lookupLiveIocOrCve(rawQuery: string): Promise<IocLookupRes
         `http://ip-api.com/json/${encodeURIComponent(q)}?fields=status,country,city,org,isp`,
         { timeoutMs: 4_500, retries: 0, userAgent: NAMED_APP_UA },
       ),
+      fetchGreyNoise(),
     ]);
 
     const shodanData = shodanRes.status === 'fulfilled' ? shodanRes.value : null;
@@ -169,8 +227,9 @@ export async function lookupLiveIocOrCve(rawQuery: string): Promise<IocLookupRes
             org: geoRes.value.org || geoRes.value.isp,
           }
         : null;
+    const gnData = gnRes.status === 'fulfilled' ? gnRes.value : null;
 
-    return normalizeShodanInternetDb(q, shodanData, geoData);
+    return normalizeShodanInternetDb(q, shodanData, geoData, gnData);
   }
 
   if (cveRe.test(q)) {

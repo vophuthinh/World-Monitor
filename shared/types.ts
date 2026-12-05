@@ -1024,7 +1024,7 @@ export interface IocLookupResult {
   kind: 'ip' | 'cve';
   query: string;
   riskLevel: SeverityLevel;
-  // IP fields (Shodan InternetDB + Geo/ASN)
+  // IP fields (Shodan InternetDB + Geo/ASN + GreyNoise Community)
   ports?: number[];
   vulns?: string[];
   cpes?: string[];
@@ -1033,6 +1033,12 @@ export interface IocLookupResult {
   country?: string;
   city?: string;
   org?: string;
+  greynoiseClassification?: 'malicious' | 'benign' | 'unknown';
+  greynoiseScannerNoise?: boolean;
+  greynoiseRiot?: boolean;
+  greynoiseActorName?: string;
+  greynoiseLastSeen?: string;
+  greynoiseUrl?: string;
   // CVE fields (NIST NVD 2.0 + FIRST.org EPSS)
   cvssScore?: number;
   cvssSeverity?: string;
