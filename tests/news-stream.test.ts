@@ -7,7 +7,6 @@ import {
 } from '../server/lib/translator';
 import {
   WikimediaBurstDetector,
-  normalizeGdeltDocArticles,
   normalizeHackerNewsItems,
 } from '../server/realtime/news-stream';
 
@@ -187,7 +186,7 @@ describe('Unified OSINT Realtime News Stream & Auto-Vietnamese Translator', () =
         wiki: 'enwiki',
         title: 'Strait of Malacca',
         user: 'EditorC',
-        comment: 'Confirmed collision report',
+        comment: 'Confirmed explosion report',
         meta: { uri: 'https://en.wikipedia.org/wiki/Strait_of_Malacca' },
       },
       t0 + 9_000,
@@ -197,6 +196,16 @@ describe('Unified OSINT Realtime News Stream & Auto-Vietnamese Translator', () =
     expect(burstItem?.streamSource).toBe('wikimedia');
     expect(burstItem?.category).toBe('osint_live');
     expect(burstItem?.matchedLocation).toContain('Malacca');
+
+    const edit = (title: string, user: string) =>
+      detector.ingestEvent({ bot: false, namespace: 0, type: 'edit', wiki: 'viwiki', title, user }, t0 + 10_000);
+    // No crisis topic, however many people edit.
+    for (const user of ['A', 'B', 'C', 'D']) expect(edit('Giải bóng đá', user)).toBeNull();
+    // One person editing repeatedly.
+    for (let i = 0; i < 4; i += 1) expect(edit('Bão số 9', 'A')).toBeNull();
+    // Vietnamese keyword starting with a non-ASCII letter.
+    expect(edit('Động đất Kon Tum', 'A')).toBeNull();
+    expect(edit('Động đất Kon Tum', 'B')).not.toBeNull();
   });
 
   it('normalizes Hacker News Firebase stories and GDELT DOC 2.0 articles cleanly', () => {
@@ -221,20 +230,5 @@ describe('Unified OSINT Realtime News Stream & Auto-Vietnamese Translator', () =
     expect(hn[0].category).toBe('tech');
     expect(hn[1].url).toBe('https://news.ycombinator.com/item?id=9002');
     expect(hn[1].matchedLocation).toBe('Đài Loan');
-
-    const gdeltDocs = normalizeGdeltDocArticles({
-      articles: [
-        {
-          url: 'https://www.aljazeera.com/news/2026/11/21/south-china-sea-patrols',
-          title: 'Regional navies expand joint patrols across South China Sea',
-          seendate: '20261121T183000Z',
-          domain: 'aljazeera.com',
-          sourcecountry: 'Qatar',
-        },
-      ],
-    });
-    expect(gdeltDocs).toHaveLength(1);
-    expect(gdeltDocs[0].streamSource).toBe('gdelt');
-    expect(gdeltDocs[0].matchedLocation).toBe('Biển Đông');
   });
 });

@@ -17,6 +17,7 @@ import type {
 } from '@shared/types';
 import type { SnapshotStore } from '../cache/snapshot-store';
 import { setBounded } from './bounded-map';
+import { canUseModel, coolDownModel, recordUsage } from './groq-budget';
 import { getRetainedMarketSnapshot } from '../collectors/markets-crypto';
 
 export const GROQ_MODEL_CHAIN = [
@@ -52,6 +53,8 @@ export async function callGroqChatCompletion(
     temperature?: number;
     timeoutMs?: number;
     apiKey?: string;
+    models?: readonly string[];
+    budgetShare?: number;
   } = {},
 ): Promise<LlmCallResult | null> {
   const groqKey = (options.apiKey ?? process.env.GROQ_API_KEY ?? '').trim();
@@ -61,7 +64,10 @@ export async function callGroqChatCompletion(
   const timeoutMs = options.timeoutMs ?? 8_500;
 
   if (groqKey) {
-    for (const model of GROQ_MODEL_CHAIN) {
+    // Rough size of the request (Vietnamese runs about 3 characters a token) plus the reply.
+    const estimate = Math.ceil(messages.reduce((sum, m) => sum + m.content.length, 0) / 3) + maxTokens;
+    for (const model of options.models ?? GROQ_MODEL_CHAIN) {
+      if (!canUseModel(model, estimate, options.budgetShare ?? 0.9)) continue;
       const t0 = Date.now();
       try {
         const isGptOss = model.startsWith('openai/gpt-oss-');
@@ -86,12 +92,15 @@ export async function callGroqChatCompletion(
         });
 
         if (!resp.ok) {
+          if (resp.status === 429) coolDownModel(model, Number(resp.headers.get('retry-after') ?? 60));
           continue;
         }
 
         const json = (await resp.json()) as {
           choices?: Array<{ message?: { content?: string } }>;
+          usage?: { total_tokens?: number };
         };
+        recordUsage(model, json.usage?.total_tokens ?? estimate);
         const content = cleanModelOutput(json.choices?.[0]?.message?.content ?? '');
         if (content.length >= 16) {
           return {
@@ -441,6 +450,39 @@ function buildMarketBulletText(markets: MarketSnapshot | null): string {
     .join(' · ') || 'Chưa có dữ liệu tỷ giá, vàng SJC và chứng khoán.';
 }
 
+/** The model invented moves in headlines, so the headline is built from the quotes too. */
+function buildHeadlineText(markets: MarketSnapshot | null): string {
+  const moves = [
+    ...(markets?.quotes ?? []).filter((q) => q.symbol !== 'PAXG' && q.symbol !== 'VIX 3M'),
+    ...(markets?.crypto ?? []).filter((c) => c.symbol === 'BTC'),
+  ].flatMap((q) => (q.changePercent24h == null || q.retained ? [] : [{ symbol: q.symbol, change: q.changePercent24h }]));
+  const show = (m: { symbol: string; change: number }) => `${m.symbol} ${m.change >= 0 ? '+' : ''}${m.change.toFixed(2)}%`;
+  const vnIndex = moves.find((m) => m.symbol === 'VN-Index');
+  const big = moves
+    .filter((m) => m.symbol !== 'VN-Index' && Math.abs(m.change) >= 3)
+    .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+    .slice(0, 3);
+  return [vnIndex ? show(vnIndex) : '', big.length ? `Biến động mạnh: ${big.map(show).join(', ')}` : '']
+    .filter(Boolean)
+    .join(' · ') || 'Tổng hợp tin tức và dữ liệu mới nhất hiện có.';
+}
+
+/** Price and news stay separate sentences: the model used to present one as the cause of the other. */
+function buildHptBulletText(hpt: HptCompanyIntelSnapshot | null | undefined): string {
+  const st = hpt?.stock;
+  const price = st
+    ? `Giá HPT${st.priceKind === 'reference' ? ' tham chiếu' : ''}: ${st.priceThousandVnd.toFixed(2)} nghìn đồng${st.changePercent === undefined ? '' : ` (${st.changePercent >= 0 ? '+' : ''}${st.changePercent.toFixed(2)}%)`}${hpt?.stockRetained ? ' (dữ liệu lưu lại)' : ''}.`
+    : '';
+  const top = hpt?.items[0];
+  const news = top ? `Tin mới nhất: ${top.title}${hpt?.itemsRetained ? ' (dữ liệu lưu lại)' : ''}` : '';
+  return [price, news].filter(Boolean).join(' ') || 'Chưa có thông tin HPT trong dữ liệu hiện tại.';
+}
+
+/** HPT has its own section; the model repeats it under technology despite the prompt. */
+function dropHptSentences(text: string): string {
+  return text.split(/(?<=\.)\s+/).filter((sentence) => !/\bHPT\b/.test(sentence)).join(' ') || 'Chưa có tin công nghệ khác trong dữ liệu hiện tại.';
+}
+
 export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now()): AiSitrepSnapshot {
   const markets = getRetainedMarketSnapshot(store, now);
   const policy = store.get<PolicyLegalSnapshot>('policy-legal', now);
@@ -453,11 +495,10 @@ export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now())
   const weather = vnEnv?.locations.find((l) => l.id === 'vn-hanoi') ?? vnEnv?.locations[0];
   const topNews = news[0];
   const topTech = tech?.items[0];
-  const topHpt = hpt?.items[0];
 
   return {
     format: 'daily-v2',
-    headline: 'Tổng hợp tin tức và dữ liệu mới nhất hiện có.',
+    headline: buildHeadlineText(markets),
     bullets: [
       {
         tag: 'TIN NỔI BẬT',
@@ -480,14 +521,7 @@ export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now())
         tag: 'CÔNG NGHỆ',
         text: topTech ? `${topTech.titleVi || topTech.title} (${topTech.source})` : 'Chưa có tin công nghệ trong dữ liệu hiện tại.',
       },
-      {
-        tag: 'HPT',
-        text: topHpt
-          ? `${topHpt.title}${hpt?.itemsRetained ? ' (dữ liệu lưu lại)' : ''}`
-          : hpt?.stock
-            ? `Giá HPT${hpt.stock.priceKind === 'reference' ? ' tham chiếu' : ''}: ${hpt.stock.priceThousandVnd.toFixed(2)} nghìn đồng${hpt.stockRetained ? ' (dữ liệu lưu lại)' : ''}.`
-            : 'Chưa có thông tin HPT trong dữ liệu hiện tại.',
-      },
+      { tag: 'HPT', text: buildHptBulletText(hpt) },
     ],
     provider: 'deterministic',
     model: 'rule-engine-v1',
@@ -525,7 +559,7 @@ export async function generateAiSitrep(
       {
         role: 'system',
         content:
-          'Bạn là trợ lý tổng hợp thông tin cho World Monitor Việt Nam. Chỉ dùng dữ liệu được cung cấp, không bịa số liệu, không đưa số liệu theo dõi tàu hoặc máy bay quân sự. Nêu rõ khi thiếu dữ liệu, phân biệt dữ liệu cũ và không suy diễn. HEADLINE phải khớp số liệu: không gọi thị trường là ổn định khi có chỉ số hoặc tài sản biến động mạnh. Mục CÔNG NGHỆ không lặp lại tin về công ty HPT. Viết bằng tiếng Việt, ngắn gọn theo đúng định dạng:\nHEADLINE: <một câu tổng quan>\n- [TIN NỔI BẬT] <tin Việt Nam hoặc thế giới, kèm nguồn>\n- [THỊ TRƯỜNG & VÀNG SJC] <kinh tế và thị trường>\n- [CHÍNH SÁCH] <văn bản hoặc chính sách>\n- [THỜI TIẾT & MÔI TRƯỜNG] <thời tiết, thiên tai hoặc AQI>\n- [CÔNG NGHỆ] <công nghệ hoặc an ninh mạng>\n- [HPT] <thông tin công ty HPT>',
+          'Bạn là trợ lý tổng hợp thông tin cho World Monitor Việt Nam. Chỉ dùng dữ liệu được cung cấp, không bịa số liệu, không đưa số liệu theo dõi tàu hoặc máy bay quân sự. Nêu rõ khi thiếu dữ liệu, phân biệt dữ liệu cũ và không suy diễn. Mục CÔNG NGHỆ không lặp lại tin về công ty HPT. Viết bằng tiếng Việt, ngắn gọn theo đúng định dạng:\nHEADLINE: <một câu tổng quan>\n- [TIN NỔI BẬT] <tin Việt Nam hoặc thế giới, kèm nguồn>\n- [THỊ TRƯỜNG & VÀNG SJC] <kinh tế và thị trường>\n- [CHÍNH SÁCH] <văn bản hoặc chính sách>\n- [THỜI TIẾT & MÔI TRƯỜNG] <thời tiết, thiên tai hoặc AQI>\n- [CÔNG NGHỆ] <công nghệ hoặc an ninh mạng>\n- [HPT] <thông tin công ty HPT>',
       },
       {
         role: 'user',
@@ -540,10 +574,16 @@ export async function generateAiSitrep(
     if (DEFAULT_TAGS.every((tag) => parsed.bullets.some((bullet) => bullet.tag === tag))) {
       const snap: AiSitrepSnapshot = {
         format: 'daily-v2',
-        headline: parsed.headline,
-        bullets: parsed.bullets.map((bullet) => (bullet.tag === 'THỊ TRƯỜNG & VÀNG SJC'
-          ? { ...bullet, text: buildMarketBulletText(getRetainedMarketSnapshot(store, now)) }
-          : bullet)),
+        headline: buildHeadlineText(getRetainedMarketSnapshot(store, now)),
+        bullets: parsed.bullets.map((bullet) => {
+          if (bullet.tag === 'THỊ TRƯỜNG & VÀNG SJC') {
+            return { ...bullet, text: buildMarketBulletText(getRetainedMarketSnapshot(store, now)) };
+          }
+          if (bullet.tag === 'CÔNG NGHỆ') return { ...bullet, text: dropHptSentences(bullet.text) };
+          return bullet.tag === 'HPT'
+            ? { ...bullet, text: buildHptBulletText(store.get<HptCompanyIntelSnapshot>('hpt-intel', now)) }
+            : bullet;
+        }),
         provider: llm.provider,
         model: llm.model,
         latencyMs: llm.latencyMs,

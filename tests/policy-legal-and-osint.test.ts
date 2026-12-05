@@ -16,7 +16,6 @@ import {
 import { parseFeedDate } from '../server/lib/feed-date';
 import {
   normalizeRedditPosts,
-  normalizeSnapiArticles,
 } from '../server/realtime/news-stream';
 
 describe('Vietnam Policy & Legal Radar + Open OSINT (SNAPI, Reddit JSON, Google News RSS)', () => {
@@ -291,22 +290,7 @@ describe('Vietnam Policy & Legal Radar + Open OSINT (SNAPI, Reddit JSON, Google 
     });
   });
 
-  it('normalizes Spaceflight News API v4 (SNAPI) and Reddit / ArcticShift OSINT JSON posts', () => {
-    const snapi = normalizeSnapiArticles({
-      results: [
-        {
-          id: 28001,
-          title: 'SpaceX launches Starship flight test from Starbase in Texas',
-          url: 'https://spacenews.com/starship-launch',
-          news_site: 'SpaceNews',
-          published_at: '2026-11-21T18:00:00Z',
-        },
-      ],
-    });
-    expect(snapi).toHaveLength(1);
-    expect(snapi[0].streamSource).toBe('snapi');
-    expect(snapi[0].source).toContain('SNAPI');
-
+  it('normalizes Reddit / ArcticShift OSINT JSON posts', () => {
     const reddit = normalizeRedditPosts(
       [
         {

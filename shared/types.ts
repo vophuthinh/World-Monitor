@@ -960,11 +960,9 @@ export type NewsCategory = 'world' | 'finance' | 'vietnam' | 'tech' | 'osint_liv
 
 export type NewsStreamSource =
   | 'rss'
-  | 'gdelt'
   | 'wikimedia'
   | 'hackernews'
-  | 'reddit'
-  | 'snapi';
+  | 'reddit';
 
 export interface NewsItem {
   id: string;
@@ -986,10 +984,8 @@ export interface NewsItem {
 export interface NewsStreamStats {
   wikimediaConnected: boolean;
   wikimediaCount: number;
-  gdeltCount: number;
   hnCount: number;
   redditCount: number;
-  snapiCount: number;
   rssCount: number;
 }
 

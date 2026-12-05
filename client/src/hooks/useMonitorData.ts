@@ -551,7 +551,11 @@ export function useMonitorData() {
       setRefreshingIds((prev) => new Set(prev).add(collectorId));
       try {
         const response = await fetch(`/api/refresh/${collectorId}`, { method: 'POST' });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (response.status === 429) throw new Error('Vừa làm mới xong, đợi vài giây rồi thử lại');
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(body?.error ?? `HTTP ${response.status}`);
+        }
         if (mountedRef.current) {
           setRefreshErrors((prev) => {
             const next = { ...prev };
@@ -579,6 +583,14 @@ export function useMonitorData() {
     },
     [loadBootstrap],
   );
+
+  const dismissRefreshError = useCallback((id: string) => {
+    setRefreshErrors((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }, []);
 
   const toggleLayer = useCallback((layerId: MapLayerId) => {
     setActiveLayers((prev) => ({ ...prev, [layerId]: !prev[layerId] }));
@@ -925,6 +937,7 @@ export function useMonitorData() {
     error,
     fastError,
     refreshErrors,
+    dismissRefreshError,
     refreshingIds,
     streamConnected,
     liveTickCount,

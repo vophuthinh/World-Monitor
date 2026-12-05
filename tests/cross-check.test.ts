@@ -71,9 +71,9 @@ describe('server payloads', () => {
     const { UnifiedNewsStreamService } = await import('../server/realtime/news-stream');
     const stream = new UnifiedNewsStreamService({} as never, { get: () => null } as never);
     const item = (id: string, publishedAt: number) =>
-      ({ id, title: `Headline ${id}`, source: 'S', category: 'vietnam' as const, streamSource: 'rss' as const, publishedAt, url: `https://example.com/${id}` });
-    stream.ingestBatchItems([{ ...item('cached', Date.now() - 120_000), title: 'Khi &apos;cơn sốt&apos; nhường chỗ' }]);
-    expect(stream.getUnifiedNews().map((news) => news.title)).toContain("Khi 'cơn sốt' nhường chỗ");
+      ({ id, title: `Kinh tế ${id}`, source: 'S', category: 'vietnam' as const, streamSource: 'rss' as const, publishedAt, url: `https://example.com/${id}` });
+    stream.ingestBatchItems([{ ...item('cached', Date.now() - 120_000), title: 'Kinh tế sau &apos;cơn sốt&apos;' }]);
+    expect(stream.getUnifiedNews().map((news) => news.title)).toContain("Kinh tế sau 'cơn sốt'");
     stream.ingestBatchItems([item('future', Date.now() + 6 * 3_600_000), item('past', Date.now() - 60_000)]);
     expect(stream.getUnifiedNews().map((n) => n.id)).toEqual(['past', 'cached']);
   });

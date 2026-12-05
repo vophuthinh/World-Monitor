@@ -64,6 +64,26 @@ async function defaultBatchTranslateToVi(lines: string[]): Promise<string[]> {
   );
 }
 
+/** Product and company names the machine translator reads as common words ("Anthropic" → "nhân loại"). */
+const KEEP_NAMES_RE = /\b(Anthropic|Claude|Gemini|Copilot|Cursor|Mistral|Llama|Grok|Meta|Apple|Windows)\b/g;
+
+/** Swaps names for tokens the translator leaves alone; `restore` returns null if any token got lost. */
+function maskNames(text: string): { masked: string; restore: (translated: string) => string | null } {
+  const names: string[] = [];
+  const masked = text.replace(KEEP_NAMES_RE, (name) => `XQ${names.push(name) - 1}Z`);
+  return {
+    masked,
+    restore: (translated) => {
+      let found = 0;
+      const out = translated.replace(/XQ\s?(\d+)\s?Z/gi, (token, i) => {
+        found += 1;
+        return names[Number(i)] ?? token;
+      });
+      return found >= names.length ? out : null;
+    },
+  };
+}
+
 export type BatchTranslateFn = (texts: string[]) => Promise<string[]>;
 
 export class VietnamTranslator {
@@ -107,9 +127,11 @@ export class VietnamTranslator {
 
     for (let offset = 0; offset < uniqueTexts.length; offset += chunkSize) {
       const chunk = uniqueTexts.slice(offset, offset + chunkSize);
+      const masks = chunk.map(maskNames);
       let translatedChunk: string[];
       try {
-        translatedChunk = await this.batchTranslateFn(chunk);
+        const raw = await this.batchTranslateFn(masks.map((m) => m.masked));
+        translatedChunk = chunk.map((orig, j) => masks[j].restore(raw[j] ?? '') ?? orig);
       } catch {
         translatedChunk = chunk;
       }

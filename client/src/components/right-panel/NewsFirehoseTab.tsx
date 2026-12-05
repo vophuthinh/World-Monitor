@@ -1,3 +1,4 @@
+import { createSearchMatcher } from '@shared/search';
 import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   ArrowSquareOut,
@@ -28,11 +29,9 @@ export interface NewsFirehoseTabProps {
 
 const STREAM_LABELS: Record<NewsStreamSource, string> = {
   rss: 'RSS',
-  gdelt: 'GDELT',
   wikimedia: 'Wikimedia',
   hackernews: 'Hacker News',
   reddit: 'Reddit',
-  snapi: 'Spaceflight News',
 };
 
 const NewsFirehoseTab = memo(function NewsFirehoseTab({
@@ -104,7 +103,8 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
   );
 
   const filteredNews = useMemo(() => {
-    const q = deferredNewsQuery.trim().toLowerCase();
+    const q = deferredNewsQuery.trim();
+    const matches = createSearchMatcher(q);
     const currentTime = Date.now();
     const matched = news.filter((item) => {
       if (newsFilter === 'hot_multi') {
@@ -121,9 +121,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         item.publishedAt < currentTime - Number(hoursFilter) * 3_600_000 || item.publishedAt > currentTime)) return false;
       if (
         q &&
-        !`${item.title} ${item.titleVi ?? ''} ${item.source} ${(item.corroboratedSources ?? []).join(' ')} ${item.matchedLocation ?? ''}`
-          .toLowerCase()
-          .includes(q)
+        !matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${(item.corroboratedSources ?? []).join(' ')} ${item.matchedLocation ?? ''}`)
       ) {
         return false;
       }
@@ -152,31 +150,8 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-slate-800/90 bg-[#0d1524] px-2 py-1.5">
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
-            <span
-              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 ${
-                newsStreamStats?.wikimediaConnected
-                  ? 'bg-purple-500/15 text-purple-300'
-                  : 'bg-slate-800 text-slate-400'
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  newsStreamStats?.wikimediaConnected ? 'animate-pulse bg-purple-400' : 'bg-slate-500'
-                }`}
-              />
-              Wiki {newsStreamStats?.wikimediaCount ?? 0}
-            </span>
-
-            <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-rose-300">
-              GDELT {newsStreamStats?.gdeltCount ?? 0}
-            </span>
-
             <span className="rounded bg-orange-600/20 px-1.5 py-0.5 text-orange-200">
               Reddit {newsStreamStats?.redditCount ?? 0}
-            </span>
-
-            <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-indigo-200">
-              Space {newsStreamStats?.snapiCount ?? 0}
             </span>
 
             <span className="rounded bg-red-600/20 px-1.5 py-0.5 text-red-200">

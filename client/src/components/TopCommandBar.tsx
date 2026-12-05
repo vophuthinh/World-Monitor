@@ -287,7 +287,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             )}
 
             {searchFocused && searchQuery.trim().length > 0 && (
-              <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-80 overflow-y-auto rounded-md border border-slate-700 bg-[#0a101d] p-1 shadow-2xl">
+              <div className="fixed inset-x-2 z-50 mt-1.5 sm:absolute sm:inset-x-0 sm:top-full max-h-80 overflow-y-auto rounded-md border border-slate-700 bg-[#0a101d] p-1 shadow-2xl">
                 {searchResults.length === 0 ? (
                   <div className="px-3 py-4 text-center text-xs text-slate-400">
                     Không tìm thấy kết quả cho &ldquo;{searchQuery}&rdquo;

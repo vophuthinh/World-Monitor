@@ -142,7 +142,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     </span>
                   </div>
                   <div className="text-xs text-slate-400 tabular-nums">
-                    KL: {hptIntel.stock.volume === undefined ? '—' : `${(hptIntel.stock.volume * 100).toLocaleString('en-US')} cp`}
+                    KL: {hptIntel.stock.volume === undefined ? '—' : `${hptIntel.stock.volume.toLocaleString('en-US')} cp`}
                     {hptIntel.stock.fundamentals?.ceilingThousandVnd
                       ? ` · Trần ${hptIntel.stock.fundamentals.ceilingThousandVnd} / Sàn ${hptIntel.stock.fundamentals.floorThousandVnd}`
                       : ' · Sàn HNX/UPCoM'}

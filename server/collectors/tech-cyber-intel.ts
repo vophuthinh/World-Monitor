@@ -1,3 +1,5 @@
+import { judgeTitles } from '../lib/news-relevance';
+import { verdictFor } from '../lib/news-verdicts';
 import { parseFeedDate } from '../lib/feed-date';
 import { XMLParser } from 'fast-xml-parser';
 import { detectMitreTechniques } from '@shared/intelligence';
@@ -20,6 +22,7 @@ import {
   decodeHtmlEntities,
   normalizeNewsHeadlineKey,
   truncateLargeRssOrAtomXml,
+  clusterSameEvent,
 } from './news/dedup';
 import { matchGeoLocation } from './news/feeds';
 import {
@@ -320,6 +323,32 @@ async function fetchGitHubTrendingPeriod(
   return parseGitHubTrendingHtml(text, period, 20);
 }
 
+/** Coupon and promo posts that publisher feeds mix in with their articles. */
+export const AD_TITLE_RE = /coupon|promo codes?|discount codes?|\d+% off\b|mã giảm giá|mã khuyến mãi|named (a )?leader|magic quadrant|frost radar|\bwebinar\b/i;
+
+/** General-interest outlets: their "technology" feeds carry curiosities too, so require a tech keyword. */
+const GENERAL_PRESS_RE = /^(GenK|Dân Trí|Tuổi Trẻ|Thanh Niên|VietnamPlus|VnExpress|Tạp chí Tia Sáng|BBC |Nature |Wired$|The Verge$|Ars Technica)/;
+const TECH_KEYWORD_RE = new RegExp(
+  '(?<![\\p{L}\\p{N}])(trí tuệ nhân tạo|machine learning|chatbot|llm|gpt[\\w.-]*|openai|anthropic|claude|gemini|google|microsoft|nvidia|apple|meta|samsung|tsmc|' +
+    'robots?|chips?|bán dẫn|semiconductors?|phần mềm|software|mã nguồn|open source|lập trình|developers?|api|thuật toán|algorithms?|mô hình ngôn ngữ|' +
+    'an ninh mạng|bảo mật|mã độc|hacker|hacked|hack|cyber\\w*|security|privacy|lừa đảo|malware|ransomware|encryption|mã hóa|' +
+    'dữ liệu|data|cloud|đám mây|internet|5g|6g|smartphones?|điện thoại|iphone|android|windows|linux|ứng dụng|apps?|chuyển đổi số|công nghệ|technology|tech|lượng tử|quantum)(?![\\p{L}\\p{N}])',
+  'iu',
+);
+
+/** CVE records and release notes are on topic by construction. */
+const needsJudging = (item: { source: string; cveId?: string }) => !item.cveId && !item.source.startsWith('Release ·');
+
+export function isTechArticle(item: { source: string; title: string; cveId?: string }): boolean {
+  if (AD_TITLE_RE.test(item.title)) return false;
+  if (!needsJudging(item)) return true;
+  const verdict = verdictFor('tech', item.title);
+  if (verdict !== undefined) return verdict;
+  if (!GENERAL_PRESS_RE.test(item.source)) return true;
+  // "AI" must be upper case: lower-case "ai" is Vietnamese for "who".
+  return TECH_KEYWORD_RE.test(item.title) || /(?<![\p{L}\p{N}])AI(?![\p{L}\p{N}])/u.test(item.title);
+}
+
 export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
   const now = Date.now();
 
@@ -462,7 +491,13 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
     throw new Error('All Tech/AI/Cyber intelligence feeds timed out');
   }
 
-  const balanced = mergeBalancedTechItems(rawItems, 4);
+  // Judge twice as many per source as are shown, so rejected ones can be replaced.
+  const candidates = mergeBalancedTechItems(rawItems.filter((item) => !AD_TITLE_RE.test(item.title)), 8);
+  await judgeTitles('tech', candidates.filter(needsJudging).map((item) => item.title));
+  const relevant = candidates.filter(isTechArticle);
+  // CVE entries and releases read alike without being the same story, so only articles are folded.
+  const stories = clusterSameEvent(relevant.filter(needsJudging), { threshold: 0.26, namesOnly: true });
+  const balanced = mergeBalancedTechItems([...relevant.filter((item) => !needsJudging(item)), ...stories], 4);
 
   // Batch-enrich all visible CVEs with FIRST.org EPSS 30-day exploitation probability in 1 single call
   const cveIds = balanced.map((i) => i.cveId).filter((id): id is string => Boolean(id));

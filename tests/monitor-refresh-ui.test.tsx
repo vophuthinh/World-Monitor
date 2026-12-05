@@ -68,7 +68,7 @@ it('surfaces refresh HTTP failures and clears them after a successful retry', as
   const root = createRoot(container);
   await act(async () => root.render(<Harness />));
   await act(async () => { await state.forceRefresh('markets-crypto'); });
-  expect(container.textContent).toContain('HTTP 429');
+  expect(container.textContent).toContain('đợi vài giây');
   refreshOk = true;
   await act(async () => { await state.forceRefresh('markets-crypto'); });
   expect(container.textContent).toBe('');

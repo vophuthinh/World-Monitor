@@ -249,7 +249,7 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
         '- [THỊ TRƯỜNG & VÀNG SJC] Chưa có dữ liệu.',
         '- [CHÍNH SÁCH] Chưa có dữ liệu.',
         '- [THỜI TIẾT & MÔI TRƯỜNG] Chưa có dữ liệu.',
-        '- [CÔNG NGHỆ] Chưa có dữ liệu.',
+        '- [CÔNG NGHỆ] CISA cảnh báo lỗ hổng. HPT đạt danh hiệu mới.',
         '- [HPT] Chưa có dữ liệu.',
       ].join('\n') } }],
     }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
@@ -263,6 +263,7 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
       expect(result.bullets).toHaveLength(6);
       // The market line is built from data, whatever the model wrote.
       expect(result.bullets[1]?.text).toBe('Chưa có dữ liệu tỷ giá, vàng SJC và chứng khoán.');
+      expect(result.bullets[4]?.text).toBe('CISA cảnh báo lỗ hổng.');
       const request = String(fetchMock.mock.calls[0]?.[1]?.body);
       expect(request).toContain('[TIN NỔI BẬT]');
       expect(request).toContain('[HPT]');
@@ -1376,4 +1377,18 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
     const future = buildMarketCatalystCalendar(Date.UTC(2027, 11, 18));
     expect(future.find((e) => e.id === 'fomc-rate')).toBeUndefined();
   });
+});
+
+it('builds the sitrep headline and HPT line from data, without inventing moves or causes', () => {
+  const now = Date.now();
+  const store = new SnapshotStore('/tmp/wm-ai-context-unused');
+  const quote = (symbol: string, changePercent24h: number | null) => ({ symbol, name: symbol, group: 'index', price: 1, changePercent24h, observedAt: now, updatedAt: now, source: 'test' });
+  store.set('markets-crypto', {
+    quotes: [quote('VN-Index', 0.59), quote('USD/VND', null), quote('VIX', 17.39), quote('VIX 3M', 10.98), quote('Copper', 1)],
+    crypto: [], fearGreed: null, macro: [], updatedAt: now,
+  }, 3_600_000, 1, now);
+  store.set('hpt-intel', { stock: { priceThousandVnd: 22, changePercent: -10.57 }, items: [{ title: 'Sửa đổi điều lệ' }] }, 3_600_000, 1, now);
+  const summary = buildDeterministicSitrep(store, now);
+  expect(summary.headline).toBe('VN-Index +0.59% · Biến động mạnh: VIX +17.39%');
+  expect(summary.bullets.at(-1)?.text).toBe('Giá HPT: 22.00 nghìn đồng (-10.57%). Tin mới nhất: Sửa đổi điều lệ');
 });

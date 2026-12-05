@@ -33,6 +33,7 @@ import { MaritimeVesselStreamManager } from './collectors/maritime-vessels';
 import { fetchMarketsAndCrypto, getRetainedMarketSnapshot } from './collectors/markets-crypto';
 import { fetchMilitaryFlights } from './collectors/military-flights';
 import { fetchNaturalEvents } from './collectors/natural-events';
+import { isRelevantNews } from './collectors/news/dedup';
 import { fetchCuratedRssNews, fetchPolymarketPredictions } from './collectors/polymarket-news';
 import { fetchTechCyberIntelligence } from './collectors/tech-cyber-intel';
 import { fetchGpsAndBgpOutages, fetchVietnamEnvironment } from './collectors/vietnam-env-outages';
@@ -43,6 +44,8 @@ import { fetchWeatherSatellite } from './collectors/weather-satellite';
 import { fetchOrbitalSatellites } from './collectors/orbital-satellites';
 import { fetchSpaceWeather } from './collectors/space-weather';
 import { generateAiSitrep } from './lib/groq-intel';
+import { loadVerdicts } from './lib/news-verdicts';
+import { loadGroqUsage } from './lib/groq-budget';
 import { RegimeHistoryLedger } from './lib/regime-ledger';
 import { TelegramAlertEngine } from './lib/telegram-alerter';
 import { BinanceRealtimeStream } from './realtime/binance-stream';
@@ -68,6 +71,8 @@ const CACHE_DIR = resolve(process.cwd(), '.cache');
 
 export function buildProductionRuntime(cacheDir = CACHE_DIR) {
   const store = new SnapshotStore(cacheDir);
+  loadVerdicts(cacheDir);
+  loadGroqUsage(cacheDir);
   const hub = new RealtimeHub();
   const regimeLedger = new RegimeHistoryLedger(cacheDir);
   const telegramAlerter = new TelegramAlertEngine(cacheDir);
@@ -93,8 +98,6 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
       hub.ingestForAlerts(id, data as GeoPointFeature[]);
     } else if (id === 'rss-news' && Array.isArray(data)) {
       newsStream.ingestBatchItems(data as NewsItem[], true);
-    } else if (id === 'geopolitics-gdelt' && Array.isArray(data)) {
-      void newsStream.ingestGdeltGeoFeatures(data as GeoPointFeature[]);
     } else if (id === 'polymarket' && Array.isArray(data)) {
       const predictions = data as PredictionItem[];
       polymarketStream.syncTokens(predictions);
@@ -286,11 +289,11 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector({
     id: 'rss-news',
-    label: 'News Stream (RSS + Wiki SSE + GDELT + Reddit · 4p)',
+    label: 'News Stream (RSS + Wiki SSE + Reddit · 4p)',
     intervalMs: 240_000,
     retainMs: 6 * 3_600_000,
     countItems: (items) => Math.max(items.length, newsStream.getUnifiedNews().length),
-    fetcher: () => fetchCuratedRssNews(),
+    fetcher: async () => (await fetchCuratedRssNews()).filter(isRelevantNews),
   });
 
   scheduler.registerCollector<TechCyberSnapshot>({
@@ -323,8 +326,8 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector<AiSitrepSnapshot>({
     id: 'ai-sitrep',
-    label: 'Bản tin Tình báo AI Sitrep (Groq LPU · 15p)',
-    intervalMs: 900_000,
+    label: 'Bản tin Tình báo AI Sitrep (Groq LPU · 30p)',
+    intervalMs: 1_800_000,
     retainMs: 6 * 3_600_000,
     countItems: (snap) => snap.bullets.length,
     validate: (snap) => snap?.format === 'daily-v2',
@@ -364,6 +367,9 @@ async function main(): Promise<void> {
   scheduler.startAll({ runImmediately: true });
   // Refresh AI Sitrep once at +7.5s after initial upstream collectors populate RAM
   const warmupSitrepTimer = setTimeout(() => {
+    // A restart must not spend quota on a briefing that is still fresh on disk.
+    const previous = store.get<AiSitrepSnapshot>('ai-sitrep');
+    if (previous?.provider !== 'deterministic' && previous && Date.now() - previous.generatedAt < 1_800_000) return;
     void scheduler.refreshCollector('ai-sitrep');
   }, 7_500);
   if (typeof warmupSitrepTimer.unref === 'function') warmupSitrepTimer.unref();

@@ -1,4 +1,4 @@
-import type { GeoPointFeature, NewsItem, NewsStreamStats } from '@shared/types';
+import type { NewsItem, NewsStreamStats } from '@shared/types';
 import {
   areSameNewsStory,
   canonicalizeNewsUrl,
@@ -8,6 +8,8 @@ import {
   normalizeNewsHeadlineKey,
 } from '../collectors/polymarket-news';
 import type { SnapshotStore } from '../cache/snapshot-store';
+import { clusterSameEvent, isRelevantNews } from '../collectors/news/dedup';
+import { judgeTitles } from '../lib/news-relevance';
 import { NAMED_APP_UA, fetchJsonWithTimeout } from '../lib/http';
 import { globalViTranslator } from '../lib/translator';
 import type { RealtimeHub } from './hub';
@@ -15,15 +17,12 @@ import type { RealtimeHub } from './hub';
 const WIKIMEDIA_RECENTCHANGE_SSE = 'https://stream.wikimedia.org/v2/stream/recentchange';
 const HN_TOPSTORIES_URL = 'https://hacker-news.firebaseio.com/v0/topstories.json';
 const HN_ITEM_URL = (id: number) => `https://hacker-news.firebaseio.com/v0/item/${id}.json`;
-const SNAPI_ARTICLES_URL = 'https://api.spaceflightnewsapi.net/v4/articles/?limit=12';
 const REDDIT_DIRECT_URLS = [
   { sub: 'worldnews', url: 'https://www.reddit.com/r/worldnews/new.json?limit=10' },
   { sub: 'geopolitics', url: 'https://www.reddit.com/r/geopolitics/hot.json?limit=8' },
 ];
 const ARCTIC_SHIFT_WORLDNEWS_URL =
   'https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=worldnews&limit=12&sort=desc';
-const GDELT_DOC_ARTLIST_URL =
-  'https://api.gdeltproject.org/api/v2/doc/doc?query=(conflict%20OR%20military%20OR%20maritime%20OR%20vietnam%20OR%20tariff%20OR%20earthquake)%20sourcelang:eng&mode=ArtList&maxrecords=24&format=json&timespan=6h';
 
 export interface WikimediaRecentChangeEvent {
   bot?: boolean;
@@ -52,8 +51,9 @@ const WATCHED_WIKIS = new Set([
   'dewiki',
 ]);
 
+// Unicode lookarounds, not \b: \b never matches before Vietnamese "động đất".
 const WIKI_CRISIS_RE =
-  /\b(earthquake|tsunami|typhoon|cyclone|hurricane|explosion|airstrike|missile|coup|assassination|invasion|martial law|plane crash|shipwreck|wildfire|volcano|động đất|sóng thần|bão|biển đông|xung đột|khẩn cấp)\b/i;
+  /(?<![\p{L}\p{N}])(earthquake|tsunami|typhoon|cyclone|hurricane|explosion|airstrike|missile|coup|assassination|invasion|martial law|plane crash|shipwreck|wildfire|volcano|động đất|sóng thần|bão|biển đông|xung đột|khẩn cấp)(?![\p{L}\p{N}])/iu;
 
 interface WikiBucket {
   edits: number;
@@ -111,10 +111,9 @@ export class WikimediaBurstDetector {
     }
 
     const combinedText = `${title} ${ev.comment ?? ''}`;
-    const isCrisisKeyword = WIKI_CRISIS_RE.test(combinedText);
-    const requiredEdits = isCrisisKeyword ? Math.max(2, this.burstThreshold - 1) : this.burstThreshold;
-
-    if (bucket.edits < requiredEdits) return null;
+    // A plain edit burst is not news: require a crisis topic and at least two different editors.
+    if (!WIKI_CRISIS_RE.test(combinedText) || bucket.users.size < 2) return null;
+    if (bucket.edits < Math.max(2, this.burstThreshold - 1)) return null;
     if (bucket.lastEmittedMs > 0 && now - bucket.lastEmittedMs < this.cooldownMs) return null;
 
     bucket.lastEmittedMs = now;
@@ -235,140 +234,6 @@ export async function fetchHackerNewsTop(): Promise<NewsItem[]> {
   return globalViTranslator.enrichNewsItems(normalized);
 }
 
-export interface GdeltDocApiPayload {
-  articles?: Array<{
-    url?: string;
-    title?: string;
-    seendate?: string;
-    domain?: string;
-    sourcecountry?: string;
-  }>;
-}
-
-function parseGdeltSeenDate(seen?: string, fallback = Date.now()): number {
-  if (!seen) return fallback;
-  // Format: 20261121T183000Z
-  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(seen.trim());
-  if (!m) return fallback;
-  const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`;
-  const ts = Date.parse(iso);
-  return Number.isFinite(ts) ? ts : fallback;
-}
-
-export function normalizeGdeltDocArticles(
-  payload: GdeltDocApiPayload,
-  fallbackNow = Date.now(),
-): NewsItem[] {
-  const list = payload?.articles;
-  if (!Array.isArray(list)) return [];
-
-  const out: NewsItem[] = [];
-  const seenUrls = new Set<string>();
-
-  for (const art of list) {
-    const title = decodeHtmlEntities(art.title ?? '').trim();
-    const url = (art.url ?? '').trim();
-    if (!title || title.length < 15 || !url.startsWith('http')) continue;
-    if (seenUrls.has(url)) continue;
-    seenUrls.add(url);
-
-    const domain = (art.domain ?? 'GDELT').replace(/^www\./, '');
-    const publishedAt = parseGdeltSeenDate(art.seendate, fallbackNow);
-    const loc = matchGeoLocation(`${title} ${art.sourcecountry ?? ''}`);
-
-    out.push({
-      id: `gdelt-doc:${url}`,
-      title,
-      source: `GDELT · ${domain}`,
-      category: 'osint_live',
-      streamSource: 'gdelt',
-      publishedAt,
-      url,
-      ...(loc
-        ? {
-            matchedLat: loc.lat,
-            matchedLon: loc.lon,
-            matchedLocation: loc.name,
-          }
-        : {}),
-    });
-  }
-
-  return out.slice(0, 22);
-}
-
-export async function fetchGdeltDocNews(): Promise<NewsItem[]> {
-  try {
-    const payload = await fetchJsonWithTimeout<GdeltDocApiPayload>(GDELT_DOC_ARTLIST_URL, {
-      timeoutMs: 9_000,
-      retries: 0,
-      userAgent: NAMED_APP_UA,
-    });
-    const normalized = normalizeGdeltDocArticles(payload);
-    return globalViTranslator.enrichNewsItems(normalized);
-  } catch {
-    return [];
-  }
-}
-
-export interface SnapiPayload {
-  results?: Array<{
-    id?: number | string;
-    title?: string;
-    url?: string;
-    news_site?: string;
-    published_at?: string;
-  }>;
-}
-
-export function normalizeSnapiArticles(payload: SnapiPayload, fallbackNow = Date.now()): NewsItem[] {
-  const list = payload?.results;
-  if (!Array.isArray(list)) return [];
-
-  const out: NewsItem[] = [];
-  for (const row of list) {
-    const title = decodeHtmlEntities(row?.title ?? '').trim();
-    const url = (row?.url ?? '').trim();
-    if (!title || !url.startsWith('http')) continue;
-    const parsedTs = row?.published_at ? Date.parse(row.published_at) : Number.NaN;
-    const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
-    const site = (row?.news_site ?? 'Spaceflight').trim();
-    const loc = matchGeoLocation(title);
-
-    out.push({
-      id: `snapi:${row.id ?? url}`,
-      title,
-      source: `SNAPI · ${site}`,
-      category: 'osint_live',
-      streamSource: 'snapi',
-      publishedAt,
-      url,
-      ...(loc
-        ? {
-            matchedLat: loc.lat,
-            matchedLon: loc.lon,
-            matchedLocation: loc.name,
-          }
-        : {}),
-    });
-  }
-  return out;
-}
-
-export async function fetchSpaceflightNews(): Promise<NewsItem[]> {
-  try {
-    const payload = await fetchJsonWithTimeout<SnapiPayload>(SNAPI_ARTICLES_URL, {
-      timeoutMs: 8_000,
-      retries: 0,
-      userAgent: NAMED_APP_UA,
-    });
-    const normalized = normalizeSnapiArticles(payload);
-    return globalViTranslator.enrichNewsItems(normalized);
-  } catch {
-    return [];
-  }
-}
-
 export interface RawRedditPost {
   id?: string;
   subreddit?: string;
@@ -470,6 +335,7 @@ export class UnifiedNewsStreamService {
   private wikiReconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private flushTimer: ReturnType<typeof setInterval> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private judgeTimer: ReturnType<typeof setInterval> | null = null;
   private stopped = false;
 
   private wikiConnected = false;
@@ -490,12 +356,8 @@ export class UnifiedNewsStreamService {
     if (cachedRss && cachedRss.length > 0) {
       this.ingestBatchItems(cachedRss, false);
     }
-    const cachedGdelt = this.store.get<GeoPointFeature[]>('geopolitics-gdelt');
-    if (cachedGdelt && cachedGdelt.length > 0) {
-      void this.ingestGdeltGeoFeatures(cachedGdelt);
-    }
     void this.connectWikimediaSse();
-    void this.pollHnAndGdelt();
+    void this.pollSideFeeds();
 
     // Flush queued real-time Wikimedia burst items every 4 seconds (batch-translating to Vietnamese)
     this.flushTimer = setInterval(() => {
@@ -503,9 +365,16 @@ export class UnifiedNewsStreamService {
     }, 4_000);
     if (typeof this.flushTimer.unref === 'function') this.flushTimer.unref();
 
-    // Poll Hacker News Firebase + GDELT DOC 2.0 + Reddit + SNAPI every 4 minutes
+    // Have the model judge the headlines currently on screen, newest first. Slightly over a
+    // minute, so timer jitter never lands inside the one-call-a-minute gap.
+    this.judgeTimer = setInterval(() => {
+      void judgeTitles('news', this.getUnifiedNews().map((item) => item.title));
+    }, 65_000);
+    if (typeof this.judgeTimer.unref === 'function') this.judgeTimer.unref();
+
+    // Poll Hacker News Firebase + Reddit every 4 minutes
     this.pollTimer = setInterval(() => {
-      void this.pollHnAndGdelt();
+      void this.pollSideFeeds();
     }, 240_000);
     if (typeof this.pollTimer.unref === 'function') this.pollTimer.unref();
   }
@@ -516,6 +385,7 @@ export class UnifiedNewsStreamService {
     if (this.wikiReconnectTimer) clearTimeout(this.wikiReconnectTimer);
     if (this.flushTimer) clearInterval(this.flushTimer);
     if (this.pollTimer) clearInterval(this.pollTimer);
+    if (this.judgeTimer) clearInterval(this.judgeTimer);
     this.wikiAbort?.abort();
     this.wikiAbort = null;
   }
@@ -530,6 +400,9 @@ export class UnifiedNewsStreamService {
       if (item.id.startsWith('bsky:') || (item as { streamSource?: string }).streamSource === 'bluesky') {
         continue;
       }
+      // Wikipedia items cached before the crisis-topic rule.
+      if (item.streamSource === 'wikimedia' && !WIKI_CRISIS_RE.test(item.title)) continue;
+      if (!isRelevantNews(item)) continue;
       // A date well in the future is a parsing error (e.g. cached from a zone-less feed); wait for a good copy.
       if (item.publishedAt > Date.now() + 10 * 60_000) continue;
       const urlFp = this.fingerprint(item);
@@ -584,36 +457,6 @@ export class UnifiedNewsStreamService {
     return newlyAdded;
   }
 
-  async ingestGdeltGeoFeatures(features: readonly GeoPointFeature[]): Promise<void> {
-    if (this.stopped || features.length === 0) return;
-    const candidates: NewsItem[] = [];
-    for (const f of features.slice(0, 16)) {
-      if (!f.url || !f.url.startsWith('http')) continue;
-      let domain = 'GDELT';
-      try {
-        domain = new URL(f.url).hostname.replace(/^www\./, '');
-      } catch {
-        // Keep default
-      }
-      const rawHeadline = f.subtitle ? `${f.title} — ${f.subtitle}` : f.title;
-      candidates.push({
-        id: `gdelt-geo:${f.id}`,
-        title: rawHeadline,
-        source: `GDELT · ${domain}`,
-        category: 'osint_live',
-        streamSource: 'gdelt',
-        publishedAt: f.timestamp || Date.now(),
-        url: f.url,
-        matchedLat: f.lat,
-        matchedLon: f.lon,
-        matchedLocation: f.title.split('—')[0].trim().slice(0, 42),
-      });
-    }
-    if (candidates.length === 0) return;
-    const translated = await globalViTranslator.enrichNewsItems(candidates);
-    this.ingestBatchItems(translated, true);
-  }
-
   getUnifiedNews(): NewsItem[] {
     if (this.itemsById.size === 0) {
       const cached = this.store.get<NewsItem[]>('rss-news');
@@ -621,17 +464,14 @@ export class UnifiedNewsStreamService {
         this.ingestBatchItems(cached, false);
       }
     }
-    return [...this.itemsById.values()]
-      .sort((a, b) => b.publishedAt - a.publishedAt)
+    return clusterSameEvent([...this.itemsById.values()].filter(isRelevantNews).sort((a, b) => b.publishedAt - a.publishedAt))
       .slice(0, 200);
   }
 
   getStats(): NewsStreamStats {
     let wikimediaCount = 0;
-    let gdeltCount = 0;
     let hnCount = 0;
     let redditCount = 0;
-    let snapiCount = 0;
     let rssCount = 0;
 
     for (const item of this.itemsById.values()) {
@@ -639,17 +479,11 @@ export class UnifiedNewsStreamService {
         case 'wikimedia':
           wikimediaCount += 1;
           break;
-        case 'gdelt':
-          gdeltCount += 1;
-          break;
         case 'hackernews':
           hnCount += 1;
           break;
         case 'reddit':
           redditCount += 1;
-          break;
-        case 'snapi':
-          snapiCount += 1;
           break;
         default:
           rssCount += 1;
@@ -660,27 +494,21 @@ export class UnifiedNewsStreamService {
     return {
       wikimediaConnected: this.wikiConnected,
       wikimediaCount,
-      gdeltCount,
       hnCount,
       redditCount,
-      snapiCount,
       rssCount,
     };
   }
 
-  private async pollHnAndGdelt(): Promise<void> {
+  private async pollSideFeeds(): Promise<void> {
     if (this.stopped) return;
-    const [hnRes, gdeltRes, snapiRes, redditRes] = await Promise.allSettled([
+    const [hnRes, redditRes] = await Promise.allSettled([
       fetchHackerNewsTop(),
-      fetchGdeltDocNews(),
-      fetchSpaceflightNews(),
       fetchRedditOsintNews(),
     ]);
 
     const combined: NewsItem[] = [];
     if (hnRes.status === 'fulfilled') combined.push(...hnRes.value);
-    if (gdeltRes.status === 'fulfilled') combined.push(...gdeltRes.value);
-    if (snapiRes.status === 'fulfilled') combined.push(...snapiRes.value);
     if (redditRes.status === 'fulfilled') combined.push(...redditRes.value);
 
     if (combined.length > 0) {

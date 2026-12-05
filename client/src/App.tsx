@@ -21,6 +21,7 @@ export function App() {
     error,
     fastError,
     refreshErrors,
+    dismissRefreshError,
     refreshingIds,
     streamConnected,
     liveTickCount,
@@ -253,8 +254,11 @@ export function App() {
         </div>
       )}
       {Object.entries(refreshErrors).map(([id, message]) => (
-        <div role="alert" key={id} className="border-b border-rose-500/40 bg-rose-950/75 px-4 py-1.5 text-xs text-rose-200">
-          Làm mới {id} thất bại: {message}. Hãy thử lại.
+        <div role="alert" key={id} className="flex items-center justify-between gap-2 border-b border-rose-500/40 bg-rose-950/75 px-4 py-1.5 text-xs text-rose-200">
+          <span>Không làm mới được: {message}.</span>
+          <button type="button" aria-label="Đóng thông báo" onClick={() => dismissRefreshError(id)} className="px-1 text-base leading-none">
+            ×
+          </button>
         </div>
       ))}
 

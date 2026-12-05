@@ -39,14 +39,8 @@ export function sourceBadgeStyle(item: NewsItem): string {
   if (item.streamSource === 'wikimedia') {
     return 'border border-purple-500/40 bg-purple-500/15 text-purple-300';
   }
-  if (item.streamSource === 'gdelt') {
-    return 'border border-rose-500/40 bg-rose-500/15 text-rose-300';
-  }
   if (item.streamSource === 'reddit') {
     return 'border border-orange-500/45 bg-orange-600/20 text-orange-200';
-  }
-  if (item.streamSource === 'snapi') {
-    return 'border border-indigo-500/45 bg-indigo-500/20 text-indigo-200';
   }
   if (item.streamSource === 'hackernews') {
     return 'border border-orange-500/40 bg-orange-500/15 text-orange-300';

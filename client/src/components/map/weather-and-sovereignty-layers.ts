@@ -89,6 +89,7 @@ export function syncWeatherAndCycloneMapLayers(params: {
       type: 'raster',
       tiles: [desiredSatellite],
       tileSize: 256,
+      minzoom: 3, // JMA publishes no tiles below z3
       maxzoom: weatherSatellite?.maxZoom ?? 5,
       attribution: weatherSatellite?.attribution ?? 'JMA',
     });

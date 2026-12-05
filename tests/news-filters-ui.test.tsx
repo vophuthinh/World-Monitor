@@ -9,7 +9,7 @@ const now = Date.parse('2026-12-05T00:00:00Z');
 const news: NewsItem[] = [
   { id: '1', title: 'Tin Hà Nội', source: 'VTV', category: 'vietnam', streamSource: 'rss', publishedAt: now - 30 * 60_000, url: 'https://example.com/1', matchedLocation: 'Hà Nội' },
   { id: '2', title: 'Tin Đà Nẵng', source: 'VTV', category: 'vietnam', streamSource: 'rss', publishedAt: now - 2 * 3_600_000, url: 'https://example.com/2', matchedLocation: 'Đà Nẵng' },
-  { id: '3', title: 'Hanoi global event', titleVi: 'Sự kiện Hà Nội', source: 'GDELT', category: 'osint_live', streamSource: 'gdelt', publishedAt: now - 10 * 60_000, url: 'https://example.com/3', matchedLocation: 'Hà Nội' },
+  { id: '3', title: 'Hanoi global event', titleVi: 'Sự kiện Hà Nội', source: 'Reddit', category: 'osint_live', streamSource: 'reddit', publishedAt: now - 10 * 60_000, url: 'https://example.com/3', matchedLocation: 'Hà Nội' },
   { id: '4', title: 'Tin không rõ ngày', source: 'VTV', category: 'vietnam', streamSource: 'rss', publishedAt: 0, url: 'https://example.com/4' },
 ];
 
