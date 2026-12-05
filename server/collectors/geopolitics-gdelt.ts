@@ -1,4 +1,5 @@
 import { inflateRawSync } from 'node:zlib';
+import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type { GeoPointFeature, SeverityLevel } from '@shared/types';
 import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchTextWithTimeout } from '../lib/http';
 
@@ -86,13 +87,15 @@ export function normalizeGdeltGeoJson(rawText: string, now = Date.now()): GeoPoi
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
     if (lat === 0 && lon === 0) continue;
 
-    const placeName = (feat.properties?.name ?? '').trim() || 'Global Flashpoint';
+    const placeName = sanitizeSeaSovereigntyText((feat.properties?.name ?? '').trim() || 'Global Flashpoint');
     const dedupeKey = `${lat.toFixed(2)}:${lon.toFixed(2)}`;
     if (seenCoords.has(dedupeKey)) continue;
     seenCoords.add(dedupeKey);
 
     const mentionCount = Math.max(1, Number(feat.properties?.count ?? 1));
-    const { headline, url } = extractHeadlineAndUrl(feat.properties?.html);
+    const rawExtracted = extractHeadlineAndUrl(feat.properties?.html);
+    const headline = rawExtracted.headline ? sanitizeSeaSovereigntyText(rawExtracted.headline) : null;
+    const url = rawExtracted.url;
     const combinedText = `${placeName} ${headline ?? ''}`;
     const { category, severity } = classifyGeoTopic(combinedText);
     const boostedSeverity: SeverityLevel =

@@ -1,3 +1,4 @@
+import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type {
   TropicalCyclone,
   TropicalCycloneCategory,
@@ -87,7 +88,9 @@ export function normalizeGdacsTropicalCyclone(feature: unknown, geometry: unknow
   const alert = str(props.alertlevel);
   const urls = props.url as { report?: unknown } | undefined;
   const modified = Date.parse(str(props.datemodified));
-  const eventName = str(props.eventname) || str(props.name).replace(/^Tropical Cyclone\s+/i, '');
+  const eventName = sanitizeSeaSovereigntyText(
+    str(props.eventname) || str(props.name).replace(/^Tropical Cyclone\s+/i, ''),
+  );
 
   return {
     id: `tc:${props.eventid}`,
@@ -102,7 +105,7 @@ export function normalizeGdacsTropicalCyclone(feature: unknown, geometry: unknow
     fromDate: str(props.fromdate),
     toDate: str(props.todate),
     updatedAt: Number.isFinite(modified) ? modified : Date.now(),
-    countries: str(props.country),
+    countries: sanitizeSeaSovereigntyText(str(props.country)),
     source: str(props.source, 'GDACS'),
     reportUrl: typeof urls?.report === 'string' && isAllowedGdacsUrl(urls.report) ? urls.report : 'https://www.gdacs.org/',
     track,

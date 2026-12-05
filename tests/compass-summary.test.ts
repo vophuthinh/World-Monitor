@@ -15,7 +15,7 @@ describe('compass summary', () => {
       fred: [fred('M2SL', 5), fred('BAMLH0A0HYM2', 3.72), fred('SAHMREALTIME', 0), fred('VIXCLS', 26.36), fred('DFII10', 2.79)],
     }, undefined, now)!;
     expect(report.summary).toBe(
-      'VN-Index -6.9% so MA200 · S&P 500 +2.0% so MA200 · P/E VN-Index 10.0x (ERP +5.50% so TPCP 10 năm) · Lãi qua đêm VND 4.90% · Lãi thực Mỹ 10 năm 2.79% · Chênh lệch HY 3.72% · Sahm 0.00 · VIX 26.4',
+      'VN-Index -6.9% so MA200 · S&P 500 +2.0% so MA200 · P/E VN-Index 10.0x (ERP +5.50% so TPCP 10 năm) · Lãi qua đêm VND 4.90% · Lãi thực Mỹ 10 năm 2.79% · Chênh lệch HY 3.72% · Sahm 0.00 · VIX 26.4 (FRED 24/11)',
     );
   });
 

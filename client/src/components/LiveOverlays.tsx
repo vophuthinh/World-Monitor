@@ -120,7 +120,7 @@ export function LiveTvPipWindow({ open, onClose }: { open: boolean; onClose: () 
 
   return (
     <div className="pointer-events-auto w-[336px] overflow-hidden rounded-md border border-cyan-500/40 bg-[#080d16]/96 shadow-2xl backdrop-blur-md">
-      <div className="flex items-center justify-between border-b border-slate-800 px-2.5 py-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-slate-800 px-2.5 py-1.5">
         <div className="flex items-center gap-1.5">
           <Broadcast size={14} className="animate-pulse text-rose-400" />
           <span className="font-mono text-[11px] font-semibold text-slate-200">LIVE NEWS FEED</span>
@@ -137,7 +137,7 @@ export function LiveTvPipWindow({ open, onClose }: { open: boolean; onClose: () 
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              {ch.label.split(' ')[0]}
+              {ch.label.replace(/ (News World|News Live|Live|EN)$/, '')}
             </button>
           ))}
           <button
@@ -156,6 +156,8 @@ export function LiveTvPipWindow({ open, onClose }: { open: boolean; onClose: () 
           key={current.id}
           src={current.embedUrl}
           title={current.label}
+          loading="lazy"
+          referrerPolicy="strict-origin-when-cross-origin"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen
           className="h-full w-full border-0"
@@ -186,7 +188,7 @@ export function WindyWeatherWindow({ open, onClose }: { open: boolean; onClose: 
 
   if (!open) return null;
 
-  const windyUrl = `https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km%2Fh&zoom=5&overlay=${overlay}&product=ecmwf&level=surface&lat=14.8&lon=111.5&detailLat=16.05&detailLon=108.2&marker=false&pressure=true&message=true`;
+  const windyUrl = `https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km%2Fh&zoom=5&overlay=${overlay}&product=ecmwf&level=surface&lat=14.8&lon=111.5&detailLat=16.05&detailLon=108.2&marker=false&pressure=true&message=true&lang=vi`;
 
   return (
     <div className="pointer-events-auto w-[420px] max-w-[92vw] overflow-hidden rounded-md border border-sky-500/45 bg-[#080d16]/96 shadow-2xl backdrop-blur-md sm:w-[480px]">
@@ -232,6 +234,8 @@ export function WindyWeatherWindow({ open, onClose }: { open: boolean; onClose: 
           key={overlay}
           src={windyUrl}
           title="Windy Biển Đông & Việt Nam Streamlines"
+          loading="lazy"
+          referrerPolicy="no-referrer"
           className="h-full w-full border-0"
         />
       </div>

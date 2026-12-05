@@ -3,6 +3,7 @@ import { verdictFor } from '../lib/news-verdicts';
 import { parseFeedDate } from '../lib/feed-date';
 import { XMLParser } from 'fast-xml-parser';
 import { detectMitreTechniques } from '@shared/intelligence';
+import { sanitizeSeaSovereigntyText } from '@shared/sea-sovereignty-text';
 import type {
   GitHubTrendingPeriod,
   GitHubTrendingRepo,
@@ -240,7 +241,7 @@ export function mergeBalancedTechItems(
   maxPerSource = 4,
 ): TechCyberItem[] {
   // Sort CISA KEV & NIST NVD slightly ahead on ties so CVSS/active-ransomware metadata wins CVE dedup
-  const sorted = [...items].sort((a, b) => {
+  const sorted = items.toSorted((a, b) => {
     if (a.cveId && a.cveId === b.cveId) {
       const aRank = a.source === 'CISA KEV Exploit' ? 3 : a.source === 'NIST NVD CVE 2.0' ? 2 : 1;
       const bRank = b.source === 'CISA KEV Exploit' ? 3 : b.source === 'NIST NVD CVE 2.0' ? 2 : 1;
@@ -520,10 +521,14 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
   ];
   const translatedAll = await globalViTranslator.translateBatch(allTextsToTranslate);
 
-  const enrichedItems: TechCyberItem[] = balanced.map((item, idx) => ({
-    ...item,
-    titleVi: translatedAll[idx] || item.titleVi || item.title,
-  }));
+  const enrichedItems: TechCyberItem[] = balanced.map((item, idx) => {
+    const cleanTitle = sanitizeSeaSovereigntyText(item.title);
+    return {
+      ...item,
+      title: cleanTitle,
+      titleVi: sanitizeSeaSovereigntyText(translatedAll[idx] || item.titleVi || cleanTitle),
+    };
+  });
 
   const dailyOffset = balanced.length;
   const enrichedDaily: GitHubTrendingRepo[] = ghDailyRepos.map((repo, idx) => ({

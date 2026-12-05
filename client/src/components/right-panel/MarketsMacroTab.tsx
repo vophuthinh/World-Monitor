@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   buildMarketCatalystCalendar,
   evaluateChokepointMarketImpacts,
@@ -33,11 +33,14 @@ import { CryptoSentimentSection } from './markets/CryptoSentimentSection';
 import { WorldBankSection } from './markets/WorldBankSection';
 import { PredictionOddsSection } from './markets/PredictionOddsSection';
 import { MarketOverviewSection } from './markets/MarketOverviewSection';
-import { InteractiveChartSection } from './markets/InteractiveChartSection';
 import { VnMicrostructureSection } from './markets/VnMicrostructureSection';
 import { QuantRiskSection } from './markets/QuantRiskSection';
 import { CryptoDerivativesSection } from './markets/CryptoDerivativesSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
+
+const LazyInteractiveChartSection = lazy(() =>
+  import('./markets/InteractiveChartSection').then((m) => ({ default: m.InteractiveChartSection })),
+);
 
 export interface MarketsMacroTabProps {
   markets: MarketSnapshot;
@@ -52,12 +55,13 @@ export interface MarketsMacroTabProps {
   streamConnected: boolean;
   onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   translateVi: boolean;
+  jumpStockPayload?: { symbol: string; seq: number } | null;
 }
 
 /** Reference sections stay closed so the two key panels are not buried in a very long page. */
 function FoldedSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="rounded-md border border-slate-700 bg-[#0a1220] px-2.5">
+    <details className="perf-section-deferred rounded-md border border-slate-700 bg-[#0a1220] px-2.5">
       <summary className="min-h-11 cursor-pointer py-2.5 text-[13px] font-semibold text-slate-100">{title}</summary>
       <div className="pb-2.5">{children}</div>
     </details>
@@ -76,9 +80,23 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   onForceRefresh,
   onFlyToLocation,
   translateVi,
+  jumpStockPayload = null,
 }: MarketsMacroTabProps) {
   const [macroRegion, setMacroRegion] = useState<'VN' | 'US'>('VN');
   const [calendarNow, setCalendarNow] = useState(() => Date.now());
+  const [localTickerReq, setLocalTickerReq] = useState<{ symbol: string; seq: number } | null>(null);
+  const chartAnchorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!jumpStockPayload?.symbol) return;
+    setLocalTickerReq(jumpStockPayload);
+    chartAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  }, [jumpStockPayload?.seq, jumpStockPayload?.symbol]);
+
+  const handlePickVnStock = useCallback((symbol: string) => {
+    setLocalTickerReq((prev) => ({ symbol, seq: (prev?.seq ?? 0) + 1 }));
+    chartAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setCalendarNow(Date.now()), 60_000);
@@ -214,7 +232,21 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
     <div className="flex-1 space-y-3 overflow-y-auto p-3">
       <MarketOverviewSection markets={markets} priceFlashes={priceFlashes} now={Date.now()} />
       {(markets.chartSeries?.length ?? 0) > 0 && (
-        <InteractiveChartSection chartSeries={markets.chartSeries!} />
+        <div ref={chartAnchorRef}>
+          <Suspense
+            fallback={
+              <div
+                aria-busy="true"
+                className="h-[310px] animate-pulse rounded-md border border-slate-800 bg-[#0a1220]"
+              />
+            }
+          >
+            <LazyInteractiveChartSection
+              chartSeries={markets.chartSeries!}
+              requestedTicker={localTickerReq}
+            />
+          </Suspense>
+        </div>
       )}
       <div id="market-analysis" className="scroll-mt-3">
         <h2 className="text-sm font-semibold text-slate-100">Phân tích thị trường</h2>
@@ -305,7 +337,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {/* Top 10 VN30 Leading Stocks */}
       {(markets.vn30?.length ?? 0) > 0 && (
         <FoldedSection title="Cổ phiếu VN30">
-          <Vn30Section markets={markets} />
+          <Vn30Section markets={markets} onPickSymbol={handlePickVnStock} />
         </FoldedSection>
       )}
 

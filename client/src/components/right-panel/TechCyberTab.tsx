@@ -260,12 +260,14 @@ const TechCyberTab = memo(function TechCyberTab({
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
+            id="tech-cyber-search"
+            name="techQuery"
             type="text"
             value={techQuery}
             onChange={(e) => setTechQuery(e.target.value)}
             placeholder="Tìm GitHub Trending, OpenAI, DeepMind, lỗ hổng CVE, chip NVIDIA..."
             aria-label="Tìm tin AI Machine Learning An ninh mạng"
-            className="w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-[13px] text-slate-100 placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+            className="min-h-9 w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-base text-slate-100 placeholder:text-slate-500 focus:border-violet-400 focus:outline-none sm:min-h-0 sm:text-[13px]"
           />
         </div>
         <p className="text-xs text-slate-400" aria-live="polite">

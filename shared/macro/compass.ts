@@ -215,7 +215,7 @@ export function evaluateInvestmentCompass(
     realYield && `Lãi thực Mỹ 10 năm ${realYield.value.toFixed(2)}%`,
     hySpread && `Chênh lệch HY ${hySpread.value.toFixed(2)}%`,
     sahm && `Sahm ${sahm.value.toFixed(2)}`,
-    vixSpot && `VIX ${vixSpot.value.toFixed(1)}`,
+    vixSpot && `VIX ${vixSpot.value.toFixed(1)} (FRED ${vixSpot.date.slice(8, 10)}/${vixSpot.date.slice(5, 7)})`,
   ].filter(Boolean);
   const summary = facts.length > 0 ? facts.join(' · ') : 'Chưa đủ số liệu thị trường để tóm tắt.';
 

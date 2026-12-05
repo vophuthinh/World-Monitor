@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="preconnect" href="https://basemaps.cartocdn.com" crossorigin />
+    <link rel="dns-prefetch" href="https://tilecache.rainviewer.com" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -11,11 +14,18 @@
     <title>World Monitor — Trung tâm Giám sát Địa chính trị, Quân sự &amp; Tài chính Toàn cầu</title>
     <script>
       try {
-        const theme = localStorage.getItem('world-monitor-theme');
-        document.documentElement.dataset.theme =
-          theme === 'dark' ? 'dark' : 'light';
+        const savedTheme = localStorage.getItem('world-monitor-theme');
+        const resolvedTheme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'light';
+        document.documentElement.dataset.theme = resolvedTheme;
+        const csMeta = document.querySelector('meta[name="color-scheme"]');
+        if (csMeta) csMeta.setAttribute('content', savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'light dark');
       } catch {
         document.documentElement.dataset.theme = 'light';
+      }
+      if (typeof fetch === 'function') {
+        window.__WM_INITIAL_BOOTSTRAP__ = fetch('/api/bootstrap', { credentials: 'same-origin' }).catch(function () {
+          return null;
+        });
       }
     </script>
   </head>

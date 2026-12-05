@@ -1,5 +1,6 @@
 import { selectTopHotPolymarket } from '@shared/intelligence';
 import { evaluateInvestmentCompass, evaluateMacroHealth } from '@shared/macro-health';
+import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type {
   AiAskResponse,
   AiSitrepBullet,
@@ -16,6 +17,8 @@ import type {
   VietnamEnvSnapshot,
 } from '@shared/types';
 import type { SnapshotStore } from '../cache/snapshot-store';
+import { isRelevantNews } from '../collectors/news/dedup';
+import { verdictFor } from './news-verdicts';
 import { setBounded } from './bounded-map';
 import { canUseModel, coolDownModel, recordUsage } from './groq-budget';
 import { getRetainedMarketSnapshot } from '../collectors/markets-crypto';
@@ -41,9 +44,11 @@ export interface LlmCallResult {
 }
 
 function cleanModelOutput(raw: string): string {
-  return raw
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .trim();
+  return sanitizeSeaSovereigntyText(
+    raw
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .trim(),
+  );
 }
 
 export async function callGroqChatCompletion(
@@ -151,6 +156,14 @@ export async function callGroqChatCompletion(
   return null;
 }
 
+/** Headlines fit for a briefing: nothing the filter rejects, those the model approved first. */
+function briefingNews(store: SnapshotStore, now: number): NewsItem[] {
+  const approved = (item: NewsItem) => Number(verdictFor('news', item.title) === true);
+  return (store.get<NewsItem[]>('rss-news', now) ?? [])
+    .filter(isRelevantNews)
+    .sort((a, b) => approved(b) - approved(a) || b.publishedAt - a.publishedAt);
+}
+
 export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now()): string {
   const cyber = store.get<GeoPointFeature[]>('cyber-threats', now) ?? [];
   const gpsOutages = store.get<GeoPointFeature[]>('gps-outages', now) ?? [];
@@ -160,7 +173,7 @@ export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now()):
   const trends = store.get<GoogleTrendsSnapshot>('google-trends', now);
   const policy = store.get<PolicyLegalSnapshot>('policy-legal', now);
   const techCyber = store.get<TechCyberSnapshot>('tech-cyber', now);
-  const news = store.get<NewsItem[]>('rss-news', now) ?? [];
+  const news = briefingNews(store, now);
   const vnEnv = store.get<VietnamEnvSnapshot>('vietnam-env', now);
   const hptIntel = store.get<HptCompanyIntelSnapshot>('hpt-intel', now);
 
@@ -174,7 +187,8 @@ export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now()):
     lines.push(
       `[NHIỄU GPS & BGP] ${gpsOutages
         .slice(0, 4)
-        .map((g) => `${g.title} (${g.subtitle ?? g.severity})`)
+        // Aircraft counts stay out of AI requests, like every other aircraft figure.
+        .map((g) => `${g.title} (${g.subtitle && !/máy bay/i.test(g.subtitle) ? g.subtitle : g.severity})`)
         .join(' | ')}`,
     );
   }
@@ -479,31 +493,39 @@ function buildHptBulletText(hpt: HptCompanyIntelSnapshot | null | undefined): st
 }
 
 /** HPT has its own section; the model repeats it under technology despite the prompt. */
-function dropHptSentences(text: string): string {
-  return text.split(/(?<=\.)\s+/).filter((sentence) => !/\bHPT\b/.test(sentence)).join(' ') || 'Chưa có tin công nghệ khác trong dữ liệu hiện tại.';
+/** Built by code: the model has put sensor readings and unfiltered items into this line. */
+function buildTopNewsText(store: SnapshotStore, now: number): string {
+  const top = briefingNews(store, now)[0];
+  return top ? `${top.titleVi || top.title} (${top.source})` : 'Chưa có tin trong dữ liệu hiện tại.';
+}
+
+function dropHptSentences(text: string, store: SnapshotStore, now: number): string {
+  return text.split(/(?<=\.)\s+/).filter((sentence) => !/\bHPT\b|Nhiễu GPS/i.test(sentence)).join(' ') || buildTechText(store, now);
+}
+
+function buildTechText(store: SnapshotStore, now: number): string {
+  // Releases and CVE rows are not headlines, and HPT has its own line.
+  const articles = (store.get<TechCyberSnapshot>('tech-cyber', now)?.items ?? []).filter(
+    (item) => !item.cveId && !item.source.startsWith('Release ·') && !/\bHPT\b/.test(item.titleVi || item.title),
+  );
+  const top = articles.find((item) => verdictFor('tech', item.title) === true) ?? articles[0];
+  return top ? `${top.titleVi || top.title} (${top.source})` : 'Chưa có tin công nghệ trong dữ liệu hiện tại.';
 }
 
 export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now()): AiSitrepSnapshot {
   const markets = getRetainedMarketSnapshot(store, now);
   const policy = store.get<PolicyLegalSnapshot>('policy-legal', now);
   const vnEnv = store.get<VietnamEnvSnapshot>('vietnam-env', now);
-  const news = store.get<NewsItem[]>('rss-news', now) ?? [];
-  const tech = store.get<TechCyberSnapshot>('tech-cyber', now);
   const hpt = store.get<HptCompanyIntelSnapshot>('hpt-intel', now);
 
   const topDoc = policy?.items[0];
   const weather = vnEnv?.locations.find((l) => l.id === 'vn-hanoi') ?? vnEnv?.locations[0];
-  const topNews = news[0];
-  const topTech = tech?.items[0];
 
   return {
     format: 'daily-v2',
     headline: buildHeadlineText(markets),
     bullets: [
-      {
-        tag: 'TIN NỔI BẬT',
-        text: topNews ? `${topNews.titleVi || topNews.title} (${topNews.source})` : 'Chưa có tin trong dữ liệu hiện tại.',
-      },
+      { tag: 'TIN NỔI BẬT', text: buildTopNewsText(store, now) },
       { tag: 'THỊ TRƯỜNG & VÀNG SJC', text: buildMarketBulletText(markets) },
       {
         tag: 'CHÍNH SÁCH',
@@ -517,10 +539,7 @@ export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now())
           ? `${weather.name}: ${weather.tempC}°C, gió ${weather.windKmh} km/h${weather.usAqi !== undefined ? `, AQI ${weather.usAqi}` : ''}.`
           : 'Chưa có dữ liệu thời tiết và môi trường.',
       },
-      {
-        tag: 'CÔNG NGHỆ',
-        text: topTech ? `${topTech.titleVi || topTech.title} (${topTech.source})` : 'Chưa có tin công nghệ trong dữ liệu hiện tại.',
-      },
+      { tag: 'CÔNG NGHỆ', text: buildTechText(store, now) },
       { tag: 'HPT', text: buildHptBulletText(hpt) },
     ],
     provider: 'deterministic',
@@ -579,7 +598,8 @@ export async function generateAiSitrep(
           if (bullet.tag === 'THỊ TRƯỜNG & VÀNG SJC') {
             return { ...bullet, text: buildMarketBulletText(getRetainedMarketSnapshot(store, now)) };
           }
-          if (bullet.tag === 'CÔNG NGHỆ') return { ...bullet, text: dropHptSentences(bullet.text) };
+          if (bullet.tag === 'TIN NỔI BẬT') return { ...bullet, text: buildTopNewsText(store, now) };
+          if (bullet.tag === 'CÔNG NGHỆ') return { ...bullet, text: dropHptSentences(bullet.text, store, now) };
           return bullet.tag === 'HPT'
             ? { ...bullet, text: buildHptBulletText(store.get<HptCompanyIntelSnapshot>('hpt-intel', now)) }
             : bullet;

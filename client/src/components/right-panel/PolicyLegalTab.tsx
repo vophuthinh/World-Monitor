@@ -322,12 +322,14 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
+            id="policy-legal-search"
+            name="legalQuery"
             type="text"
             value={legalQuery}
             onChange={(e) => setLegalQuery(e.target.value)}
             placeholder="Tìm NQ 57, NQ 59, NQ 66, NQ 68, TT-BKHCN, Bộ Khoa học & Công nghệ..."
             aria-label="Tìm văn bản pháp luật"
-            className="w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-[13px] text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+            className="min-h-9 w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-base text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none sm:min-h-0 sm:text-[13px]"
           />
         </div>
         <p className="text-xs text-slate-400" aria-live="polite">

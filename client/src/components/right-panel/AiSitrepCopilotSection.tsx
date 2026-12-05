@@ -56,7 +56,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           </div>
           <ul className="space-y-1 rounded border border-slate-800/85 bg-[#080e19]/90 p-2 text-xs leading-snug text-slate-200">
             {effectiveSitrep.bullets.map((b, idx) => (
-              <li key={idx} className="flex items-start gap-1.5">
+              <li key={idx} className="flex flex-col items-start gap-0.5 sm:flex-row sm:gap-1.5">
                 <span className="mt-0.5 shrink-0 rounded border border-emerald-500/35 bg-emerald-500/12 px-1 py-0.1 font-mono text-xs font-bold text-emerald-300">
                   {b.tag}
                 </span>
@@ -85,6 +85,8 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
         className="mt-2 flex items-center gap-1.5"
       >
         <input
+          id="ai-copilot-question"
+          name="aiQuestion"
           type="text"
           aria-label="Câu hỏi cho trợ lý AI"
           maxLength={400}
@@ -92,12 +94,12 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           value={askInput}
           onChange={(e) => setAskInput(e.target.value)}
           placeholder="Ví dụ: Thị trường Việt Nam hôm nay thế nào?"
-          className="min-w-0 flex-1 rounded border border-slate-700/95 bg-[#070b12] px-2 py-1 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+          className="min-h-9 min-w-0 flex-1 rounded border border-slate-700/95 bg-[#070b12] px-2.5 py-1 text-base text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none sm:min-h-0 sm:px-2 sm:text-xs"
         />
         <button
           type="submit"
           disabled={askLoading || !askInput.trim()}
-          className="inline-flex shrink-0 items-center gap-1 rounded border border-emerald-500/50 bg-emerald-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/30 disabled:opacity-50"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded border border-emerald-500/50 bg-emerald-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/30 disabled:opacity-50 sm:min-h-0"
         >
           <PaperPlaneRight size={11} weight="fill" />
           <span>{askLoading ? 'Đang trả lời...' : 'Hỏi AI'}</span>

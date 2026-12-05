@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import {
   AirplaneTilt,
   Anchor,
@@ -43,6 +43,8 @@ interface LayerControlDockProps {
   windyOpen?: boolean;
   onToggleWindy?: () => void;
   aisStreamConfigured?: boolean;
+  collapseSignal?: number;
+  onMobileExpand?: () => void;
 }
 
 const LAYER_META: ReadonlyArray<{
@@ -97,9 +99,21 @@ export const LayerControlDock = memo(function LayerControlDock({
   windyOpen = false,
   onToggleWindy,
   aisStreamConfigured,
+  collapseSignal = 0,
+  onMobileExpand,
 }: LayerControlDockProps) {
   // Start collapsed below Tailwind `lg` so the dock does not cover half of a phone map.
-  const [collapsed, setCollapsed] = useState(() => !window.matchMedia('(min-width: 1024px)').matches);
+  const [collapsed, setCollapsed] = useState(
+    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? !window.matchMedia('(min-width: 1024px)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (collapseSignal > 0) {
+      setCollapsed(true);
+    }
+  }, [collapseSignal]);
 
   const totalCount = LAYER_META.length;
   const enabledCount = Object.values(activeLayers).filter(Boolean).length;
@@ -109,8 +123,11 @@ export const LayerControlDock = memo(function LayerControlDock({
       <div className="pointer-events-auto">
         <button
           type="button"
-          onClick={() => setCollapsed(false)}
-          className="flex items-center gap-1.5 rounded-md border border-slate-700/80 bg-[#090f1a]/92 px-2.5 py-2 text-xs font-medium text-slate-200 shadow-xl backdrop-blur-md transition hover:border-cyan-500/40 hover:text-cyan-200"
+          onClick={() => {
+            onMobileExpand?.();
+            setCollapsed(false);
+          }}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-slate-700/80 bg-[#090f1a]/95 px-3 py-1.5 text-xs font-semibold text-slate-200 shadow-xl backdrop-blur-md transition hover:border-cyan-500/40 hover:text-cyan-200"
         >
           <SlidersHorizontal size={15} className="text-cyan-400" />
           <span>
@@ -123,8 +140,8 @@ export const LayerControlDock = memo(function LayerControlDock({
   }
 
   return (
-    <div className="pointer-events-auto min-h-0 w-[252px] overflow-y-auto overscroll-contain rounded-md border border-slate-800/95 bg-[#090f1a]/92 p-2.5 shadow-2xl backdrop-blur-md">
-      <div className="sticky -top-2.5 z-10 -mx-2.5 -mt-2.5 flex items-center justify-between border-b border-slate-800/90 bg-[#090f1a] px-2.5 pb-2 pt-2.5">
+    <div className="perf-isolated-overlay pointer-events-auto min-h-0 w-[min(268px,calc(100vw-1.25rem))] overflow-y-auto overscroll-contain rounded-md border border-slate-800/95 bg-[#090f1a]/95 p-2.5 shadow-2xl backdrop-blur-md sm:w-[252px]">
+      <div className="sticky -top-2.5 z-10 -mx-2.5 -mt-2.5 flex items-center justify-between border-b border-slate-800/90 bg-[#090f1a] px-2.5 pb-1.5 pt-2">
         <div className="flex items-center gap-1.5">
           <SlidersHorizontal size={14} className="text-cyan-400" />
           <span className="font-mono text-[11px] font-semibold tracking-wider text-slate-200">
@@ -135,7 +152,7 @@ export const LayerControlDock = memo(function LayerControlDock({
           <button
             type="button"
             onClick={() => onSetAllLayers(enabledCount < totalCount)}
-            className="rounded px-1.5 py-0.5 font-mono text-[11px] text-slate-400 transition hover:bg-slate-800 hover:text-cyan-300"
+            className="inline-flex min-h-9 items-center rounded px-2 py-0.5 font-mono text-[11px] text-slate-400 transition hover:bg-slate-800 hover:text-cyan-300 sm:min-h-0 sm:px-1.5"
           >
             {enabledCount < totalCount ? 'Tất cả' : 'Ẩn hết'}
           </button>
@@ -143,9 +160,9 @@ export const LayerControlDock = memo(function LayerControlDock({
             type="button"
             onClick={() => setCollapsed(true)}
             aria-label="Thu gọn bảng lớp"
-            className="rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100 sm:min-h-0 sm:min-w-0"
           >
-            <CaretLeft size={13} />
+            <CaretLeft size={15} />
           </button>
         </div>
       </div>
@@ -156,7 +173,7 @@ export const LayerControlDock = memo(function LayerControlDock({
             type="button"
             onClick={() => onApplyPreset('clean')}
             title="Chế độ Tinh gọn (6 lớp cốt lõi — nhẹ & dễ quan sát)"
-            className="rounded border border-emerald-500/40 bg-emerald-500/12 py-1 font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+            className="min-h-9 rounded border border-emerald-500/40 bg-emerald-500/12 py-1 font-semibold text-emerald-200 transition hover:bg-emerald-500/25 sm:min-h-0"
           >
             Tinh gọn
           </button>
@@ -164,7 +181,7 @@ export const LayerControlDock = memo(function LayerControlDock({
             type="button"
             onClick={() => onApplyPreset('cyber')}
             title="Chế độ An ninh mạng (C2/APT + Tuyến Tấn công + Cáp quang + AI DC)"
-            className="rounded border border-fuchsia-500/40 bg-fuchsia-500/12 py-1 font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/25"
+            className="min-h-9 rounded border border-fuchsia-500/40 bg-fuchsia-500/12 py-1 font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/25 sm:min-h-0"
           >
             Mạng
           </button>
@@ -172,7 +189,7 @@ export const LayerControlDock = memo(function LayerControlDock({
             type="button"
             onClick={() => onApplyPreset('military')}
             title="Chế độ Quân sự & Biển (Máy bay + Tàu AIS + Căn cứ + Hạt nhân)"
-            className="rounded border border-cyan-500/40 bg-cyan-500/12 py-1 font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+            className="min-h-9 rounded border border-cyan-500/40 bg-cyan-500/12 py-1 font-semibold text-cyan-200 transition hover:bg-cyan-500/25 sm:min-h-0"
           >
             Quân sự
           </button>
@@ -180,7 +197,7 @@ export const LayerControlDock = memo(function LayerControlDock({
             type="button"
             onClick={() => onApplyPreset('all')}
             title="Bật toàn bộ 14 lớp dữ liệu"
-            className="rounded border border-slate-700 bg-slate-900 py-1 font-semibold text-slate-300 transition hover:border-slate-500 hover:text-slate-50"
+            className="min-h-9 rounded border border-slate-700 bg-slate-900 py-1 font-semibold text-slate-300 transition hover:border-slate-500 hover:text-slate-50 sm:min-h-0"
           >
             Tất cả
           </button>
@@ -196,7 +213,7 @@ export const LayerControlDock = memo(function LayerControlDock({
               key={id}
               type="button"
               onClick={() => onToggleLayer(id)}
-              className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs transition ${
+              className={`flex min-h-9 w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs transition sm:min-h-0 ${
                 active
                   ? 'bg-slate-800/75 text-slate-100'
                   : 'text-slate-400 hover:bg-slate-900/70 hover:text-slate-300'
@@ -244,7 +261,10 @@ export const LayerControlDock = memo(function LayerControlDock({
               <span className="text-cyan-300 tabular-nums">{Math.round(radarOpacity * 100)}%</span>
             </div>
             <input
+              id="dock-radar-opacity"
+              name="radarOpacity"
               type="range"
+              aria-label="Độ đậm lớp radar mưa"
               min={0.15}
               max={0.9}
               step={0.05}
@@ -252,6 +272,20 @@ export const LayerControlDock = memo(function LayerControlDock({
               onChange={(e) => onChangeRadarOpacity(Number(e.target.value))}
               className="mt-1 h-1 w-full cursor-pointer accent-cyan-400"
             />
+            <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] text-slate-400">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-xs bg-sky-400" /> Nhỏ
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-xs bg-yellow-400" /> Vừa
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-xs bg-orange-500" /> To
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-xs bg-red-500" /> Dông
+              </span>
+            </div>
           </div>
 
           {radarFrames.length > 1 && onChangeRadarFrame && onToggleRadarPlay && (
@@ -284,7 +318,10 @@ export const LayerControlDock = memo(function LayerControlDock({
                 </span>
               </div>
               <input
+                id="dock-radar-frame"
+                name="dockRadarFrame"
                 type="range"
+                aria-label="Chọn mốc thời gian radar mưa"
                 min={0}
                 max={Math.max(0, radarFrames.length - 1)}
                 step={1}

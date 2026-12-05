@@ -31,11 +31,13 @@ import type {
 } from '@shared/types';
 import type { CollectorScheduler } from './cache/scheduler';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
+import { fetchVnStockChartSeries, isValidVnStockSymbol } from './collectors/markets/vn-stock-chart';
 import { searchCountries } from './collectors/countries';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
 import { answerMonitorQuestion, generateAiSitrep } from './lib/groq-intel';
 import { lookupLiveIocOrCve } from './lib/ioc-scanner';
+import { fetchSpotWeather } from './lib/spot-weather';
 import { setBounded } from './lib/bounded-map';
 import type { RegimeHistoryLedger } from './lib/regime-ledger';
 import { RealtimeHub } from './realtime/hub';
@@ -242,6 +244,51 @@ export function createApp(
         { error: err instanceof Error ? err.message : 'Không thể tra cứu IOC/CVE' },
         400,
       );
+    }
+  });
+
+  const spotWeatherBuckets = new Map<string, number[]>();
+  app.get('/api/spot-weather', async (c) => {
+    const lat = Number(c.req.query('lat'));
+    const lon = Number(c.req.query('lon'));
+    if (!Number.isFinite(lat) || lat < -85 || lat > 85 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+      return c.json({ error: 'Tọa độ lat/lon không hợp lệ' }, 400);
+    }
+    const now = Date.now();
+    const clientIp = clientIpOf(c);
+    const recent = (spotWeatherBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= 30) {
+      return c.json({ error: 'Đo thời tiết điểm quá nhanh, vui lòng đợi ít giây.' }, 429);
+    }
+    setBounded(spotWeatherBuckets, clientIp, [...recent, now], 200);
+    try {
+      return c.json(await fetchSpotWeather(lat, lon, now));
+    } catch (err) {
+      return c.json(
+        { error: err instanceof Error ? err.message : 'Không thể lấy dữ liệu thời tiết điểm này' },
+        502,
+      );
+    }
+  });
+
+  const vnStockChartBuckets = new Map<string, number[]>();
+  app.get('/api/vn-stock-chart', async (c) => {
+    const symbol = (c.req.query('symbol') ?? '').trim().toUpperCase();
+    if (!isValidVnStockSymbol(symbol)) {
+      return c.json({ error: 'Mã cổ phiếu không hợp lệ (ví dụ: FPT, VCB, HPG, HPT)' }, 400);
+    }
+    const now = Date.now();
+    const clientIp = clientIpOf(c);
+    const recent = (vnStockChartBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= 30) {
+      return c.json({ error: 'Tra cứu biểu đồ cổ phiếu quá nhanh, vui lòng đợi ít giây.' }, 429);
+    }
+    setBounded(vnStockChartBuckets, clientIp, [...recent, now], 200);
+    try {
+      return c.json(await fetchVnStockChartSeries(symbol, now));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Không thể tải biểu đồ cổ phiếu';
+      return c.json({ error: msg }, msg.startsWith('Không tìm thấy') ? 404 : 502);
     }
   });
 

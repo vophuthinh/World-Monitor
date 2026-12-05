@@ -129,7 +129,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
     });
 
     if (newsFilter === 'hot_multi') {
-      return [...matched].sort(
+      return matched.toSorted(
         (a, b) =>
           (b.corroborationCount ?? 1) - (a.corroborationCount ?? 1) ||
           b.publishedAt - a.publishedAt,
@@ -211,12 +211,14 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
+            id="news-firehose-search"
+            name="newsQuery"
             type="text"
             value={newsQuery}
             onChange={(e) => setNewsQuery(e.target.value)}
             placeholder="Tìm BBC World, tin Tiếng Việt, OSINT hoặc địa danh..."
             aria-label="Tìm tin tức"
-            className="w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-[13px] text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+            className="min-h-9 w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-[13px]"
           />
         </div>
 
@@ -227,16 +229,16 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
           <div className="grid grid-cols-2 gap-2 border-t border-slate-800 p-2 text-xs">
             <label className="flex min-w-0 flex-col gap-1 text-slate-300">
               Nguồn báo
-              <select aria-label="Nguồn báo" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}
-                className="w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-slate-100 focus:border-cyan-400">
+              <select id="news-source-filter" name="newsSource" aria-label="Nguồn báo" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}
+                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
                 <option value="">Tất cả nguồn</option>
                 {sources.map((source) => <option key={source} value={source}>{source}</option>)}
               </select>
             </label>
             <label className="flex min-w-0 flex-col gap-1 text-slate-300">
               Thời gian
-              <select aria-label="Thời gian" value={hoursFilter} onChange={(e) => setHoursFilter(e.target.value)}
-                className="w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-slate-100 focus:border-cyan-400">
+              <select id="news-hours-filter" name="newsHours" aria-label="Thời gian" value={hoursFilter} onChange={(e) => setHoursFilter(e.target.value)}
+                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
                 <option value="">Mọi thời gian</option>
                 <option value="1">1 giờ qua</option>
                 <option value="6">6 giờ qua</option>
@@ -246,16 +248,16 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             </label>
             <label className="flex min-w-0 flex-col gap-1 text-slate-300">
               Địa điểm được nhận diện
-              <select aria-label="Địa điểm được nhận diện" value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}
-                className="w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-slate-100 focus:border-cyan-400">
+              <select id="news-location-filter" name="newsLocation" aria-label="Địa điểm được nhận diện" value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}
+                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
                 <option value="">Tất cả địa điểm</option>
                 {locations.map((location) => <option key={location} value={location}>{location}</option>)}
               </select>
             </label>
             <label className="flex min-w-0 flex-col gap-1 text-slate-300">
               Loại luồng
-              <select aria-label="Loại luồng" value={streamFilter} onChange={(e) => setStreamFilter(e.target.value)}
-                className="w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-slate-100 focus:border-cyan-400">
+              <select id="news-stream-filter" name="newsStream" aria-label="Loại luồng" value={streamFilter} onChange={(e) => setStreamFilter(e.target.value)}
+                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
                 <option value="">Tất cả luồng</option>
                 {Object.entries(STREAM_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </select>
@@ -293,7 +295,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
               return (
                 <article
                   key={item.id}
-                  className={`px-3 py-2.5 transition-colors duration-500 hover:bg-slate-900/65 ${
+                  className={`perf-card px-3 py-2.5 transition-colors duration-500 hover:bg-slate-900/65 ${
                     isFresh ? 'bg-cyan-500/12' : ''
                   }`}
                 >

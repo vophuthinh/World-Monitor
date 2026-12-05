@@ -11,7 +11,7 @@ Project: `/Users/vophuthinh/Code/worldmonitor` — independent World Monitor. Ca
 ## Layout
 - `server/app.ts` — Hono routes. `server/index.ts` — registers 22 collectors, starts scheduler, SSE hub, streams.
 - `server/collectors/` — one orchestrator per data source with focused sub-modules:
-  - `markets-crypto.ts` -> `markets/{crypto,crypto-derivatives,fx-yahoo,vn-gold-stocks,vn-microstructure,vn-valuation-macro,vn-fuel,fred}.ts`
+  - `markets-crypto.ts` -> `markets/{crypto,crypto-derivatives,fx-yahoo,vn-gold-stocks,vn-stock-chart,vn-microstructure,vn-valuation-macro,vn-fuel,fred}.ts`
   - `hpt-company-intel.ts` -> `hpt/{config,sources,ai}.ts`
   - `vietnam-policy-legal.ts` -> `legal/{vn-legal-graph,feeds,ai-summary}.ts`
   - `polymarket-news.ts` -> `news/{feeds,dedup}.ts`
@@ -19,16 +19,16 @@ Project: `/Users/vophuthinh/Code/worldmonitor` — independent World Monitor. Ca
   - `orbital-satellites.ts` (CelesTrak NORAD GP), `space-weather.ts` (NOAA SWPC).
 - `server/cache/` — scheduler + 2-tier store (RAM + atomic `.cache/*.json`).
 - `server/realtime/` — SSE hub, Binance / Polymarket / unified news streams.
-- `server/lib/` — Groq/Gemini AI (`groq-intel`), IOC/CVE + Shodan/GreyNoise/FIRST.org EPSS scanner (`ioc-scanner`), Telegram alerter, regime ledger, feed-date parser, translator.
-- `shared/` — types, static registries (`registries/`), `orbital.ts` (SGP4 `satellite.js` propagation), `macro-health.ts` barrel over `macro/{calibration,core,inputs,vietnam,us,compass-signals,compass,allocation,quant-risk}.ts`, `intelligence.ts`, catalysts/chokepoints, dead-reckoning.
+- `server/lib/` — Groq/Gemini AI (`groq-intel`), IOC/CVE + Shodan/GreyNoise/FIRST.org EPSS scanner (`ioc-scanner`), point weather (`spot-weather`), Telegram alerter, regime ledger, feed-date parser, translator.
+- `shared/` — types, static registries (`registries/`), `orbital.ts` (SGP4 `satellite.js` propagation), `geodesic.ts` (great-circle ruler, ETA & 12nm/200nm EEZ rings), `macro-health.ts` barrel over `macro/{calibration,core,inputs,vietnam,us,compass-signals,compass,allocation,quant-risk}.ts`, `intelligence.ts`, catalysts/chokepoints, dead-reckoning.
 - `client/src/` — `App.tsx`, `components/` (`WorldMap.tsx` + `map/{map-utils,weather-and-sovereignty-layers,strategic-and-kinetic-layers,orbital-and-cyber-layers}.ts`, top bar, layer dock, inspector), `components/right-panel/` (6 tabs; first eager, 5 lazy), `hooks/useMonitorData.ts`.
-- `tests/` — 52 Vitest files, 394 tests.
+- `tests/` — 57 Vitest files, 418 tests.
 
 ## Collectors (22 ids in `server/index.ts`)
 `military-flights` (adsb.fi/adsb.lol failover), `maritime-vessels` (AISStream + Digitraffic), `orbital-satellites` (CelesTrak NORAD GP + SGP4), `cyber-threats` (Feodo, C2Intel, SANS DShield, IPSUM, Emerging Threats, FireHOL, Blocklist.de), `gps-outages`, `earthquakes` (USGS), `natural-events` (EONET+GDACS+NHC+FIRMS), `geopolitics-gdelt`, `weather-radar` (RainViewer), `tropical-cyclones` (GDACS/JTWC tracks), `weather-satellite` (JMA Himawari-9 B13), `vietnam-env` (Open-Meteo marine/air/GloFAS + 6-model `forecast-ensemble.ts` + NCHMF), `space-weather` (NOAA SWPC Kp, G/R/S scales, L1 solar wind & IMF Bz), `markets-crypto` (quotes, crypto, VN30, VN gold, domestic retail fuel, FRED, VN macro pulse), `macro-worldbank`, `polymarket`, `google-trends`, `rss-news` (multi-source velocity + 3-layer dedup), `tech-cyber` (105+ sources incl. APAC/EU CERTs, APT labs, CISA KEV, NVD, GitHub Advisories & OSS Malware, EPSS, Ransomware.live, HF Daily Papers, GitHub Trending), `policy-legal` (VN legal graph + detail enrichment + TimLuat lookup), `hpt-intel`, `ai-sitrep`. Intervals 30s–6h; tuned to avoid 429s — do not shorten without checking.
 
 ## API (all under `/api`)
-`GET /stream` (SSE), `/health`, `/bootstrap`, `/live-fast`, `/ioc-lookup`, `/country/:code`, `/ai-sitrep`; `POST /ai-sitrep/refresh`, `/ai-ask`, `/policy-summarize`, `/refresh/:collectorName`. AI and refresh endpoints are rate-limited. Guards on `/api/*`: Host allowlist (anti DNS-rebinding), Origin/`Sec-Fetch-Site` check on writes (anti CSRF), CORS whitelist (localhost + `ALLOWED_ORIGINS`). Client IP = socket address; `X-Forwarded-For` only trusted with `TRUST_PROXY=1`. SSE capped at 200 clients and slow readers are dropped (`MAX_SSE_CLIENTS`, `SSE_MAX_QUEUED_FRAMES` in `server/app.ts`); long-lived in-process Maps use `setBounded` (`server/lib/bounded-map.ts`). Bodies capped at 16 KB; one shared 20s cooldown for all AI-sitrep triggers. `/policy-summarize` takes only `id` and reads title/relations from the server snapshot.
+`GET /stream` (SSE), `/health`, `/bootstrap`, `/live-fast`, `/ioc-lookup`, `/spot-weather`, `/vn-stock-chart`, `/country/:code`, `/ai-sitrep`; `POST /ai-sitrep/refresh`, `/ai-ask`, `/policy-summarize`, `/refresh/:collectorName`. AI and refresh endpoints are rate-limited. Guards on `/api/*`: Host allowlist (anti DNS-rebinding), Origin/`Sec-Fetch-Site` check on writes (anti CSRF), CORS whitelist (localhost + `ALLOWED_ORIGINS`). Client IP = socket address; `X-Forwarded-For` only trusted with `TRUST_PROXY=1`. SSE capped at 200 clients and slow readers are dropped (`MAX_SSE_CLIENTS`, `SSE_MAX_QUEUED_FRAMES` in `server/app.ts`); long-lived in-process Maps use `setBounded` (`server/lib/bounded-map.ts`). Bodies capped at 16 KB; one shared 20s cooldown for all AI-sitrep triggers. `/policy-summarize` takes only `id` and reads title/relations from the server snapshot.
 
 ## Right panel tabs
 `intel` (Live Intel + NOAA SWPC Space Weather + 6-model VN Ensemble), `techCyber` (AI/Cyber + EPSS % + Ransomware.live), `news` (Unified Firehose + Multi-Source Velocity), `policy` (Vietnam Policy/Legal Graph + TimLuat), `markets` (Markets + VN Retail Fuel + Macro Health + Investment Compass), `hpt` (HPT Corporate Radar; alerts via Telegram run headless from `.env`, no UI config).

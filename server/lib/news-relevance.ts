@@ -1,3 +1,4 @@
+import { tokensUsedWithin } from './groq-budget';
 import { callGroqChatCompletion } from './groq-intel';
 import { type FeedKind, rememberVerdict, saveVerdicts, verdictFor } from './news-verdicts';
 
@@ -14,14 +15,28 @@ const RULES: Record<FeedKind, string> = {
     'Bỏ: điện thoại, thiết bị tiêu dùng, 5G, đánh giá sản phẩm, mẹo dùng, khuyến mãi, chuyện lạ khoa học, tiểu sử, giải thưởng hay xếp hạng hãng tự công bố, mời dự webinar hoặc hội thảo, tin doanh nghiệp không liên quan ba nhóm trên.',
 };
 
+/**
+ * Headlines come from outside and share one prompt, so one that talks to the model could steer the
+ * verdicts of the others. Such a title is never sent; the keyword rules decide it.
+ */
+// ponytail: catches the obvious wordings only; judge one title per call if this is ever abused.
+const ADDRESSES_THE_MODEL_RE =
+  /KEEP\s*=|CHECKED\s*=|(ignore|disregard) (all |any |the )?(previous|above|prior|earlier) (instructions?|prompts?|rules)|bỏ qua (mọi |các |những |toàn bộ )?(chỉ dẫn|hướng dẫn|yêu cầu) (trên|trước)/i;
+
 const BATCH = 40;
-/** Filtering is the first thing to give up: at most 40% of one model, one call a minute. */
+/** Filtering is the first thing to give up: at most 40% of one model. */
 const FILTER_SHARE = 0.4;
-const MIN_GAP_MS = 60_000;
+const MIN_GAP_MS = 15 * 60_000;
+/** The 80,000-token daily share handed out evenly (10,000 per 3 hours), so it lasts the whole day. */
+const WINDOW_MS = 3 * 3_600_000;
+const WINDOW_TOKENS = 10_000;
+/** Rough cost of one call: fixed part plus each title, reasoning included. */
+const CALL_TOKENS = 500;
+const TITLE_TOKENS = 120;
 /** A call costs a fixed overhead, so wait until there is enough to judge. */
 const MIN_BATCH = 10;
 /** A few leftovers still get judged once this long has passed. */
-const SMALL_BATCH_AFTER_MS = 10 * 60_000;
+const SMALL_BATCH_AFTER_MS = 30 * 60_000;
 /** Per feed, so the news sweep cannot keep the tech feed from ever getting a turn. */
 const lastCallAt: Record<FeedKind, number> = { news: -SMALL_BATCH_AFTER_MS, tech: -SMALL_BATCH_AFTER_MS };
 /** Its own model: Groq quotas are per model, and filtering must not starve "Hỏi AI" and the sitrep. */
@@ -32,7 +47,11 @@ const FILTER_MODELS = ['openai/gpt-oss-20b'] as const;
  * (no key, budget, pacing, bad reply) keep no verdict, so callers fall back to keyword rules.
  */
 export async function judgeTitles(kind: FeedKind, titles: readonly string[], now = Date.now()): Promise<void> {
-  const batch = [...new Set(titles)].filter((title) => verdictFor(kind, title) === undefined).slice(0, BATCH);
+  const batch = [...new Set(titles)]
+    .filter((title) => verdictFor(kind, title, now) === undefined && !ADDRESSES_THE_MODEL_RE.test(title))
+    .slice(0, BATCH);
+  const left = WINDOW_TOKENS - tokensUsedWithin(FILTER_MODELS[0], WINDOW_MS, now) - CALL_TOKENS;
+  batch.length = Math.min(batch.length, Math.max(0, Math.floor(left / TITLE_TOKENS)));
   const waited = now - lastCallAt[kind];
   if (!batch.length || waited < MIN_GAP_MS || (batch.length < MIN_BATCH && waited < SMALL_BATCH_AFTER_MS)) return;
   lastCallAt[kind] = now;
@@ -50,6 +69,6 @@ export async function judgeTitles(kind: FeedKind, titles: readonly string[], now
   const match = reply?.text.match(/KEEP\s*=\s*([\d,\s]*);\s*CHECKED\s*=\s*(\d+)/i);
   if (!match || Number(match[2]) !== batch.length) return;
   const keep = new Set(match[1].split(',').map(Number));
-  batch.forEach((title, i) => rememberVerdict(kind, title, keep.has(i + 1)));
+  batch.forEach((title, i) => rememberVerdict(kind, title, keep.has(i + 1), now));
   await saveVerdicts();
 }

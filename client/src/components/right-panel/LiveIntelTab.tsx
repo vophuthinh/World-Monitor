@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Translate } from '@phosphor-icons/react';
 import {
   type IntelTopicId,
@@ -33,9 +33,14 @@ import { GoogleTrendsSection } from './GoogleTrendsSection';
 import { IntelFeedsSection } from './IntelFeedsSection';
 import { PolymarketSection } from './PolymarketSection';
 import { VietnamEnvSection } from './VietnamEnvSection';
-import { SpaceWeatherSection } from './SpaceWeatherSection';
-import { CountryLookupSection } from './CountryLookupSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
+
+const LazySpaceWeatherSection = lazy(() =>
+  import('./SpaceWeatherSection').then((m) => ({ default: m.SpaceWeatherSection })),
+);
+const LazyCountryLookupSection = lazy(() =>
+  import('./CountryLookupSection').then((m) => ({ default: m.CountryLookupSection })),
+);
 
 export interface LiveIntelTabProps {
   predictions: PredictionItem[];
@@ -283,7 +288,9 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       </div>
 
       {/* 1b. Vietnam Marine Weather, UV/Rain, AQI & NCHMF Storm Alerts */}
-      <CountryLookupSection />
+      <Suspense fallback={null}>
+        <LazyCountryLookupSection />
+      </Suspense>
       {vietnamEnv && vietnamEnv.locations.length > 0 && (
         <VietnamEnvSection
           vietnamEnv={vietnamEnv}
@@ -294,59 +301,71 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         />
       )}
       {spaceWeather && (
-        <SpaceWeatherSection
-          spaceWeather={spaceWeather}
-          gpsOutagesCount={gpsOutages?.length ?? 0}
-          onForceRefresh={onForceRefresh}
-          refreshingIds={refreshingIds}
-        />
+        <div className="perf-section-deferred">
+          <Suspense fallback={null}>
+            <LazySpaceWeatherSection
+              spaceWeather={spaceWeather}
+              gpsOutagesCount={gpsOutages?.length ?? 0}
+              onForceRefresh={onForceRefresh}
+              refreshingIds={refreshingIds}
+            />
+          </Suspense>
+        </div>
       )}
 
       {/* 2. Polymarket Top 5 Hottest Realtime */}
-      <PolymarketSection
-        top5HotPolymarket={top5HotPolymarket}
-        predictionFlashes={predictionFlashes}
-        streamConnected={streamConnected}
-        translateVi={translateVi}
-        onForceRefresh={onForceRefresh}
-        refreshingIds={refreshingIds}
-      />
+      <div className="perf-section-deferred">
+        <PolymarketSection
+          top5HotPolymarket={top5HotPolymarket}
+          predictionFlashes={predictionFlashes}
+          streamConnected={streamConnected}
+          translateVi={translateVi}
+          onForceRefresh={onForceRefresh}
+          refreshingIds={refreshingIds}
+        />
+      </div>
 
       {/* 3. Google Trends Realtime */}
-      <GoogleTrendsSection
-        activeGoogleTrends={activeGoogleTrends}
-        googleTrends={googleTrends}
-        trendGeo={trendGeo}
-        setTrendGeo={setTrendGeo}
-        translateVi={translateVi}
-        onFlyToLocation={onFlyToLocation}
-        onForceRefresh={onForceRefresh}
-        refreshingIds={refreshingIds}
-      />
+      <div className="perf-section-deferred">
+        <GoogleTrendsSection
+          activeGoogleTrends={activeGoogleTrends}
+          googleTrends={googleTrends}
+          trendGeo={trendGeo}
+          setTrendGeo={setTrendGeo}
+          translateVi={translateVi}
+          onFlyToLocation={onFlyToLocation}
+          onForceRefresh={onForceRefresh}
+          refreshingIds={refreshingIds}
+        />
+      </div>
 
       {/* 4. Custom Watchlist Keyword Alerts */}
-      <div id="intel-watchlist" className="scroll-mt-3">
+      <div id="intel-watchlist" className="perf-section-deferred scroll-mt-3">
         <WatchlistSection watchlistTerms={watchlistTerms} setWatchlistTerms={setWatchlistTerms} newWatchTerm={newWatchTerm} setNewWatchTerm={setNewWatchTerm} selectedWatchTerm={selectedWatchTerm} setSelectedWatchTerm={setSelectedWatchTerm} watchlistHitsMap={watchlistHitsMap} />
       </div>
 
       {/* 5. Surging Keywords & CVE Spike Detector */}
-      <div id="intel-feeds" className="scroll-mt-3">
+      <div id="intel-feeds" className="perf-section-deferred scroll-mt-3">
         <TrendingSpikesSection trendingSpikes={trendingSpikes} onJumpToNews={onJumpToNews} onJumpToTechCyber={onJumpToTechCyber} />
       </div>
 
       {/* 6. Live Intelligence Feeds & Cyber IOCs */}
-      <IntelFeedsSection
-        cyberThreats={cyberThreats}
-        intelTopic={intelTopic}
-        setIntelTopic={setIntelTopic}
-        intelTopicBuckets={intelTopicBuckets}
-        translateVi={translateVi}
-        onFlyToLocation={onFlyToLocation}
-        onJumpToTechCyber={onJumpToTechCyber}
-      />
+      <div className="perf-section-deferred">
+        <IntelFeedsSection
+          cyberThreats={cyberThreats}
+          intelTopic={intelTopic}
+          setIntelTopic={setIntelTopic}
+          intelTopicBuckets={intelTopicBuckets}
+          translateVi={translateVi}
+          onFlyToLocation={onFlyToLocation}
+          onJumpToTechCyber={onJumpToTechCyber}
+        />
+      </div>
 
       {/* 7. Country Instability & Strategic Risk Index (CII) */}
-      <InstabilityIndexSection ciiScores={ciiScores} onFlyToLocation={onFlyToLocation} />
+      <div className="perf-section-deferred">
+        <InstabilityIndexSection ciiScores={ciiScores} onFlyToLocation={onFlyToLocation} />
+      </div>
     </div>
   );
 });

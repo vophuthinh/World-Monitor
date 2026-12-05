@@ -6,6 +6,7 @@ import {
   WarningDiamond,
   X,
 } from '@phosphor-icons/react';
+import { sanitizeSeaSovereigntyText } from '@shared/sea-sovereignty-text';
 import type { InspectableFeature, SeverityLevel } from '@shared/types';
 import { safeHref } from '../lib/safe-href';
 
@@ -40,6 +41,7 @@ const SEVERITY_BADGE: Record<SeverityLevel, { label: string; className: string }
 
 const LAYER_LABELS: Record<string, string> = {
   sovereignty: 'CHỦ QUYỀN BIỂN ĐẢO VN',
+  weatherStation: 'TRẠM KHÍ TƯỢNG VIỆT NAM & BIỂN ĐÔNG',
   military: 'MÁY BAY QUÂN SỰ',
   vessels: 'TÀU BIỂN HÀNG HẢI AIS',
   cyberThreats: 'MỐI ĐE DỌA MẠNG C2 / APT',
@@ -56,7 +58,23 @@ const LAYER_LABELS: Record<string, string> = {
   orbits: 'VỆ TINH QUỸ ĐẠO LIVE (SGP4)',
 };
 
+const VIETNAMESE_META_LABELS: Record<string, string> = {
+  nhietDo: 'NHIỆT ĐỘ',
+  trangThai: 'TRẠNG THÁI THỜI TIẾT',
+  luongMuaHienTai: 'LƯỢNG MƯA HIỆN TẠI',
+  xacSuatMua: 'XÁC SUẤT MƯA NGÀY',
+  gioVaGiat: 'GIÓ & GIÓ GIẬT',
+  doAm: 'ĐỘ ẨM KHÔNG KHÍ',
+  songBien: 'ĐỘ CAO SÓNG BIỂN',
+  nhietDoMatBien: 'NHIỆT ĐỘ MẶT BIỂN',
+  chiSoAqi: 'CHẤT LƯỢNG KHÔNG KHÍ',
+  chiSoUv: 'CHỈ SỐ TIA UV',
+};
+
+const HIDDEN_META_KEYS = new Set(['shortName', 'minStationZoom', 'wxState']);
+
 function formatMetaLabel(key: string): string {
+  if (VIETNAMESE_META_LABELS[key]) return VIETNAMESE_META_LABELS[key];
   return key
     .replace(/([A-Z])/g, ' $1')
     .replace(/_/g, ' ')
@@ -68,7 +86,7 @@ function formatMetaValue(val: string | number | boolean | null): string {
   if (val === null || val === undefined || val === '') return '—';
   if (typeof val === 'boolean') return val ? 'CÓ' : 'KHÔNG';
   if (typeof val === 'number') return val.toLocaleString('en-US');
-  return String(val);
+  return sanitizeSeaSovereigntyText(String(val));
 }
 
 export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspectorProps) {
@@ -80,7 +98,7 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
     const sev = SEVERITY_BADGE[cable.severity];
 
     return (
-      <aside className="pointer-events-auto w-[340px] max-w-[calc(100vw-24px)] rounded-md border border-cyan-500/30 bg-[#090f1a]/95 p-3.5 shadow-2xl backdrop-blur-md">
+      <aside className="pointer-events-auto max-h-[calc(100dvh-11.5rem)] w-full overflow-y-auto overscroll-contain rounded-md border border-cyan-500/30 bg-[#090f1a]/95 p-3.5 shadow-2xl backdrop-blur-md sm:max-h-none sm:w-[340px] sm:max-w-[calc(100vw-24px)]">
         <div className="flex items-start justify-between gap-2 border-b border-slate-800/90 pb-2.5">
           <div>
             <div className="flex items-center gap-1.5">
@@ -161,10 +179,12 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
 
   const pt = selected.feature;
   const sev = SEVERITY_BADGE[pt.severity];
-  const entries = Object.entries(pt.meta).filter(([, v]) => v !== null && v !== undefined && v !== '');
+  const entries = Object.entries(pt.meta).filter(
+    ([k, v]) => !HIDDEN_META_KEYS.has(k) && v !== null && v !== undefined && v !== '',
+  );
 
   return (
-    <aside className="pointer-events-auto w-[350px] max-w-[calc(100vw-24px)] rounded-md border border-cyan-500/30 bg-[#090f1a]/95 p-3.5 shadow-2xl backdrop-blur-md">
+    <aside className="pointer-events-auto max-h-[calc(100dvh-11.5rem)] w-full overflow-y-auto overscroll-contain rounded-md border border-cyan-500/30 bg-[#090f1a]/95 p-3.5 shadow-2xl backdrop-blur-md sm:max-h-none sm:w-[350px] sm:max-w-[calc(100vw-24px)]">
       <div className="flex items-start justify-between gap-2 border-b border-slate-800/90 pb-2.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -183,16 +203,22 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
               {pt.layer === 'sovereignty' ? 'LÃNH THỔ VIỆT NAM' : sev.label}
             </span>
           </div>
-          <h3 className="mt-1.5 break-words text-sm font-semibold leading-snug text-slate-100">{pt.title}</h3>
-          {pt.subtitle && <p className="mt-0.5 text-xs leading-relaxed text-slate-400">{pt.subtitle}</p>}
+          <h3 className="mt-1.5 break-words text-sm font-semibold leading-snug text-slate-100">
+            {sanitizeSeaSovereigntyText(pt.title)}
+          </h3>
+          {pt.subtitle && (
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
+              {sanitizeSeaSovereigntyText(pt.subtitle)}
+            </p>
+          )}
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Đóng chi tiết"
-          className="shrink-0 rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+          className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100 sm:min-h-0 sm:min-w-0"
         >
-          <X size={15} />
+          <X size={16} />
         </button>
       </div>
 

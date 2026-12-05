@@ -754,3 +754,16 @@ describe('Macro indicator source, period, and retained-on-failure tracking', () 
     expect(byId.get('trend_breadth')?.inputCount).toBeGreaterThan(0);
   });
 });
+
+it('keeps a newer cumulative trade figure when a source falls back a month', () => {
+  const now = Date.now();
+  const pulse = (value: number, period: string) => ({
+    updatedAt: now,
+    ytdTradeBalanceBillionUsd: value,
+    fieldMeta: { ytdTradeBalanceBillionUsd: { source: 'Cục Thống kê (NSO)', period, fetchedAt: now, retained: false } },
+  });
+  const merged = mergeVietnamMacroPulse(pulse(-12.07, '10T/2026'), pulse(-7.81, '11T/2026'), now);
+  expect(merged?.ytdTradeBalanceBillionUsd).toBe(-7.81);
+  expect(merged?.fieldMeta?.ytdTradeBalanceBillionUsd?.period).toBe('11T/2026');
+  expect(mergeVietnamMacroPulse(pulse(-5, '12T/2026'), pulse(-7.81, '11T/2026'), now)?.ytdTradeBalanceBillionUsd).toBe(-5);
+});

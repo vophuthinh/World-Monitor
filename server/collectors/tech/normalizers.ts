@@ -178,8 +178,8 @@ export function normalizeRansomwareLiveVictims(
   });
 
   // Prioritize Vietnam & APAC victims first, then newest global disclosures
-  const prioritized = [...valid]
-    .sort((a, b) => {
+  const prioritized = valid
+    .toSorted((a, b) => {
       const aApac = APAC_PRIORITY_COUNTRIES.has(String(a.country ?? '').toUpperCase()) ? 1 : 0;
       const bApac = APAC_PRIORITY_COUNTRIES.has(String(b.country ?? '').toUpperCase()) ? 1 : 0;
       if (aApac !== bApac) return bApac - aApac;

@@ -176,6 +176,30 @@ export function hasSolidExtremeBlock(img: RgbaImage, minRun = 20, minRows = 3): 
   return false;
 }
 
+/**
+ * True when a radar's map graticule leaked into the composite as echoes (2026-12-05 09:00 UTC, over
+ * southern Vietnam): several thin straight lines in BOTH directions. A line pixel is opaque with
+ * transparent pixels 3 px to each side. Calibrated on 512 px zoom-4 tiles: the glitch had 11 columns
+ * and 11 rows with 45+ line pixels, clean tiles at most 1 and 0.
+ */
+export function hasGridLines(img: RgbaImage, minPixels = 45, minLines = 4): boolean {
+  const { width, height, data } = img;
+  const opaque = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && data[(y * width + x) * 4 + 3] > 0;
+  const gridded = (vertical: boolean): boolean => {
+    let lines = 0;
+    for (let a = 0; a < (vertical ? width : height); a += 1) {
+      let count = 0;
+      for (let b = 0; b < (vertical ? height : width); b += 1) {
+        const at = (o: number) => (vertical ? opaque(a + o, b) : opaque(b, a + o));
+        if (at(0) && !at(-3) && !at(3)) count += 1;
+      }
+      if (count >= minPixels) lines += 1;
+    }
+    return lines >= minLines;
+  };
+  return gridded(true) && gridded(false);
+}
+
 const RADAR_TILE_HOST = /^([a-z0-9-]+\.)*rainviewer\.com$/i;
 /** A real radar tile is ~1-20 KB; anything near this is not one. */
 const MAX_RADAR_TILE_BYTES = 1_000_000;
@@ -206,7 +230,8 @@ async function radarFrameHasGlitch(frame: WeatherRadarFrame): Promise<boolean | 
   const results = await Promise.all(
     RADAR_SAMPLE_TILES.map(async ([z, x, y]): Promise<boolean | null> => {
       try {
-        const url = frame.tileUrlTemplate.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
+        // 512 px: thin graticule lines blur away in the 256 px rendering.
+        const url = frame.tileUrlTemplate.replace('/256/', '/512/').replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
         if (!isAllowedRadarTileUrl(url)) return null;
         const resp = await fetch(url, {
           headers: { 'User-Agent': DEFAULT_BROWSER_UA },
@@ -219,7 +244,7 @@ async function radarFrameHasGlitch(frame: WeatherRadarFrame): Promise<boolean | 
         const body = new Uint8Array(await resp.arrayBuffer());
         if (body.length > MAX_RADAR_TILE_BYTES) return null;
         const img = decodePngRgba(body);
-        return img ? hasSolidExtremeBlock(img) : null;
+        return img ? hasSolidExtremeBlock(img) || hasGridLines(img) : null;
       } catch {
         return null;
       }
@@ -249,7 +274,7 @@ export async function dropGlitchedRadarFrames(
   const verdicts: Array<boolean | null> = [];
   for (const frame of snapshot.pastFrames) verdicts.push(await isGlitched(frame));
   const clean = snapshot.pastFrames.filter((_, i) => verdicts[i] !== true);
-  const latest = [...clean].reverse().find((f) => !f.isForecast);
+  const latest = clean.findLast((f) => !f.isForecast);
   if (!latest) {
     throw new Error('RainViewer radar: every recent frame failed the glitch check');
   }

@@ -5,6 +5,8 @@ import {
   Broadcast,
   CheckCircle,
   Clock,
+  ClockCounterClockwise,
+  Command,
   Compass,
   CornersIn,
   CornersOut,
@@ -15,6 +17,7 @@ import {
   MapTrifold,
   NavigationArrow,
   Pulse,
+  Ruler,
   SidebarSimple,
   Sun,
   Moon,
@@ -67,6 +70,11 @@ interface TopCommandBarProps {
   onToggleLiveTv: () => void;
   desktopIntelOpen?: boolean;
   onToggleDesktopIntel?: () => void;
+  rulerOpen?: boolean;
+  onToggleRuler?: () => void;
+  replayOpen?: boolean;
+  onToggleReplay24h?: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 const TIME_OPTIONS: ReadonlyArray<{ id: TimeWindow; label: string }> = [
@@ -138,6 +146,11 @@ export const TopCommandBar = memo(function TopCommandBar({
   onToggleLiveTv,
   desktopIntelOpen = true,
   onToggleDesktopIntel,
+  rulerOpen = false,
+  onToggleRuler,
+  replayOpen = false,
+  onToggleReplay24h,
+  onOpenCommandPalette,
 }: TopCommandBarProps) {
   const [healthOpen, setHealthOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -206,10 +219,10 @@ export const TopCommandBar = memo(function TopCommandBar({
   return (
     <header className="top-command-bar relative z-30 shrink-0 border-b border-slate-800/95 bg-[#090e18]/98 select-none">
       {/* Row 1: Primary Tactical Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3 sm:py-2">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded border border-cyan-500/40 bg-cyan-500/15 text-cyan-300">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-cyan-500/40 bg-cyan-500/15 text-cyan-300">
               <Compass size={17} weight="duotone" />
             </div>
             <div>
@@ -218,7 +231,7 @@ export const TopCommandBar = memo(function TopCommandBar({
                   WORLD MONITOR
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.2 font-mono text-[11px] font-semibold ${
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold sm:text-[11px] ${
                     streamConnected
                       ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300'
                       : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
@@ -226,10 +239,15 @@ export const TopCommandBar = memo(function TopCommandBar({
                   title="Luồng đẩy trực tiếp SSE + Binance WebSocket 1s + ADS-B 10s"
                 >
                   <Broadcast size={11} className={streamConnected ? 'animate-pulse text-emerald-400' : ''} />
-                  {streamConnected ? `LIVE WS · ${liveTickCount}` : 'RECONNECTING'}
+                  <span className="sm:hidden">{streamConnected ? 'LIVE' : 'SYNC'}</span>
+                  <span className="hidden sm:inline">
+                    {streamConnected ? `LIVE WS · ${liveTickCount}` : 'RECONNECTING'}
+                  </span>
                 </span>
               </div>
-              <LiveClockLine />
+              <div className="hidden sm:block">
+                <LiveClockLine />
+              </div>
             </div>
           </div>
 
@@ -257,37 +275,39 @@ export const TopCommandBar = memo(function TopCommandBar({
           </nav>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="mask-scroll-right flex w-full items-center gap-1.5 overflow-x-auto py-0.5 lg:w-auto lg:flex-wrap lg:overflow-visible lg:py-0">
           {/* Unified Instant Search */}
-          <div className="relative w-32 sm:w-56">
+          <search className="relative w-36 shrink-0 sm:w-56">
             <MagnifyingGlass
               size={14}
               className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
               ref={searchInputRef}
+              id="global-monitor-search"
+              name="globalSearch"
               type="text"
               value={searchQuery}
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
               onChange={(e) => onChangeSearch(e.target.value)}
-              placeholder="Tìm máy bay, tàu AIS, tin... (/)"
+              placeholder="Tìm tàu, tin... (/)"
               aria-label="Tìm kiếm toàn cục"
-              className="w-full rounded border border-slate-700/85 bg-[#0d1524] py-1 pl-8 pr-7 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+              className="min-h-9 w-full rounded border border-slate-700/85 bg-[#0d1524] py-1 pl-8 pr-7 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-8 sm:text-xs"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onChangeSearch('')}
                 aria-label="Xóa tìm kiếm"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-slate-400 hover:text-slate-200"
               >
                 <X size={13} />
               </button>
             )}
 
             {searchFocused && searchQuery.trim().length > 0 && (
-              <div className="fixed inset-x-2 z-50 mt-1.5 sm:absolute sm:inset-x-0 sm:top-full max-h-80 overflow-y-auto rounded-md border border-slate-700 bg-[#0a101d] p-1 shadow-2xl">
+              <div className="fixed inset-x-2 top-24 z-50 max-h-80 overflow-y-auto rounded-md border border-slate-700 bg-[#0a101d] p-1 shadow-2xl sm:absolute sm:inset-x-0 sm:top-full sm:mt-1.5">
                 {searchResults.length === 0 ? (
                   <div className="px-3 py-4 text-center text-xs text-slate-400">
                     Không tìm thấy kết quả cho &ldquo;{searchQuery}&rdquo;
@@ -301,9 +321,9 @@ export const TopCommandBar = memo(function TopCommandBar({
                         onPickSearchHit(hit);
                         setSearchFocused(false);
                       }}
-                      className="flex w-full items-start gap-2 rounded px-2.5 py-1.5 text-left transition hover:bg-slate-800/90"
+                      className="flex min-h-10 w-full items-start gap-2 rounded px-2.5 py-1.5 text-left transition hover:bg-slate-800/90"
                     >
-                      <span className="mt-0.5 shrink-0 rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.2 font-mono text-[11px] font-semibold text-cyan-300">
+                      <span className="mt-0.5 shrink-0 rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-300">
                         {hit.badge}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -315,18 +335,18 @@ export const TopCommandBar = memo(function TopCommandBar({
                 )}
               </div>
             )}
-          </div>
+          </search>
 
           {/* Time Window Filter */}
-          <div className="flex items-center rounded border border-slate-800 bg-[#0d1524] p-0.5" role="group" aria-label="Bộ lọc thời gian">
-            <Clock size={13} className="mx-1.5 text-slate-400" />
+          <div className="flex shrink-0 items-center rounded border border-slate-800 bg-[#0d1524] p-0.5" role="group" aria-label="Bộ lọc thời gian">
+            <Clock size={13} className="mx-1 hidden text-slate-400 sm:block" />
             {TIME_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => onChangeTimeWindow(opt.id)}
                 aria-pressed={timeWindow === opt.id}
-                className={`min-h-11 min-w-11 rounded px-1.5 py-0.5 font-mono text-xs font-medium transition sm:min-h-8 sm:min-w-8 ${
+                className={`min-h-8 min-w-8 rounded px-2 py-0.5 font-mono text-xs font-medium transition ${
                   timeWindow === opt.id
                     ? 'bg-cyan-500/25 text-cyan-200'
                     : 'text-slate-400 hover:text-slate-200'
@@ -342,7 +362,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             type="button"
             onClick={onToggleDeadReckoning}
             title="Ngoại suy chuyển động mượt (Dead-Reckoning) cho Máy bay quân sự & Tàu AIS theo vận tốc thực"
-            className={`hidden items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-medium transition sm:inline-flex ${
+            className={`hidden shrink-0 items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-medium transition sm:inline-flex ${
               deadReckoning
                 ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300'
                 : 'border-slate-700/85 bg-[#0d1524] text-slate-400'
@@ -356,38 +376,92 @@ export const TopCommandBar = memo(function TopCommandBar({
           <button
             type="button"
             onClick={onToggleLiveTv}
+            aria-pressed={liveTvOpen}
+            aria-label="Mở hoặc đóng truyền hình trực tiếp Live TV"
             title="Mở cửa sổ truyền hình tin tức quốc tế trực tiếp (DW / France24 / Al Jazeera)"
-            className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-medium transition ${
+            className={`inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-medium transition sm:min-h-8 sm:min-w-0 ${
               liveTvOpen
                 ? 'border-rose-500/50 bg-rose-500/20 text-rose-200'
                 : 'border-slate-700/85 bg-[#0d1524] text-slate-300 hover:border-slate-600'
             }`}
           >
-            <Television size={14} />
+            <Television size={15} />
             <span className="hidden md:inline">LIVE TV</span>
           </button>
+
+          {onToggleRuler && (
+            <button
+              type="button"
+              onClick={onToggleRuler}
+              aria-pressed={rulerOpen}
+              aria-label="Bật hoặc tắt thước đo hải lý và vòng bán kính EEZ"
+              title="Thước đo Hải lý (nm/km), Phương vị, ETA & Vòng bán kính 200nm EEZ"
+              className={`inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-medium transition sm:min-h-8 sm:min-w-0 ${
+                rulerOpen
+                  ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-100'
+                  : 'border-slate-700/85 bg-[#0d1524] text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200'
+              }`}
+            >
+              <Ruler size={15} />
+              <span className="hidden xl:inline">ĐO HẢI LÝ</span>
+            </button>
+          )}
+
+          {onToggleReplay24h && (
+            <button
+              type="button"
+              onClick={onToggleReplay24h}
+              aria-pressed={replayOpen}
+              aria-label="Bật hoặc tắt thanh tua ngược diễn biến 24 giờ"
+              title="Tua ngược & Phát lại diễn biến 24 giờ trên bản đồ"
+              className={`inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-medium transition sm:min-h-8 sm:min-w-0 ${
+                replayOpen
+                  ? 'border-amber-400/60 bg-amber-500/20 text-amber-100'
+                  : 'border-slate-700/85 bg-[#0d1524] text-slate-300 hover:border-amber-500/45 hover:text-amber-200'
+              }`}
+            >
+              <ClockCounterClockwise size={15} />
+              <span className="hidden xl:inline">TUA 24H</span>
+            </button>
+          )}
+
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              aria-label="Mở hộp lệnh nhanh (Cmd+K hoặc Ctrl+K)"
+              title="Mở Hộp lệnh nhanh (⌘K / Ctrl+K) — Tìm nhanh tọa độ, mã CK, quét CVE, xuất báo cáo"
+              className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-0.5 rounded border border-cyan-500/35 bg-cyan-500/10 px-2 py-1 font-mono text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/20 sm:min-h-8 sm:min-w-0"
+            >
+              <Command size={13} />
+              <span>K</span>
+            </button>
+          )}
 
           {/* 2D Mercator <-> 3D Globe Toggle */}
           <button
             type="button"
             onClick={onToggleGlobe}
-            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-xs font-semibold transition active:scale-[0.98] ${
+            className={`inline-flex min-h-9 shrink-0 items-center gap-1 rounded border px-2 py-1 font-mono text-xs font-semibold transition active:scale-[0.98] sm:min-h-8 sm:gap-1.5 sm:px-2.5 ${
               isGlobe
                 ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
                 : 'border-slate-700/85 bg-[#0d1524] text-slate-200 hover:border-slate-600'
             }`}
           >
             {isGlobe ? <Globe size={15} weight="duotone" className="text-cyan-300" /> : <MapTrifold size={15} />}
-            <span>{isGlobe ? '3D GLOBE' : '2D MAP'}</span>
-            <Cube size={12} className="opacity-65" />
+            <span>{isGlobe ? '3D' : '2D'}</span>
+            <span className="hidden sm:inline">{isGlobe ? 'GLOBE' : 'MAP'}</span>
+            <Cube size={12} className="hidden opacity-65 sm:inline" />
           </button>
 
           {/* Basemap Selector */}
           <select
+            id="basemap-theme-select"
+            name="basemapTheme"
             aria-label="Chọn bản đồ nền"
             value={basemap}
             onChange={(e) => onChangeBasemap(e.target.value as BasemapTheme)}
-            className="hidden rounded border border-slate-700/85 bg-[#0d1524] px-2 py-1 font-mono text-[11px] text-slate-300 focus:border-cyan-400 focus:outline-none md:block"
+            className="hidden min-h-8 shrink-0 rounded border border-slate-700/85 bg-[#0d1524] px-2 py-1 font-mono text-[11px] text-slate-300 focus:border-cyan-400 focus:outline-none md:block"
           >
             <option value="dark-matter">Dark Matter</option>
             <option value="voyager">Voyager</option>
@@ -400,9 +474,9 @@ export const TopCommandBar = memo(function TopCommandBar({
             onClick={onToggleTheme}
             title={theme === 'light' ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
             aria-label={theme === 'light' ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
-            className="inline-flex items-center gap-1.5 rounded border border-slate-700/85 bg-[#0d1524] px-2 py-1 font-mono text-[11px] font-semibold text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-600"
+            className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded border border-slate-700/85 bg-[#0d1524] px-2 py-1 font-mono text-[11px] font-semibold text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-600 sm:min-h-8 sm:min-w-0"
           >
-            {theme === 'light' ? <Moon size={14} weight="duotone" /> : <Sun size={14} weight="duotone" />}
+            {theme === 'light' ? <Moon size={15} weight="duotone" /> : <Sun size={15} weight="duotone" />}
             <span className="hidden xl:inline">{theme === 'light' ? 'TỐI' : 'SÁNG'}</span>
           </button>
 
@@ -412,7 +486,7 @@ export const TopCommandBar = memo(function TopCommandBar({
               type="button"
               onClick={onToggleDesktopIntel}
               title={desktopIntelOpen ? 'Thu gọn Bảng Intel để mở rộng Bản đồ toàn khung' : 'Hiện lại Bảng Intel bên phải'}
-              className={`hidden items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-medium transition lg:inline-flex ${
+              className={`hidden min-h-8 shrink-0 items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-medium transition lg:inline-flex ${
                 desktopIntelOpen
                   ? 'border-slate-700/85 bg-[#0d1524] text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200'
                   : 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
@@ -428,7 +502,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             type="button"
             onClick={toggleFullscreen}
             title={isFullscreen ? 'Thoát Toàn màn hình (Esc)' : 'Mở Toàn màn hình (Phím F)'}
-            className={`hidden items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-medium transition sm:inline-flex ${
+            className={`hidden min-h-8 shrink-0 items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] font-medium transition sm:inline-flex ${
               isFullscreen
                 ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-200'
                 : 'border-slate-700/85 bg-[#0d1524] text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200'
@@ -439,13 +513,14 @@ export const TopCommandBar = memo(function TopCommandBar({
           </button>
 
           {/* Upstream Health Diagnostics Pill & Popover */}
-          <div className="relative">
+          <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => {
                 setHealthOpen((v) => !v);
               }}
-              className="inline-flex items-center gap-1.5 rounded border border-slate-700/90 bg-[#0d1524] px-2.5 py-1 font-mono text-[11px] text-slate-200 transition hover:border-cyan-500/40"
+              aria-label={`Trạng thái nguồn dữ liệu: ${okCount} trên ${health.length || 10} hoạt động tốt`}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded border border-slate-700/90 bg-[#0d1524] px-2.5 py-1 font-mono text-[11px] text-slate-200 transition hover:border-cyan-500/40 sm:min-h-8"
             >
               <span
                 className={`h-2 w-2 rounded-full ${
@@ -463,7 +538,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             </button>
 
             {healthOpen && (
-              <div className="absolute right-0 top-full z-50 mt-1.5 w-[min(355px,calc(100vw-1.5rem))] rounded-md border border-slate-700 bg-[#0a101d] p-3 shadow-2xl">
+              <div className="fixed right-2.5 top-24 z-50 w-[min(355px,calc(100vw-1.25rem))] rounded-md border border-slate-700 bg-[#0a101d] p-3 shadow-2xl sm:absolute sm:right-0 sm:top-full sm:mt-1.5">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <div>
                     <div className="font-mono text-xs font-semibold text-slate-100">
@@ -531,13 +606,13 @@ export const TopCommandBar = memo(function TopCommandBar({
       </div>
 
       {/* Sub-2xl Theater Strip */}
-      <div className="flex items-center gap-1 overflow-x-auto border-t border-slate-800/80 px-3 py-1 2xl:hidden">
+      <div className="mask-scroll-right flex items-center gap-1 overflow-x-auto border-t border-slate-800/80 px-2.5 py-1 sm:px-3 2xl:hidden">
         {theaters.map((preset) => (
           <button
             key={preset.id}
             type="button"
             onClick={() => onSelectTheater(preset)}
-            className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-medium ${
+            className={`inline-flex min-h-8 shrink-0 items-center rounded px-2.5 py-1 text-xs font-medium sm:min-h-0 sm:px-2 sm:py-0.5 sm:text-[11px] ${
               activeTheaterId === preset.id
                 ? 'bg-cyan-500/20 text-cyan-200'
                 : preset.highlight
@@ -550,8 +625,8 @@ export const TopCommandBar = memo(function TopCommandBar({
         ))}
       </div>
 
-      {/* Row 2: Realtime Tick-Flash Market & Telemetry Strip */}
-      <div className="flex items-center justify-between gap-3 overflow-x-auto border-t border-slate-800/80 bg-[#070b12] px-3 py-1 font-mono text-[11px] tabular-nums">
+      {/* Row 2: Realtime Tick-Flash Market & Telemetry Strip (hidden on compact phones to maximize map height) */}
+      <div className="hidden items-center justify-between gap-3 overflow-x-auto border-t border-slate-800/80 bg-[#070b12] px-3 py-1 font-mono text-[11px] tabular-nums sm:flex">
         <div className="flex shrink-0 items-center gap-2.5">
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-400">
             <Lightning size={12} weight="fill" />

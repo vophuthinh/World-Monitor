@@ -89,7 +89,7 @@ export const APT_THREAT_GROUP_FEATURES: readonly GeoPointFeature[] = [
     meta: {
       shortName: 'Mustang Panda',
       threatType: 'APT Maritime/Diplomatic',
-      targets: 'ASEAN Governments, South China Sea Ops',
+      targets: 'ASEAN Governments, Biển Đông Maritime Ops',
       country: 'CN',
     },
   },
@@ -446,8 +446,6 @@ async function resolveIpGeolocations(ips: readonly string[]): Promise<Map<string
 
   if (uncached.length > 0) {
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 6_500);
       const resp = await fetch(IP_API_BATCH_URL, {
         method: 'POST',
         headers: {
@@ -455,9 +453,8 @@ async function resolveIpGeolocations(ips: readonly string[]): Promise<Map<string
           'User-Agent': NAMED_APP_UA,
         },
         body: JSON.stringify(uncached),
-        signal: ctrl.signal,
+        signal: AbortSignal.timeout(6_500),
       });
-      clearTimeout(timer);
 
       if (resp.ok) {
         const rows = (await resp.json()) as IpApiBatchResponseItem[];

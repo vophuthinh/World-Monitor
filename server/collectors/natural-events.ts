@@ -1,4 +1,5 @@
 import { parseFeedDate } from '../lib/feed-date';
+import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type { GeoPointFeature, SeverityLevel } from '@shared/types';
 import { NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
 
@@ -126,7 +127,7 @@ export function normalizeEonetEvents(payload: EonetPayload, now = Date.now()): G
     out.push({
       id: `eonet:${ev.id ?? `${lat.toFixed(2)}-${lon.toFixed(2)}`}`,
       layer: 'natural',
-      title: ev.title || cat?.title || 'Natural Event',
+      title: sanitizeSeaSovereigntyText(ev.title || cat?.title || 'Natural Event'),
       subtitle: `NASA EONET · ${cat?.title ?? catId}${mag ? ` (${mag} ${unit})` : ''}`,
       category: catId,
       severity: severityForEonetCategory(catId, mag),
@@ -197,10 +198,13 @@ export function normalizeGdacsEvents(payload: GdacsPayload, now = Date.now()): G
           : undefined;
     const sevText = props.severitydata?.severitytext ?? '';
 
+    const cleanCountry = props.country ? sanitizeSeaSovereigntyText(props.country) : '';
+    const cleanName = props.name ? sanitizeSeaSovereigntyText(props.name) : '';
+
     out.push({
       id: key,
       layer: 'natural',
-      title: props.name || `${typeMeta.label}${props.country ? ` — ${props.country}` : ''}`,
+      title: cleanName || `${typeMeta.label}${cleanCountry ? ` — ${cleanCountry}` : ''}`,
       subtitle: `GDACS ${String(props.alertlevel ?? 'Green').toUpperCase()} · ${typeMeta.label}${sevText ? ` · ${sevText}` : ''}`,
       category: typeMeta.category,
       severity: severityForGdacsAlert(props.alertlevel),
@@ -212,7 +216,7 @@ export function normalizeGdacsEvents(payload: GdacsPayload, now = Date.now()): G
       meta: {
         alertLevel: props.alertlevel ?? 'Green',
         eventType: typeMeta.label,
-        country: props.country ?? null,
+        country: cleanCountry || null,
         severityDetail: sevText || null,
         provider: 'GDACS',
       },

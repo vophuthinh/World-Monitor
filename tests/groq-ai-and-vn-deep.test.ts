@@ -207,7 +207,7 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
     const store = new SnapshotStore('/tmp/wm-ai-context-unused');
     store.set('military-flights', [{ title: 'AIRCRAFT_SENTINEL' }], 3_600_000, 1, now);
     store.set('maritime-vessels', [{ title: 'VESSEL_SENTINEL' }], 3_600_000, 1, now);
-    store.set('rss-news', [{ title: 'Tin mới', source: 'Báo A' }], 3_600_000, 1, now);
+    store.set('rss-news', [{ id: 'a', url: 'https://a.vn/x', title: 'Tin mới', source: 'Báo A' }], 3_600_000, 1, now);
     store.set('policy-legal', { items: [{ title: 'Chính sách mới', source: 'Nguồn A' }] }, 3_600_000, 1, now);
     store.set('vietnam-env', { locations: [{ id: 'vn-hanoi', name: 'Hà Nội', tempC: 25, windKmh: 8, windGustKmh: 12, beaufortScale: 2 }] }, 3_600_000, 1, now);
     store.set('tech-cyber', { items: [{ title: 'Tin công nghệ', source: 'Báo B' }] }, 3_600_000, 1, now);
@@ -258,6 +258,7 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
       const store = new SnapshotStore('/tmp/wm-ai-context-unused');
       store.set('military-flights', [{ title: 'AIRCRAFT_SENTINEL' }], 3_600_000);
       store.set('maritime-vessels', [{ title: 'VESSEL_SENTINEL' }], 3_600_000);
+      store.set('gps-outages', [{ title: 'Nhiễu GPS/GNSS: Baltic', subtitle: '4/53 máy bay mất độ chính xác', severity: 'high' }], 3_600_000);
       const result = await generateAiSitrep(store, true);
       expect(result.provider).toBe('groq-lpu');
       expect(result.bullets).toHaveLength(6);
@@ -267,6 +268,8 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
       const request = String(fetchMock.mock.calls[0]?.[1]?.body);
       expect(request).toContain('[TIN NỔI BẬT]');
       expect(request).toContain('[HPT]');
+      expect(request).toContain('Baltic (high)');
+      expect(request).not.toContain('máy bay mất');
       expect(request).not.toMatch(/AIRCRAFT_SENTINEL|VESSEL_SENTINEL|Máy bay QS|Tàu AIS|DEFCON/);
     } finally {
       vi.unstubAllGlobals();

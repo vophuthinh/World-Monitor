@@ -1,8 +1,9 @@
 import type maplibregl from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { type CyberAttackArc, advanceCyberArcPackets } from '@shared/cyber-arcs';
-import { type OrbitalGroundTrack, propagateConstellation } from '@shared/orbital';
+import type { OrbitalGroundTrack } from '@shared/orbital';
 import type { GeoPointFeature, MapLayerId, OrbitalSatelliteSnapshot } from '@shared/types';
+import { ensureOrbitalModule, getCachedOrbitalModule } from '../../lib/lazy-orbital';
 import {
   cyberArcsToFeatureCollection,
   cyberPacketsToFeatureCollection,
@@ -224,9 +225,28 @@ export function syncOrbitalMapLayers(params: {
     nowMs = Date.now(),
   } = params;
 
-  const { points, tracks } = enabled
-    ? propagateConstellation(orbitalSatellites, nowMs, true)
-    : { points: [] as GeoPointFeature[], tracks: [] as OrbitalGroundTrack[] };
+  const cachedOrbital = enabled ? getCachedOrbitalModule() : null;
+  if (enabled && !cachedOrbital && orbitalSatellites) {
+    void ensureOrbitalModule().then((mod) => {
+      if (!map.getLayer('orbits-circle')) return;
+      if (map.getLayoutProperty('orbits-circle', 'visibility') !== 'visible') return;
+      const freshNow = Date.now();
+      const propagated = mod.propagateConstellation(orbitalSatellites, freshNow, true);
+      for (const pt of propagated.points) {
+        pointLookup.set(pt.id, pt);
+      }
+      const nextTrackSrc = map.getSource('orbits-track-src') as GeoJSONSource | undefined;
+      const nextPtSrc = map.getSource('orbits-src') as GeoJSONSource | undefined;
+      nextTrackSrc?.setData(orbitalTracksToFeatureCollection(propagated.tracks));
+      nextPtSrc?.setData(pointsToFeatureCollection(propagated.points));
+      appliedData['orbits-track-src'] = `${orbitalSatellites.updatedAt}:${Math.floor(freshNow / 180_000)}`;
+    });
+  }
+
+  const { points, tracks } =
+    enabled && cachedOrbital
+      ? cachedOrbital.propagateConstellation(orbitalSatellites, nowMs, true)
+      : { points: [] as GeoPointFeature[], tracks: [] as OrbitalGroundTrack[] };
 
   for (const pt of points) {
     pointLookup.set(pt.id, pt);
@@ -351,7 +371,12 @@ export function tickOrbitalPositions(
   if (!orbitalSatellites) return;
   const ptSrc = map.getSource('orbits-src') as GeoJSONSource | undefined;
   if (!ptSrc) return;
-  const { points } = propagateConstellation(orbitalSatellites, nowMs, false);
+  const cachedOrbital = getCachedOrbitalModule();
+  if (!cachedOrbital) {
+    void ensureOrbitalModule();
+    return;
+  }
+  const { points } = cachedOrbital.propagateConstellation(orbitalSatellites, nowMs, false);
   for (const pt of points) {
     pointLookup.set(pt.id, pt);
   }

@@ -1,3 +1,4 @@
+import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type { GeoPointFeature, SeverityLevel } from '@shared/types';
 import { NAMED_APP_UA, fetchJsonWithTimeout } from '../lib/http';
 
@@ -54,7 +55,7 @@ export function normalizeUsgsEarthquakes(payload: UsgsGeoJsonPayload): GeoPointF
     if (!Number.isFinite(mag) || mag <= 0) continue;
 
     const id = item.id ? `eq:${item.id}` : `eq:${lat.toFixed(3)}:${lon.toFixed(3)}:${item.properties?.time ?? 0}`;
-    const place = item.properties?.place || 'Unknown region';
+    const place = sanitizeSeaSovereigntyText(item.properties?.place || 'Unknown region');
     const ts = Number(item.properties?.time) || Date.now();
     const tsunami = Boolean(item.properties?.tsunami);
 

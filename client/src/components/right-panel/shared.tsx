@@ -124,9 +124,18 @@ export const VN_ENV_DISPLAY_ORDER: Record<string, number> = {
   'vn-hcmc': 0,
   'vn-hanoi': 1,
   'vn-danang': 2,
-  'vn-haiphong': 3,
+  'vn-cantho': 3,
   'vn-hoang-sa': 4,
   'vn-truong-sa': 5,
+  'vn-haiphong': 6,
+  'vn-vinh': 7,
+  'vn-hue': 8,
+  'vn-nhatrang': 9,
+  'vn-pleiku': 10,
+  'vn-camau': 11,
+  'vn-phuquoc': 12,
+  'vn-condao': 13,
+  'vn-bachlongvi': 14,
 };
 
 export function MiniSparkline({ values, positive }: { values?: number[]; positive: boolean }) {

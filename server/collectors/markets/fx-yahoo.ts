@@ -177,7 +177,7 @@ export function normalizeYahooChartQuote(
     symbol: displaySymbol,
     name,
     group,
-    price: Number(price.toFixed(price >= 100 ? 2 : 3)),
+    price: Number(price.toFixed(price >= 100 ? 2 : group === 'fx' ? 4 : 3)),
     changePercent24h: changePct === null ? null : Number(changePct.toFixed(2)),
     unit,
     sparkline: closes.length >= 2 ? closes.slice(-10).map((v) => Number(v.toFixed(2))) : undefined,

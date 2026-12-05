@@ -4,8 +4,10 @@ import type {
   GeoLineFeature,
   GeoPointFeature,
   MapLayerId,
+  SeverityLevel,
   TropicalCycloneSnapshot,
   VietnamArchipelagoZone,
+  VietnamEnvLocation,
   VietnamSeaLabel,
   WeatherRadarSnapshot,
   WeatherSatelliteSnapshot,
@@ -17,6 +19,276 @@ import {
   zonesToFeatureCollection,
 } from './map-utils';
 
+const PRIMARY_MAP_STATION_IDS = new Set([
+  'vn-hanoi',
+  'vn-danang',
+  'vn-hcmc',
+  'vn-cantho',
+  'vn-hoang-sa',
+  'vn-truong-sa',
+]);
+
+const CARTO_WATER_LABEL_LAYERS = [
+  'watername_sea',
+  'watername_ocean',
+  'watername_lake',
+  'watername_lake_line',
+  'waterway_label',
+] as const;
+
+const CARTO_PLACE_LAYERS = [
+  'place_hamlet',
+  'place_suburbs',
+  'place_villages',
+  'place_town',
+  'place_country_2',
+  'place_country_1',
+  'place_state',
+  'place_city_r6',
+  'place_city_r5',
+  'place_city_dot_r7',
+  'place_city_dot_r4',
+  'place_city_dot_r2',
+  'place_city_dot_z7',
+  'place_capital_dot_z7',
+] as const;
+
+const COMBINED_TILE_NAME_RAW_EXPR: maplibregl.ExpressionSpecification = [
+  'concat',
+  ['coalesce', ['get', 'name'], ''],
+  ' ',
+  ['coalesce', ['get', 'name2'], ''],
+  ' ',
+  ['coalesce', ['get', 'name3'], ''],
+  ' ',
+  ['coalesce', ['get', 'name:en'], ''],
+  ' ',
+  ['coalesce', ['get', 'name:vi'], ''],
+  ' ',
+  ['coalesce', ['get', 'name_en'], ''],
+];
+
+const COMBINED_TILE_NAME_LOWER_EXPR: maplibregl.ExpressionSpecification = [
+  'downcase',
+  COMBINED_TILE_NAME_RAW_EXPR,
+];
+
+const IS_SUPPRESSED_BASIN_LABEL_EXPR: maplibregl.ExpressionSpecification = [
+  'any',
+  ['in', 'south china sea', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', '南海', COMBINED_TILE_NAME_RAW_EXPR],
+  ['in', 'biển đông', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', 'bien dong', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', 'nanhai', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', 'gulf of tonkin', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', '北部湾', COMBINED_TILE_NAME_RAW_EXPR],
+  ['in', 'beibu', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', 'vịnh bắc bộ', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', 'gulf of thailand', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', 'vịnh thái lan', COMBINED_TILE_NAME_LOWER_EXPR],
+];
+
+const IS_EAST_CHINA_SEA_LABEL_EXPR: maplibregl.ExpressionSpecification = [
+  'any',
+  ['in', 'east china sea', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', '东海', COMBINED_TILE_NAME_RAW_EXPR],
+  ['in', '東海', COMBINED_TILE_NAME_RAW_EXPR],
+];
+
+export const WATER_SOVEREIGNTY_TEXT_EXPR: maplibregl.ExpressionSpecification = [
+  'case',
+  IS_SUPPRESSED_BASIN_LABEL_EXPR,
+  '',
+  IS_EAST_CHINA_SEA_LABEL_EXPR,
+  'Biển Hoa Đông',
+  ['in', 'china sea', COMBINED_TILE_NAME_LOWER_EXPR],
+  'Biển Đông',
+  ['coalesce', ['get', 'name:vi'], ['get', 'name:en'], ['get', 'name']],
+];
+
+export const IS_CONTESTED_PLACE_LABEL_EXPR: maplibregl.ExpressionSpecification = [
+  'any',
+  ['in', 'sansha', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', '三沙', COMBINED_TILE_NAME_RAW_EXPR],
+  ['in', 'xisha', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', '西沙', COMBINED_TILE_NAME_RAW_EXPR],
+  ['in', 'nansha', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', '南沙', COMBINED_TILE_NAME_RAW_EXPR],
+  ['in', 'yongxing', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', '永兴', COMBINED_TILE_NAME_RAW_EXPR],
+  ['in', 'zhongsha', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', '中沙', COMBINED_TILE_NAME_RAW_EXPR],
+  ['in', 'huangyan', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', '黄岩', COMBINED_TILE_NAME_RAW_EXPR],
+  ['in', 'paracel', COMBINED_TILE_NAME_LOWER_EXPR],
+  ['in', 'spratly', COMBINED_TILE_NAME_LOWER_EXPR],
+];
+
+/**
+ * Strips CARTO/OSM vector basemap labels containing "South China Sea", "China Sea", "南海",
+ * or illegitimate administrative claims ("Sansha / 三沙", "Xisha / 西沙", "Nansha / 南沙")
+ * so only sovereign Vietnamese cartography ("BIỂN ĐÔNG", "QUẦN ĐẢO HOÀNG SA / TRƯỜNG SA (VIỆT NAM)") renders.
+ */
+export function sanitizeBasemapSovereigntyLabels(
+  map: maplibregl.Map,
+  appliedData: Record<string, unknown>,
+): void {
+  if (appliedData['basemap-sovereignty-sanitized']) return;
+  appliedData['basemap-sovereignty-sanitized'] = true;
+
+  const canFilter =
+    typeof (map as { getFilter?: unknown }).getFilter === 'function' &&
+    typeof (map as { setFilter?: unknown }).setFilter === 'function';
+
+  for (const layerId of CARTO_WATER_LABEL_LAYERS) {
+    if (!map.getLayer(layerId)) continue;
+    map.setLayoutProperty(layerId, 'text-field', WATER_SOVEREIGNTY_TEXT_EXPR);
+    if (canFilter) {
+      const existing = map.getFilter(layerId);
+      const nextFilter = existing
+        ? (['all', existing, ['!', IS_SUPPRESSED_BASIN_LABEL_EXPR]] as maplibregl.FilterSpecification)
+        : (['!', IS_SUPPRESSED_BASIN_LABEL_EXPR] as maplibregl.FilterSpecification);
+      map.setFilter(layerId, nextFilter);
+    }
+  }
+
+  for (const layerId of CARTO_PLACE_LAYERS) {
+    if (!map.getLayer(layerId)) continue;
+    if (canFilter) {
+      const existing = map.getFilter(layerId);
+      const nextFilter = existing
+        ? (['all', existing, ['!', IS_CONTESTED_PLACE_LABEL_EXPR]] as maplibregl.FilterSpecification)
+        : (['!', IS_CONTESTED_PLACE_LABEL_EXPR] as maplibregl.FilterSpecification);
+      map.setFilter(layerId, nextFilter);
+    } else {
+      map.setLayoutProperty(layerId, 'text-field', [
+        'case',
+        IS_CONTESTED_PLACE_LABEL_EXPR,
+        '',
+        ['coalesce', ['get', 'name:vi'], ['get', 'name:en'], ['get', 'name']],
+      ]);
+    }
+  }
+}
+
+/** BMP-only weather symbols (<= U+26FF) guaranteed to exist in CARTO OpenMapTiles PBF glyph stacks (zero HTTP 404s). */
+export function mapWeatherGlyph(code: number, stormWarning = false): string {
+  if (stormWarning || code >= 95) return '⛈';
+  if (code >= 51) return '☂';
+  if (code >= 45) return '≋';
+  if (code === 3) return '☁';
+  if (code >= 1) return '⛅';
+  return '☀';
+}
+
+export function weatherCodeIcon(code: number, stormWarning = false): string {
+  if (stormWarning || code >= 95) return '⛈';
+  if (code >= 80) return '🌧';
+  if (code >= 61) return '🌦';
+  if (code >= 51) return '💧';
+  if (code >= 45) return '🌫';
+  if (code === 3) return '☁';
+  if (code >= 1) return '⛅';
+  return '☀';
+}
+
+export function buildRadarZoomOpacity(baseOpacity: number): maplibregl.ExpressionSpecification {
+  const clamped = Math.max(0.1, Math.min(0.95, baseOpacity));
+  return [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    2,
+    clamped,
+    7,
+    clamped,
+    8.8,
+    Number((clamped * 0.54).toFixed(3)),
+    10.5,
+    Number((clamped * 0.26).toFixed(3)),
+    12.5,
+    Number((clamped * 0.14).toFixed(3)),
+  ];
+}
+
+export function upgradeRadarTileHiDpi(tileUrlTemplate: string): { url: string; tileSize: 256 | 512 } {
+  if (tileUrlTemplate.includes('/256/')) {
+    return { url: tileUrlTemplate.replace('/256/', '/512/'), tileSize: 512 };
+  }
+  return { url: tileUrlTemplate, tileSize: 256 };
+}
+
+export function vietnamWeatherStationsToFeatures(
+  locations: readonly VietnamEnvLocation[],
+  updatedAt = Date.now(),
+): GeoPointFeature[] {
+  return locations.map((loc) => {
+    const isRaining = loc.weatherCode >= 51 || (loc.precipMm ?? 0) >= 0.4;
+    const severity: SeverityLevel = loc.stormWarning || loc.weatherCode >= 95
+      ? 'critical'
+      : isRaining || loc.beaufortScale >= 6
+        ? 'high'
+        : loc.weatherCode === 3 || (loc.rainProbPct ?? 0) >= 60
+          ? 'medium'
+          : 'low';
+
+    const shortPlace = loc.name.replace(/\s*·.*$/, '');
+    const icon = weatherCodeIcon(loc.weatherCode, loc.stormWarning);
+    const glGlyph = mapWeatherGlyph(loc.weatherCode, loc.stormWarning);
+    const secondLine =
+      loc.region === 'maritime'
+        ? `${loc.weatherLabel}${loc.waveHeightM !== undefined ? ` · Sóng ${loc.waveHeightM.toFixed(1)}m` : ` · Cấp ${loc.beaufortScale}`}`
+        : isRaining
+          ? `${loc.weatherLabel}${loc.precipMm ? ` ${loc.precipMm}mm` : ''} · Cấp ${loc.beaufortScale}`
+          : `${loc.weatherLabel}${
+              loc.rainProbPct !== undefined && loc.rainProbPct >= 40
+                ? ` · Mưa ${loc.rainProbPct}%`
+                : loc.usAqi !== undefined
+                  ? ` · AQI ${loc.usAqi}`
+                  : ''
+            }`;
+
+    const mapLabel = `${glGlyph} ${shortPlace} ${Math.round(loc.tempC)}°C\n${secondLine}`;
+    const minStationZoom = PRIMARY_MAP_STATION_IDS.has(loc.id) ? 3.6 : 5.2;
+
+    const subtitleParts = [
+      `${loc.tempC}°C · ${loc.weatherLabel}`,
+      `Gió cấp ${loc.beaufortScale}${loc.windDirLabel ? ` (${loc.windDirLabel})` : ''} · giật ${loc.windGustKmh} km/h`,
+    ];
+    if (loc.waveHeightM !== undefined) subtitleParts.push(`Sóng ${loc.waveHeightM.toFixed(1)}m`);
+    else if (loc.rainProbPct !== undefined) subtitleParts.push(`XS mưa ${loc.rainProbPct}%`);
+
+    return {
+      id: `wx:${loc.id}`,
+      layer: 'weatherStation',
+      title: `${icon} ${loc.name} — ${loc.tempC}°C (${loc.weatherLabel})`,
+      subtitle: subtitleParts.join(' · '),
+      category: loc.region === 'maritime' ? 'maritime_weather' : 'mainland_weather',
+      severity,
+      lat: loc.lat,
+      lon: loc.lon,
+      timestamp: updatedAt,
+      source: 'Open-Meteo Khí tượng & Hải văn VN',
+      url: 'https://nchmf.gov.vn',
+      meta: {
+        shortName: mapLabel,
+        minStationZoom,
+        wxState: loc.stormWarning || loc.weatherCode >= 95 ? 'storm' : isRaining ? 'rain' : loc.weatherCode === 3 ? 'cloudy' : 'clear',
+        nhietDo: `${loc.tempC}°C${loc.tempMinC !== undefined && loc.tempMaxC !== undefined ? ` (${loc.tempMinC}–${loc.tempMaxC}°C)` : ''}`,
+        trangThai: loc.stormWarning ? `⚠️ Cảnh báo dông/biển động · ${loc.weatherLabel}` : loc.weatherLabel,
+        luongMuaHienTai: loc.precipMm !== undefined ? `${loc.precipMm} mm` : '0 mm',
+        xacSuatMua: loc.rainProbPct !== undefined ? `${loc.rainProbPct}%` : null,
+        gioVaGiat: `Cấp ${loc.beaufortScale}${loc.windDirLabel ? ` hướng ${loc.windDirLabel}` : ''} (${loc.windKmh}–${loc.windGustKmh} km/h)`,
+        doAm: loc.humidityPct !== undefined ? `${loc.humidityPct}%` : null,
+        songBien: loc.waveHeightM !== undefined ? `${loc.waveHeightM.toFixed(2)} m${loc.wavePeriodS ? ` (${loc.wavePeriodS}s)` : ''}` : null,
+        nhietDoMatBien: loc.seaSurfaceTempC !== undefined ? `${loc.seaSurfaceTempC}°C` : null,
+        chiSoAqi: loc.usAqi !== undefined ? `US AQI ${loc.usAqi}${loc.pm25 !== undefined ? ` (PM2.5 ${loc.pm25})` : ''}` : null,
+        chiSoUv: loc.uvIndex !== undefined ? `${loc.uvIndex}` : null,
+      },
+    };
+  });
+}
+
 export function syncWeatherAndCycloneMapLayers(params: {
   map: maplibregl.Map;
   isLight: boolean;
@@ -25,6 +297,9 @@ export function syncWeatherAndCycloneMapLayers(params: {
   weatherRadar: WeatherRadarSnapshot | null;
   weatherSatellite: WeatherSatelliteSnapshot | null;
   tropicalCyclones: TropicalCycloneSnapshot | null;
+  weatherStationFeatures?: GeoPointFeature[];
+  showWeatherStations?: boolean;
+  spotWeatherPin?: { lat: number; lon: number; label?: string } | null;
   appliedRadarPathRef: { current: string | null };
   appliedSatelliteRef: { current: string | null };
   appliedData: Record<string, unknown>;
@@ -37,20 +312,25 @@ export function syncWeatherAndCycloneMapLayers(params: {
     weatherRadar,
     weatherSatellite,
     tropicalCyclones,
+    weatherStationFeatures = [],
+    showWeatherStations = true,
+    spotWeatherPin = null,
     appliedRadarPathRef,
     appliedSatelliteRef,
     appliedData,
   } = params;
 
-  // 1. Weather Radar Raster Overlay — maxzoom: 7 prevents RainViewer z>=8 "Zoom Level Not Supported" watermark tiles
+  // 1. Weather Radar Raster Overlay — HiDPI 512px tiles + maxzoom: 7 + zoom-adaptive opacity to prevent blurry pixel blocks
   const desiredTile = weatherRadar?.tileUrlTemplate ?? null;
+  const zoomOpacityExpr = buildRadarZoomOpacity(radarOpacity);
   if (desiredTile && appliedRadarPathRef.current !== desiredTile) {
+    const upgraded = upgradeRadarTileHiDpi(desiredTile);
     if (map.getLayer('radar-layer')) map.removeLayer('radar-layer');
     if (map.getSource('radar-src')) map.removeSource('radar-src');
     map.addSource('radar-src', {
       type: 'raster',
-      tiles: [desiredTile],
-      tileSize: 256,
+      tiles: [upgraded.url],
+      tileSize: upgraded.tileSize,
       maxzoom: 7,
       attribution: 'RainViewer',
     });
@@ -63,7 +343,7 @@ export function syncWeatherAndCycloneMapLayers(params: {
           visibility: activeLayers.weatherRadar ? 'visible' : 'none',
         },
         paint: {
-          'raster-opacity': radarOpacity,
+          'raster-opacity': zoomOpacityExpr,
           'raster-fade-duration': 180,
           'raster-resampling': 'linear',
         },
@@ -77,7 +357,7 @@ export function syncWeatherAndCycloneMapLayers(params: {
       'visibility',
       activeLayers.weatherRadar && desiredTile ? 'visible' : 'none',
     );
-    map.setPaintProperty('radar-layer', 'raster-opacity', radarOpacity);
+    map.setPaintProperty('radar-layer', 'raster-opacity', zoomOpacityExpr);
   }
 
   // 1b. Himawari-9 infrared raster (JMA). Sits below the radar; tiles exist up to zoom 5, MapLibre overscales beyond.
@@ -184,6 +464,149 @@ export function syncWeatherAndCycloneMapLayers(params: {
       if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', cycloneVisibility);
     }
   }
+
+  // 1d. Crisp vector Vietnam & East Sea weather station badges (readable at all zoom levels)
+  const wxVisible = activeLayers.weatherRadar && showWeatherStations && weatherStationFeatures.length > 0 ? 'visible' : 'none';
+  const wxFc: GeoJSON.FeatureCollection = {
+    type: 'FeatureCollection',
+    features: weatherStationFeatures.map((pt) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [pt.lon, pt.lat] },
+      properties: {
+        featureId: pt.id,
+        title: pt.title,
+        subtitle: pt.subtitle ?? '',
+        shortName: String(pt.meta.shortName ?? pt.title),
+        minStationZoom: Number(pt.meta.minStationZoom ?? 4),
+        wxState: String(pt.meta.wxState ?? 'clear'),
+      },
+    })),
+  };
+
+  if (!map.getSource('weather-stations-src')) {
+    map.addSource('weather-stations-src', { type: 'geojson', data: wxFc });
+    appliedData['weather-stations-src'] = weatherStationFeatures;
+    const zoomFilter: maplibregl.FilterSpecification = ['>=', ['zoom'], ['get', 'minStationZoom']];
+    const stateColorExpr: maplibregl.ExpressionSpecification = [
+      'match',
+      ['get', 'wxState'],
+      'storm',
+      '#f43f5e',
+      'rain',
+      '#38bdf8',
+      'cloudy',
+      '#fbbf24',
+      '#34d399',
+    ];
+
+    map.addLayer({
+      id: 'weather-stations-halo',
+      type: 'circle',
+      source: 'weather-stations-src',
+      filter: zoomFilter,
+      layout: { visibility: wxVisible },
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 3.5, 8, 8, 13],
+        'circle-color': stateColorExpr,
+        'circle-opacity': 0.22,
+        'circle-blur': 0.45,
+      },
+    });
+    map.addLayer({
+      id: 'weather-stations-circle',
+      type: 'circle',
+      source: 'weather-stations-src',
+      filter: zoomFilter,
+      layout: { visibility: wxVisible },
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 3.5, 4.2, 8, 6.2],
+        'circle-color': stateColorExpr,
+        'circle-stroke-color': isLight ? '#0f172a' : '#f8fafc',
+        'circle-stroke-width': 1.6,
+      },
+    });
+    map.addLayer({
+      id: 'weather-stations-label',
+      type: 'symbol',
+      source: 'weather-stations-src',
+      filter: zoomFilter,
+      layout: {
+        visibility: wxVisible,
+        'text-field': ['get', 'shortName'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 3.6, 10.5, 6, 11.5, 9, 12.5],
+        'text-line-height': 1.25,
+        'text-offset': [0, 0.85],
+        'text-anchor': 'top',
+        'text-max-width': 14,
+        'text-optional': true,
+        'symbol-sort-key': ['get', 'minStationZoom'],
+      },
+      paint: {
+        'text-color': isLight ? '#0f172a' : '#f1f5f9',
+        'text-halo-color': isLight ? 'rgba(248,250,252,0.95)' : 'rgba(6,11,20,0.94)',
+        'text-halo-width': 2.1,
+      },
+    });
+  } else {
+    if (appliedData['weather-stations-src'] !== weatherStationFeatures) {
+      (map.getSource('weather-stations-src') as GeoJSONSource).setData(wxFc);
+      appliedData['weather-stations-src'] = weatherStationFeatures;
+    }
+    for (const id of ['weather-stations-halo', 'weather-stations-circle', 'weather-stations-label']) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', wxVisible);
+    }
+  }
+
+  // 1e. Active Spot-Weather Pin (click-anywhere local point probe)
+  const pinFc: GeoJSON.FeatureCollection = {
+    type: 'FeatureCollection',
+    features: spotWeatherPin
+      ? [
+          {
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [spotWeatherPin.lon, spotWeatherPin.lat] },
+            properties: { label: spotWeatherPin.label ?? '' },
+          },
+        ]
+      : [],
+  };
+  const pinVisible = spotWeatherPin ? 'visible' : 'none';
+  if (!map.getSource('spot-weather-pin-src')) {
+    map.addSource('spot-weather-pin-src', { type: 'geojson', data: pinFc });
+    appliedData['spot-weather-pin-src'] = spotWeatherPin;
+    map.addLayer({
+      id: 'spot-weather-pin-ring',
+      type: 'circle',
+      source: 'spot-weather-pin-src',
+      layout: { visibility: pinVisible },
+      paint: {
+        'circle-radius': 13,
+        'circle-color': 'rgba(56, 189, 248, 0.16)',
+        'circle-stroke-color': '#38bdf8',
+        'circle-stroke-width': 2,
+      },
+    });
+    map.addLayer({
+      id: 'spot-weather-pin-dot',
+      type: 'circle',
+      source: 'spot-weather-pin-src',
+      layout: { visibility: pinVisible },
+      paint: {
+        'circle-radius': 4.5,
+        'circle-color': '#38bdf8',
+        'circle-stroke-color': '#ffffff',
+        'circle-stroke-width': 1.8,
+      },
+    });
+  } else {
+    if (appliedData['spot-weather-pin-src'] !== spotWeatherPin) {
+      (map.getSource('spot-weather-pin-src') as GeoJSONSource).setData(pinFc);
+      appliedData['spot-weather-pin-src'] = spotWeatherPin;
+    }
+    for (const id of ['spot-weather-pin-ring', 'spot-weather-pin-dot']) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', pinVisible);
+    }
+  }
 }
 
 export function syncVietnamSovereigntyAndCableMapLayers(params: {
@@ -211,7 +634,10 @@ export function syncVietnamSovereigntyAndCableMapLayers(params: {
     upsertPointSource,
   } = params;
 
-  // 2. Permanent Vietnam Maritime Sovereignty Zones & Cartography (Hoàng Sa, Trường Sa, Biển Đông)
+  // 2. Sanitize CARTO basemap vector labels ("南海 / South China Sea" -> suppressed in favor of BIỂN ĐÔNG)
+  sanitizeBasemapSovereigntyLabels(map, appliedData);
+
+  // 2b. Permanent Vietnam Maritime Sovereignty Zones & Cartography (Hoàng Sa, Trường Sa, Biển Đông)
   const existingVnZones = map.getSource('vn-zones-src') as GeoJSONSource | undefined;
   if (!existingVnZones) {
     const vnZonesGeo = zonesToFeatureCollection(vietnamZones);

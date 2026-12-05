@@ -20,7 +20,8 @@ export type MapLayerId =
 
 export type PointLayerId =
   | Exclude<MapLayerId, 'cables' | 'cyberArcs' | 'weatherRadar' | 'cyclones' | 'satellite'>
-  | 'sovereignty';
+  | 'sovereignty'
+  | 'weatherStation';
 
 export type SeverityLevel = 'low' | 'medium' | 'high' | 'critical' | 'info';
 
@@ -813,6 +814,40 @@ export interface VietnamEnvSnapshot {
   worstAqiCity?: string;
   worstAqi?: number;
   updatedAt: number;
+}
+
+export interface SpotWeatherHourlyPoint {
+  time: string;
+  tempC: number | null;
+  rainMm: number | null;
+  rainProbPct: number | null;
+  windKmh: number | null;
+}
+
+export interface SpotWeatherResult {
+  lat: number;
+  lon: number;
+  placeHint?: string;
+  tempC: number;
+  feelsLikeC?: number;
+  humidityPct?: number;
+  precipMm: number;
+  rainProbPct?: number;
+  uvIndex?: number;
+  cloudCoverPct?: number;
+  windKmh: number;
+  windGustKmh: number;
+  windDirDeg?: number;
+  windDirLabel?: string;
+  beaufortScale: number;
+  weatherCode: number;
+  weatherLabel: string;
+  stormWarning: boolean;
+  waveHeightM?: number;
+  wavePeriodS?: number;
+  seaSurfaceTempC?: number;
+  hourly: SpotWeatherHourlyPoint[];
+  observedAt: number;
 }
 
 export interface AiSitrepBullet {

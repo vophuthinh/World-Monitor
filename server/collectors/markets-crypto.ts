@@ -48,6 +48,12 @@ function isFreshMarketSession(observedAt: number | undefined, now: number): bool
  * backwards at the same price, which confirms the held quote: keep the newer stamp.
  */
 function acceptYahooQuote(fresh: MarketQuote, held: MarketQuote | undefined): MarketQuote | null {
+  // Yahoo sometimes answers a closed session with a different price under the same stamp, which made
+  // the figure jump back and forth: the first answer stands until the market trades again.
+  if (fresh.source === 'Yahoo Finance Chart v8' && held?.observedAt && fresh.observedAt === held.observedAt &&
+    fresh.price !== held.price && Date.now() - held.observedAt > 3_600_000) {
+    return { ...held, updatedAt: fresh.updatedAt, retained: !isFreshMarketSession(held.observedAt, Date.now()) };
+  }
   let observedAt = fresh.observedAt;
   if (held?.observedAt && (!observedAt || observedAt < held.observedAt)) {
     if (!observedAt || fresh.price !== held.price) return null;
@@ -78,6 +84,12 @@ const YAHOO_TARGETS: readonly YahooTarget[] = [
   { yahooSymbol: 'BZ=F', displaySymbol: 'Brent Crude', name: 'Dầu thô Brent', group: 'commodity', unit: 'USD/bbl' },
   { yahooSymbol: 'SI=F', displaySymbol: 'Silver', name: 'Bạc thế giới', group: 'commodity', unit: 'USD/oz' },
   { yahooSymbol: 'AUDJPY=X', displaySymbol: 'AUD/JPY', name: 'Đô la Úc / Yên Nhật (Carry Trade)', group: 'fx' },
+  // The daily FX reference has no change figure; Yahoo supplies it for these.
+  { yahooSymbol: 'EURUSD=X', displaySymbol: 'EUR/USD', name: 'Euro / Đô la Mỹ', group: 'fx' },
+  { yahooSymbol: 'JPY=X', displaySymbol: 'USD/JPY', name: 'Đô la Mỹ / Yên Nhật', group: 'fx' },
+  { yahooSymbol: 'GBPUSD=X', displaySymbol: 'GBP/USD', name: 'Bảng Anh / Đô la Mỹ', group: 'fx' },
+  { yahooSymbol: 'CNY=X', displaySymbol: 'USD/CNY', name: 'Đô la Mỹ / Nhân dân tệ', group: 'fx' },
+  { yahooSymbol: 'SGD=X', displaySymbol: 'USD/SGD', name: 'Đô la Mỹ / Đô la Singapore', group: 'fx' },
 ];
 
 async function fetchVietnamIndexQuote(now: number): Promise<{
@@ -356,7 +368,15 @@ export function mergeVietnamMacroPulse(
       kept?.source.includes('(NSO)') === true &&
       kept.period === fresh.fieldMeta[key]?.period &&
       now - (kept.fetchedAt ?? 0) <= 7 * 86_400_000;
-    if (freshVal !== undefined && !keepOfficial) {
+    // "11T/2026" style periods: an older cumulative figure never replaces a newer one still in use.
+    const cumulative = (period?: string) => {
+      const m = period?.match(/^(\d+)T\/(\d{4})$/);
+      return m ? Number(m[2]) * 100 + Number(m[1]) : 0;
+    };
+    const olderPeriod = cumulative(fresh?.fieldMeta?.[key]?.period) > 0 &&
+      cumulative(fresh?.fieldMeta?.[key]?.period) < cumulative(kept?.period) &&
+      now - (kept?.fetchedAt ?? 0) <= 7 * 86_400_000;
+    if (freshVal !== undefined && !keepOfficial && !olderPeriod) {
       out[key] = freshVal;
       const fm = fresh?.fieldMeta?.[key];
       fieldMeta[key] = {
@@ -602,6 +622,13 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
     Date.now(),
   );
   if (usdVndNow) baseFxMap.set('USD/VND', { ...usdVndNow, retained: Boolean(usdVndNow.retained) });
+  // Majors: take Yahoo's price and daily change together, unless it strays 2% from the reference.
+  for (const live of marketQuotesRes.status === 'fulfilled' ? marketQuotesRes.value.quotes : []) {
+    if (live.group !== 'fx' || live.symbol === 'AUD/JPY' || !isFreshFxObservation(live.observedAt, Date.now())) continue;
+    const reference = baseFxMap.get(live.symbol);
+    if (reference && Math.abs(live.price - reference.price) / reference.price > 0.02) continue;
+    baseFxMap.set(live.symbol, { ...live, retained: false });
+  }
   const baseFxQuotes = [...baseFxMap.values()];
 
   // Merge per-symbol so transient Yahoo throttling on one symbol never drops prior valid quotes,
@@ -615,9 +642,9 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
   let audJpyQuote: MarketQuote | undefined = prevAudJpy ? { ...prevAudJpy, retained: true } : undefined;
   if (marketQuotesRes.status === 'fulfilled') {
     for (const freshQuote of marketQuotesRes.value.quotes) {
-      if (freshQuote.group === 'fx') {
+      if (freshQuote.symbol === 'AUD/JPY') {
         audJpyQuote = acceptYahooQuote(freshQuote, audJpyQuote) ?? audJpyQuote;
-      } else {
+      } else if (freshQuote.group !== 'fx') {
         const accepted = acceptYahooQuote(freshQuote, mergedNonFxMap.get(freshQuote.symbol));
         if (accepted) mergedNonFxMap.set(freshQuote.symbol, accepted);
       }

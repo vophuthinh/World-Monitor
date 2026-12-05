@@ -23,6 +23,9 @@ export function loadGroqUsage(cacheDir: string): void {
 export const tokensUsedToday = (model: string, now = Date.now()): number =>
   spent.reduce((sum, s) => (s.model === model && now - s.at < DAY_MS ? sum + s.tokens : sum), 0);
 
+export const tokensUsedWithin = (model: string, windowMs: number, now = Date.now()): number =>
+  spent.reduce((sum, s) => (s.model === model && s.at <= now && now - s.at < windowMs ? sum + s.tokens : sum), 0);
+
 /** `share` is the part of the daily quota this caller may fill the model up to. */
 export function canUseModel(model: string, estimate: number, share: number, now = Date.now()): boolean {
   if ((cooldownUntil.get(model) ?? 0) > now) return false;

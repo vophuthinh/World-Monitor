@@ -50,7 +50,7 @@ export const VIETNAM_SEA_LABELS: VietnamSeaLabel[] = [
     subtitle: 'Vùng biển Việt Nam',
     lat: 13.55,
     lon: 112.55,
-    minZoom: 2.2,
+    minZoom: 1.5,
   },
   {
     id: 'vn-sea:vinh-bac-bo',
@@ -67,6 +67,8 @@ export const VIETNAM_SEA_LABELS: VietnamSeaLabel[] = [
     minZoom: 4.2,
   },
 ];
+
+export { sanitizeSeaSovereigntyText } from '../sea-sovereignty-text';
 
 interface RawSovereigntyPoint {
   id: string;

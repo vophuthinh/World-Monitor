@@ -31,11 +31,14 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
           className="flex items-center gap-1"
         >
           <input
+            id="intel-watchlist-term"
+            name="watchlistTerm"
+            aria-label="Thêm từ khóa theo dõi"
             type="text"
             value={newWatchTerm}
             onChange={(e) => setNewWatchTerm(e.target.value)}
             placeholder="+ Thêm từ khóa..."
-            className="w-28 rounded border border-slate-700/90 bg-[#070b12] px-1.5 py-0.5 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+            className="min-h-9 w-32 rounded border border-slate-700/90 bg-[#070b12] px-2 py-0.5 font-mono text-base text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none sm:min-h-0 sm:w-28 sm:px-1.5 sm:text-xs"
           />
         </form>
       </div>

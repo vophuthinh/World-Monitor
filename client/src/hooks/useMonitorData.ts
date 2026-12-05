@@ -2,7 +2,8 @@ import { createSearchMatcher } from '@shared/search';
 import { applyVnTick } from '@shared/vn-live';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { buildCyberAttackArcs } from '@shared/cyber-arcs';
-import { propagateConstellation } from '@shared/orbital';
+import { vietnamWeatherStationsToFeatures } from '../components/map/weather-and-sovereignty-layers';
+import { ensureOrbitalModule, getCachedOrbitalModule } from '../lib/lazy-orbital';
 import type {
   BootstrapResponse,
   BreakingAlertItem,
@@ -223,7 +224,22 @@ export function useMonitorData() {
     realtimeBuffersRef.current.add(events);
     if (!silent) setLoading(true);
     try {
-      const resp = await fetch('/api/bootstrap', { signal: AbortSignal.timeout(20_000) });
+      const earlyWindow =
+        !silent && typeof window !== 'undefined'
+          ? (window as Window & { __WM_INITIAL_BOOTSTRAP__?: Promise<Response | null> | null })
+          : null;
+      const preflight = earlyWindow?.__WM_INITIAL_BOOTSTRAP__ ?? null;
+      if (earlyWindow && preflight) {
+        earlyWindow.__WM_INITIAL_BOOTSTRAP__ = null;
+      }
+      const preloadedResp = preflight ? await preflight : null;
+      const resp =
+        preloadedResp && preloadedResp.ok
+          ? preloadedResp
+          : await fetch('/api/bootstrap', {
+              signal: AbortSignal.timeout(20_000),
+              ...(silent ? { priority: 'low' as RequestPriority } : {}),
+            });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const json = (await resp.json()) as BootstrapResponse;
       if (!mountedRef.current) return json;
@@ -282,7 +298,10 @@ export function useMonitorData() {
     const events: RealtimeServerEvent[] = [];
     realtimeBuffersRef.current.add(events);
     try {
-      const resp = await fetch('/api/live-fast', { signal: AbortSignal.timeout(20_000) });
+      const resp = await fetch('/api/live-fast', {
+        signal: AbortSignal.timeout(20_000),
+        priority: 'low' as RequestPriority,
+      });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const fast = (await resp.json()) as LiveFastResponse;
       if (!mountedRef.current) return;
@@ -758,6 +777,19 @@ export function useMonitorData() {
   );
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [orbitalModReady, setOrbitalModReady] = useState<boolean>(() => Boolean(getCachedOrbitalModule()));
+
+  useEffect(() => {
+    if (orbitalModReady) return;
+    if (!deferredSearchQuery.trim() || !data?.orbitalSatellites) return;
+    let active = true;
+    void ensureOrbitalModule().then(() => {
+      if (active) setOrbitalModReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [deferredSearchQuery, data?.orbitalSatellites, orbitalModReady]);
 
   const searchResults = useMemo<SearchHit[]>(() => {
     const q = deferredSearchQuery.trim();
@@ -766,12 +798,18 @@ export function useMonitorData() {
     const matches = createSearchMatcher(q);
     const hits: SearchHit[] = [];
 
-    const liveOrbitPoints = data.orbitalSatellites
-      ? propagateConstellation(data.orbitalSatellites, Date.now(), false).points
+    const cachedOrbital = getCachedOrbitalModule();
+    const liveOrbitPoints =
+      data.orbitalSatellites && cachedOrbital
+        ? cachedOrbital.propagateConstellation(data.orbitalSatellites, Date.now(), false).points
+        : EMPTY_POINTS;
+    const liveWeatherPoints = data.vietnamEnv?.locations
+      ? vietnamWeatherStationsToFeatures(data.vietnamEnv.locations, data.vietnamEnv.updatedAt)
       : EMPTY_POINTS;
 
     const allPoints: Array<{ badge: string; list: GeoPointFeature[] }> = [
       { badge: 'VN', list: filteredData.vietnamSovereignty },
+      { badge: 'WX', list: liveWeatherPoints },
       { badge: 'SAT', list: liveOrbitPoints },
       { badge: 'MIL', list: filteredData.military },
       { badge: 'AIS', list: filteredData.vessels },
@@ -926,7 +964,7 @@ export function useMonitorData() {
     }
 
     return hits.slice(0, 24);
-  }, [deferredSearchQuery, data, filteredData]);
+  }, [deferredSearchQuery, data, filteredData, orbitalModReady]);
 
   return {
     data,

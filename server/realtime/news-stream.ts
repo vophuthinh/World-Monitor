@@ -1,3 +1,4 @@
+import { sanitizeSeaSovereigntyText } from '@shared/sea-sovereignty-text';
 import type { NewsItem, NewsStreamStats } from '@shared/types';
 import {
   areSameNewsStory,
@@ -420,8 +421,16 @@ export class UnifiedNewsStreamService {
           }
         }
       }
+      const sanitizedItem: NewsItem = {
+        ...item,
+        title: sanitizeSeaSovereigntyText(item.title),
+        ...(item.titleVi ? { titleVi: sanitizeSeaSovereigntyText(item.titleVi) } : {}),
+        ...(item.matchedLocation
+          ? { matchedLocation: sanitizeSeaSovereigntyText(item.matchedLocation) }
+          : {}),
+      };
       if (matchedExisting) {
-        const merged = mergeCorroboratedNewsItem(matchedExisting, item);
+        const merged = mergeCorroboratedNewsItem(matchedExisting, sanitizedItem);
         if (merged.id !== matchedExisting.id) {
           this.itemsById.delete(matchedExisting.id);
         }
@@ -433,8 +442,8 @@ export class UnifiedNewsStreamService {
       }
       this.seenFingerprints.add(urlFp);
       if (titleFp) this.seenFingerprints.add(titleFp);
-      this.itemsById.set(item.id, item);
-      newlyAdded.push(item);
+      this.itemsById.set(sanitizedItem.id, sanitizedItem);
+      newlyAdded.push(sanitizedItem);
     }
 
     if (this.seenFingerprints.size > 3_000) {
@@ -464,8 +473,9 @@ export class UnifiedNewsStreamService {
         this.ingestBatchItems(cached, false);
       }
     }
-    return clusterSameEvent([...this.itemsById.values()].filter(isRelevantNews).sort((a, b) => b.publishedAt - a.publishedAt))
-      .slice(0, 200);
+    const relevant = [...this.itemsById.values()].filter(isRelevantNews).sort((a, b) => b.publishedAt - a.publishedAt);
+    // Second pass: word weights change once duplicates are folded, which brings close pairs together.
+    return clusterSameEvent(clusterSameEvent(relevant)).slice(0, 200);
   }
 
   getStats(): NewsStreamStats {

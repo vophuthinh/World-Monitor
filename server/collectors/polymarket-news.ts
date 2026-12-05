@@ -1,6 +1,7 @@
 import { parseFeedDate } from '../lib/feed-date';
 import { XMLParser } from 'fast-xml-parser';
 import { selectTopHotPolymarket } from '@shared/intelligence';
+import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type { NewsCategory, NewsItem, PredictionCategory, PredictionItem } from '@shared/types';
 import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
 import { globalViTranslator, isLikelyVietnamese } from '../lib/translator';
@@ -237,10 +238,10 @@ export function normalizePolymarketEvents(events: RawPolymarketEvent[]): Predict
 
     const candidate: PredictionItem = {
       id: slug || String(ev.id ?? title.slice(0, 32)),
-      title,
+      title: sanitizeSeaSovereigntyText(title),
       category: classifyPredictionCategory(title, tagText),
       yesPercent: selected.yesPercent,
-      ...(selected.outcomeLabel ? { outcomeLabel: selected.outcomeLabel } : {}),
+      ...(selected.outcomeLabel ? { outcomeLabel: sanitizeSeaSovereigntyText(selected.outcomeLabel) } : {}),
       volumeUsd,
       ...(volume24hUsd !== undefined ? { volume24hUsd } : {}),
       ...(selected.change24hPct !== undefined ? { change24hPct: selected.change24hPct } : {}),
@@ -372,11 +373,13 @@ export function parseRssFeedXml(
     const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
 
     const loc = matchGeoLocation(title);
+    const alreadyVi = category === 'vietnam' || isLikelyVietnamese(title);
+    const cleanTitle = sanitizeSeaSovereigntyText(title);
 
     out.push({
       id: `${sourceName}:${url}`,
-      title,
-      titleVi: category === 'vietnam' || isLikelyVietnamese(title) ? title : undefined,
+      title: cleanTitle,
+      titleVi: alreadyVi ? cleanTitle : undefined,
       source: sourceName,
       category,
       streamSource: 'rss',
@@ -422,14 +425,16 @@ export function normalizeSignificantEarthquakeNews(payload: UsgsSignificantFeed,
     const lat = coords?.[1];
     const hasLocation = typeof lat === 'number' && typeof lon === 'number' &&
       Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+    const cleanTitle = sanitizeSeaSovereigntyText(p.title);
+    const cleanPlace = p.place ? sanitizeSeaSovereigntyText(p.place) : 'Tâm chấn';
     return [{
       id: `usgs-significant:${feature.id}`,
-      title: p.title,
+      title: cleanTitle,
       source: 'USGS · Động đất đáng chú ý',
       category: 'world' as const,
       publishedAt: p.time,
       url: p.url,
-      ...(hasLocation ? { matchedLat: lat, matchedLon: lon, matchedLocation: p.place || 'Tâm chấn' } : {}),
+      ...(hasLocation ? { matchedLat: lat, matchedLon: lon, matchedLocation: cleanPlace } : {}),
     }];
   });
 }

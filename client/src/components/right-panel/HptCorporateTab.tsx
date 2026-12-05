@@ -2,6 +2,7 @@ import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   ArrowsClockwise,
   ArrowSquareOut,
+  ChartLineUp,
   Crosshair,
   FilePdf,
   MagnifyingGlass,
@@ -24,6 +25,7 @@ export interface HptCorporateTabProps {
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
+  onOpenStockChart?: (symbol: string) => void;
 }
 
 const HptCorporateTab = memo(function HptCorporateTab({
@@ -33,6 +35,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
   refreshingIds,
   onForceRefresh,
   onFlyToLocation,
+  onOpenStockChart,
 }: HptCorporateTabProps) {
   const [hptFilter, setHptFilter] = useState<'all' | 'filings' | 'negative' | HptItemCategory>('all');
   const [hptQuery, setHptQuery] = useState('');
@@ -73,7 +76,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="space-y-2 border-b border-slate-800/90 bg-[#08101d] p-2.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="rounded border border-emerald-400/55 bg-emerald-500/20 px-1.5 py-0.5 font-mono text-xs font-bold text-emerald-200">
               HPT · UPCoM
@@ -87,6 +90,17 @@ const HptCorporateTab = memo(function HptCorporateTab({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            {onOpenStockChart && (
+              <button
+                type="button"
+                onClick={() => onOpenStockChart('HPT')}
+                title="Mở biểu đồ nến lịch sử, MA50/MA200 & RSI(14) của cổ phiếu HPT"
+                className="inline-flex items-center gap-0.5 rounded border border-emerald-500/40 bg-emerald-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-200 hover:bg-emerald-500/22"
+              >
+                <ChartLineUp size={11} weight="bold" />
+                Nến HPT
+              </button>
+            )}
             {hptIntel?.stock && (
               <button
                 type="button"
@@ -282,12 +296,14 @@ const HptCorporateTab = memo(function HptCorporateTab({
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
+            id="hpt-corporate-search"
+            name="hptQuery"
             type="text"
             value={hptQuery}
             onChange={(e) => setHptQuery(e.target.value)}
             placeholder="Tìm nhanh cổ tức, đấu thầu, đối tác Microsoft, HSOC, Reddit..."
             aria-label="Tìm tin tức về HPT"
-            className="w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-[13px] text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+            className="min-h-9 w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-base text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none sm:min-h-0 sm:text-[13px]"
           />
         </div>
         <p className="text-xs text-slate-400" aria-live="polite">

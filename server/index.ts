@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
+import { compress } from 'hono/compress';
 import type {
   AiSitrepSnapshot,
   GeoPointFeature,
@@ -389,6 +390,20 @@ async function main(): Promise<void> {
 
   const clientDistDir = resolve(process.cwd(), 'dist/client');
   if (process.env.NODE_ENV === 'production' && existsSync(clientDistDir)) {
+    const staticCompress = compress();
+    app.use('/*', async (c, next) => {
+      if (c.req.path.startsWith('/api/')) {
+        await next();
+        return;
+      }
+      await staticCompress(c, next);
+      if (c.req.path.startsWith('/assets/')) {
+        c.header('Cache-Control', 'public, max-age=31536000, immutable');
+      } else {
+        // Use no-cache instead of no-store so browser Back-Forward Cache (bfcache) remains eligible
+        c.header('Cache-Control', 'no-cache');
+      }
+    });
     app.use('/*', serveStatic({ root: './dist/client' }));
     app.get('*', serveStatic({ path: './dist/client/index.html' }));
   }

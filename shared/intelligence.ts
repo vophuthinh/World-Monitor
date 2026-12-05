@@ -535,7 +535,7 @@ export function selectTopHotPolymarket(
   predictions: readonly PredictionItem[],
   limit = 5,
 ): PredictionItem[] {
-  const sorted = [...predictions].sort(
+  const sorted = predictions.toSorted(
     (a, b) => (b.volume24hUsd ?? b.volumeUsd) - (a.volume24hUsd ?? a.volumeUsd),
   );
 

@@ -6,6 +6,7 @@ import {
   advanceCyberArcPackets,
 } from '@shared/cyber-arcs';
 import { advanceDeadReckoning } from '@shared/dead-reckoning';
+import { sanitizeSeaSovereigntyText } from '@shared/sea-sovereignty-text';
 import type {
   BasemapTheme,
   GeoLineFeature,
@@ -15,6 +16,7 @@ import type {
   OrbitalSatelliteSnapshot,
   TropicalCycloneSnapshot,
   VietnamArchipelagoZone,
+  VietnamEnvSnapshot,
   VietnamSeaLabel,
   WeatherRadarSnapshot,
   WeatherSatelliteSnapshot,
@@ -44,7 +46,19 @@ import {
 import {
   syncVietnamSovereigntyAndCableMapLayers,
   syncWeatherAndCycloneMapLayers,
+  vietnamWeatherStationsToFeatures,
 } from './map/weather-and-sovereignty-layers';
+
+type TacticalRulerModule = typeof import('./map/tactical-ruler-layers');
+let cachedRulerLayersMod: TacticalRulerModule | null = null;
+function loadRulerLayersModule(): Promise<TacticalRulerModule> {
+  if (cachedRulerLayersMod) return Promise.resolve(cachedRulerLayersMod);
+  return import('./map/tactical-ruler-layers').then((m) => {
+    cachedRulerLayersMod = m;
+    return m;
+  });
+}
+import type { GeodesicWaypoint, StrategicRangeAnchor } from '@shared/geodesic';
 
 export interface WorldMapProps {
   isGlobe: boolean;
@@ -75,13 +89,24 @@ export interface WorldMapProps {
   vietnamSovereignty: GeoPointFeature[];
   vietnamZones: VietnamArchipelagoZone[];
   vietnamSeaLabels: VietnamSeaLabel[];
+  vietnamEnv?: VietnamEnvSnapshot | null;
+  showWeatherStations?: boolean;
+  spotProbeEnabled?: boolean;
+  spotWeatherPin?: { lat: number; lon: number; label?: string } | null;
+  rulerActive?: boolean;
+  rulerWaypoints?: readonly GeodesicWaypoint[];
+  rangeAnchor?: StrategicRangeAnchor | null;
   cameraTarget: CameraTarget | null;
   onSelectFeature: (item: InspectableFeature) => void;
+  onPickSpotWeather?: (lat: number, lon: number) => void;
+  onAddRulerWaypoint?: (wp: GeodesicWaypoint) => void;
 }
 
 const CLICKABLE_LAYERS = [
   'military-layer',
   'vessels-layer',
+  'weather-stations-circle',
+  'weather-stations-label',
   'orbits-circle',
   'orbits-label',
   'cyber-circle',
@@ -129,8 +154,17 @@ export const WorldMap = memo(function WorldMap({
   vietnamSovereignty,
   vietnamZones,
   vietnamSeaLabels,
+  vietnamEnv = null,
+  showWeatherStations = true,
+  spotProbeEnabled = true,
+  spotWeatherPin = null,
+  rulerActive = false,
+  rulerWaypoints = [],
+  rangeAnchor = null,
   cameraTarget,
   onSelectFeature,
+  onPickSpotWeather,
+  onAddRulerWaypoint,
 }: WorldMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -147,6 +181,10 @@ export const WorldMap = memo(function WorldMap({
   const currentBasemapRef = useRef<BasemapTheme>(basemap);
   const archipelagoAnchors = useMemo(() => vietnamSovereignty.filter((f) => f.category === 'archipelago'), [vietnamSovereignty]);
   const individualIslands = useMemo(() => vietnamSovereignty.filter((f) => f.category !== 'archipelago'), [vietnamSovereignty]);
+  const weatherStationFeatures = useMemo(
+    () => (vietnamEnv?.locations ? vietnamWeatherStationsToFeatures(vietnamEnv.locations, vietnamEnv.updatedAt) : []),
+    [vietnamEnv?.locations, vietnamEnv?.updatedAt],
+  );
 
   const pointLookupRef = useRef<Map<string, GeoPointFeature>>(new Map());
   const cableLookupRef = useRef<Map<string, GeoLineFeature>>(new Map());
@@ -181,6 +219,15 @@ export const WorldMap = memo(function WorldMap({
     individualIslands,
     vietnamZones,
     vietnamSeaLabels,
+    weatherStationFeatures,
+    showWeatherStations,
+    spotProbeEnabled,
+    spotWeatherPin,
+    rulerActive,
+    rulerWaypoints,
+    rangeAnchor,
+    onPickSpotWeather,
+    onAddRulerWaypoint,
   });
 
   latestPropsRef.current = {
@@ -214,12 +261,22 @@ export const WorldMap = memo(function WorldMap({
     individualIslands,
     vietnamZones,
     vietnamSeaLabels,
+    weatherStationFeatures,
+    showWeatherStations,
+    spotProbeEnabled,
+    spotWeatherPin,
+    rulerActive,
+    rulerWaypoints,
+    rangeAnchor,
+    onPickSpotWeather,
+    onAddRulerWaypoint,
   };
 
   useEffect(() => {
     const ptMap = new Map<string, GeoPointFeature>();
     for (const list of [
       vietnamSovereignty,
+      weatherStationFeatures,
       military,
       vessels,
       cyberThreats,
@@ -255,6 +312,7 @@ export const WorldMap = memo(function WorldMap({
     nuclear,
     financeCenters,
     cables,
+    weatherStationFeatures,
   ]);
 
   const ensureLayersAndData = (map: maplibregl.Map) => {
@@ -324,6 +382,9 @@ export const WorldMap = memo(function WorldMap({
       weatherRadar: state.weatherRadar,
       weatherSatellite: state.weatherSatellite,
       tropicalCyclones: state.tropicalCyclones,
+      weatherStationFeatures: state.weatherStationFeatures,
+      showWeatherStations: state.showWeatherStations,
+      spotWeatherPin: state.spotWeatherPin,
       appliedRadarPathRef,
       appliedSatelliteRef,
       appliedData: appliedDataRef.current,
@@ -384,6 +445,34 @@ export const WorldMap = memo(function WorldMap({
       initialMilitary: movingPoints('military', state.military, state.militaryAnchorMs, 22),
       upsertPointSource,
     });
+
+    const needsRulerSync =
+      state.rulerWaypoints.length > 0 ||
+      state.rangeAnchor !== null ||
+      Boolean(map.getSource('tactical-ruler-pts-src')) ||
+      Boolean(map.getSource('tactical-rings-src'));
+    if (needsRulerSync) {
+      if (cachedRulerLayersMod) {
+        cachedRulerLayersMod.syncTacticalRulerAndRangeLayers({
+          map,
+          isLight,
+          waypoints: state.rulerWaypoints,
+          rangeAnchor: state.rangeAnchor,
+          appliedData: appliedDataRef.current,
+        });
+      } else {
+        void loadRulerLayersModule().then((mod) => {
+          if (!mapRef.current || !map.isStyleLoaded()) return;
+          mod.syncTacticalRulerAndRangeLayers({
+            map,
+            isLight: latestPropsRef.current.basemap !== 'dark-matter',
+            waypoints: latestPropsRef.current.rulerWaypoints,
+            rangeAnchor: latestPropsRef.current.rangeAnchor,
+            appliedData: appliedDataRef.current,
+          });
+        });
+      }
+    }
   };
 
   useEffect(() => {
@@ -435,8 +524,8 @@ export const WorldMap = memo(function WorldMap({
 
         map.getCanvas().style.cursor = 'pointer';
         const top = rendered[0];
-        const title = String(top.properties?.title ?? '');
-        const subtitle = String(top.properties?.subtitle ?? '');
+        const title = sanitizeSeaSovereigntyText(String(top.properties?.title ?? ''));
+        const subtitle = sanitizeSeaSovereigntyText(String(top.properties?.subtitle ?? ''));
 
         popup
           .setLngLat(lngLat)
@@ -452,9 +541,38 @@ export const WorldMap = memo(function WorldMap({
 
     map.on('click', (e) => {
       const availableLayers = CLICKABLE_LAYERS.filter((id) => Boolean(map.getLayer(id)));
-      if (availableLayers.length === 0) return;
-      const rendered = map.queryRenderedFeatures(e.point, { layers: [...availableLayers] });
-      if (!rendered.length) return;
+      const rendered =
+        availableLayers.length > 0
+          ? map.queryRenderedFeatures(e.point, { layers: [...availableLayers] })
+          : [];
+
+      if (latestPropsRef.current.rulerActive && latestPropsRef.current.onAddRulerWaypoint) {
+        const topHit = rendered[0];
+        const hitId = topHit ? String(topHit.properties?.featureId ?? '') : '';
+        const foundPt = hitId ? pointLookupRef.current.get(hitId) : undefined;
+        if (foundPt) {
+          const rawSpeed = Number(foundPt.meta.speedKt ?? foundPt.meta.sogKt ?? Number.NaN);
+          latestPropsRef.current.onAddRulerWaypoint({
+            lat: foundPt.lat,
+            lon: foundPt.lon,
+            label: String(foundPt.meta.shortName ?? foundPt.title).split('\n')[0].slice(0, 28),
+            ...(Number.isFinite(rawSpeed) && rawSpeed > 0.5 ? { speedKt: rawSpeed } : {}),
+          });
+        } else {
+          latestPropsRef.current.onAddRulerWaypoint({
+            lat: Number(e.lngLat.lat.toFixed(4)),
+            lon: Number(e.lngLat.lng.toFixed(4)),
+          });
+        }
+        return;
+      }
+
+      if (!rendered.length) {
+        if (latestPropsRef.current.activeLayers.weatherRadar && latestPropsRef.current.spotProbeEnabled) {
+          latestPropsRef.current.onPickSpotWeather?.(e.lngLat.lat, e.lngLat.lng);
+        }
+        return;
+      }
 
       const top = rendered[0];
       const featureId = String(top.properties?.featureId ?? '');
@@ -507,6 +625,13 @@ export const WorldMap = memo(function WorldMap({
     let tickStep = 0;
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        return;
+      }
       const map = mapRef.current;
       if (!map || !map.isStyleLoaded() || map.isMoving()) return;
       const state = latestPropsRef.current;
@@ -605,18 +730,34 @@ export const WorldMap = memo(function WorldMap({
     vietnamSovereignty,
     vietnamZones,
     vietnamSeaLabels,
+    weatherStationFeatures,
+    showWeatherStations,
+    spotWeatherPin,
+    rulerWaypoints,
+    rangeAnchor,
   ]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !cameraTarget) return;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     map.flyTo({
       center: [cameraTarget.lon, cameraTarget.lat],
       zoom: cameraTarget.zoom,
-      duration: 1350,
+      duration: reducedMotion ? 0 : 1350,
       essential: true,
     });
   }, [cameraTarget]);
 
-  return <div ref={containerRef} className="h-full w-full bg-[#070b12]" />;
+  return (
+    <div
+      ref={containerRef}
+      role="region"
+      aria-label="Bản đồ chiến thuật tương tác World Monitor"
+      className="h-full w-full bg-[#070b12]"
+    />
+  );
 });

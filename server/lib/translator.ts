@@ -1,3 +1,4 @@
+import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type { NewsItem } from '@shared/types';
 import { NAMED_APP_UA, fetchJsonWithTimeout } from './http';
 
@@ -93,28 +94,26 @@ export class VietnamTranslator {
   constructor(private readonly batchTranslateFn: BatchTranslateFn = defaultBatchTranslateToVi) {}
 
   async translateBatch(texts: readonly string[]): Promise<string[]> {
-    const cleaned = texts.map((t) => t.replace(/\s+/g, ' ').trim());
-    const results = new Array<string>(cleaned.length);
-    const pendingIndices: number[] = [];
+    const rawCleaned = texts.map((t) => t.replace(/\s+/g, ' ').trim());
+    const results = new Array<string>(rawCleaned.length);
     const pendingUnique = new Map<string, number[]>();
 
-    for (let i = 0; i < cleaned.length; i++) {
-      const text = cleaned[i];
-      if (!text || isLikelyVietnamese(text)) {
-        results[i] = text;
+    for (let i = 0; i < rawCleaned.length; i++) {
+      const rawText = rawCleaned[i];
+      if (!rawText || isLikelyVietnamese(rawText)) {
+        results[i] = sanitizeSeaSovereigntyText(rawText);
         continue;
       }
-      const cached = this.cache.get(text);
+      const cached = this.cache.get(rawText);
       if (cached !== undefined) {
         results[i] = cached;
         continue;
       }
-      const group = pendingUnique.get(text);
+      const group = pendingUnique.get(rawText);
       if (group) {
         group.push(i);
       } else {
-        pendingUnique.set(text, [i]);
-        pendingIndices.push(i);
+        pendingUnique.set(rawText, [i]);
       }
     }
 
@@ -138,7 +137,7 @@ export class VietnamTranslator {
 
       for (let j = 0; j < chunk.length; j++) {
         const orig = chunk[j];
-        const vi = (translatedChunk[j] ?? orig).trim() || orig;
+        const vi = sanitizeSeaSovereigntyText((translatedChunk[j] ?? orig).trim() || orig);
         this.remember(orig, vi);
         const indices = pendingUnique.get(orig) ?? [];
         for (const idx of indices) {
@@ -152,12 +151,16 @@ export class VietnamTranslator {
 
   async enrichNewsItems(items: readonly NewsItem[]): Promise<NewsItem[]> {
     if (items.length === 0) return [];
-    const titles = items.map((item) => item.title);
-    const translated = await this.translateBatch(titles);
-    return items.map((item, idx) => ({
-      ...item,
-      titleVi: translated[idx] || item.titleVi || item.title,
-    }));
+    const rawTitles = items.map((item) => item.title);
+    const translated = await this.translateBatch(rawTitles);
+    return items.map((item, idx) => {
+      const cleanTitle = sanitizeSeaSovereigntyText(item.title);
+      return {
+        ...item,
+        title: cleanTitle,
+        titleVi: sanitizeSeaSovereigntyText(translated[idx] || item.titleVi || cleanTitle),
+      };
+    });
   }
 
   private remember(key: string, val: string): void {

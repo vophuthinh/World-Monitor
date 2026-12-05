@@ -53,16 +53,19 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
           className="mt-1.5 flex items-center gap-1.5"
         >
           <input
+            id="ioc-live-scan-input"
+            name="iocQuery"
+            aria-label="Nhập địa chỉ IP hoặc mã CVE để quét trực tiếp"
             type="text"
             value={iocQuery}
             onChange={(e) => setIocQuery(e.target.value)}
             placeholder="Nhập IP (45.148.10.240) hoặc CVE-2024-38477..."
-            className="min-w-0 flex-1 rounded border border-slate-700/95 bg-[#070b12] px-2 py-1 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-fuchsia-400 focus:outline-none"
+            className="min-h-9 min-w-0 flex-1 rounded border border-slate-700/95 bg-[#070b12] px-2.5 py-1 font-mono text-base text-slate-100 placeholder:text-slate-500 focus:border-fuchsia-400 focus:outline-none sm:min-h-0 sm:px-2 sm:text-xs"
           />
           <button
             type="submit"
             disabled={iocLoading}
-            className="shrink-0 rounded border border-fuchsia-500/50 bg-fuchsia-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-fuchsia-100 transition hover:bg-fuchsia-500/30 disabled:opacity-50"
+            className="min-h-9 shrink-0 rounded border border-fuchsia-500/50 bg-fuchsia-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-fuchsia-100 transition hover:bg-fuchsia-500/30 disabled:opacity-50 sm:min-h-0"
           >
             {iocLoading ? 'Đang quét...' : 'Quét Live'}
           </button>

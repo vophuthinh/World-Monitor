@@ -149,7 +149,7 @@ export function computeAssetQuantRisk(series: MarketChartSeries): AssetQuantRisk
       const currentBw = bwHistory[bwHistory.length - 1];
       bollingerWidthPct = Number(currentBw.toFixed(1));
       if (bwHistory.length >= 40) {
-        const sortedBw = [...bwHistory].sort((a, b) => a - b);
+        const sortedBw = bwHistory.toSorted((a, b) => a - b);
         const p15 = sortedBw[Math.floor(sortedBw.length * 0.15)];
         volatilitySqueeze = currentBw <= p15;
       }
