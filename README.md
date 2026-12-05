@@ -22,7 +22,7 @@ npm run dev
 
 | Địa chỉ | Thành phần |
 | :--- | :--- |
-| `http://localhost:5173` | Giao diện web (React 19, Vite 6, Tailwind CSS v4, MapLibre GL v5) |
+| `http://localhost:5174` | Giao diện web (React 19, Vite 6, Tailwind CSS v4, MapLibre GL v5) |
 | `http://127.0.0.1:8787` | Backend API và bộ lập lịch thu thập dữ liệu (Hono) |
 
 Muốn mở thêm luồng tàu AIS trực tiếp, tóm tắt bằng AI hoặc cảnh báo Telegram, tạo file cấu hình từ bản mẫu rồi điền khóa cần dùng:

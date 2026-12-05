@@ -4,7 +4,7 @@ Project: `/Users/vophuthinh/Code/worldmonitor` — independent World Monitor. Ca
 
 ## Locked Decisions (do not re-ask)
 - Build independent, call upstream APIs directly. Reference `koala73/worldmonitor` patterns from `docs/reference/koala73-source-refs/` instead of re-fetching from GitHub.
-- Stack: TypeScript monorepo. `Hono` backend (port `8787`, binds `127.0.0.1`), `React 19` + `Vite` + `Tailwind v4` + `MapLibre GL v5` (2D/3D toggle, port `5173`), `Vitest`.
+- Stack: TypeScript monorepo. `Hono` backend (port `8787`, binds `127.0.0.1`), `React 19` + `Vite` + `Tailwind v4` + `MapLibre GL v5` (2D/3D toggle, port `5174`), `Vitest`.
 - One command to run: `npm run dev`. No external cloud services.
 - License: AGPL-3.0.
 
