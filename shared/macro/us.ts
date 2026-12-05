@@ -6,7 +6,7 @@ import type {
   MacroPillarMetric,
   PredictionItem,
 } from '../types';
-import { clampScore, classifyMacroQuadrant, classifyRegime, computeVietnamEquityRiskPremium, extractPolymarketMacroInsight, resolveNyFedSpreadAndProb, smoothFactorScore, weightedMean } from './core';
+import { US_MACRO_BENCHMARKS, clampScore, classifyMacroQuadrant, classifyRegime, computeVietnamEquityRiskPremium, extractPolymarketMacroInsight, resolveNyFedSpreadAndProb, smoothFactorScore, weightedMean } from './core';
 const DAILY_FRED_IDS = new Set([
   'DGS10',
   'DGS2',
@@ -94,24 +94,24 @@ export function buildUsGlobalMacroHealth(
   };
 
   const growthMetrics = [
-    toMetric(gdp, 'Mốc xu hướng', 2.1, false),
-    toMetric(retail, 'Cầu tiêu dùng', 3.5, false),
-    toMetric(indpro, 'TB mở rộng', 1.5, false),
-    toMetric(neworder, 'Ngưỡng mở rộng', 2.0, false),
+    toMetric(gdp, 'Mốc xu hướng', US_MACRO_BENCHMARKS.gdpTrendPct, false),
+    toMetric(retail, 'Cầu tiêu dùng', US_MACRO_BENCHMARKS.retailSalesPct, false),
+    toMetric(indpro, 'TB mở rộng', US_MACRO_BENCHMARKS.indproPct, false),
+    toMetric(neworder, 'Ngưỡng mở rộng', US_MACRO_BENCHMARKS.newOrderPct, false),
   ].filter((x): x is MacroPillarMetric => Boolean(x));
 
   const forwardInflMetric = fwdInfl5y5y ?? breakeven10y;
   const inflationMetrics = [
-    toMetric(corePce, 'Mục tiêu FOMC', 2.0, true),
-    toMetric(cpi, 'Mục tiêu Fed', 2.0, true),
-    toMetric(ppi, 'Ngưỡng ổn định', 2.5, true),
-    toMetric(forwardInflMetric, 'Neo kỳ vọng Fed', 2.25, true),
+    toMetric(corePce, 'Mục tiêu FOMC', US_MACRO_BENCHMARKS.corePceTargetPct, true),
+    toMetric(cpi, 'Mục tiêu Fed', US_MACRO_BENCHMARKS.cpiTargetPct, true),
+    toMetric(ppi, 'Ngưỡng ổn định', US_MACRO_BENCHMARKS.ppiBenchmarkPct, true),
+    toMetric(forwardInflMetric, 'Neo kỳ vọng Fed', US_MACRO_BENCHMARKS.fwdInflationAnchorPct, true),
   ].filter((x): x is MacroPillarMetric => Boolean(x));
 
   const monetaryMetrics = [
-    toMetric(fedfunds, 'Trung tính Fed', 3.25, true),
-    toMetric(unrate, 'Toàn dụng NAIRU', 4.2, true),
-    toMetric(spread10y2y, 'Ngưỡng suy thoái', 0.0, false),
+    toMetric(fedfunds, 'Trung tính Fed', US_MACRO_BENCHMARKS.fedNeutralRatePct, true),
+    toMetric(unrate, 'Toàn dụng NAIRU', US_MACRO_BENCHMARKS.nairuPct, true),
+    toMetric(spread10y2y, 'Ngưỡng suy thoái', US_MACRO_BENCHMARKS.curveRecessionPct, false),
   ].filter((x): x is MacroPillarMetric => Boolean(x));
 
   const usErp =
@@ -120,32 +120,24 @@ export function buildUsGlobalMacroHealth(
       : null;
 
   if (sp500PeRatio && usErp && us10y) {
+    const erpBench = US_MACRO_BENCHMARKS.sp500ErpBenchmarkPct;
     monetaryMetrics.push({
       id: 'us-erp',
       name: `Phần bù Rủi ro S&P 500 ERP (P/E ${sp500PeRatio.toFixed(1)}x)`,
       actual: usErp.erpPct,
       unit: '%',
       benchmarkLabel: `Vs US 10Y (${us10y.value.toFixed(2)}%)`,
-      benchmarkValue: 1.0,
-      deltaVsBenchmark: Number((usErp.erpPct - 1.0).toFixed(2)),
+      benchmarkValue: erpBench,
+      deltaVsBenchmark: Number((usErp.erpPct - erpBench).toFixed(2)),
       trendLabel: `E/P ${usErp.earningsYieldPct}% − TP 10Y ${us10y.value.toFixed(2)}%`,
       periodLabel: us10y.date,
       sourceLabel: `${sp500PeMeta?.source ?? 'State Street SPY'} · FRED`,
       retained: Boolean(us10y.retained || sp500PeMeta?.retained),
       fetchedAt: sp500PeMeta?.fetchedAt ?? us10y.fetchedAt,
-      status: usErp.erpPct >= 1.0 ? 'good' : usErp.erpPct >= 0 ? 'watch' : 'warn',
+      status: usErp.erpPct >= erpBench ? 'good' : usErp.erpPct >= 0 ? 'watch' : 'warn',
     });
   }
 
-  const gdpVal = gdp?.value ?? 2.2;
-  const retailVal = retail?.value ?? 3.5;
-  const indVal = indpro?.value ?? 1.5;
-  const orderVal = neworder?.value ?? 2.0;
-  const ppiVal = ppi?.value ?? 2.5;
-  const fwdVal = forwardInflMetric?.value ?? 2.3;
-  const fedVal = fedfunds?.value ?? 3.25;
-  const unrateVal = unrate?.value ?? 4.1;
-  const curveVal = spread10y2y?.value ?? 0.25;
   const nyFed = resolveNyFedSpreadAndProb(byId);
   const recessionProb12m = nyFed.prob12m;
 
@@ -159,10 +151,10 @@ export function buildUsGlobalMacroHealth(
       -3,
       Math.min(
         3,
-        (gdp ? blendZ((gdpVal - 2.1) / 1.0, gdp.zScore) * 0.4 : 0) +
-        (retail ? blendZ((retailVal - 3.5) / 2.2, retail.zScore) * 0.25 : 0) +
-        (indpro ? blendZ((indVal - 1.5) / 1.5, indpro.zScore) * 0.2 : 0) +
-        (neworder ? blendZ((orderVal - 2.0) / 3.5, neworder.zScore) * 0.15 : 0),
+        (gdp ? blendZ((gdp.value - US_MACRO_BENCHMARKS.gdpTrendPct) / 1.0, gdp.zScore) * 0.4 : 0) +
+        (retail ? blendZ((retail.value - US_MACRO_BENCHMARKS.retailSalesPct) / 2.2, retail.zScore) * 0.25 : 0) +
+        (indpro ? blendZ((indpro.value - US_MACRO_BENCHMARKS.indproPct) / 1.5, indpro.zScore) * 0.2 : 0) +
+        (neworder ? blendZ((neworder.value - US_MACRO_BENCHMARKS.newOrderPct) / 3.5, neworder.zScore) * 0.15 : 0),
       ),
     ).toFixed(2),
   );
@@ -173,33 +165,33 @@ export function buildUsGlobalMacroHealth(
         3,
         (corePce ? blendZ((corePce.value - 2.2) / 0.6, corePce.zScore) * 0.42 : 0) +
         (cpi ? blendZ((cpi.value - 2.3) / 0.7, cpi.zScore) * 0.25 : 0) +
-        (ppi ? blendZ((ppiVal - 2.5) / 1.2, ppi.zScore) * 0.18 : 0) +
-        (forwardInflMetric ? blendZ((fwdVal - 2.25) / 0.35, forwardInflMetric.zScore) * 0.15 : 0),
+        (ppi ? blendZ((ppi.value - US_MACRO_BENCHMARKS.ppiBenchmarkPct) / 1.2, ppi.zScore) * 0.18 : 0) +
+        (forwardInflMetric ? blendZ((forwardInflMetric.value - US_MACRO_BENCHMARKS.fwdInflationAnchorPct) / 0.35, forwardInflMetric.zScore) * 0.15 : 0),
       ),
     ).toFixed(2),
   );
   // Only score series that actually exist: a missing series must not be replaced by an invented value.
   const growthScore = weightedMean([
-    ...(gdp ? [{ score: smoothFactorScore(gdpVal, 1.4, 1.5, false), weight: 0.38 }] : []),
-    ...(retail ? [{ score: smoothFactorScore(retailVal, 2.2, 2.6, false), weight: 0.24 }] : []),
-    ...(indpro ? [{ score: smoothFactorScore(indVal, 0.4, 1.8, false), weight: 0.22 }] : []),
-    ...(neworder ? [{ score: smoothFactorScore(orderVal, 0.5, 4.5, false), weight: 0.16 }] : []),
+    ...(gdp ? [{ score: smoothFactorScore(gdp.value, 1.4, 1.5, false), weight: 0.38 }] : []),
+    ...(retail ? [{ score: smoothFactorScore(retail.value, 2.2, 2.6, false), weight: 0.24 }] : []),
+    ...(indpro ? [{ score: smoothFactorScore(indpro.value, 0.4, 1.8, false), weight: 0.22 }] : []),
+    ...(neworder ? [{ score: smoothFactorScore(neworder.value, 0.5, 4.5, false), weight: 0.16 }] : []),
   ]);
 
   const inflationScore = weightedMean([
     ...(corePce ? [{ score: smoothFactorScore(corePce.value, 2.8, 0.9, true), weight: 0.42 }] : []),
     ...(cpi ? [{ score: smoothFactorScore(cpi.value, 3.0, 1.0, true), weight: 0.26 }] : []),
-    ...(ppi ? [{ score: smoothFactorScore(ppiVal, 3.4, 2.0, true), weight: 0.18 }] : []),
+    ...(ppi ? [{ score: smoothFactorScore(ppi.value, 3.4, 2.0, true), weight: 0.18 }] : []),
     ...(forwardInflMetric
-      ? [{ score: smoothFactorScore(fwdVal, 2.45, 0.4, true), weight: 0.14 }]
+      ? [{ score: smoothFactorScore(forwardInflMetric.value, 2.45, 0.4, true), weight: 0.14 }]
       : []),
   ]);
 
   const monetaryScore = weightedMean([
     ...(usErp ? [{ score: smoothFactorScore(usErp.erpPct, 0.8, 1.8, false), weight: 0.35 }] : []),
-    ...(fedfunds ? [{ score: smoothFactorScore(fedVal, 4.2, 1.3, true), weight: 0.3 }] : []),
-    ...(unrate ? [{ score: smoothFactorScore(unrateVal, 4.6, 0.85, true), weight: 0.35 }] : []),
-    ...(spread10y2y ? [{ score: smoothFactorScore(curveVal, 0.0, 0.5, false), weight: 0.35 }] : []),
+    ...(fedfunds ? [{ score: smoothFactorScore(fedfunds.value, 4.2, 1.3, true), weight: 0.3 }] : []),
+    ...(unrate ? [{ score: smoothFactorScore(unrate.value, 4.6, 0.85, true), weight: 0.35 }] : []),
+    ...(spread10y2y ? [{ score: smoothFactorScore(spread10y2y.value, 0.0, 0.5, false), weight: 0.35 }] : []),
   ]);
 
   const compositeScore = clampScore(
@@ -213,17 +205,17 @@ export function buildUsGlobalMacroHealth(
     hasGrowthData && hasInflationData ? classifyMacroQuadrant(growthZ, inflationZ) : undefined;
   const growthBeat =
     hasGrowthData &&
-    (!gdp || gdpVal >= 2.0) &&
-    (!indpro || indVal >= 0) &&
-    (!retail || retailVal >= 1.5);
+    (!gdp || gdp.value >= 2.0) &&
+    (!indpro || indpro.value >= 0) &&
+    (!retail || retail.value >= 1.5);
   const inflationContained =
     hasInflationData &&
     (!corePce || corePce.value <= 2.8) &&
     (!cpi || cpi.value <= 2.9) &&
-    (!ppi || ppiVal <= 3.8);
+    (!ppi || ppi.value <= 3.8);
   const leadingWeakening =
-    (neworder?.trendSlope !== undefined && neworder.trendSlope < -2.0 && orderVal < 0) ||
-    (spread10y2y !== undefined && curveVal < 0);
+    (neworder?.trendSlope !== undefined && neworder.trendSlope < -2.0 && neworder.value < 0) ||
+    (spread10y2y !== undefined && spread10y2y.value < 0);
 
   const classified =
     hasGrowthData && hasInflationData
@@ -232,10 +224,10 @@ export function buildUsGlobalMacroHealth(
 
   const warningFlags: EconomyHealthReport['warningFlags'] = [];
 
-  if (spread10y2y && curveVal < 0) {
+  if (spread10y2y && spread10y2y.value < 0) {
     warningFlags.push({
       severity: 'critical',
-      text: `Đường cong lợi suất 10Y–2Y đảo ngược (${curveVal.toFixed(2)}%): Tín hiệu lịch sử cảnh báo sớm suy thoái kinh tế Mỹ${recessionProb12m !== undefined ? ` (Xác suất suy thoái 12T NY Fed: ${recessionProb12m}%)` : ''
+      text: `Đường cong lợi suất 10Y–2Y đảo ngược (${spread10y2y.value.toFixed(2)}%): Tín hiệu lịch sử cảnh báo sớm suy thoái kinh tế Mỹ${recessionProb12m !== undefined ? ` (Xác suất suy thoái 12T NY Fed: ${recessionProb12m}%)` : ''
         }.`,
     });
   } else if (spread10y2y) {
@@ -247,7 +239,7 @@ export function buildUsGlobalMacroHealth(
         : ': Chưa xuất hiện tín hiệu đảo ngược suy thoái';
     warningFlags.push({
       severity: recessionProb12m !== undefined && recessionProb12m >= 35 ? 'warn' : 'good',
-      text: `Đường cong lợi suất 10Y–2Y dương (+${curveVal.toFixed(2)}%)${probClause}.`,
+      text: `Đường cong lợi suất 10Y–2Y dương (+${spread10y2y.value.toFixed(2)}%)${probClause}.`,
     });
   }
 
