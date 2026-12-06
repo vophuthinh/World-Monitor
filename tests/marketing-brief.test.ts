@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { NewsItem, PolicyLegalItem } from '../shared/types';
 import { createApp } from '../server/app';
 import { CollectorScheduler } from '../server/cache/scheduler';
 import { SnapshotStore } from '../server/cache/snapshot-store';
@@ -19,24 +20,95 @@ const tech = (id: string, extra: object = {}) => ({
 const snap = (items: object[]) => ({ items, infraStatus: [], activeSourceCount: 1, updatedAt: 1 }) as never;
 
 describe('buildMarketingBrief', () => {
-  it('mỗi nhóm lấy tối đa 25 tin mới nhất', () => {
-    const out = buildMarketingBrief(snap(Array.from({ length: 30 }, (_, i) => tech(`c${i}`, { publishedAt: i }))), null, null);
-    expect(out).toHaveLength(25);
-    expect(out[0].id).toBe('c29');
+  it('tách riêng cyber, ai, microsoft và gom vn_tech/tech_infra/github_release + tin công nghệ sang nhóm tech', () => {
+    const news: NewsItem[] = [
+      {
+        id: 'n-tech-1',
+        title: 'Tin công nghệ mới',
+        titleVi: 'Tin công nghệ mới VI',
+        source: 'VnExpress',
+        category: 'tech',
+        publishedAt: 50,
+        url: 'https://vnexpress.net/tech-1',
+      },
+      {
+        id: 'n-tech-dup',
+        title: 'Trùng URL với vn_tech',
+        source: 'VnExpress',
+        category: 'tech',
+        publishedAt: 40,
+        url: 'https://a.vn/vn1',
+      },
+      {
+        id: 'n-world',
+        title: 'Tin thế giới',
+        source: 'Reuters',
+        category: 'world',
+        publishedAt: 60,
+        url: 'https://reuters.com/w1',
+      },
+    ];
+    const out = buildMarketingBrief(
+      snap([
+        tech('c1', { subCategory: 'cyber' }),
+        tech('a1', { subCategory: 'ai' }),
+        tech('m1', { subCategory: 'microsoft', msPillar: 'ai_copilot', msTopic: 'product_news' }),
+        tech('vn1', { subCategory: 'vn_tech' }),
+        tech('inf1', { subCategory: 'tech_infra' }),
+        tech('gh1', { subCategory: 'github_release' }),
+      ]),
+      null,
+      news,
+    );
+
+    expect(out.filter((i) => i.bucket === 'cyber').map((i) => i.id)).toEqual(['c1']);
+    expect(out.filter((i) => i.bucket === 'ai').map((i) => i.id).sort()).toEqual(['a1', 'inf1', 'vn1']);
+    expect(out.filter((i) => i.bucket === 'microsoft').map((i) => i.id)).toEqual(['m1']);
+    expect(out.find((i) => i.id === 'm1')?.summaryFacts).toEqual(['ai_copilot', 'product_news']);
+    expect(out.filter((i) => i.bucket === 'tech').map((i) => i.id)).toEqual(['n-tech-1', 'gh1']);
+    expect(out.find((i) => i.id === 'n-tech-1')?.title).toBe('Tin công nghệ mới VI');
   });
 
-  it('gom microsoft và ai, bỏ nhóm khác', () => {
-    const out = buildMarketingBrief(
-      snap([tech('m', { subCategory: 'microsoft' }), tech('a', { subCategory: 'ai' }), tech('g', { subCategory: 'github_release' })]),
-      null,
-      null,
-    );
-    expect(out.map((i) => i.bucket)).toEqual(['microsoft', 'microsoft']);
+  it('lấy hết toàn bộ tin Pháp lý bên World Monitor (không cắt 25 tin) và giữ đủ thông tin văn bản', () => {
+    const policyItems: PolicyLegalItem[] = Array.from({ length: 40 }, (_, i) => ({
+      id: `p${i}`,
+      title: `Nghị định ${i}`,
+      docCode: `${i}/2026/NĐ-CP`,
+      docType: 'nghi_dinh',
+      typeBadge: 'Nghị định',
+      sector: 'CNTT & Dữ liệu',
+      source: 'Chính phủ',
+      issuingBody: 'Chính phủ',
+      effectiveDate: '01/07/2026',
+      pillarResolution: '57',
+      legalRelations: [{ kind: 'guides', label: 'Hướng dẫn', targetCode: 'Luật Dữ liệu' }],
+      publishedAt: i + 1,
+      url: `https://chinhphu.vn/p${i}`,
+      highlights: ['Bảo vệ dữ liệu cốt lõi'],
+    }));
+
+    const out = buildMarketingBrief(null, {
+      items: policyItems,
+      activeSourceCount: 4,
+      aiSummaryEnabled: false,
+      updatedAt: 100,
+    });
+
+    const policyOut = out.filter((x) => x.bucket === 'policy');
+    expect(policyOut).toHaveLength(40);
+    expect(policyOut[0].id).toBe('p39');
+    expect(policyOut[0].summaryFacts).toContain('39/2026/NĐ-CP');
+    expect(policyOut[0].summaryFacts).toContain('Nghị định');
+    expect(policyOut[0].summaryFacts).toContain('CNTT & Dữ liệu');
+    expect(policyOut[0].summaryFacts).toContain('Hiệu lực: 01/07/2026');
+    expect(policyOut[0].summaryFacts).toContain('Nghị quyết 57');
+    expect(policyOut[0].summaryFacts).toContain('Hướng dẫn Luật Dữ liệu');
+    expect(policyOut[0].summaryFacts).toContain('Bảo vệ dữ liệu cốt lõi');
   });
 
   it('bỏ tin không có địa chỉ http', () => {
     expect(
-      buildMarketingBrief(snap([tech('x', { url: '' }), tech('y', { url: 'javascript:alert(1)' }), tech('z', { url: undefined })]), null, null),
+      buildMarketingBrief(snap([tech('x', { url: '' }), tech('y', { url: 'javascript:alert(1)' }), tech('z', { url: undefined })]), null),
     ).toEqual([]);
   });
 
@@ -53,70 +125,13 @@ describe('buildMarketingBrief', () => {
         }),
       ]),
       null,
-      null,
     );
     expect(item.title).toBe('Lỗ hổng nghiêm trọng');
     expect(item.summaryFacts).toEqual(['critical', 'CVE-2026-1', 'CVSS 9.8', 'EPSS 91.2%', 'T1190 Exploit Public App']);
   });
 
-  it('ánh xạ đầy đủ nhóm microsoft, policy và hpt', () => {
-    const out = buildMarketingBrief(
-      snap([tech('m1', { subCategory: 'microsoft', msPillar: 'ai_copilot', msTopic: 'product_news' })]),
-      {
-        items: [
-          {
-            id: 'p1',
-            title: 'Nghị định dữ liệu',
-            docCode: '13/2026/NĐ-CP',
-            docType: 'nghi_dinh',
-            typeBadge: 'NĐ',
-            sector: 'CNTT',
-            source: 'Chính phủ',
-            issuingBody: 'Chính phủ',
-            effectiveDate: '2026-07-01',
-            pillarResolution: '57',
-            publishedAt: 10,
-            url: 'https://chinhphu.vn/p1',
-            highlights: ['Bảo vệ dữ liệu cốt lõi'],
-          },
-        ],
-        activeSourceCount: 1,
-        aiSummaryEnabled: false,
-        updatedAt: 10,
-      },
-      {
-        stock: null,
-        items: [
-          {
-            id: 'h1',
-            title: 'HPT triển khai HSOC',
-            category: 'it_press_partner',
-            badge: 'Báo CNTT',
-            source: 'ICTNews',
-            publishedAt: 20,
-            url: 'https://ictnews.vn/h1',
-            sentiment: 'positive',
-            aiSummary: 'Mở rộng giám sát ATTT 24/7',
-          },
-        ],
-        sourceCount: 1,
-        aiSentimentEnabled: true,
-        updatedAt: 20,
-      },
-    );
-    expect(out.find((x) => x.id === 'm1')?.summaryFacts).toEqual(['ai_copilot', 'product_news']);
-    expect(out.find((x) => x.id === 'p1')?.summaryFacts).toEqual([
-      '13/2026/NĐ-CP',
-      'Chính phủ',
-      'Hiệu lực: 2026-07-01',
-      'Nghị quyết 57',
-      'Bảo vệ dữ liệu cốt lõi',
-    ]);
-    expect(out.find((x) => x.id === 'h1')?.summaryFacts).toEqual(['Báo CNTT', 'Mở rộng giám sát ATTT 24/7']);
-  });
-
   it('chưa có dữ liệu thì trả danh sách rỗng', () => {
-    expect(buildMarketingBrief(null, null, null)).toEqual([]);
+    expect(buildMarketingBrief(null, null)).toEqual([]);
   });
 
   it('GET /api/marketing-brief trên store rỗng trả 200 và { items: [] }', async () => {

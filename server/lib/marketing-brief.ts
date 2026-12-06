@@ -1,11 +1,11 @@
 import type {
-  HptCompanyIntelSnapshot,
+  NewsItem,
   PolicyLegalSnapshot,
   TechCyberItem,
   TechCyberSnapshot,
 } from '@shared/types';
 
-export type BriefBucket = 'cyber' | 'microsoft' | 'policy' | 'hpt';
+export type BriefBucket = 'cyber' | 'ai' | 'microsoft' | 'tech' | 'policy';
 
 export type BriefItem = {
   id: string;
@@ -17,7 +17,11 @@ export type BriefItem = {
   summaryFacts: string[];
 };
 
-const MAX_PER_BUCKET = 25;
+const TECH_SUB_LABEL: Partial<Record<TechCyberItem['subCategory'], string>> = {
+  vn_tech: 'Công nghệ VN',
+  tech_infra: 'Chip & Hạ tầng',
+  github_release: 'Mã nguồn mở',
+};
 
 function cleanHttpUrl(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
@@ -40,11 +44,11 @@ function compactFacts(values: Array<string | undefined | null | false>): string[
   return out;
 }
 
-function topRecent<T extends { publishedAt: number }>(items: T[]): T[] {
-  return [...items].sort((a, b) => b.publishedAt - a.publishedAt).slice(0, MAX_PER_BUCKET);
+function sortRecent<T extends { publishedAt: number }>(items: T[]): T[] {
+  return [...items].sort((a, b) => b.publishedAt - a.publishedAt);
 }
 
-function mapTechItem(item: TechCyberItem, bucket: 'cyber' | 'microsoft'): BriefItem | null {
+function mapTechItem(item: TechCyberItem, bucket: 'cyber' | 'ai' | 'microsoft' | 'tech'): BriefItem | null {
   const url = cleanHttpUrl(item.url);
   const title = (item.titleVi ?? item.title ?? '').trim();
   if (!url || !title) return null;
@@ -58,7 +62,9 @@ function mapTechItem(item: TechCyberItem, bucket: 'cyber' | 'microsoft'): BriefI
           typeof item.epssPercent === 'number' && Number.isFinite(item.epssPercent) ? `EPSS ${item.epssPercent}%` : undefined,
           ...(item.mitreTtps ?? []).map((t) => `${t.id} ${t.name}`),
         ])
-      : compactFacts([item.msPillar, item.msTopic]);
+      : bucket === 'microsoft'
+        ? compactFacts([item.msPillar, item.msTopic])
+        : compactFacts([TECH_SUB_LABEL[item.subCategory], item.severity]);
 
   return {
     id: item.id,
@@ -74,25 +80,63 @@ function mapTechItem(item: TechCyberItem, bucket: 'cyber' | 'microsoft'): BriefI
 export function buildMarketingBrief(
   tech: TechCyberSnapshot | null,
   policy: PolicyLegalSnapshot | null,
-  hpt: HptCompanyIntelSnapshot | null,
+  news: NewsItem[] = [],
 ): BriefItem[] {
   const techItems = Array.isArray(tech?.items) ? tech.items : [];
+  const seenTechUrls = new Set<string>();
 
-  const cyber = topRecent(
+  const cyber = sortRecent(
     techItems
       .filter((i) => i.subCategory === 'cyber')
       .map((i) => mapTechItem(i, 'cyber'))
       .filter((i): i is BriefItem => i !== null),
   );
 
-  const microsoft = topRecent(
+  const ai = sortRecent(
     techItems
-      .filter((i) => i.subCategory === 'microsoft' || i.subCategory === 'ai')
+      .filter((i) => i.subCategory === 'ai' || i.subCategory === 'vn_tech' || i.subCategory === 'tech_infra')
+      .map((i) => mapTechItem(i, 'ai'))
+      .filter((i): i is BriefItem => i !== null),
+  );
+
+  const microsoft = sortRecent(
+    techItems
+      .filter((i) => i.subCategory === 'microsoft')
       .map((i) => mapTechItem(i, 'microsoft'))
       .filter((i): i is BriefItem => i !== null),
   );
 
-  const policyItems = topRecent(
+  const techFromCollector = techItems
+    .filter((i) => i.subCategory === 'github_release')
+    .map((i) => mapTechItem(i, 'tech'))
+    .filter((i): i is BriefItem => i !== null);
+
+  for (const item of [...cyber, ...ai, ...microsoft, ...techFromCollector]) {
+    seenTechUrls.add(item.url);
+  }
+
+  const techFromNews = (Array.isArray(news) ? news : [])
+    .filter((n) => n.category === 'tech')
+    .map((n): BriefItem | null => {
+      const url = cleanHttpUrl(n.url);
+      const title = (n.titleVi ?? n.title ?? '').trim();
+      if (!url || !title || seenTechUrls.has(url)) return null;
+      seenTechUrls.add(url);
+      return {
+        id: n.id,
+        bucket: 'tech',
+        title,
+        source: n.source,
+        publishedAt: n.publishedAt,
+        url,
+        summaryFacts: compactFacts(['Tin công nghệ', n.matchedLocation]),
+      };
+    })
+    .filter((i): i is BriefItem => i !== null);
+
+  const generalTech = sortRecent([...techFromCollector, ...techFromNews]);
+
+  const policyItems = sortRecent(
     (Array.isArray(policy?.items) ? policy.items : [])
       .map((p): BriefItem | null => {
         const url = cleanHttpUrl(p.url);
@@ -107,9 +151,14 @@ export function buildMarketingBrief(
           url,
           summaryFacts: compactFacts([
             p.docCode,
+            p.typeBadge,
+            p.sector,
             p.issuingBody,
             p.effectiveDate ? `Hiệu lực: ${p.effectiveDate}` : undefined,
             p.pillarResolution ? `Nghị quyết ${p.pillarResolution}` : undefined,
+            ...(Array.isArray(p.legalRelations)
+              ? p.legalRelations.map((r) => `${r.label} ${r.targetCode}${r.clauseRef ? ` (${r.clauseRef})` : ''}`)
+              : []),
             ...(Array.isArray(p.highlights) ? p.highlights : []),
           ]),
         };
@@ -117,24 +166,5 @@ export function buildMarketingBrief(
       .filter((i): i is BriefItem => i !== null),
   );
 
-  const hptItems = topRecent(
-    (Array.isArray(hpt?.items) ? hpt.items : [])
-      .map((h): BriefItem | null => {
-        const url = cleanHttpUrl(h.url);
-        const title = (h.title ?? '').trim();
-        if (!url || !title) return null;
-        return {
-          id: h.id,
-          bucket: 'hpt',
-          title,
-          source: h.source,
-          publishedAt: h.publishedAt,
-          url,
-          summaryFacts: compactFacts([h.badge, h.aiSummary]),
-        };
-      })
-      .filter((i): i is BriefItem => i !== null),
-  );
-
-  return [...cyber, ...microsoft, ...policyItems, ...hptItems];
+  return [...cyber, ...ai, ...microsoft, ...generalTech, ...policyItems];
 }
