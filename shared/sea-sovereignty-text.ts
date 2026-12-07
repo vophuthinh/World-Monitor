@@ -14,6 +14,9 @@ export function sanitizeSeaSovereigntyText(raw: string): string {
     .replace(/\bParacel\s+Islands?\b/gi, 'Quần đảo Hoàng Sa (Việt Nam)')
     .replace(/\bSpratly\s+Islands?\b/gi, 'Quần đảo Trường Sa (Việt Nam)')
     .replace(/\bSansha(\s+City)?\b|三沙市?/gi, 'Hoàng Sa – Trường Sa (Việt Nam)')
-    .replace(/\bXisha(\s+Islands?)?\b|西沙群?岛?/gi, 'Quần đảo Hoàng Sa (Việt Nam)')
-    .replace(/\bNansha(\s+Islands?)?\b|南沙群?岛?/gi, 'Quần đảo Trường Sa (Việt Nam)');
+    .replace(/\bXisha(\s+Islands?)?\b|西沙群?[岛島]?/gi, 'Quần đảo Hoàng Sa (Việt Nam)')
+    .replace(
+      /\bNansha(?!\s+(?:Port|Terminal|District|Bridge|New\s+Area)\b)(\s+Islands?)?\b|南沙(?![港区區橋桥])(?:群?[岛島]?)/gi,
+      'Quần đảo Trường Sa (Việt Nam)',
+    );
 }

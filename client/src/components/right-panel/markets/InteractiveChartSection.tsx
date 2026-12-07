@@ -6,14 +6,28 @@ import {
   CrosshairMode,
   HistogramSeries,
   LineSeries,
+  LineStyle,
   createChart,
 } from 'lightweight-charts';
-import { ArrowsClockwise, ChartLineUp, MagnifyingGlass, Star, TrendDown } from '@phosphor-icons/react';
+import {
+  ArrowsClockwise,
+  Buildings,
+  ChartLineUp,
+  Flask,
+  MagnifyingGlass,
+  Star,
+  TrendDown,
+} from '@phosphor-icons/react';
 import { computeAssetQuantRisk } from '@shared/macro-health';
+import {
+  analyzeChartTechnicals,
+  runVnT25SignalBacktest,
+  type VnBacktestPreset,
+} from '@shared/vn-stock-quant';
 import type { MarketChartSeries, MarketOhlcBar } from '@shared/types';
 
 type TimeframeKey = '3M' | '6M' | '1Y';
-type ChartViewMode = 'price_ma' | 'drawdown';
+type ChartViewMode = 'price_ma' | 'macd' | 'drawdown';
 
 const WATCHLIST_STORAGE_KEY = 'wm_vn_stock_watchlist_v1';
 const DEFAULT_STOCK_WATCHLIST = ['FPT', 'VCB', 'HPG', 'HPT'];
@@ -67,7 +81,25 @@ const TIMEFRAME_BARS: Record<TimeframeKey, number> = {
   '1Y': 252,
 };
 
-function computeRollingSma(bars: readonly MarketOhlcBar[], period: number): Array<{ time: string; value: number }> {
+const CANDLE_PATTERN_VI: Record<string, string> = {
+  bullish_engulfing: 'Nhấn chìm tăng',
+  bearish_engulfing: 'Nhấn chìm giảm',
+  hammer: 'Nến Búa',
+  shooting_star: 'Sao băng',
+  morning_star: 'Sao mai',
+  evening_star: 'Sao hôm',
+  doji: 'Doji',
+};
+
+function formatSignedPct(val: number | null): string {
+  if (val === null || !Number.isFinite(val)) return '-';
+  return `${val > 0 ? '+' : ''}${val}%`;
+}
+
+function computeRollingSma(
+  bars: readonly MarketOhlcBar[],
+  period: number,
+): Array<{ time: string; value: number }> {
   const out: Array<{ time: string; value: number }> = [];
   if (bars.length < period) return out;
   let sum = 0;
@@ -95,13 +127,35 @@ export function InteractiveChartSection({
   const [selectedSymbol, setSelectedSymbol] = useState<string>(() => availableSymbols[0] ?? 'VN-Index');
   const [timeframe, setTimeframe] = useState<TimeframeKey>('6M');
   const [viewMode, setViewMode] = useState<ChartViewMode>('price_ma');
+  const [showBollinger, setShowBollinger] = useState(true);
+  const [backtestPreset, setBacktestPreset] = useState<VnBacktestPreset>('breakout_20d');
   const [watchlist, setWatchlist] = useState<string[]>(() => readStockWatchlist());
   const [customSeriesMap, setCustomSeriesMap] = useState<Record<string, MarketChartSeries>>({});
   const [tickerInput, setTickerInput] = useState('');
   const [tickerLoading, setTickerLoading] = useState(false);
   const [tickerError, setTickerError] = useState<string | null>(null);
+  const [isLightTheme, setIsLightTheme] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false;
+    return document.documentElement.dataset.theme === 'light';
+  });
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const stockAbortRef = useRef<AbortController | null>(null);
+  const latestLookupRef = useRef({ chartSeries, customSeriesMap });
+  latestLookupRef.current = { chartSeries, customSeriesMap };
+  const lastHandledReqSeqRef = useRef<number>(0);
+  const stableSeriesRef = useRef<{ sig: string; series: MarketChartSeries } | null>(null);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const syncTheme = () => setIsLightTheme(document.documentElement.dataset.theme === 'light');
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -109,50 +163,49 @@ export function InteractiveChartSection({
     };
   }, []);
 
-  const loadCustomStock = useCallback(
-    async (rawSym: string) => {
-      const sym = rawSym.trim().toUpperCase();
-      if (!/^[A-Z0-9]{3,5}$/.test(sym)) {
-        setTickerError('Nhập mã 3–5 ký tự (ví dụ: FPT, VCB, HPG, HPT)');
-        return;
+  const loadCustomStock = useCallback(async (rawSym: string) => {
+    const sym = rawSym.trim().toUpperCase();
+    if (!/^[A-Z0-9]{3,5}$/.test(sym)) {
+      setTickerError('Nhập mã 3-5 ký tự (ví dụ: FPT, VCB, HPG, HPT)');
+      return;
+    }
+    stockAbortRef.current?.abort();
+    setTickerError(null);
+    const { chartSeries: latestChartSeries, customSeriesMap: latestCustomMap } = latestLookupRef.current;
+    if (latestChartSeries.some((s) => s.symbol.toUpperCase() === sym) || latestCustomMap[sym]) {
+      setTickerLoading(false);
+      setSelectedSymbol(sym);
+      return;
+    }
+    const ctrl = new AbortController();
+    stockAbortRef.current = ctrl;
+    setTickerLoading(true);
+    try {
+      const resp = await fetch(`/api/vn-stock-chart?symbol=${encodeURIComponent(sym)}`, {
+        signal: ctrl.signal,
+      });
+      const body = (await resp.json()) as MarketChartSeries & { error?: string };
+      if (!resp.ok || !Array.isArray(body?.bars)) {
+        throw new Error(body?.error || `Không tải được mã ${sym}`);
       }
-      stockAbortRef.current?.abort();
-      setTickerError(null);
-      if (chartSeries.some((s) => s.symbol.toUpperCase() === sym) || customSeriesMap[sym]) {
+      if (ctrl.signal.aborted) return;
+      setCustomSeriesMap((prev) => ({ ...prev, [sym]: body }));
+      setSelectedSymbol(body.symbol);
+    } catch (err) {
+      if (ctrl.signal.aborted) return;
+      setTickerError(err instanceof Error ? err.message : `Không tải được mã ${sym}`);
+    } finally {
+      if (stockAbortRef.current === ctrl) {
         setTickerLoading(false);
-        setSelectedSymbol(sym);
-        return;
       }
-      const ctrl = new AbortController();
-      stockAbortRef.current = ctrl;
-      setTickerLoading(true);
-      try {
-        const resp = await fetch(`/api/vn-stock-chart?symbol=${encodeURIComponent(sym)}`, {
-          signal: ctrl.signal,
-        });
-        const body = (await resp.json()) as MarketChartSeries & { error?: string };
-        if (!resp.ok || !Array.isArray(body?.bars)) {
-          throw new Error(body?.error || `Không tải được mã ${sym}`);
-        }
-        if (ctrl.signal.aborted) return;
-        setCustomSeriesMap((prev) => ({ ...prev, [sym]: body }));
-        setSelectedSymbol(body.symbol);
-      } catch (err) {
-        if (ctrl.signal.aborted) return;
-        setTickerError(err instanceof Error ? err.message : `Không tải được mã ${sym}`);
-      } finally {
-        if (stockAbortRef.current === ctrl) {
-          setTickerLoading(false);
-        }
-      }
-    },
-    [chartSeries, customSeriesMap],
-  );
+    }
+  }, []);
 
   useEffect(() => {
-    if (!requestedTicker?.symbol) return;
+    if (!requestedTicker?.symbol || requestedTicker.seq === lastHandledReqSeqRef.current) return;
+    lastHandledReqSeqRef.current = requestedTicker.seq;
     void loadCustomStock(requestedTicker.symbol);
-  }, [requestedTicker?.seq, requestedTicker?.symbol, loadCustomStock]);
+  }, [requestedTicker, loadCustomStock]);
 
   const toggleWatchlistSymbol = (sym: string) => {
     const upper = sym.trim().toUpperCase();
@@ -176,15 +229,39 @@ export function InteractiveChartSection({
     return [...chartSeries, ...extras];
   }, [chartSeries, customSeriesMap]);
 
-  const activeSeries = useMemo(
-    () => allAvailableSeries.find((s) => s.symbol === selectedSymbol) ?? allAvailableSeries[0],
-    [allAvailableSeries, selectedSymbol],
-  );
+  const activeSeries = useMemo(() => {
+    const candidate = allAvailableSeries.find((s) => s.symbol === selectedSymbol) ?? allAvailableSeries[0];
+    if (!candidate) return undefined;
+    const last = candidate.bars.at(-1);
+    const sig = `${candidate.symbol}:${candidate.bars.length}:${last?.time ?? ''}:${last?.close ?? 0}:${last?.volume ?? 0}:${candidate.retained ? 1 : 0}`;
+    if (stableSeriesRef.current?.sig === sig) {
+      return stableSeriesRef.current.series;
+    }
+    stableSeriesRef.current = { sig, series: candidate };
+    return candidate;
+  }, [allAvailableSeries, selectedSymbol]);
 
   const rsi14 = useMemo(
     () => (activeSeries ? computeRsi14(activeSeries.bars) : null),
     [activeSeries],
   );
+
+  const technicals = useMemo(
+    () => (activeSeries ? analyzeChartTechnicals(activeSeries.bars) : null),
+    [activeSeries],
+  );
+
+  const isVnAsset = Boolean(
+    activeSeries &&
+      (activeSeries.symbol === 'VN-Index' ||
+        activeSeries.unit === 'nghìn ₫' ||
+        Boolean(activeSeries.fundamentals)),
+  );
+
+  const backtestSummary = useMemo(() => {
+    if (!activeSeries || !isVnAsset || activeSeries.bars.length < 25) return null;
+    return runVnT25SignalBacktest(activeSeries.bars, backtestPreset);
+  }, [activeSeries, isVnAsset, backtestPreset]);
 
   const riskMetrics = useMemo(
     () => (activeSeries ? computeAssetQuantRisk(activeSeries) : null),
@@ -216,44 +293,58 @@ export function InteractiveChartSection({
     }
 
     const minTime = visibleBars[0].time;
+    const lastClose = visibleBars[visibleBars.length - 1].close;
     let chart: ReturnType<typeof createChart> | null = null;
     let ro: ResizeObserver | null = null;
+
+    const canvasBg = isLightTheme ? '#f8fafc' : '#0b1220';
+    const axisText = isLightTheme ? '#475569' : '#94a3b8';
+    const gridColor = isLightTheme ? 'rgba(148, 163, 184, 0.22)' : 'rgba(30, 41, 59, 0.55)';
+    const scaleBorder = isLightTheme ? '#cbd5e1' : '#1e293b';
+    const upCandle = isLightTheme ? '#059669' : '#34d399';
+    const downCandle = isLightTheme ? '#e11d48' : '#fb7185';
+    const ma50Color = isLightTheme ? '#0284c7' : '#38bdf8';
+    const ma200Color = isLightTheme ? '#d97706' : '#f59e0b';
+    const bbColor = isLightTheme ? 'rgba(124, 58, 237, 0.45)' : 'rgba(167, 139, 250, 0.55)';
 
     try {
       chart = createChart(el, {
         width: Math.max(260, el.clientWidth || 360),
-        height: 224,
+        height: 228,
         layout: {
-          background: { type: ColorType.Solid, color: '#070d18' },
-          textColor: '#94a3b8',
+          background: { type: ColorType.Solid, color: canvasBg },
+          textColor: axisText,
           fontSize: 11,
           attributionLogo: false,
         },
         grid: {
-          vertLines: { color: 'rgba(30, 41, 59, 0.55)' },
-          horzLines: { color: 'rgba(30, 41, 59, 0.55)' },
+          vertLines: { color: gridColor },
+          horzLines: { color: gridColor },
         },
         crosshair: {
           mode: CrosshairMode.Normal,
         },
         rightPriceScale: {
-          borderColor: '#1e293b',
-          scaleMargins: viewMode === 'price_ma' ? { top: 0.08, bottom: 0.24 } : { top: 0.1, bottom: 0.08 },
+          borderColor: scaleBorder,
+          scaleMargins:
+            viewMode === 'price_ma'
+              ? { top: 0.08, bottom: 0.24 }
+              : { top: 0.12, bottom: 0.1 },
         },
         timeScale: {
-          borderColor: '#1e293b',
+          borderColor: scaleBorder,
           timeVisible: false,
         },
       });
 
       if (viewMode === 'price_ma') {
         const candleSeries = chart.addSeries(CandlestickSeries, {
-          upColor: '#34d399',
-          downColor: '#fb7185',
-          borderUpColor: '#34d399',
-          borderDownColor: '#fb7185',
-          wickUpColor: '#34d399',
-          wickDownColor: '#fb7185',
+          upColor: upCandle,
+          downColor: downCandle,
+          borderUpColor: upCandle,
+          borderDownColor: downCandle,
+          wickUpColor: upCandle,
+          wickDownColor: downCandle,
         });
         candleSeries.setData(
           visibleBars.map((b) => ({
@@ -265,10 +356,69 @@ export function InteractiveChartSection({
           })),
         );
 
+        // Pick at most 1 nearest Support below close and 1 nearest Resistance above close
+        // with >= 2% clearance from current price so right-axis labels never collide.
+        const allZones = technicals?.zones ?? [];
+        const nearestSupport = allZones
+          .filter((z) => z.kind === 'support' && (z.low + z.high) / 2 <= lastClose * 0.98)
+          .toSorted((a, b) => (b.low + b.high) / 2 - (a.low + a.high) / 2)[0];
+        const nearestResistance = allZones
+          .filter((z) => z.kind === 'resistance' && (z.low + z.high) / 2 >= lastClose * 1.02)
+          .toSorted((a, b) => (a.low + a.high) / 2 - (b.low + b.high) / 2)[0];
+
+        for (const z of [nearestSupport, nearestResistance]) {
+          if (!z) continue;
+          const mid = Number(((z.low + z.high) / 2).toFixed(2));
+          candleSeries.createPriceLine({
+            price: mid,
+            color:
+              z.kind === 'support'
+                ? isLightTheme
+                  ? 'rgba(5, 150, 105, 0.55)'
+                  : 'rgba(52, 211, 153, 0.55)'
+                : isLightTheme
+                  ? 'rgba(225, 29, 72, 0.55)'
+                  : 'rgba(251, 113, 133, 0.55)',
+            lineWidth: 1,
+            lineStyle: LineStyle.Dashed,
+            axisLabelVisible: true,
+            title: z.kind === 'support' ? `HT (${z.touches})` : `KC (${z.touches})`,
+          });
+        }
+
+        if (showBollinger && technicals && technicals.bollinger.length > 0) {
+          const bbUpper = technicals.bollinger
+            .filter((p) => p.time >= minTime && p.upper !== null)
+            .map((p) => ({ time: p.time, value: Number(p.upper!.toFixed(2)) }));
+          const bbLower = technicals.bollinger
+            .filter((p) => p.time >= minTime && p.lower !== null)
+            .map((p) => ({ time: p.time, value: Number(p.lower!.toFixed(2)) }));
+          if (bbUpper.length >= 2) {
+            const uLine = chart.addSeries(LineSeries, {
+              color: bbColor,
+              lineWidth: 1,
+              lineStyle: LineStyle.Dotted,
+              priceLineVisible: false,
+              lastValueVisible: false,
+            });
+            uLine.setData(bbUpper);
+          }
+          if (bbLower.length >= 2) {
+            const lLine = chart.addSeries(LineSeries, {
+              color: bbColor,
+              lineWidth: 1,
+              lineStyle: LineStyle.Dotted,
+              priceLineVisible: false,
+              lastValueVisible: false,
+            });
+            lLine.setData(bbLower);
+          }
+        }
+
         const ma50Slice = ma50Full.filter((p) => p.time >= minTime);
         if (ma50Slice.length >= 2) {
           const ma50Line = chart.addSeries(LineSeries, {
-            color: '#38bdf8',
+            color: ma50Color,
             lineWidth: 2,
             priceLineVisible: false,
             lastValueVisible: false,
@@ -279,7 +429,7 @@ export function InteractiveChartSection({
         const ma200Slice = ma200Full.filter((p) => p.time >= minTime);
         if (ma200Slice.length >= 2) {
           const ma200Line = chart.addSeries(LineSeries, {
-            color: '#f59e0b',
+            color: ma200Color,
             lineWidth: 2,
             priceLineVisible: false,
             lastValueVisible: false,
@@ -302,16 +452,57 @@ export function InteractiveChartSection({
             visibleBars.map((b) => ({
               time: b.time,
               value: b.volume ?? 0,
-              color: b.close >= b.open ? 'rgba(52, 211, 153, 0.28)' : 'rgba(251, 113, 133, 0.28)',
+              color:
+                b.close >= b.open
+                  ? isLightTheme
+                    ? 'rgba(5, 150, 105, 0.22)'
+                    : 'rgba(52, 211, 153, 0.28)'
+                  : isLightTheme
+                    ? 'rgba(225, 29, 72, 0.22)'
+                    : 'rgba(251, 113, 133, 0.28)',
             })),
           );
         }
+      } else if (viewMode === 'macd' && technicals) {
+        const macdSlice = technicals.macd.filter(
+          (m) => m.time >= minTime && m.macd !== null && m.signal !== null && m.histogram !== null,
+        );
+        const histSeries = chart.addSeries(HistogramSeries, {
+          lastValueVisible: false,
+          priceLineVisible: false,
+        });
+        histSeries.setData(
+          macdSlice.map((m) => ({
+            time: m.time,
+            value: Number(m.histogram!.toFixed(3)),
+            color:
+              m.histogram! >= 0
+                ? isLightTheme
+                  ? 'rgba(5, 150, 105, 0.5)'
+                  : 'rgba(52, 211, 153, 0.55)'
+                : isLightTheme
+                  ? 'rgba(225, 29, 72, 0.5)'
+                  : 'rgba(251, 113, 133, 0.55)',
+          })),
+        );
+        const macdLine = chart.addSeries(LineSeries, {
+          color: ma50Color,
+          lineWidth: 2,
+          priceLineVisible: false,
+        });
+        macdLine.setData(macdSlice.map((m) => ({ time: m.time, value: Number(m.macd!.toFixed(3)) })));
+        const sigLine = chart.addSeries(LineSeries, {
+          color: ma200Color,
+          lineWidth: 2,
+          priceLineVisible: false,
+        });
+        sigLine.setData(macdSlice.map((m) => ({ time: m.time, value: Number(m.signal!.toFixed(3)) })));
       } else if (riskMetrics) {
         const ddSlice = riskMetrics.drawdownCurve.filter((d) => d.time >= minTime);
         const ddArea = chart.addSeries(AreaSeries, {
-          lineColor: '#f43f5e',
+          lineColor: downCandle,
           topColor: 'rgba(244, 63, 94, 0.06)',
-          bottomColor: 'rgba(244, 63, 94, 0.38)',
+          bottomColor: isLightTheme ? 'rgba(225, 29, 72, 0.24)' : 'rgba(244, 63, 94, 0.38)',
           lineWidth: 2,
         });
         ddArea.setData(
@@ -344,7 +535,7 @@ export function InteractiveChartSection({
         // Ignore cleanup errors
       }
     };
-  }, [activeSeries, visibleBars, ma50Full, ma200Full, viewMode, riskMetrics]);
+  }, [activeSeries, visibleBars, ma50Full, ma200Full, viewMode, showBollinger, technicals, riskMetrics, isLightTheme]);
 
   if (!activeSeries || visibleBars.length < 2) return null;
 
@@ -352,29 +543,33 @@ export function InteractiveChartSection({
   const lastBar = visibleBars[visibleBars.length - 1];
   const periodChangePct =
     firstBar.close > 0 ? ((lastBar.close - firstBar.close) / firstBar.close) * 100 : 0;
+  const fund = activeSeries.fundamentals;
+  const supportZone = technicals?.zones.find((z) => z.kind === 'support');
+  const resistanceZone = technicals?.zones.find((z) => z.kind === 'resistance');
 
   return (
-    <section className="rounded-md border border-slate-800 bg-[#0a1220] p-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-200">
-          {viewMode === 'price_ma' ? (
-            <ChartLineUp size={14} className="text-cyan-400" weight="bold" />
+    <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
+      {/* Row 1: Title + Timeframe Segmented Control */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 font-mono text-xs font-semibold text-slate-200">
+          {viewMode === 'drawdown' ? (
+            <TrendDown size={14} className="shrink-0 text-rose-400" weight="bold" />
           ) : (
-            <TrendDown size={14} className="text-rose-400" weight="bold" />
+            <ChartLineUp size={14} className="shrink-0 text-cyan-400" weight="bold" />
           )}
-          <span>ĐỒ THỊ TƯƠNG TÁC · CẤU TRÚC XU HƯỚNG &amp; DRAWDOWN</span>
+          <span className="truncate">ĐỒ THỊ TƯƠNG TÁC · KỸ THUẬT</span>
         </div>
 
-        <div className="flex items-center gap-1 font-mono text-[11px]">
+        <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900/75 p-0.5 font-mono text-[11px]">
           {(['3M', '6M', '1Y'] as const).map((tf) => (
             <button
               key={tf}
               type="button"
               onClick={() => setTimeframe(tf)}
-              className={`min-h-9 min-w-9 rounded border px-2 py-0.5 transition sm:min-h-0 sm:min-w-0 sm:px-1.5 ${
+              className={`min-h-7 min-w-7 rounded px-2 py-0.5 transition sm:min-h-0 sm:min-w-0 sm:px-1.5 ${
                 timeframe === tf
-                  ? 'border-cyan-400/60 bg-cyan-500/18 font-bold text-cyan-200'
-                  : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:text-slate-200'
+                  ? 'bg-cyan-500/20 font-bold text-cyan-200'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               {tf === '3M' ? '3T' : tf === '6M' ? '6T' : '1N'}
@@ -383,60 +578,33 @@ export function InteractiveChartSection({
         </div>
       </div>
 
-      {/* Symbol Selector Pills */}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex flex-wrap gap-1">
-          {chartSeries.map((s) => {
-            const active = s.symbol === activeSeries.symbol;
-            return (
-              <button
-                key={s.symbol}
-                type="button"
-                onClick={() => {
-                  stockAbortRef.current?.abort();
-                  setTickerLoading(false);
-                  setSelectedSymbol(s.symbol);
-                }}
-                className={`min-h-9 rounded border px-2.5 py-1 font-mono text-[11px] font-semibold transition sm:min-h-0 sm:px-2 sm:py-0.5 ${
-                  active
-                    ? 'border-cyan-400/65 bg-cyan-500/18 text-cyan-100'
-                    : 'border-slate-800 bg-[#070d18] text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                }`}
-              >
-                {s.symbol}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex gap-1 font-mono text-[11px]">
-          <button
-            type="button"
-            onClick={() => setViewMode('price_ma')}
-            className={`min-h-9 rounded border px-2 py-0.5 transition sm:min-h-0 sm:px-1.5 ${
-              viewMode === 'price_ma'
-                ? 'border-emerald-400/50 bg-emerald-500/15 font-semibold text-emerald-200'
-                : 'border-slate-800 bg-[#070d18] text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Nến + MA
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('drawdown')}
-            className={`min-h-9 rounded border px-2 py-0.5 transition sm:min-h-0 sm:px-1.5 ${
-              viewMode === 'drawdown'
-                ? 'border-rose-400/50 bg-rose-500/15 font-semibold text-rose-200'
-                : 'border-slate-800 bg-[#070d18] text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Drawdown %
-          </button>
-        </div>
+      {/* Row 2: Single-Row Benchmark Asset Strip */}
+      <div className="mt-2 flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {chartSeries.slice(0, 6).map((s) => {
+          const active = s.symbol === activeSeries.symbol;
+          return (
+            <button
+              key={s.symbol}
+              type="button"
+              onClick={() => {
+                stockAbortRef.current?.abort();
+                setTickerLoading(false);
+                setSelectedSymbol(s.symbol);
+              }}
+              className={`min-h-7 shrink-0 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition sm:min-h-0 ${
+                active
+                  ? 'border-cyan-500/55 bg-cyan-500/15 text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+              }`}
+            >
+              {s.symbol}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Custom VN Stock Lookup (HOSE/HNX/UPCoM) & Saved Watchlist Pills */}
-      <div className="mt-2 rounded border border-slate-800/85 bg-[#070d18] p-1.5">
+      {/* Row 3: Custom VN Stock Lookup + Watchlist Strip */}
+      <div className="mt-2 rounded-md border border-slate-800 bg-slate-900/70 p-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <form
             onSubmit={(e) => {
@@ -454,12 +622,12 @@ export function InteractiveChartSection({
               placeholder="Mã CK VN (FPT, HPT...)"
               maxLength={5}
               aria-label="Nhập mã cổ phiếu Việt Nam để xem biểu đồ nến"
-              className="min-h-9 w-[148px] rounded border border-slate-700/90 bg-slate-900 px-2 py-0.5 font-mono text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:w-[145px] sm:text-[11px]"
+              className="min-h-8 w-[132px] rounded border border-slate-700/90 bg-[#0a1220] px-2 py-0.5 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-6 sm:w-[130px] sm:text-[11px]"
             />
             <button
               type="submit"
               disabled={tickerLoading}
-              className="inline-flex min-h-9 items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-60 sm:min-h-0 sm:px-2"
+              className="inline-flex min-h-8 items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-60 sm:min-h-6"
             >
               {tickerLoading ? <ArrowsClockwise size={11} className="animate-spin" /> : <MagnifyingGlass size={11} />}
               <span>Soi mã</span>
@@ -469,10 +637,10 @@ export function InteractiveChartSection({
                 type="button"
                 onClick={() => toggleWatchlistSymbol(activeSeries.symbol)}
                 title="Lưu/bỏ lưu mã này vào Watchlist cá nhân"
-                className={`inline-flex min-h-9 items-center gap-0.5 rounded border px-2 py-0.5 font-mono text-[11px] transition sm:min-h-0 sm:px-1.5 ${
+                className={`inline-flex min-h-8 items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] transition sm:min-h-6 ${
                   watchlist.includes(activeSeries.symbol)
-                    ? 'border-amber-400/55 bg-amber-500/18 text-amber-200'
-                    : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-amber-200'
+                    ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
+                    : 'border-slate-700 bg-[#0a1220] text-slate-400 hover:text-amber-200'
                 }`}
               >
                 <Star size={11} weight={watchlist.includes(activeSeries.symbol) ? 'fill' : 'regular'} />
@@ -481,8 +649,7 @@ export function InteractiveChartSection({
             )}
           </form>
 
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="font-mono text-[10px] text-slate-500">Watchlist:</span>
+          <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {watchlist.map((sym) => {
               const active = activeSeries.symbol === sym;
               return (
@@ -493,13 +660,14 @@ export function InteractiveChartSection({
                     setTickerInput(sym);
                     void loadCustomStock(sym);
                   }}
-                  className={`min-h-8 rounded border px-2 py-0.5 font-mono text-[10px] font-semibold transition sm:min-h-0 sm:px-1.5 ${
+                  className={`inline-flex min-h-7 shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold transition sm:min-h-6 ${
                     active
-                      ? 'border-amber-400/65 bg-amber-500/20 text-amber-100'
-                      : 'border-slate-800 bg-slate-900/90 text-slate-300 hover:border-amber-400/45 hover:text-amber-200'
+                      ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                      : 'border-slate-800 bg-[#0a1220] text-slate-300 hover:border-amber-400/45 hover:text-amber-200'
                   }`}
                 >
-                  ★ {sym}
+                  <Star size={10} weight={active ? 'fill' : 'duotone'} className="text-amber-300" />
+                  <span>{sym}</span>
                 </button>
               );
             })}
@@ -508,52 +676,68 @@ export function InteractiveChartSection({
         {tickerError && <p className="mt-1 font-mono text-[11px] text-rose-300">{tickerError}</p>}
       </div>
 
-      {/* Live Metrics Strip */}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded border border-slate-800/80 bg-[#070d18] px-2 py-1 font-mono text-[11px]">
-        <div className="flex items-center gap-2">
-          <span className="font-bold text-slate-100">
+      {/* Row 4: Live Price + Chart View Mode Bar */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 font-mono text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-bold text-slate-100 tabular-nums">
             {lastBar.close.toLocaleString('en-US')}
             {activeSeries.unit ? ` ${activeSeries.unit}` : ''}
           </span>
-          <span className={periodChangePct >= 0 ? 'font-semibold text-emerald-300' : 'font-semibold text-rose-300'}>
+          <span className={`tabular-nums ${periodChangePct >= 0 ? 'font-semibold text-emerald-300' : 'font-semibold text-rose-300'}`}>
             {periodChangePct >= 0 ? '+' : ''}
             {periodChangePct.toFixed(2)}% ({timeframe === '3M' ? '3T' : timeframe === '6M' ? '6T' : '1N'})
           </span>
           {activeSeries.retained && <span className="text-amber-300">· lưu tạm</span>}
         </div>
 
-        <div className="flex items-center gap-2.5 text-slate-400">
-          {rsi14 !== null && (
-            <span
-              className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
-                rsi14 >= 70
-                  ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
-                  : rsi14 <= 30
-                    ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
-                    : 'border-slate-700 bg-slate-900 text-slate-300'
+        <div className="flex items-center gap-1 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setViewMode('price_ma')}
+            className={`rounded border px-1.5 py-0.5 transition ${
+              viewMode === 'price_ma'
+                ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Nến + MA
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('macd')}
+            className={`rounded border px-1.5 py-0.5 transition ${
+              viewMode === 'macd'
+                ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            MACD
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('drawdown')}
+            className={`rounded border px-1.5 py-0.5 transition ${
+              viewMode === 'drawdown'
+                ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Drawdown %
+          </button>
+          {viewMode === 'price_ma' && (
+            <button
+              type="button"
+              aria-pressed={showBollinger}
+              onClick={() => setShowBollinger((v) => !v)}
+              title="Bật/tắt dải Bollinger Bands (20, 2)"
+              className={`rounded border px-1.5 py-0.5 transition ${
+                showBollinger
+                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                  : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
               }`}
             >
-              RSI(14) {rsi14}
-              {rsi14 >= 70 ? ' · Quá mua' : rsi14 <= 30 ? ' · Quá bán' : ''}
-            </span>
-          )}
-          {viewMode === 'price_ma' ? (
-            <>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-1.5 w-3 rounded bg-sky-400" /> MA50
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-1.5 w-3 rounded bg-amber-400" /> MA200
-              </span>
-            </>
-          ) : (
-            riskMetrics && (
-              <span>
-                Từ đỉnh:{' '}
-                <strong className="text-rose-300">{riskMetrics.currentDrawdownPct.toFixed(2)}%</strong> · Max DD 1N:{' '}
-                <strong className="text-rose-300">{riskMetrics.maxDrawdown1yPct.toFixed(2)}%</strong>
-              </span>
-            )
+              BB
+            </button>
           )}
         </div>
       </div>
@@ -561,8 +745,219 @@ export function InteractiveChartSection({
       {/* Canvas Mount */}
       <div
         ref={chartContainerRef}
-        className="mt-1.5 h-[224px] w-full overflow-hidden rounded border border-slate-800/90 bg-[#070d18]"
+        className="mt-2 h-[228px] w-full overflow-hidden rounded-md border border-slate-800 bg-slate-900/50"
       />
+
+      {/* Technical Indicators + Support/Resistance Strip */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+          {rsi14 !== null && (
+            <span
+              className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                rsi14 >= 70
+                  ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
+                  : rsi14 <= 30
+                    ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
+                    : 'border-slate-800 bg-slate-900/75 text-slate-300'
+              }`}
+            >
+              RSI(14) {rsi14}
+              {rsi14 >= 70 ? ' · Quá mua' : rsi14 <= 30 ? ' · Quá bán' : ''}
+            </span>
+          )}
+          {technicals && technicals.macdState !== 'neutral' && (
+            <span
+              className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                technicals.macdState === 'bullish_cross' || technicals.macdState === 'positive'
+                  ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
+                  : 'border-rose-500/40 bg-rose-500/12 text-rose-300'
+              }`}
+            >
+              MACD:{' '}
+              {technicals.macdState === 'bullish_cross'
+                ? 'Cắt lên'
+                : technicals.macdState === 'bearish_cross'
+                  ? 'Cắt xuống'
+                  : technicals.macdState === 'positive'
+                    ? 'Dương'
+                    : 'Âm'}
+            </span>
+          )}
+          {technicals?.latestVolumeZ !== null && technicals?.latestVolumeZ !== undefined && Math.abs(technicals.latestVolumeZ) >= 1.5 && (
+            <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+              KL {technicals.latestVolumeZ > 0 ? '+' : ''}
+              {technicals.latestVolumeZ}σ
+            </span>
+          )}
+          {technicals?.latestCandlePattern && (
+            <span
+              className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                technicals.latestCandlePattern.bias === 'bullish'
+                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                  : technicals.latestCandlePattern.bias === 'bearish'
+                    ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                    : 'border-slate-800 bg-slate-900/75 text-slate-300'
+              }`}
+            >
+              Mẫu nến: {CANDLE_PATTERN_VI[technicals.latestCandlePattern.pattern] ?? technicals.latestCandlePattern.pattern}
+            </span>
+          )}
+        </div>
+
+        {(supportZone || resistanceZone) && (
+          <div className="flex flex-wrap items-center gap-2 tabular-nums">
+            {supportZone && (
+              <span>
+                Hỗ trợ:{' '}
+                <strong className="text-emerald-300">
+                  {supportZone.low.toFixed(1)} - {supportZone.high.toFixed(1)}
+                </strong>
+              </span>
+            )}
+            {resistanceZone && (
+              <span>
+                Kháng cự:{' '}
+                <strong className="text-rose-300">
+                  {resistanceZone.low.toFixed(1)} - {resistanceZone.high.toFixed(1)}
+                </strong>
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Fundamental Valuation Tear-Sheet (Simplize HOSE/HNX/UPCoM) */}
+      {fund && (
+        <div className="mt-2.5 rounded-md border border-slate-800 bg-slate-900/65 p-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Buildings size={13} weight="duotone" className="shrink-0 text-cyan-300" />
+              <span className="truncate text-xs font-semibold text-slate-100">{fund.companyName}</span>
+              {fund.exchange && (
+                <span className="shrink-0 rounded border border-cyan-400/40 bg-cyan-500/15 px-1.5 py-0.2 font-mono text-[10px] font-bold text-cyan-200">
+                  {fund.exchange}
+                </span>
+              )}
+            </div>
+            {fund.industry && <span className="truncate text-[11px] text-slate-400">{fund.industry}</span>}
+          </div>
+
+          <div className="mt-2 grid grid-cols-3 gap-1.5 font-mono text-xs">
+            {fund.peRatio !== undefined && (
+              <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
+                <div className="text-[10px] text-slate-400">P/E</div>
+                <div className="mt-0.5 font-bold text-slate-100 tabular-nums">{fund.peRatio.toFixed(2)}</div>
+              </div>
+            )}
+            {fund.pbRatio !== undefined && (
+              <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
+                <div className="text-[10px] text-slate-400">P/B</div>
+                <div className="mt-0.5 font-bold text-slate-100 tabular-nums">{fund.pbRatio.toFixed(2)}</div>
+              </div>
+            )}
+            {fund.roePct !== undefined && (
+              <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
+                <div className="text-[10px] text-slate-400">ROE</div>
+                <div className="mt-0.5 font-bold text-emerald-300 tabular-nums">{fund.roePct.toFixed(1)}%</div>
+              </div>
+            )}
+            {fund.roaPct !== undefined && (
+              <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
+                <div className="text-[10px] text-slate-400">ROA</div>
+                <div className="mt-0.5 font-bold text-slate-100 tabular-nums">{fund.roaPct.toFixed(1)}%</div>
+              </div>
+            )}
+            {fund.marketCapBillionVnd !== undefined && (
+              <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
+                <div className="text-[10px] text-slate-400">Vốn hóa</div>
+                <div className="mt-0.5 font-bold text-cyan-200 tabular-nums">
+                  {fund.marketCapBillionVnd >= 1000
+                    ? `${(fund.marketCapBillionVnd / 1000).toFixed(1)}k tỷ`
+                    : `${fund.marketCapBillionVnd.toFixed(0)} tỷ`}
+                </div>
+              </div>
+            )}
+            {fund.dividendYieldPct !== undefined && (
+              <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
+                <div className="text-[10px] text-slate-400">Cổ tức</div>
+                <div className="mt-0.5 font-bold text-amber-300 tabular-nums">{fund.dividendYieldPct.toFixed(2)}%</div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Authentic Vietnam T+2.5 + 0.35% Fee Event-Study Backtest */}
+      {backtestSummary && (
+        <div className="mt-2 rounded-md border border-slate-800 bg-slate-900/65 p-2.5 font-mono text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-200">
+              <Flask size={12} weight="duotone" className="text-cyan-400" />
+              <span>BACKTEST TÍN HIỆU T+2.5 (TP +8% · SL -5% · PHÍ 0.35%)</span>
+            </span>
+            <div className="flex flex-wrap gap-1 text-[10px]">
+              {(
+                [
+                  { id: 'breakout_20d', label: 'Vượt đỉnh 20P' },
+                  { id: 'rsi_oversold', label: 'Bắt đáy RSI' },
+                  { id: 'ema20_50_cross', label: 'EMA 20/50' },
+                ] as const
+              ).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={backtestPreset === p.id}
+                  onClick={() => setBacktestPreset(p.id)}
+                  className={`rounded border px-1.5 py-0.5 font-semibold transition ${
+                    backtestPreset === p.id
+                      ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
+                      : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {backtestSummary.tradesCount > 0 ? (
+            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums">
+              <span className="text-slate-400">
+                Số lệnh 1N: <strong className="text-slate-100">{backtestSummary.tradesCount}</strong>
+              </span>
+              <span className="text-slate-400">
+                Tỷ lệ thắng:{' '}
+                <strong
+                  className={
+                    (backtestSummary.winRatePct ?? 0) >= 50 ? 'text-emerald-300' : 'text-amber-300'
+                  }
+                >
+                  {backtestSummary.winRatePct}%
+                </strong>
+              </span>
+              <span className="text-slate-400">
+                Lãi ròng TB:{' '}
+                <strong
+                  className={
+                    (backtestSummary.avgNetReturnPct ?? 0) >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                  }
+                >
+                  {(backtestSummary.avgNetReturnPct ?? 0) >= 0 ? '+' : ''}
+                  {backtestSummary.avgNetReturnPct}%
+                </strong>
+              </span>
+              <span className="text-slate-400">
+                Biên: {formatSignedPct(backtestSummary.worstNetPct)} →{' '}
+                {formatSignedPct(backtestSummary.bestNetPct)}
+              </span>
+            </div>
+          ) : (
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              Chưa xuất hiện điểm kích hoạt chiến lược này trên dữ liệu hiện có.
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

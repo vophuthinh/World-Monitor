@@ -1,5 +1,5 @@
 import { createSearchMatcher } from '@shared/search';
-import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowSquareOut,
   Broadcast,
@@ -56,6 +56,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
   const [streamFilter, setStreamFilter] = useState('');
   const [hoursFilter, setHoursFilter] = useState('');
   const [now, setNow] = useState(Date.now);
+  const lastJumpSeqRef = useRef<number>(0);
 
   const deferredNewsQuery = useDeferredValue(newsQuery);
 
@@ -71,14 +72,15 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
   }, [hoursFilter]);
 
   useEffect(() => {
-    if (!jumpPayload) return;
+    if (!jumpPayload || jumpPayload.seq === lastJumpSeqRef.current) return;
+    lastJumpSeqRef.current = jumpPayload.seq;
     setNewsFilter('all');
     setNewsQuery(jumpPayload.query);
     setSourceFilter('');
     setLocationFilter('');
     setStreamFilter('');
     setHoursFilter('');
-  }, [jumpPayload?.seq, jumpPayload]);
+  }, [jumpPayload]);
 
   const sources = useMemo(() => {
     const values = new Set(news.map((item) => item.source).filter(Boolean));
@@ -146,31 +148,31 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
   const extraFilterCount = [sourceFilter, locationFilter, streamFilter, hoursFilter].filter(Boolean).length;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="space-y-2 border-b border-slate-800/90 p-2.5">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
+      <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Tin nóng</p>
-          <h2 className="mt-1 text-base font-semibold text-slate-100">Tin tức mới nhất</h2>
-          <p className="mt-1 text-xs text-slate-400">Tin mới không đồng nghĩa cảnh báo khẩn cấp. Kiểm tra hướng dẫn từ cơ quan chức năng địa phương.</p>
+          <h2 className="text-sm font-semibold text-slate-100">Tin tức mới nhất</h2>
+          <p className="mt-0.5 text-xs text-slate-400">Tin mới không đồng nghĩa cảnh báo khẩn cấp. Kiểm tra hướng dẫn từ cơ quan chức năng địa phương.</p>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-slate-800/90 bg-[#0d1524] px-2 py-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5">
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
-            <span className="rounded bg-orange-600/20 px-1.5 py-0.5 text-orange-200">
+            <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300">
               Reddit {newsStreamStats?.redditCount ?? 0}
             </span>
 
-            <span className="rounded bg-red-600/20 px-1.5 py-0.5 text-red-200">
+            <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300">
               BBC {bbcCount}
             </span>
           </div>
 
           <button
             type="button"
+            aria-pressed={translateVi}
             onClick={onToggleTranslateVi}
             className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-semibold transition ${
               translateVi
-                ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+                ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
+                : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
             }`}
           >
             <Translate size={12} weight="bold" />
@@ -223,14 +225,10 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
               type="button"
               aria-pressed={newsFilter === cat.id}
               onClick={() => setNewsFilter(cat.id)}
-              className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition ${
                 newsFilter === cat.id
-                  ? cat.id === 'bbc'
-                    ? 'border border-red-500/55 bg-red-600/25 text-red-100'
-                    : cat.id === 'hot_multi'
-                      ? 'border border-amber-400/55 bg-amber-500/20 text-amber-100'
-                      : 'border border-cyan-500/40 bg-cyan-500/20 text-cyan-200'
-                  : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
               }`}
             >
               {cat.icon}
@@ -252,19 +250,19 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             onChange={(e) => setNewsQuery(e.target.value)}
             placeholder="Tìm BBC World, tin Tiếng Việt, OSINT hoặc địa danh..."
             aria-label="Tìm tin tức"
-            className="min-h-9 w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-[13px]"
+            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
         </div>
 
-        <details className="rounded border border-slate-800 bg-slate-900">
-          <summary className="cursor-pointer px-2 py-1 text-xs font-medium text-slate-200">
+        <details className="rounded-md border border-slate-800 bg-slate-900/70">
+          <summary className="cursor-pointer px-2.5 py-1.5 text-xs font-medium text-slate-200">
             Bộ lọc bổ sung{extraFilterCount > 0 ? ` (${extraFilterCount} đang chọn)` : ''}
           </summary>
-          <div className="grid grid-cols-2 gap-2 border-t border-slate-800 p-2 text-xs">
+          <div className="grid grid-cols-2 gap-2 border-t border-slate-800 p-2.5 text-xs">
             <label className="flex min-w-0 flex-col gap-1 text-slate-300">
               Nguồn báo
               <select id="news-source-filter" name="newsSource" aria-label="Nguồn báo" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}
-                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
+                className="min-h-9 w-full min-w-0 rounded border border-slate-800 bg-[#0a1220] px-2 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
                 <option value="">Tất cả nguồn</option>
                 {sources.map((source) => <option key={source} value={source}>{source}</option>)}
               </select>
@@ -272,7 +270,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             <label className="flex min-w-0 flex-col gap-1 text-slate-300">
               Thời gian
               <select id="news-hours-filter" name="newsHours" aria-label="Thời gian" value={hoursFilter} onChange={(e) => setHoursFilter(e.target.value)}
-                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
+                className="min-h-9 w-full min-w-0 rounded border border-slate-800 bg-[#0a1220] px-2 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
                 <option value="">Mọi thời gian</option>
                 <option value="1">1 giờ qua</option>
                 <option value="6">6 giờ qua</option>
@@ -283,7 +281,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             <label className="flex min-w-0 flex-col gap-1 text-slate-300">
               Địa điểm được nhận diện
               <select id="news-location-filter" name="newsLocation" aria-label="Địa điểm được nhận diện" value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}
-                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
+                className="min-h-9 w-full min-w-0 rounded border border-slate-800 bg-[#0a1220] px-2 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
                 <option value="">Tất cả địa điểm</option>
                 {locations.map((location) => <option key={location} value={location}>{location}</option>)}
               </select>
@@ -291,7 +289,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             <label className="flex min-w-0 flex-col gap-1 text-slate-300">
               Loại luồng
               <select id="news-stream-filter" name="newsStream" aria-label="Loại luồng" value={streamFilter} onChange={(e) => setStreamFilter(e.target.value)}
-                className="min-h-9 w-full min-w-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
+                className="min-h-9 w-full min-w-0 rounded border border-slate-800 bg-[#0a1220] px-2 py-1 text-base text-slate-100 focus:border-cyan-400 sm:min-h-0 sm:text-xs">
                 <option value="">Tất cả luồng</option>
                 {Object.entries(STREAM_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </select>
@@ -302,7 +300,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                 setLocationFilter('');
                 setStreamFilter('');
                 setHoursFilter('');
-              }} className="col-span-2 justify-self-start text-cyan-300 hover:text-cyan-200">
+              }} className="col-span-2 justify-self-start font-medium text-cyan-300 hover:text-cyan-200">
                 Xóa bộ lọc bổ sung
               </button>
             )}
@@ -313,7 +311,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         </p>
       </div>
 
-      <div className="divide-y divide-slate-800/80">
+      <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredNews.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             Không có bản tin nào khớp điều kiện lọc.
@@ -413,7 +411,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                 <button
                   type="button"
                   onClick={() => setVisibleLimit((v) => v + 40)}
-                  className="rounded border border-slate-700 bg-slate-900 px-3 py-1 font-mono text-xs text-slate-300 transition hover:border-cyan-400 hover:text-cyan-200"
+                  className="rounded border border-slate-800 bg-slate-900/80 px-3 py-1.5 font-mono text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
                 >
                   Xem thêm ({filteredNews.length - visibleLimit} tin còn lại)
                 </button>

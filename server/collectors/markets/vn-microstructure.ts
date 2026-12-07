@@ -12,12 +12,58 @@ import type {
   HoseForeignFlowLeader,
   HoseMicrostructureSnapshot,
   HoseSectorFlowItem,
+  VnScreenerStock,
 } from '@shared/types';
 import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout } from '../../lib/http';
 
 export const SSI_VNINDEX_SUMMARY_URL =
   'https://iboard-query.ssi.com.vn/exchange-index/VNINDEX?hasHistory=false';
 export const SSI_HOSE_STOCKS_URL = 'https://iboard-query.ssi.com.vn/stock/exchange/hose';
+export const VNSTOCK_JS_RATIOS_URL =
+  'https://raw.githubusercontent.com/ttqteo/vnstock-js/master/data/ratios.json';
+
+export interface VnQuarterlyRatioRow {
+  symbol?: string;
+  roe?: number | null;
+  roa?: number | null;
+  ebitMargin?: number | null;
+  debtToEquity?: number | null;
+  dividendYield?: number | null;
+  shares?: number | null;
+}
+
+const RATIOS_CACHE_TTL_MS = 12 * 3_600_000;
+let cachedRatiosMap: Map<string, VnQuarterlyRatioRow> | null = null;
+let cachedRatiosAt = 0;
+
+async function getVnQuarterlyRatiosMap(now: number): Promise<ReadonlyMap<string, VnQuarterlyRatioRow> | undefined> {
+  if (cachedRatiosMap && now - cachedRatiosAt < RATIOS_CACHE_TTL_MS) {
+    return cachedRatiosMap;
+  }
+  try {
+    const payload = await fetchJsonWithTimeout<{ ratios?: VnQuarterlyRatioRow[] }>(
+      VNSTOCK_JS_RATIOS_URL,
+      {
+        timeoutMs: 5_500,
+        retries: 0,
+        userAgent: DEFAULT_BROWSER_UA,
+      },
+    );
+    if (Array.isArray(payload?.ratios) && payload.ratios.length > 0) {
+      const next = new Map<string, VnQuarterlyRatioRow>();
+      for (const r of payload.ratios) {
+        const sym = String(r?.symbol ?? '').trim().toUpperCase();
+        if (sym) next.set(sym, r);
+      }
+      cachedRatiosMap = next;
+      cachedRatiosAt = now;
+      return next;
+    }
+  } catch {
+    // Graceful fallback to last cached ratios or live price/flow screener only
+  }
+  return cachedRatiosMap ?? undefined;
+}
 
 interface SectorBucketDef {
   id: string;
@@ -123,6 +169,8 @@ export interface RawSsiHoseStockRow {
   refPrice?: number;
   priceChangePercent?: number;
   nmTotalTradedValue?: number;
+  stockBUVol?: number;
+  stockSDVol?: number;
   buyForeignValue?: number;
   sellForeignValue?: number;
 }
@@ -136,6 +184,7 @@ export function normalizeSsiHoseMicrostructure(
   indexPayload: RawSsiExchangeIndexPayload,
   stocksPayload: RawSsiHoseStocksPayload | null | undefined,
   now = Date.now(),
+  ratiosMap?: ReadonlyMap<string, VnQuarterlyRatioRow>,
 ): HoseMicrostructureSnapshot | null {
   const idx = indexPayload?.data;
   const indexValue = Number(idx?.indexValue);
@@ -173,7 +222,10 @@ export function normalizeSsiHoseMicrostructure(
 
   let totalForeignBuyVnd = 0;
   let totalForeignSellVnd = 0;
+  let totalActiveBuyVol = 0;
+  let totalActiveSellVol = 0;
   const stockForeignLeaders: HoseForeignFlowLeader[] = [];
+  const screenerCandidates: VnScreenerStock[] = [];
 
   const sectorAcc = new Map<
     string,
@@ -211,6 +263,48 @@ export function normalizeSsiHoseMicrostructure(
           : null;
 
     const sectorMeta = SYMBOL_TO_SECTOR.get(symbol);
+    const buVol = Math.max(0, Number(row.stockBUVol) || 0);
+    const sdVol = Math.max(0, Number(row.stockSDVol) || 0);
+    totalActiveBuyVol += buVol;
+    totalActiveSellVol += sdVol;
+    const rowActiveTotal = buVol + sdVol;
+    const rowActiveBuyPct =
+      rowActiveTotal > 0 ? Math.round((buVol / rowActiveTotal) * 100) : undefined;
+    const tradedVnd = Math.max(0, Number(row.nmTotalTradedValue) || 0);
+    const tradedBillion = Number((tradedVnd / 1e9).toFixed(2));
+
+    if (
+      Number.isFinite(matched) &&
+      matched > 0 &&
+      (equityRows.length <= 25 || tradedBillion >= 8)
+    ) {
+      const ratio = ratiosMap?.get(symbol);
+      const roe = typeof ratio?.roe === 'number' && Number.isFinite(ratio.roe) ? Number((ratio.roe * 100).toFixed(1)) : undefined;
+      const roa = typeof ratio?.roa === 'number' && Number.isFinite(ratio.roa) ? Number((ratio.roa * 100).toFixed(1)) : undefined;
+      const ebitMargin = typeof ratio?.ebitMargin === 'number' && Number.isFinite(ratio.ebitMargin) ? Number((ratio.ebitMargin * 100).toFixed(1)) : undefined;
+      const debtToEquity = typeof ratio?.debtToEquity === 'number' && Number.isFinite(ratio.debtToEquity) && ratio.debtToEquity >= 0 ? Number(ratio.debtToEquity.toFixed(2)) : undefined;
+      const dividendYield = typeof ratio?.dividendYield === 'number' && Number.isFinite(ratio.dividendYield) && ratio.dividendYield > 0 ? Number((ratio.dividendYield * 100).toFixed(2)) : undefined;
+      const shares = typeof ratio?.shares === 'number' && Number.isFinite(ratio.shares) && ratio.shares > 0 ? ratio.shares : undefined;
+      const marketCapBillionVnd = shares !== undefined ? Number(((matched * shares) / 1e9).toFixed(1)) : undefined;
+
+      screenerCandidates.push({
+        symbol,
+        name: String(row.companyNameVi ?? symbol).trim(),
+        ...(sectorMeta ? { sector: sectorMeta.name } : {}),
+        priceThousandVnd: Number((matched / 1000).toFixed(2)),
+        changePercent: pct,
+        tradedValueBillionVnd: tradedBillion,
+        foreignNetBillionVnd: Number((fNet / 1e9).toFixed(2)),
+        ...(rowActiveBuyPct !== undefined ? { activeBuyPct: rowActiveBuyPct } : {}),
+        ...(roe !== undefined ? { roePct: roe } : {}),
+        ...(roa !== undefined ? { roaPct: roa } : {}),
+        ...(ebitMargin !== undefined ? { ebitMarginPct: ebitMargin } : {}),
+        ...(debtToEquity !== undefined ? { debtToEquity } : {}),
+        ...(dividendYield !== undefined ? { dividendYieldPct: dividendYield } : {}),
+        ...(marketCapBillionVnd !== undefined ? { marketCapBillionVnd } : {}),
+      });
+    }
+
     if (Math.abs(fNet) >= 1_000_000_000) {
       stockForeignLeaders.push({
         symbol,
@@ -293,6 +387,13 @@ export function normalizeSsiHoseMicrostructure(
   }
   sectorFlows.sort((a, b) => b.tradedValueBillionVnd - a.tradedValueBillionVnd);
 
+  const activeTotalVol = totalActiveBuyVol + totalActiveSellVol;
+  const activeBuyPct =
+    activeTotalVol > 0 ? Number(((totalActiveBuyVol / activeTotalVol) * 100).toFixed(1)) : undefined;
+  const screenerStocks = screenerCandidates
+    .sort((a, b) => b.tradedValueBillionVnd - a.tradedValueBillionVnd)
+    .slice(0, 75);
+
   const rawTime = Number(idx.time);
   const observedAt =
     Number.isFinite(rawTime) && rawTime > 1_500_000_000_000 && rawTime <= now + 60_000
@@ -314,9 +415,11 @@ export function normalizeSsiHoseMicrostructure(
     foreignSellBillionVnd,
     foreignNetBillionVnd,
     ...(foreignParticipationPct !== undefined ? { foreignParticipationPct } : {}),
+    ...(activeBuyPct !== undefined ? { activeBuyPct } : {}),
     topForeignNetBuy,
     topForeignNetSell,
     sectorFlows,
+    ...(screenerStocks.length > 0 ? { screenerStocks } : {}),
     ...(observedAt !== undefined ? { observedAt } : {}),
     updatedAt: now,
     source: 'HOSE · SSI iBoard',
@@ -332,15 +435,12 @@ export async function fetchHoseMicrostructure(
     userAgent: DEFAULT_BROWSER_UA,
     headers: { Accept: 'application/json' },
   };
-  const [indexRes, stocksRes] = await Promise.allSettled([
-    fetchJsonWithTimeout<RawSsiExchangeIndexPayload>(SSI_VNINDEX_SUMMARY_URL, opts),
-    fetchJsonWithTimeout<RawSsiHoseStocksPayload>(SSI_HOSE_STOCKS_URL, opts),
+  const [indexRes, stocksRes, ratiosMap] = await Promise.all([
+    fetchJsonWithTimeout<RawSsiExchangeIndexPayload>(SSI_VNINDEX_SUMMARY_URL, opts).catch(() => null),
+    fetchJsonWithTimeout<RawSsiHoseStocksPayload>(SSI_HOSE_STOCKS_URL, opts).catch(() => null),
+    getVnQuarterlyRatiosMap(now),
   ]);
 
-  if (indexRes.status !== 'fulfilled') return null;
-  return normalizeSsiHoseMicrostructure(
-    indexRes.value,
-    stocksRes.status === 'fulfilled' ? stocksRes.value : null,
-    now,
-  );
+  if (!indexRes) return null;
+  return normalizeSsiHoseMicrostructure(indexRes, stocksRes, now, ratiosMap);
 }

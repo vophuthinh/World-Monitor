@@ -2,6 +2,19 @@ import type { BreakingAlertItem, GeoPointFeature, RealtimeServerEvent } from '@s
 
 export type RealtimeSubscriber = (event: RealtimeServerEvent) => void;
 
+const sseEncoder = new TextEncoder();
+const encodedFrameCache = new WeakMap<RealtimeServerEvent, Uint8Array>();
+
+/** Encodes a `RealtimeServerEvent` once per broadcast and reuses the `Uint8Array` across all SSE clients. */
+export function encodeSseEventFrame(event: RealtimeServerEvent): Uint8Array {
+  let bytes = encodedFrameCache.get(event);
+  if (!bytes) {
+    bytes = sseEncoder.encode(`data: ${JSON.stringify(event)}\n\n`);
+    encodedFrameCache.set(event, bytes);
+  }
+  return bytes;
+}
+
 export function isInAsiaEastSeaTheater(lat: number, lon: number): boolean {
   // Covers Việt Nam, Biển Đông, Eo biển Malacca, ASEAN, Eo biển Đài Loan, Biển Hoa Đông, Nhật Bản, Hàn Quốc & Tây Thái Bình Dương
   return lat >= -10 && lat <= 46 && lon >= 92 && lon <= 148;

@@ -94,17 +94,36 @@ export class BinanceRealtimeStream {
   }
 
   private connect(): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     if (this.stopped || typeof globalThis.WebSocket !== 'function') return;
+    if (
+      this.ws &&
+      (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+    ) {
+      return;
+    }
 
     try {
       const ws = new WebSocket(BINANCE_COMBINED_WS_URL);
       this.ws = ws;
 
       ws.onopen = () => {
+        if (this.ws !== ws) {
+          try {
+            ws.close();
+          } catch {
+            // Ignore
+          }
+          return;
+        }
         this.backoffMs = 2_000;
       };
 
       ws.onmessage = (event) => {
+        if (this.ws !== ws || this.stopped) return;
         const tick = parseBinanceCombinedTick(String(event.data));
         if (tick) {
           this.pendingTicks.set(tick.symbol, tick);
@@ -120,6 +139,7 @@ export class BinanceRealtimeStream {
       };
 
       ws.onclose = () => {
+        if (this.ws !== ws) return;
         this.ws = null;
         if (this.stopped) return;
         const delay = this.backoffMs;
@@ -133,6 +153,9 @@ export class BinanceRealtimeStream {
       // Schedule retry if initial socket creation threw
       if (!this.stopped) {
         this.reconnectTimer = setTimeout(() => this.connect(), this.backoffMs);
+        if (typeof this.reconnectTimer.unref === 'function') {
+          this.reconnectTimer.unref();
+        }
       }
     }
   }

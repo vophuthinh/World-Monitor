@@ -57,6 +57,17 @@ export function normalizeNoaaSpaceWeather(
   let latestKpObservedAt = 0;
 
   for (const row of kpRows) {
+    if (Array.isArray(row)) {
+      // Live NOAA SWPC format: [["time_tag","Kp","a_running","station_count"], ["2026-12-06 00:00:00.000","2.33",...]]
+      const timeTag = typeof row[0] === 'string' ? row[0].trim() : '';
+      if (!timeTag || timeTag === 'time_tag') continue;
+      const kpVal = Number(row[1]);
+      if (!Number.isFinite(kpVal) || kpVal < 0 || kpVal > 9.5) continue;
+      parsedBars.push({ timeTag, kp: Number(kpVal.toFixed(2)) });
+      const ts = parseNoaaUtcTimestamp(timeTag);
+      if (ts && ts > latestKpObservedAt) latestKpObservedAt = ts;
+      continue;
+    }
     if (!row || typeof row !== 'object') continue;
     const r = row as Record<string, unknown>;
     const timeTag = typeof r.time_tag === 'string' ? r.time_tag.trim() : '';
@@ -97,25 +108,29 @@ export function normalizeNoaaSpaceWeather(
 
   // Optional DSCOVR / ACE L1 Solar Wind Speed (km/s)
   const speedRow = Array.isArray(inputs.windSpeed) ? inputs.windSpeed[0] : inputs.windSpeed;
-  const rawSpeed = Number((speedRow as Record<string, unknown> | undefined)?.proton_speed ?? (speedRow as Record<string, unknown> | undefined)?.WindSpeed);
+  const speedRec = speedRow as Record<string, unknown> | undefined;
+  const rawSpeed = Number(speedRec?.proton_speed ?? speedRec?.WindSpeed);
   const solarWindSpeedKms =
     Number.isFinite(rawSpeed) && rawSpeed > 150 && rawSpeed < 3_000
       ? Math.round(rawSpeed)
       : undefined;
-  const windObservedAt = parseNoaaUtcTimestamp((speedRow as Record<string, unknown> | undefined)?.time_tag);
+  const windObservedAt = parseNoaaUtcTimestamp(speedRec?.TimeStamp ?? speedRec?.time_tag);
 
   // Optional Interplanetary Magnetic Field Bt / Bz (nT)
   const magRow = Array.isArray(inputs.windMag) ? inputs.windMag[0] : inputs.windMag;
-  const rawBt = Number((magRow as Record<string, unknown> | undefined)?.bt ?? (magRow as Record<string, unknown> | undefined)?.Bt);
-  const rawBz = Number((magRow as Record<string, unknown> | undefined)?.bz_gsm ?? (magRow as Record<string, unknown> | undefined)?.Bz);
+  const magRec = magRow as Record<string, unknown> | undefined;
+  const rawBt = Number(magRec?.bt ?? magRec?.Bt);
+  const rawBz = Number(magRec?.bz_gsm ?? magRec?.Bz);
   const imfBtNt =
     Number.isFinite(rawBt) && rawBt >= 0 && rawBt <= 200 ? Number(rawBt.toFixed(1)) : undefined;
   const imfBzNt =
     Number.isFinite(rawBz) && Math.abs(rawBz) <= 200 ? Number(rawBz.toFixed(1)) : undefined;
+  const magObservedAt = parseNoaaUtcTimestamp(magRec?.TimeStamp ?? magRec?.time_tag);
 
   // Optional 10.7cm Solar Radio Flux (SFU)
   const fluxRow = Array.isArray(inputs.flux10cm) ? inputs.flux10cm[0] : inputs.flux10cm;
-  const rawFlux = Number((fluxRow as Record<string, unknown> | undefined)?.flux ?? (fluxRow as Record<string, unknown> | undefined)?.Flux);
+  const fluxRec = fluxRow as Record<string, unknown> | undefined;
+  const rawFlux = Number(fluxRec?.flux ?? fluxRec?.Flux);
   const solarFluxF107 =
     Number.isFinite(rawFlux) && rawFlux > 40 && rawFlux < 1_000 ? Math.round(rawFlux) : undefined;
 
@@ -123,7 +138,8 @@ export function normalizeNoaaSpaceWeather(
     currentScales?.DateStamp && currentScales?.TimeStamp
       ? parseNoaaUtcTimestamp(`${currentScales.DateStamp}T${currentScales.TimeStamp}Z`)
       : undefined;
-  const observedAt = Math.max(windObservedAt ?? 0, scalesStamp ?? 0, latestKpObservedAt) || now;
+  const observedAt =
+    Math.max(windObservedAt ?? 0, magObservedAt ?? 0, scalesStamp ?? 0, latestKpObservedAt) || now;
 
   return {
     kpCurrent,

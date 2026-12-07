@@ -214,16 +214,16 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
   const observedCount = history.length - reconstructedCount;
 
   return (
-    <div className="mt-2 rounded border border-slate-800/90 bg-[#08101d] p-2 font-mono">
+    <div className="mt-2 rounded-md border border-slate-800 bg-slate-900/65 p-2 font-mono">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-1 text-xs">
-        <span className="flex flex-wrap items-center gap-1 font-bold text-emerald-300">
+        <span className="flex flex-wrap items-center gap-1 font-bold text-slate-200">
           <span>
             {reconstructedCount > 0
-              ? `ƯỚC TÍNH DAO ĐỘNG NGẮN HẠN (${observedCount} ngày ghi thực · ${reconstructedCount} phiên ước tính)`
-              : `NHẬT KÝ ĐIỂM GHI NHẬN HÀNG NGÀY (${observedCount} NGÀY)`}
+              ? `Ước tính dao động ngắn hạn (${observedCount} ngày thực · ${reconstructedCount} ước tính)`
+              : `Nhật ký điểm hàng ngày (${observedCount} ngày)`}
           </span>
           {reconstructedCount > 0 && (
-            <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1 py-0.1 text-xs font-bold text-amber-200">
+            <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1 py-0.1 text-[10px] font-bold text-amber-200">
               KHÔNG DÙNG BACKTEST
             </span>
           )}
@@ -237,13 +237,13 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
           {deltaCompass}đ ({first.date.slice(5)} → {latest.date.slice(5)})
         </span>
       </div>
-      <svg viewBox={`0 0 ${w} ${h}`} className="h-[52px] w-full overflow-visible">
+      <svg viewBox={`0 0 ${w} ${h}`} className="h-[52px] w-full overflow-visible text-slate-700">
         <line
           x1={padX}
           y1={h / 2}
           x2={w - padX}
           y2={h / 2}
-          stroke="#1e293b"
+          stroke="currentColor"
           strokeDasharray="2 3"
           strokeWidth="1"
         />

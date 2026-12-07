@@ -6,33 +6,33 @@ export function TheaterPostureSection({ theaterPostures, onFlyToLocation }: {
   onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
 }) {
   return (
-    <section>
+    <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex items-center justify-between">
-        <h2 className="font-mono text-xs font-semibold tracking-wider text-slate-300">
-          STRATEGIC CORRIDOR POSTURE (HÀNH LANG CHIẾN LƯỢC)
+        <h2 className="text-[13px] font-semibold text-slate-100">
+          Hành lang chiến lược
         </h2>
-        <span className="font-mono text-xs text-slate-500">Bấm để bay tới</span>
+        <span className="text-[11px] text-slate-400">Bấm để bay tới</span>
       </div>
-      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+      <div className="mt-2 grid grid-cols-2 gap-2">
         {theaterPostures.map((th) => (
           <button
             key={th.id}
             type="button"
             onClick={() => onFlyToLocation(th.lat, th.lon, th.zoom)}
-            className="rounded border border-slate-800/95 bg-[#0d1524] p-2 text-left transition hover:border-cyan-500/45 hover:bg-[#111c30]"
+            className="rounded-md border border-slate-800/80 bg-slate-900/70 p-2.5 text-left transition hover:border-cyan-500/45 hover:bg-slate-900"
           >
             <div className="flex items-center justify-between gap-1">
               <span className="truncate text-xs font-semibold text-slate-100">{th.name}</span>
               <span
-                className={`shrink-0 rounded border px-1 py-0.2 font-mono text-xs font-bold ${POSTURE_BADGE[th.posture]}`}
+                className={`shrink-0 rounded border px-1 py-0.2 font-mono text-[11px] font-bold ${POSTURE_BADGE[th.posture]}`}
               >
                 {th.posture}
               </span>
             </div>
-            <div className="mt-1.5 flex items-center justify-between font-mono text-xs text-slate-400 tabular-nums">
+            <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-slate-400 tabular-nums">
               <span>AIS {th.seaCount}</span>
               <span>GEO {th.conflictCount}</span>
-              <span className="text-fuchsia-300">CYB {th.cyberCount}</span>
+              <span className="text-slate-300">CYB {th.cyberCount}</span>
             </div>
           </button>
         ))}

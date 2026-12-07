@@ -13,51 +13,54 @@ export function VnGoldSection({ markets, onForceRefresh, refreshingIds }: {
   const fx = markets.quotes.find((quote) => quote.symbol === 'USD/VND');
   return (
     <section>
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-amber-200">
-          <Coins size={13} className="text-amber-400" weight="fill" />
-          <span>GIÁ VÀNG TRONG NƯỚC (TRIỆU ₫ / LƯỢNG)</span>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+          <Coins size={14} className="shrink-0 text-amber-400" weight="duotone" />
+          <span>Giá vàng trong nước <span className="font-normal text-xs text-slate-400">(triệu ₫ / lượng)</span></span>
         </h2>
         {onForceRefresh && (
           <button
             type="button"
             onClick={() => onForceRefresh('markets-crypto')}
             title="Làm mới Giá vàng SJC, VN30 & Thị trường"
-            className="inline-flex items-center rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300 hover:border-amber-400/50 hover:text-amber-200"
+            aria-label="Làm mới giá vàng trong nước"
+            className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md border border-slate-700 bg-slate-900/75 text-slate-300 transition hover:border-cyan-400/50 hover:text-cyan-200"
           >
             <ArrowsClockwise
-              size={10}
-              className={refreshingIds?.has('markets-crypto') ? 'animate-spin text-amber-300' : ''}
+              size={11}
+              className={refreshingIds?.has('markets-crypto') ? 'animate-spin text-cyan-300' : ''}
             />
           </button>
         )}
       </div>
 
-      <div className="mt-1.5 divide-y divide-slate-800/85 rounded border border-amber-500/35 bg-[#0d1524]">
+      <div className="mt-2 divide-y divide-slate-800/85 rounded-md border border-slate-800 bg-slate-900/65">
         {markets.vnGold.map((g) => (
           <div key={g.code} className="px-2.5 py-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="rounded border border-amber-400/50 bg-amber-500/20 px-1.5 py-0.1 font-mono text-xs font-bold text-amber-200">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.1 font-mono text-[11px] font-bold text-amber-200">
                     {g.code}
                   </span>
                   <span className="text-[13px] leading-tight font-semibold text-slate-100">{g.name}</span>
-                  {(g.retained || !isFreshDomesticGold(g.observedAt, now)) && <span className="text-xs text-amber-300">dữ liệu cũ hoặc chưa rõ</span>}
+                  {(g.retained || !isFreshDomesticGold(g.observedAt, now)) && (
+                    <span className="text-[11px] text-amber-300">dữ liệu cũ hoặc chưa rõ</span>
+                  )}
                 </div>
                 {g.worldParityPerLuongMillionVnd !== undefined &&
                   g.premiumVsWorldMillionVnd !== undefined && (
-                    <div className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
+                    <div className="mt-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
                       Quy đổi TG{isFreshGoldComparison(g, gold, fx, now) ? ''
                         : g.retained || !gold || gold.retained || !fx || fx.retained ? ' (tham chiếu cũ hoặc chưa rõ)'
                         : ' (so với giá đóng cửa gần nhất)'}: {g.worldParityPerLuongMillionVnd.toFixed(2)} tr · Chênh{' '}
                       <span
                         className={
-                          g.premiumVsWorldMillionVnd >= 0 ? 'text-amber-300' : 'text-emerald-300'
+                          g.premiumVsWorldMillionVnd >= 0 ? 'font-semibold text-amber-300' : 'font-semibold text-emerald-300'
                         }
                       >
                         {g.premiumVsWorldMillionVnd >= 0 ? '+' : ''}
-                        {g.premiumVsWorldMillionVnd.toFixed(2)} tr/lượng
+                        {g.premiumVsWorldMillionVnd.toFixed(2)} tr
                       </span>
                     </div>
                   )}
@@ -65,18 +68,18 @@ export function VnGoldSection({ markets, onForceRefresh, refreshingIds }: {
 
               <div className="shrink-0 text-right font-mono tabular-nums">
                 <div className="text-[13px]">
-                  <span className="text-xs text-slate-400">Mua </span>
+                  <span className="text-[11px] text-slate-400">M </span>
                   <strong className="text-emerald-300">
                     {g.buyPerLuongMillionVnd.toFixed(2)}
                   </strong>
-                  <span className="mx-1 text-slate-500">|</span>
-                  <span className="text-xs text-slate-400">Bán </span>
+                  <span className="mx-1 text-slate-500">/</span>
+                  <span className="text-[11px] text-slate-400">B </span>
                   <strong className="text-amber-300">
                     {g.sellPerLuongMillionVnd.toFixed(2)}
                   </strong>
                 </div>
-                <div className="text-xs text-slate-500">
-                  Biên độ {g.spreadMillionVnd.toFixed(2)} tr
+                <div className="mt-0.5 text-[11px] text-slate-400">
+                  Biên {g.spreadMillionVnd.toFixed(2)} tr
                   {g.updatedLabel ? ` · ${g.updatedLabel}` : ' · không rõ thời điểm nguồn'}
                 </div>
               </div>

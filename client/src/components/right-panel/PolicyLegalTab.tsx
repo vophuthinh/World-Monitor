@@ -1,4 +1,5 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { createSearchMatcher } from '@shared/search';
 import {
   ArrowsClockwise,
   ArrowSquareOut,
@@ -83,12 +84,24 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   const [visibleLimit, setVisibleLimit] = useState(25);
 
   const deferredLegalQuery = useDeferredValue(legalQuery);
+  const summaryAbortMapRef = useRef(new Map<string, AbortController>());
+
+  useEffect(() => {
+    const map = summaryAbortMapRef.current;
+    return () => {
+      for (const ctrl of map.values()) ctrl.abort();
+      map.clear();
+    };
+  }, []);
 
   useEffect(() => {
     setVisibleLimit(25);
   }, [legalFilter, legalPillar, deferredLegalQuery]);
 
   const requestPolicyAiSummary = useCallback(async (doc: PolicyLegalItem) => {
+    summaryAbortMapRef.current.get(doc.id)?.abort();
+    const ctrl = new AbortController();
+    summaryAbortMapRef.current.set(doc.id, ctrl);
     setPolicyAiLoadingIds((prev) => new Set(prev).add(doc.id));
     setPolicyAiErrors((prev) => ({ ...prev, [doc.id]: '' }));
     const fail = (message = 'Không tóm tắt được, vui lòng thử lại.') =>
@@ -98,21 +111,28 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: doc.id }),
+        signal: ctrl.signal,
       });
       const j = (await resp.json()) as { highlights?: string[]; error?: string };
+      if (ctrl.signal.aborted) return;
       if (resp.ok && j.highlights && j.highlights.length >= 2) {
         setOnDemandPolicyAi((prev) => ({ ...prev, [doc.id]: j.highlights! }));
       } else {
         fail(j.error);
       }
     } catch {
-      fail();
+      if (!ctrl.signal.aborted) {
+        fail();
+      }
     } finally {
-      setPolicyAiLoadingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(doc.id);
-        return next;
-      });
+      if (summaryAbortMapRef.current.get(doc.id) === ctrl) {
+        summaryAbortMapRef.current.delete(doc.id);
+        setPolicyAiLoadingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(doc.id);
+          return next;
+        });
+      }
     }
   }, []);
 
@@ -142,7 +162,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   );
 
   const filteredPolicy = useMemo(() => {
-    const q = deferredLegalQuery.trim().toLowerCase();
+    const matcher = deferredLegalQuery.trim() ? createSearchMatcher(deferredLegalQuery) : null;
     return policyItems.filter((doc) => {
       if (legalPillar && doc.pillarResolution !== legalPillar) return false;
       if (legalFilter === 'most') {
@@ -154,30 +174,29 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
       } else if (legalFilter !== 'all' && doc.docType !== legalFilter) {
         return false;
       }
-      if (q) {
+      if (matcher) {
         const relationsText = doc.legalRelations
           ? doc.legalRelations.map((r) => `${r.label} ${r.targetCode} ${r.clauseRef ?? ''}`).join(' ')
           : '';
-        const haystack = `${doc.title} ${doc.docCode ?? ''} ${doc.effectiveDate ?? ''} ${doc.issuingBody ?? ''} ${doc.signer ?? ''} ${relationsText} ${doc.typeBadge} ${doc.sector} ${doc.source}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
+        const haystack = `${doc.title} ${doc.docCode ?? ''} ${doc.effectiveDate ?? ''} ${doc.issuingBody ?? ''} ${doc.signer ?? ''} ${relationsText} ${doc.typeBadge} ${doc.sector} ${doc.source}`;
+        if (!matcher(haystack)) return false;
       }
       return true;
     });
   }, [policyItems, legalFilter, legalPillar, deferredLegalQuery, onDemandPolicyAi]);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="space-y-2 border-b border-slate-800/90 p-2.5">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
+      <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Chính sách</p>
-          <h2 className="mt-1 text-base font-semibold text-slate-100">Văn bản &amp; hiệu lực</h2>
-          <p className="mt-1 text-xs text-slate-400">Tìm văn bản, bấm "Còn hiệu lực không?" để tra tình trạng trên vbpl.vn.</p>
+          <h2 className="text-sm font-semibold text-slate-100">Văn bản &amp; hiệu lực</h2>
+          <p className="mt-0.5 text-xs text-slate-400">Tìm văn bản, bấm &ldquo;Còn hiệu lực không?&rdquo; để tra tình trạng trên vbpl.vn.</p>
         </div>
-        <div className="flex items-center justify-between gap-2 rounded border border-amber-500/30 bg-[#0d1524] px-2.5 py-1.5 font-mono text-xs">
+        <div className="flex items-center justify-between gap-2 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-xs">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-amber-300">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
-              POLICY &amp; LEGAL RADAR
+            <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-slate-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Cơ sở dữ liệu
             </span>
             <span className="truncate text-slate-400">
               {policyLegal ? `${policyLegal.activeSourceCount} nguồn` : 'Chưa có thông tin nguồn'} · Chính phủ · Bộ KH&amp;CN
@@ -194,8 +213,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                 title="Lọc các văn bản bạn đã bấm tóm tắt AI"
                 className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-semibold transition ${
                   legalFilter === 'ai_only'
-                    ? 'border-emerald-400 bg-emerald-500/30 text-emerald-100'
-                    : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                    ? 'border-cyan-500/50 bg-cyan-500/18 text-cyan-200'
+                    : 'border-slate-800 bg-[#0a1220] text-cyan-300 hover:border-cyan-500/45'
                 }`}
               >
                 <Sparkle size={10} weight="fill" />
@@ -207,11 +226,11 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                 type="button"
                 onClick={() => onForceRefresh('policy-legal')}
                 title="Làm mới Chính sách & Văn bản Bộ KH&CN"
-                className="inline-flex items-center rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-300 hover:border-amber-400/50 hover:text-amber-200"
+                className="inline-flex items-center rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200"
               >
                 <ArrowsClockwise
                   size={10}
-                  className={refreshingIds?.has('policy-legal') ? 'animate-spin text-amber-300' : ''}
+                  className={refreshingIds?.has('policy-legal') ? 'animate-spin text-cyan-300' : ''}
                 />
               </button>
             )}
@@ -266,14 +285,10 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                 setLegalFilter(cat.id);
                 if (cat.id === 'all') setLegalPillar(null);
               }}
-              className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition ${
                 legalFilter === cat.id
-                  ? cat.id === 'most'
-                    ? 'border border-violet-400/55 bg-violet-500/20 text-violet-200'
-                    : cat.id === 'effective_watch'
-                      ? 'border border-teal-400/55 bg-teal-500/20 text-teal-200'
-                      : 'border border-amber-500/50 bg-amber-500/20 text-amber-200'
-                  : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
               }`}
             >
               {cat.icon}
@@ -283,14 +298,14 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         </div>
 
         {legalFilter === 'effective_watch' && (
-          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-teal-500/30 bg-teal-950/25 px-2 py-1 font-mono text-[11px] text-teal-200">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-[11px] text-slate-300">
             <span>Đối chiếu lịch hiệu lực trực tiếp trên TimLuat.vn:</span>
             <div className="flex items-center gap-2">
               <a
                 href="https://timluat.vn/theo-ngay/sap-co-hieu-luc?khoang=90"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-0.5 underline decoration-teal-500/50 hover:text-slate-50"
+                className="inline-flex items-center gap-0.5 text-cyan-300 underline decoration-cyan-500/50 hover:text-cyan-200"
               >
                 Sắp có hiệu lực (90 ngày) <ArrowSquareOut size={10} />
               </a>
@@ -298,7 +313,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                 href="https://timluat.vn/theo-ngay/co-hieu-luc?khoang=gan-day"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-0.5 underline decoration-teal-500/50 hover:text-slate-50"
+                className="inline-flex items-center gap-0.5 text-cyan-300 underline decoration-cyan-500/50 hover:text-cyan-200"
               >
                 Vừa có hiệu lực <ArrowSquareOut size={10} />
               </a>
@@ -326,8 +341,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
               }}
               className={`rounded border px-1.5 py-0.5 font-semibold transition ${
                 legalPillar === pil.id
-                  ? 'border-amber-400/70 bg-red-600/10 text-amber-200'
-                  : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-amber-500/40 hover:text-amber-200'
+                  ? 'border-cyan-500/55 bg-cyan-500/15 text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-cyan-500/40 hover:text-cyan-200'
               }`}
             >
               {pil.label}
@@ -344,8 +359,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
               }}
               className={`rounded border px-1.5 py-0.5 transition ${
                 legalQuery === kw
-                  ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
-                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  ? 'border-cyan-500/55 bg-cyan-500/15 text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
               }`}
             >
               {kw}
@@ -366,7 +381,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
             onChange={(e) => setLegalQuery(e.target.value)}
             placeholder="Tìm NQ 57, NQ 59, NQ 66, NQ 68, TT-BKHCN, Bộ Khoa học & Công nghệ..."
             aria-label="Tìm văn bản pháp luật"
-            className="min-h-9 w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-base text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none sm:min-h-0 sm:text-[13px]"
+            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
         </div>
         <p className="text-xs text-slate-400" aria-live="polite">
@@ -374,7 +389,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         </p>
       </div>
 
-      <div className="divide-y divide-slate-800/80">
+      <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredPolicy.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             {policyItems.length === 0
@@ -446,7 +461,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                     href={safeHref(doc.url)}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-1.5 block text-[13px] font-semibold leading-relaxed text-slate-100 hover:text-amber-300"
+                    className="mt-1.5 block text-[13px] font-semibold leading-relaxed text-slate-100 hover:text-cyan-300"
                   >
                     {doc.title}
                   </a>
@@ -481,15 +496,15 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                   )}
 
                   {aiBullets && aiBullets.length > 0 && (
-                    <div className="mt-1.5 rounded border border-emerald-500/35 bg-[#091622] px-2.5 py-1.5 text-xs leading-snug text-slate-200">
-                      <div className="mb-1 flex items-center gap-1 font-mono text-xs font-bold tracking-wider text-emerald-300">
-                        <Sparkle size={10} weight="fill" />
-                        <span>AI TÓM TẮT 3 Ý TRỌNG TÂM</span>
+                    <div className="mt-1.5 rounded-md border border-cyan-500/35 bg-slate-900/70 px-2.5 py-2 text-xs leading-snug text-slate-200">
+                      <div className="mb-1 flex items-center gap-1 text-xs font-semibold text-cyan-300">
+                        <Sparkle size={11} weight="fill" />
+                        <span>AI tóm tắt 3 ý trọng tâm</span>
                       </div>
-                      <ul className="space-y-0.5">
+                      <ul className="space-y-1">
                         {aiBullets.map((bullet, idx) => (
                           <li key={idx} className="flex items-start gap-1.5">
-                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400" />
                             <span>{renderInlineMarkdown(bullet)}</span>
                           </li>
                         ))}
@@ -502,7 +517,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                   )}
 
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="truncate rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-xs text-slate-300">
+                    <span className="truncate rounded border border-slate-800 bg-slate-900/70 px-1.5 py-0.5 font-mono text-xs text-slate-300">
                       {doc.sector}
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -511,7 +526,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                           type="button"
                           disabled={isSummarizing}
                           onClick={() => void requestPolicyAiSummary(doc)}
-                          className="inline-flex items-center gap-1 rounded border border-emerald-500/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
                         >
                           <Sparkle size={10} weight="fill" />
                           <span>{isSummarizing ? 'Đang tóm tắt...' : 'AI Tóm tắt 3 ý'}</span>
@@ -549,7 +564,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                 <button
                   type="button"
                   onClick={() => setVisibleLimit((v) => v + 40)}
-                  className="rounded border border-slate-700 bg-slate-900 px-3 py-1 font-mono text-xs text-slate-300 transition hover:border-amber-400 hover:text-amber-200"
+                  className="rounded border border-slate-800 bg-slate-900/80 px-3 py-1.5 font-mono text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
                 >
                   Xem thêm ({filteredPolicy.length - visibleLimit} văn bản còn lại)
                 </button>

@@ -59,6 +59,16 @@ export interface QuantRiskReport {
 
 const RISK_FREE_ANNUAL = 0.04;
 
+export function isFreshQuantRiskSeries(series: MarketChartSeries, now: number): boolean {
+  const observed = series.observedAt;
+  const lastDay = series.bars.filter((bar) => bar && Number.isFinite(bar.close) && bar.close > 0).at(-1)?.time;
+  const day = lastDay && /^\d{4}-\d{2}-\d{2}$/.test(lastDay) ? Date.parse(`${lastDay}T00:00:00Z`) : NaN;
+  const maxAge = (series.symbol === 'BTC' ? 2 : 7) * 86_400_000;
+  return observed !== undefined && Number.isFinite(observed) && observed > 0 && observed <= now &&
+    now - observed <= maxAge && Number.isFinite(day) && new Date(day).toISOString().slice(0, 10) === lastDay &&
+    day <= now && now - day <= maxAge;
+}
+
 export function computeAssetQuantRisk(series: MarketChartSeries): AssetQuantRiskMetrics | null {
   const bars = series.bars.filter(
     (b) => b && typeof b.close === 'number' && Number.isFinite(b.close) && b.close > 0,
@@ -132,17 +142,23 @@ export function computeAssetQuantRisk(series: MarketChartSeries): AssetQuantRisk
   const calmarRatio =
     absMaxDd >= 0.015 ? Number(Math.max(-5, Math.min(10, cagr / absMaxDd)).toFixed(2)) : undefined;
 
-  // 20-session Bollinger Bandwidth & 120-session Volatility Squeeze detection
+  // 20-session Bollinger Bandwidth & 120-session Volatility Squeeze detection (zero slice/map allocations)
   let bollingerWidthPct: number | undefined;
   let volatilitySqueeze: boolean | undefined;
   if (bars.length >= 25) {
     const bwHistory: number[] = [];
     const startIdx = Math.max(19, bars.length - 120);
     for (let end = startIdx; end < bars.length; end += 1) {
-      const slice = bars.slice(end - 19, end + 1).map((b) => b.close);
-      const sma20 = slice.reduce((s, v) => s + v, 0) / 20;
+      let sum = 0;
+      for (let j = end - 19; j <= end; j += 1) sum += bars[j].close;
+      const sma20 = sum / 20;
       if (sma20 <= 0) continue;
-      const std20 = Math.sqrt(slice.reduce((s, v) => s + (v - sma20) ** 2, 0) / 20);
+      let sqDiffSum = 0;
+      for (let j = end - 19; j <= end; j += 1) {
+        const d = bars[j].close - sma20;
+        sqDiffSum += d * d;
+      }
+      const std20 = Math.sqrt(sqDiffSum / 20);
       bwHistory.push(((4 * std20) / sma20) * 100);
     }
     if (bwHistory.length > 0) {
@@ -203,14 +219,11 @@ function pearsonCorrelation(xs: readonly number[], ys: readonly number[]): numbe
   return Number(Math.max(-1, Math.min(1, r)).toFixed(2));
 }
 
-function buildDailyReturnMap(series: MarketChartSeries): Map<string, number> {
+function buildCloseMap(series: MarketChartSeries): Map<string, number> {
   const out = new Map<string, number>();
-  const bars = series.bars;
-  for (let i = 1; i < bars.length; i += 1) {
-    const prev = bars[i - 1].close;
-    const curr = bars[i].close;
-    if (prev > 0 && curr > 0 && Number.isFinite(prev) && Number.isFinite(curr)) {
-      out.set(bars[i].time, (curr - prev) / prev);
+  for (const b of series.bars) {
+    if (b?.time && typeof b.close === 'number' && Number.isFinite(b.close) && b.close > 0) {
+      out.set(b.time, b.close);
     }
   }
   return out;
@@ -234,36 +247,45 @@ export function evaluateQuantRiskReport(
   if (!chartSeries || chartSeries.length === 0) return null;
 
   const assets: AssetQuantRiskMetrics[] = [];
-  const returnMaps = new Map<string, Map<string, number>>();
+  const closeMaps = new Map<string, Map<string, number>>();
 
   for (const s of chartSeries) {
     const metrics = computeAssetQuantRisk(s);
     if (metrics) {
       assets.push(metrics);
-      returnMaps.set(s.symbol, buildDailyReturnMap(s));
+      closeMaps.set(s.symbol, buildCloseMap(s));
     }
   }
   if (assets.length === 0) return null;
 
   const correlations: CrossAssetCorrelationPair[] = [];
   for (const [a, b] of TARGET_CORRELATION_PAIRS) {
-    const mapA = returnMaps.get(a);
-    const mapB = returnMaps.get(b);
+    const mapA = closeMaps.get(a);
+    const mapB = closeMaps.get(b);
     if (!mapA || !mapB) continue;
 
+    // Synchronize dates first so multi-day holiday/weekend spans (e.g. VN-Index vs 24/7 BTC) match identically
     const sharedDates = [...mapA.keys()].filter((d) => mapB.has(d)).sort();
-    const recentDates = sharedDates.slice(-windowDays);
-    if (recentDates.length < 22) continue;
+    const recentDates = sharedDates.slice(-(windowDays + 1));
+    if (recentDates.length < 23) continue;
 
-    const xs = recentDates.map((d) => mapA.get(d)!);
-    const ys = recentDates.map((d) => mapB.get(d)!);
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (let i = 1; i < recentDates.length; i += 1) {
+      const prevA = mapA.get(recentDates[i - 1])!;
+      const currA = mapA.get(recentDates[i])!;
+      const prevB = mapB.get(recentDates[i - 1])!;
+      const currB = mapB.get(recentDates[i])!;
+      xs.push((currA - prevA) / prevA);
+      ys.push((currB - prevB) / prevB);
+    }
     const r = pearsonCorrelation(xs, ys);
     if (r !== null) {
       correlations.push({
         assetA: a,
         assetB: b,
         correlation: r,
-        overlapDays: recentDates.length,
+        overlapDays: xs.length,
       });
     }
   }

@@ -342,9 +342,22 @@ dialog.command-palette-dialog::backdrop {
   background-image: none;
 }
 
+/* Tint floating shadows to cool slate in Light Mode (no muddy pure-black drop shadows). */
+:root[data-theme="light"] :is(.shadow-2xl, .shadow-xl, .shadow-lg) {
+  --tw-shadow-color: rgba(15, 23, 42, 0.12);
+  box-shadow:
+    0 10px 28px -6px rgba(15, 23, 42, 0.14),
+    0 2px 8px -2px rgba(15, 23, 42, 0.08) !important;
+}
+
+:root[data-theme="light"] dialog.command-palette-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(4px);
+}
+
 :root[data-theme="light"] input::placeholder,
 :root[data-theme="light"] textarea::placeholder {
-  color: #475569;
+  color: #64748b;
 }
 
 :root[data-theme="light"] .maplibregl-popup-content {

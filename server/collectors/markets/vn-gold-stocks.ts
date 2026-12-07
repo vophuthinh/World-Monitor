@@ -321,6 +321,7 @@ export async function fetchVn30Leaders(now: number): Promise<Vn30StockQuote[]> {
       out.push(r.value);
     }
   }
+  if (out.length === 0) return out;
   try {
     const codes = out.map((q) => q.symbol).join(',');
     const prices = await fetchJsonWithTimeout<{ data?: VndStockPriceRow[] }>(

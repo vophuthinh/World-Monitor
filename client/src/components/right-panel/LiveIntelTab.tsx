@@ -1,5 +1,5 @@
-import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { Translate } from '@phosphor-icons/react';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createSearchMatcher } from '@shared/search';
 import {
   type IntelTopicId,
   classifyLiveIntelTopics,
@@ -107,23 +107,44 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   const [askError, setAskError] = useState<string | null>(null);
   const [askReply, setAskReply] = useState<AiAskResponse | null>(null);
 
+  const sitrepAbortRef = useRef<AbortController | null>(null);
+  const askAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      sitrepAbortRef.current?.abort();
+      askAbortRef.current?.abort();
+    };
+  }, []);
+
   const currentSitrep = aiSitrep?.format === 'daily-v2' ? aiSitrep : null;
   const effectiveSitrep = localSitrep && (!currentSitrep || localSitrep.generatedAt >= currentSitrep.generatedAt)
     ? localSitrep : currentSitrep;
 
   const refreshAiSitrep = useCallback(async () => {
+    sitrepAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    sitrepAbortRef.current = ctrl;
     setSitrepRefreshing(true);
     setSitrepError(null);
     try {
-      const resp = await fetch('/api/ai-sitrep/refresh', { method: 'POST' });
+      const resp = await fetch('/api/ai-sitrep/refresh', {
+        method: 'POST',
+        signal: ctrl.signal,
+      });
       const body = await resp.json() as AiSitrepSnapshot & { error?: string };
       if (!resp.ok) throw new Error(body.error || `HTTP ${resp.status}`);
       if (body.format !== 'daily-v2') throw new Error('Bản tin chưa đúng định dạng mới. Hãy thử lại.');
-      setLocalSitrep(body);
+      if (!ctrl.signal.aborted) {
+        setLocalSitrep(body);
+      }
     } catch (error) {
+      if (ctrl.signal.aborted) return;
       setSitrepError(error instanceof Error ? error.message : 'Không thể cập nhật bản tin.');
     } finally {
-      setSitrepRefreshing(false);
+      if (sitrepAbortRef.current === ctrl) {
+        setSitrepRefreshing(false);
+      }
     }
   }, []);
 
@@ -132,6 +153,9 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       const q = (overridePrompt ?? askInput).trim();
       if (!q) return;
       if (overridePrompt) setAskInput(overridePrompt);
+      askAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      askAbortRef.current = ctrl;
       setAskLoading(true);
       setAskError(null);
       setAskReply(null);
@@ -140,16 +164,22 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ question: q }),
+          signal: ctrl.signal,
         });
         const body = (await resp.json()) as AiAskResponse & { error?: string };
         if (!resp.ok || body.error) {
           throw new Error(body.error || `HTTP ${resp.status}`);
         }
-        setAskReply(body);
+        if (!ctrl.signal.aborted) {
+          setAskReply(body);
+        }
       } catch (err) {
+        if (ctrl.signal.aborted) return;
         setAskError(err instanceof Error ? err.message : 'Không thể kết nối Trợ lý AI');
       } finally {
-        setAskLoading(false);
+        if (askAbortRef.current === ctrl) {
+          setAskLoading(false);
+        }
       }
     },
     [askInput],
@@ -210,12 +240,25 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       string,
       Array<{ id: string; title: string; source: string; url: string; publishedAt: number }>
     >();
+    const newsPool = news.map((n) => ({
+      hay: `${n.title} ${n.titleVi ?? ''} ${n.matchedLocation ?? ''}`,
+      item: n,
+    }));
+    const techPool = techItems.map((t) => ({
+      hay: `${t.title} ${t.titleVi ?? ''} ${t.cveId ?? ''}`,
+      item: t,
+    }));
+    const policyPool = (policyLegal?.items ?? []).map((p) => ({
+      hay: `${p.title} ${p.docCode ?? ''} ${p.sector}`,
+      item: p,
+    }));
+
     for (const term of watchlistTerms) {
-      const q = term.trim().toLowerCase();
-      if (!q) continue;
+      if (!term.trim()) continue;
+      const matcher = createSearchMatcher(term);
       const matches: Array<{ id: string; title: string; source: string; url: string; publishedAt: number }> = [];
-      for (const n of news) {
-        if (`${n.title} ${n.titleVi ?? ''} ${n.matchedLocation ?? ''}`.toLowerCase().includes(q)) {
+      for (const { hay, item: n } of newsPool) {
+        if (matcher(hay)) {
           matches.push({
             id: `wl-n:${n.id}`,
             title: translateVi ? n.titleVi || n.title : n.title,
@@ -225,8 +268,8 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           });
         }
       }
-      for (const t of techItems) {
-        if (`${t.title} ${t.titleVi ?? ''} ${t.cveId ?? ''}`.toLowerCase().includes(q)) {
+      for (const { hay, item: t } of techPool) {
+        if (matcher(hay)) {
           matches.push({
             id: `wl-t:${t.id}`,
             title: translateVi ? t.titleVi || t.title : t.title,
@@ -236,8 +279,8 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           });
         }
       }
-      for (const p of policyLegal?.items ?? []) {
-        if (`${p.title} ${p.docCode ?? ''} ${p.sector}`.toLowerCase().includes(q)) {
+      for (const { hay, item: p } of policyPool) {
+        if (matcher(hay)) {
           matches.push({
             id: `wl-p:${p.id}`,
             title: p.title,
@@ -260,16 +303,17 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   );
 
   return (
-    <div className="flex-1 space-y-3.5 overflow-y-auto p-2.5">
-      <header className="rounded-md border border-slate-700 bg-slate-900 p-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Live Intel</p>
-        <h2 className="mt-1 text-base font-semibold text-slate-100">Tổng quan tình hình</h2>
-        <p className="mt-1 text-xs text-slate-400">Bản tin, thông tin khu vực và các chủ đề đang theo dõi.</p>
-        <nav aria-label="Đi tới mục Live Intel" className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-cyan-300">
-          <a className="underline underline-offset-2" href="#intel-briefing">Bản tin AI</a>
-          <a className="underline underline-offset-2" href="#intel-region">Khu vực &amp; thời tiết</a>
-          <a className="underline underline-offset-2" href="#intel-watchlist">Theo dõi chủ đề</a>
-          <a className="underline underline-offset-2" href="#intel-feeds">Tin &amp; tín hiệu</a>
+    <div className="flex-1 space-y-3 overflow-y-auto p-3">
+      <header className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold text-slate-100">Tổng quan tình hình</h2>
+          <span className="text-[11px] text-slate-400">Bản tin, khu vực &amp; tín hiệu theo dõi</span>
+        </div>
+        <nav aria-label="Đi tới mục Live Intel" className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-medium">
+          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-briefing">Bản tin AI</a>
+          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-region">Khu vực &amp; thời tiết</a>
+          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-watchlist">Theo dõi chủ đề</a>
+          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
         </nav>
       </header>
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}

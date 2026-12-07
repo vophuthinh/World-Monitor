@@ -1,5 +1,8 @@
-import { inflateRawSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { inflateRaw } from 'node:zlib';
 import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
+
+const inflateRawAsync = promisify(inflateRaw);
 import type { GeoPointFeature, SeverityLevel } from '@shared/types';
 import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchTextWithTimeout } from '../lib/http';
 
@@ -182,7 +185,7 @@ export function parseGdeltExportTsv(tsv: string, now = Date.now()): GeoPointFeat
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
     if (lat === 0 && lon === 0) continue;
 
-    const locationName = (cols[52] ?? '').trim() || 'Global Flashpoint';
+    const locationName = sanitizeSeaSovereigntyText((cols[52] ?? '').trim() || 'Global Flashpoint');
     const mentions = Math.max(1, Number(cols[31] ?? 1));
     const goldstein = Number(cols[30] ?? 0);
     const sourceUrl = (cols[60] ?? '').trim();
@@ -193,8 +196,9 @@ export function parseGdeltExportTsv(tsv: string, now = Date.now()): GeoPointFeat
     const existing = byCoord.get(coordKey);
     if (existing && existing.mentions >= mentions) continue;
 
-    const actorsLabel = [actor1, actor2].filter(Boolean).join(' ↔ ');
-    const slugHeadline = sourceUrl ? humanizeSlugFromUrl(sourceUrl) : null;
+    const actorsLabel = sanitizeSeaSovereigntyText([actor1, actor2].filter(Boolean).join(' ↔ '));
+    const rawSlug = sourceUrl ? humanizeSlugFromUrl(sourceUrl) : null;
+    const slugHeadline = rawSlug ? sanitizeSeaSovereigntyText(rawSlug) : null;
 
     byCoord.set(coordKey, {
       id: `gdelt:${cols[0] || coordKey}`,
@@ -227,7 +231,7 @@ export function parseGdeltExportTsv(tsv: string, now = Date.now()): GeoPointFeat
     .map(({ mentions: _m, ...rest }) => rest);
 }
 
-function unzipFirstFileFromZipBuffer(buf: Buffer): string {
+async function unzipFirstFileFromZipBuffer(buf: Buffer): Promise<string> {
   // Local file header signature = 0x04034b50
   if (buf.length < 30 || buf.readUInt32LE(0) !== 0x04034b50) {
     throw new Error('Invalid GDELT ZIP header');
@@ -248,7 +252,8 @@ function unzipFirstFileFromZipBuffer(buf: Buffer): string {
     return payload.toString('utf8');
   }
   if (compressionMethod === 8) {
-    return inflateRawSync(payload).toString('utf8');
+    const inflated = await inflateRawAsync(payload, { maxOutputLength: 32 * 1024 * 1024 });
+    return inflated.toString('utf8');
   }
   throw new Error(`Unsupported ZIP compression method: ${compressionMethod}`);
 }
@@ -290,14 +295,27 @@ async function fetchGdeltBulkLastUpdate(now: number): Promise<GeoPointFeature[]>
     .split(/\r?\n/)
     .find((line) => line.includes('.export.CSV.zip'));
   const zipUrl = exportLine?.trim().split(/\s+/)[2];
-  if (!zipUrl || !zipUrl.startsWith('http')) {
+  if (!zipUrl) {
     throw new Error('Could not locate .export.CSV.zip URL in GDELT lastupdate.txt');
+  }
+  let parsedZipUrl: URL;
+  try {
+    parsedZipUrl = new URL(zipUrl);
+  } catch {
+    throw new Error('Invalid .export.CSV.zip URL in GDELT lastupdate.txt');
+  }
+  if (
+    (parsedZipUrl.protocol !== 'https:' && parsedZipUrl.protocol !== 'http:') ||
+    parsedZipUrl.hostname.toLowerCase() !== 'data.gdeltproject.org'
+  ) {
+    throw new Error('Untrusted GDELT export host');
   }
 
   const candidates = gdeltBulkCandidateUrls(zipUrl);
   for (const url of candidates) {
     const resp = await fetch(url, {
       headers: { 'User-Agent': NAMED_APP_UA },
+      redirect: 'error',
       signal: AbortSignal.timeout(12_000),
     });
     // Only 404 means "not available here yet": try the previous slot. Anything else is a real failure.
@@ -306,7 +324,7 @@ async function fetchGdeltBulkLastUpdate(now: number): Promise<GeoPointFeature[]>
       throw new Error(`GDELT export CSV HTTP ${resp.status}`);
     }
     const arrayBuf = await resp.arrayBuffer();
-    const tsv = unzipFirstFileFromZipBuffer(Buffer.from(arrayBuf));
+    const tsv = await unzipFirstFileFromZipBuffer(Buffer.from(arrayBuf));
     const events = parseGdeltExportTsv(tsv, now);
     if (events.length === 0) {
       throw new Error('GDELT bulk export contained zero conflict/unrest events');

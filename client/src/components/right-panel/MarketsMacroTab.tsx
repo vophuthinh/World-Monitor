@@ -10,6 +10,7 @@ import {
   evaluateQuantRiskReport,
 } from '@shared/macro-health';
 import { collectObservationWarnings } from '@shared/macro/observation-freshness';
+import { isFreshQuantRiskSeries } from '@shared/macro/quant-risk';
 import type {
   CollectorId,
   GeoPointFeature,
@@ -17,7 +18,14 @@ import type {
   PredictionItem,
   RegimeHistoryPoint,
 } from '@shared/types';
-import { Warning } from '@phosphor-icons/react';
+import {
+  Bank,
+  ChartLineUp,
+  Coins,
+  CurrencyBtc,
+  SquaresFour,
+  Warning,
+} from '@phosphor-icons/react';
 import { CrossCheckNotice } from './CrossCheckNotice';
 import { InvestmentCompassSection } from './InvestmentCompassSection';
 import { ExpiredMacroNotices, MacroHealthSection } from './MacroHealthSection';
@@ -26,6 +34,7 @@ import { ChokepointImpactSection } from './markets/ChokepointImpactSection';
 import { VnGoldSection } from './markets/VnGoldSection';
 import { VnFuelSection } from './markets/VnFuelSection';
 import { Vn30Section } from './markets/Vn30Section';
+import { VnStockScreenerSection } from './markets/VnStockScreenerSection';
 import { FxRatesSection } from './markets/FxRatesSection';
 import { FredSection } from './markets/FredSection';
 import { IndicesCommoditiesSection } from './markets/IndicesCommoditiesSection';
@@ -36,12 +45,15 @@ import { PredictionOddsSection } from './markets/PredictionOddsSection';
 import { MarketOverviewSection } from './markets/MarketOverviewSection';
 import { VnMicrostructureSection } from './markets/VnMicrostructureSection';
 import { QuantRiskSection } from './markets/QuantRiskSection';
+import { VietnamForecastSection } from './markets/VietnamForecastSection';
 import { CryptoDerivativesSection } from './markets/CryptoDerivativesSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
 
 const LazyInteractiveChartSection = lazy(() =>
   import('./markets/InteractiveChartSection').then((m) => ({ default: m.InteractiveChartSection })),
 );
+
+export type MarketsWorkspaceId = 'overview' | 'vn_stocks' | 'gold_fx' | 'macro_risk' | 'crypto_global';
 
 export interface MarketsMacroTabProps {
   markets: MarketSnapshot;
@@ -58,13 +70,21 @@ export interface MarketsMacroTabProps {
   jumpStockPayload?: { symbol: string; seq: number } | null;
 }
 
-/** Reference sections stay closed so the two key panels are not buried in a very long page. */
+/** Reference sections stay closed in Overview so the key panels are not buried in a very long page. */
 function FoldedSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="perf-section-deferred rounded-md border border-slate-700 bg-[#0a1220] px-2.5">
-      <summary className="min-h-11 cursor-pointer py-2.5 text-[13px] font-semibold text-slate-100">{title}</summary>
-      <div className="pb-2.5">{children}</div>
+    <details className="perf-section-deferred group rounded-lg border border-slate-800 bg-[#0a1220] px-3 transition-colors hover:border-slate-700">
+      <summary className="min-h-10 cursor-pointer py-2.5 text-[13px] font-semibold text-slate-100 select-none">{title}</summary>
+      <div className="border-t border-slate-800/80 pt-2.5 pb-3">{children}</div>
     </details>
+  );
+}
+
+function SectionSurface({ children }: { children: ReactNode }) {
+  return (
+    <div className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
+      {children}
+    </div>
   );
 }
 
@@ -81,16 +101,21 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   translateVi,
   jumpStockPayload = null,
 }: MarketsMacroTabProps) {
+  const [workspace, setWorkspace] = useState<MarketsWorkspaceId>('overview');
   const [macroRegion, setMacroRegion] = useState<'VN' | 'US'>('VN');
   const [calendarNow, setCalendarNow] = useState(() => Date.now());
   const [localTickerReq, setLocalTickerReq] = useState<{ symbol: string; seq: number } | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const chartAnchorRef = useRef<HTMLDivElement | null>(null);
+  const lastJumpSeqRef = useRef<number>(0);
 
   useEffect(() => {
-    if (!jumpStockPayload?.symbol) return;
+    if (!jumpStockPayload?.symbol || jumpStockPayload.seq === lastJumpSeqRef.current) return;
+    lastJumpSeqRef.current = jumpStockPayload.seq;
+    setWorkspace('vn_stocks');
     setLocalTickerReq(jumpStockPayload);
-    chartAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
-  }, [jumpStockPayload?.seq, jumpStockPayload?.symbol]);
+    scrollContainerRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' });
+  }, [jumpStockPayload]);
 
   const handlePickVnStock = useCallback((symbol: string) => {
     setLocalTickerReq((prev) => ({ symbol, seq: (prev?.seq ?? 0) + 1 }));
@@ -99,7 +124,9 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
 
   useEffect(() => {
     const timer = setInterval(() => setCalendarNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
+    const updateTime = () => setCalendarNow(Date.now());
+    document.addEventListener('visibilitychange', updateTime);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', updateTime); };
   }, []);
 
   const fxQuotes = useMemo(() => markets.quotes.filter((q) => q.group === 'fx'), [markets.quotes]);
@@ -140,6 +167,11 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
     [markets.quotes],
   );
 
+  const vnIndexBars = useMemo(
+    () => markets.chartSeries?.find((s) => s.symbol === 'VN-Index')?.bars,
+    [markets.chartSeries],
+  );
+
   // Ignore 1.5s BTC/ETH ticks so streaming prices never re-run macro math
   const macroHealth = useMemo(
     () => evaluateMacroHealth(markets, predictions),
@@ -152,9 +184,10 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
     [markets.updatedAt, markets.fred, markets.vnMacroPulse, markets.expiredMacroNotices, usdVndPrice, vniQuoteRef, calendarNow],
   );
   const investmentCompass = useMemo(
-    () => evaluateInvestmentCompass(markets, predictions),
+    () => evaluateInvestmentCompass(markets, predictions, calendarNow, macroHealth),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
+      macroHealth,
       markets.updatedAt,
       markets.fred,
       markets.macro,
@@ -181,10 +214,11 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       ? macroHealth.vn ?? macroHealth.us
       : macroHealth.us ?? macroHealth.vn;
 
-  const quantRiskReport = useMemo(
-    () => evaluateQuantRiskReport(markets.chartSeries, 60),
-    [markets.chartSeries],
-  );
+  const { quantRiskReport, excludedRiskSeries } = useMemo(() => {
+    const series = markets.chartSeries ?? [];
+    const fresh = series.filter((item) => isFreshQuantRiskSeries(item, calendarNow));
+    return { quantRiskReport: evaluateQuantRiskReport(fresh, 60), excludedRiskSeries: series.length - fresh.length };
+  }, [markets.chartSeries, calendarNow]);
 
   const observationWarnings = useMemo(
     () => collectObservationWarnings(markets, calendarNow),
@@ -226,181 +260,383 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
     return (macroGeo.length >= 5 ? macroGeo : predictions).slice(0, 5);
   }, [predictions]);
 
-  return (
-    <div className="flex-1 space-y-3 overflow-y-auto p-3">
-      <MarketOverviewSection markets={markets} priceFlashes={priceFlashes} now={Date.now()} />
-      {(markets.chartSeries?.length ?? 0) > 0 && (
-        <div ref={chartAnchorRef}>
-          <Suspense
-            fallback={
-              <div
-                aria-busy="true"
-                className="h-[310px] animate-pulse rounded-md border border-slate-800 bg-[#0a1220]"
-              />
-            }
-          >
-            <LazyInteractiveChartSection
-              chartSeries={markets.chartSeries!}
-              requestedTicker={localTickerReq}
+  const workspaceTabs: ReadonlyArray<{ id: MarketsWorkspaceId; label: string; icon: ReactNode }> = [
+    {
+      id: 'overview',
+      label: 'Tổng quan',
+      icon: <SquaresFour size={12} weight="duotone" className="shrink-0" />,
+    },
+    {
+      id: 'vn_stocks',
+      label: 'Chứng khoán VN',
+      icon: <ChartLineUp size={12} weight="duotone" className="shrink-0" />,
+    },
+    {
+      id: 'gold_fx',
+      label: 'Vàng · Tỷ giá',
+      icon: <Coins size={12} weight="duotone" className="shrink-0" />,
+    },
+    {
+      id: 'macro_risk',
+      label: 'Vĩ mô',
+      icon: <Bank size={12} weight="duotone" className="shrink-0" />,
+    },
+    {
+      id: 'crypto_global',
+      label: 'Crypto',
+      icon: <CurrencyBtc size={12} weight="duotone" className="shrink-0" />,
+    },
+  ];
+
+  const renderInteractiveChart = () =>
+    (markets.chartSeries?.length ?? 0) > 0 ? (
+      <div ref={chartAnchorRef}>
+        <Suspense
+          fallback={
+            <div
+              aria-busy="true"
+              className="h-[310px] animate-pulse rounded-lg border border-slate-800 bg-[#0a1220]"
             />
-          </Suspense>
-        </div>
-      )}
-      <div id="market-analysis" className="scroll-mt-3">
-        <h2 className="text-sm font-semibold text-slate-100">Phân tích thị trường</h2>
-        <p className="mt-0.5 text-xs text-slate-400">Sức khỏe vĩ mô và các tín hiệu tham khảo</p>
+          }
+        >
+          <LazyInteractiveChartSection
+            chartSeries={markets.chartSeries!}
+            requestedTicker={localTickerReq}
+          />
+        </Suspense>
       </div>
-      {/* Macroeconomic Health & Regime Diagnosis Radar */}
-      {!macroHealth.vn && expiredNotices.vn.length > 0 && (
-        <div className="rounded border border-rose-500/45 bg-rose-950/35 px-2.5 py-1.5 font-mono text-[13px] text-rose-200">
-          <div className="flex items-center gap-1.5">
-            <Warning size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-300" />
-            <span>Chưa đủ dữ liệu để chấm điểm vĩ mô Việt Nam.</span>
-          </div>
-          <ExpiredMacroNotices notices={expiredNotices.vn} />
-        </div>
-      )}
-      {!macroHealth.us && expiredNotices.us.length > 0 && (
-        <div className="rounded border border-rose-500/45 bg-rose-950/35 px-2.5 py-1.5 font-mono text-[13px] text-rose-200">
-          <div className="flex items-center gap-1.5">
-            <Warning size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-300" />
-            <span>Chưa đủ dữ liệu để chấm điểm vĩ mô Mỹ.</span>
-          </div>
-          <ExpiredMacroNotices notices={expiredNotices.us} />
-        </div>
-      )}
-      {activeMacroReport && (
-        <MacroHealthSection
-          activeMacroReport={activeMacroReport}
-          macroHealth={macroHealth}
-          setMacroRegion={setMacroRegion}
-          onForceRefresh={onForceRefresh}
-          refreshingIds={refreshingIds}
-        />
-      )}
+    ) : null;
 
-      {/* Forward-Looking Investment Compass & Leading Indicators */}
-      {investmentCompass && (
-        <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
-      )}
-
-      {/* Vietnam HOSE Foreign Flow, Orderbook Liquidity & 8-Sector Rotation (vnstock / SSI iBoard) */}
-      {markets.hoseMicrostructure && (
-        <VnMicrostructureSection hose={markets.hoseMicrostructure} />
-      )}
-
-      {/* Quantitative Risk Tear-Sheet: Drawdown, Realized Vol, Sortino & 60D Cross-Asset Correlation */}
-      {quantRiskReport && <QuantRiskSection report={quantRiskReport} />}
-
-      <div id="market-details" className="scroll-mt-3">
-        <h2 className="text-sm font-semibold text-slate-100">Dữ liệu chi tiết</h2>
-        <p className="mt-0.5 text-xs text-slate-400">Mở từng nhóm để xem thêm</p>
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Flush Top 5-Zone Workspace Bar (zero scroll bleed, resets scrollTop on switch) */}
+      <div className="shrink-0 border-b border-slate-800 bg-[#0a1220] px-3 py-2">
+        <nav
+          aria-label="Phân khu thị trường"
+          className="flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {workspaceTabs.map((tab) => {
+            const isActive = workspace === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => {
+                  setWorkspace(tab.id);
+                  scrollContainerRef.current?.scrollTo?.({ top: 0 });
+                }}
+                className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition sm:min-h-7 ${
+                  isActive
+                    ? 'border border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
+                    : 'border border-slate-800/80 bg-slate-900/60 text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+                }`}
+              >
+                <span className={isActive ? 'text-cyan-300' : 'text-slate-400'}>{tab.icon}</span>
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
-      {/* Upcoming Macro & VN30 Derivatives Catalyst Countdown Calendar */}
-      {catalystCalendar.length > 0 && (
-        <FoldedSection title="Lịch sự kiện sắp tới">
-          <CatalystCalendarSection catalystCalendar={catalystCalendar} />
-        </FoldedSection>
+
+      <div ref={scrollContainerRef} className="flex-1 space-y-3 overflow-y-auto p-3">
+
+      {/* WORKSPACE 2: Dedicated Vietnam Equities & Quant Workstation */}
+      {workspace === 'vn_stocks' && (
+        <>
+          {renderInteractiveChart()}
+          {markets.hoseMicrostructure && (
+            <VnMicrostructureSection
+              hose={markets.hoseMicrostructure}
+              vnIndexBars={vnIndexBars}
+              onPickSymbol={handlePickVnStock}
+            />
+          )}
+          {(markets.hoseMicrostructure?.screenerStocks?.length ?? 0) > 0 && (
+            <VnStockScreenerSection
+              stocks={markets.hoseMicrostructure!.screenerStocks!}
+              onPickSymbol={handlePickVnStock}
+            />
+          )}
+          {(markets.vn30?.length ?? 0) > 0 && (
+            <SectionSurface>
+              <Vn30Section markets={markets} onPickSymbol={handlePickVnStock} />
+            </SectionSurface>
+          )}
+        </>
       )}
 
-      <p className="mt-1 text-[13px] text-slate-300">
-        Dữ liệu giữ lại quá 7 ngày từ lần lấy thành công không được dùng để chấm điểm.
-      </p>
-      <CrossCheckNotice checks={markets.crossChecks} />
-      {(['vn', 'us'] as const).map((region) => observationWarnings[region].length > 0 && (
-        <details key={region} className="rounded border border-amber-500/45 bg-amber-950/35 px-2 py-1.5 text-[13px] text-amber-200">
-          <summary className="cursor-pointer">
-            <Warning size={13} weight="duotone" aria-hidden="true" className="mr-1 inline-block -translate-y-px text-amber-300" />
-            {region === 'vn' ? 'Việt Nam' : 'Mỹ'}: kỳ quan sát có thể cũ hoặc chưa rõ ({observationWarnings[region].length} chỉ báo)
-          </summary>
-          <p>Ngưỡng cảnh báo tham khảo theo tần suất, không tự loại khỏi điểm; các quy tắc lọc khác vẫn áp dụng.</p>
-          <ul>{observationWarnings[region].map((warning) => <li key={warning}>• {warning}</li>)}</ul>
-        </details>
-      ))}
-
-      {/* Cross-Domain Maritime Chokepoints <-> Commodity & HOSE Sector Impact Matrix */}
-      {chokepointImpacts.length > 0 && (
-        <FoldedSection title="Eo biển và tác động thị trường">
-          <ChokepointImpactSection chokepointImpacts={chokepointImpacts} onFlyToLocation={onFlyToLocation} />
-        </FoldedSection>
+      {/* WORKSPACE 3: Domestic Gold, FX, Retail Fuel & Global Commodities */}
+      {workspace === 'gold_fx' && (
+        <>
+          {(markets.vnGold?.length ?? 0) > 0 && (
+            <SectionSurface>
+              <VnGoldSection markets={markets} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
+            </SectionSurface>
+          )}
+          {fxQuotes.length > 0 && (
+            <SectionSurface>
+              <FxRatesSection fxQuotes={fxQuotes} />
+            </SectionSurface>
+          )}
+          {(markets.vnFuel?.length ?? 0) > 0 && (
+            <SectionSurface>
+              <VnFuelSection markets={markets} />
+            </SectionSurface>
+          )}
+          {indexAndCommodityQuotes.length > 0 && (
+            <SectionSurface>
+              <IndicesCommoditiesSection indexAndCommodityQuotes={indexAndCommodityQuotes} priceFlashes={priceFlashes} />
+            </SectionSurface>
+          )}
+        </>
       )}
 
-      {/* Vietnam Domestic Gold */}
-      {(markets.vnGold?.length ?? 0) > 0 && (
-        <FoldedSection title="Vàng trong nước">
-          <VnGoldSection markets={markets} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
-        </FoldedSection>
+      {/* WORKSPACE 4: Macro Regimes, Quant Risk, Catalysts & Maritime Chokepoints */}
+      {workspace === 'macro_risk' && (
+        <>
+          <VietnamForecastSection now={calendarNow} />
+          {activeMacroReport && (
+            <MacroHealthSection
+              activeMacroReport={activeMacroReport}
+              macroHealth={macroHealth}
+              setMacroRegion={setMacroRegion}
+              onForceRefresh={onForceRefresh}
+              refreshingIds={refreshingIds}
+            />
+          )}
+          {investmentCompass && (
+            <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
+          )}
+          {excludedRiskSeries > 0 && <p className="text-xs text-amber-300">Rủi ro định lượng: đã loại {excludedRiskSeries} chuỗi giá cũ hoặc không rõ thời điểm.</p>}
+          {quantRiskReport && <QuantRiskSection report={quantRiskReport} />}
+          {catalystCalendar.length > 0 && (
+            <CatalystCalendarSection catalystCalendar={catalystCalendar} />
+          )}
+          {chokepointImpacts.length > 0 && (
+            <ChokepointImpactSection chokepointImpacts={chokepointImpacts} onFlyToLocation={onFlyToLocation} />
+          )}
+          {(markets.fred?.length ?? 0) > 0 && (
+            <SectionSurface>
+              <FredSection markets={markets} />
+            </SectionSurface>
+          )}
+          {markets.macro.length > 0 && (
+            <SectionSurface>
+              <WorldBankSection markets={markets} />
+            </SectionSurface>
+          )}
+        </>
       )}
 
-      {/* Vietnam Domestic Retail Fuel (Petrolimex Zone 1 & Zone 2) */}
-      {(markets.vnFuel?.length ?? 0) > 0 && (
-        <FoldedSection title="Xăng dầu bán lẻ trong nước">
-          <VnFuelSection markets={markets} />
-        </FoldedSection>
+      {/* WORKSPACE 5: Crypto, Perpetual Derivatives, Stablecoins & Polymarket */}
+      {workspace === 'crypto_global' && (
+        <>
+          {(volatileCrypto.length > 0 || markets.fearGreed !== null) && (
+            <SectionSurface>
+              <CryptoSentimentSection markets={markets} priceFlashes={priceFlashes} volatileCrypto={volatileCrypto} />
+            </SectionSurface>
+          )}
+          {markets.cryptoDerivatives && (
+            <SectionSurface>
+              <CryptoDerivativesSection derivatives={markets.cryptoDerivatives} />
+            </SectionSurface>
+          )}
+          {stablecoins.length > 0 && (
+            <SectionSurface>
+              <StablecoinSection stablecoins={stablecoins} />
+            </SectionSurface>
+          )}
+          {topMacroGeopoliticsPredictions.length > 0 && (
+            <SectionSurface>
+              <PredictionOddsSection topMacroGeopoliticsPredictions={topMacroGeopoliticsPredictions} translateVi={translateVi} />
+            </SectionSurface>
+          )}
+        </>
       )}
 
-      {/* Top 10 VN30 Leading Stocks */}
-      {(markets.vn30?.length ?? 0) > 0 && (
-        <FoldedSection title="Cổ phiếu VN30">
-          <Vn30Section markets={markets} onPickSymbol={handlePickVnStock} />
-        </FoldedSection>
-      )}
+      {/* WORKSPACE 1 (Default): Clean Executive Overview + Folded Reference Drawer */}
+      {workspace === 'overview' && (
+        <>
+          <MarketOverviewSection markets={markets} priceFlashes={priceFlashes} now={calendarNow} />
+          {renderInteractiveChart()}
+          <div id="market-analysis" className="scroll-mt-12 pt-1">
+            <h2 className="text-sm font-semibold text-slate-100">Phân tích thị trường</h2>
+            <p className="mt-0.5 text-xs text-slate-400">Sức khỏe vĩ mô, khẩu vị rủi ro và dòng tiền khớp lệnh</p>
+          </div>
+          {!macroHealth.vn && expiredNotices.vn.length > 0 && (
+            <div className="rounded border border-rose-500/45 bg-rose-950/35 px-2.5 py-1.5 font-mono text-[13px] text-rose-200">
+              <div className="flex items-center gap-1.5">
+                <Warning size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-300" />
+                <span>Chưa đủ dữ liệu để chấm điểm vĩ mô Việt Nam.</span>
+              </div>
+              <ExpiredMacroNotices notices={expiredNotices.vn} />
+            </div>
+          )}
+          {!macroHealth.us && expiredNotices.us.length > 0 && (
+            <div className="rounded border border-rose-500/45 bg-rose-950/35 px-2.5 py-1.5 font-mono text-[13px] text-rose-200">
+              <div className="flex items-center gap-1.5">
+                <Warning size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-300" />
+                <span>Chưa đủ dữ liệu để chấm điểm vĩ mô Mỹ.</span>
+              </div>
+              <ExpiredMacroNotices notices={expiredNotices.us} />
+            </div>
+          )}
+          {activeMacroReport && (
+            <MacroHealthSection
+              activeMacroReport={activeMacroReport}
+              macroHealth={macroHealth}
+              setMacroRegion={setMacroRegion}
+              onForceRefresh={onForceRefresh}
+              refreshingIds={refreshingIds}
+            />
+          )}
 
-      {/* FX Rates */}
-      {fxQuotes.length > 0 && (
-        <FoldedSection title="Tỷ giá ngoại hối">
-          <FxRatesSection fxQuotes={fxQuotes} />
-        </FoldedSection>
-      )}
+          {investmentCompass && (
+            <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
+          )}
 
-      {/* FRED Live Telemetry */}
-      {(markets.fred?.length ?? 0) > 0 && (
-        <FoldedSection title="Số liệu vĩ mô Mỹ (FRED)">
-          <FredSection markets={markets} />
-        </FoldedSection>
-      )}
+          {markets.hoseMicrostructure && (
+            <VnMicrostructureSection
+              hose={markets.hoseMicrostructure}
+              vnIndexBars={vnIndexBars}
+              onPickSymbol={handlePickVnStock}
+            />
+          )}
 
-      {/* Global & Vietnam Indices + Strategic Commodities */}
-      {indexAndCommodityQuotes.length > 0 && (
-        <FoldedSection title="Chỉ số và hàng hóa">
-          <IndicesCommoditiesSection indexAndCommodityQuotes={indexAndCommodityQuotes} priceFlashes={priceFlashes} />
-        </FoldedSection>
-      )}
+          {excludedRiskSeries > 0 && <p className="text-xs text-amber-300">Rủi ro định lượng: đã loại {excludedRiskSeries} chuỗi giá cũ hoặc không rõ thời điểm.</p>}
+          {quantRiskReport && <QuantRiskSection report={quantRiskReport} />}
 
-      {/* Crypto Perpetual Derivatives & Global Stablecoin Supply (Binance Futures + DefiLlama) */}
-      {markets.cryptoDerivatives && (
-        <FoldedSection title="Đòn bẩy phái sinh & Dòng vốn Stablecoin">
-          <CryptoDerivativesSection derivatives={markets.cryptoDerivatives} />
-        </FoldedSection>
-      )}
+          <div id="market-details" className="scroll-mt-12 pt-1">
+            <h2 className="text-sm font-semibold text-slate-100">Dữ liệu chi tiết</h2>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Mở từng nhóm bên dưới hoặc chọn nhanh phân khu ở thanh trên cùng
+            </p>
+          </div>
+          {catalystCalendar.length > 0 && (
+            <FoldedSection title="Lịch sự kiện sắp tới">
+              <CatalystCalendarSection catalystCalendar={catalystCalendar} embedded />
+            </FoldedSection>
+          )}
 
-      {/* Stablecoin Peg Monitor */}
-      {stablecoins.length > 0 && (
-        <FoldedSection title="Stablecoin">
-          <StablecoinSection stablecoins={stablecoins} />
-        </FoldedSection>
-      )}
+          <p className="text-xs text-slate-400">
+            Dữ liệu giữ lại quá 7 ngày từ lần lấy thành công không được dùng để chấm điểm.
+          </p>
+          <CrossCheckNotice checks={markets.crossChecks} />
+          {(['vn', 'us'] as const).map(
+            (region) =>
+              observationWarnings[region].length > 0 && (
+                <details
+                  key={region}
+                  className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-2.5 py-2 text-xs text-amber-200"
+                >
+                  <summary className="cursor-pointer font-medium">
+                    <Warning
+                      size={13}
+                      weight="duotone"
+                      aria-hidden="true"
+                      className="mr-1 inline-block -translate-y-px text-amber-300"
+                    />
+                    {region === 'vn' ? 'Việt Nam' : 'Mỹ'}: kỳ quan sát có thể cũ hoặc chưa rõ (
+                    {observationWarnings[region].length} chỉ báo)
+                  </summary>
+                  <p className="mt-1.5 text-slate-300">
+                    Chỉ số vĩ mô quá kỳ cho phép hoặc không rõ kỳ đã được loại khỏi tính toán; chỉ tiêu năm cũ cũng được ẩn khỏi bảng World Bank.
+                  </p>
+                  <ul className="mt-1 space-y-0.5">
+                    {observationWarnings[region].map((warning) => (
+                      <li key={warning}>• {warning}</li>
+                    ))}
+                  </ul>
+                </details>
+              ),
+          )}
 
-      {/* Crypto & Fear & Greed Sentiment */}
-      {(volatileCrypto.length > 0 || markets.fearGreed !== null) && (
-        <FoldedSection title="Tiền số">
-          <CryptoSentimentSection markets={markets} priceFlashes={priceFlashes} volatileCrypto={volatileCrypto} />
-        </FoldedSection>
-      )}
+          {chokepointImpacts.length > 0 && (
+            <FoldedSection title="Eo biển và tác động thị trường">
+              <ChokepointImpactSection chokepointImpacts={chokepointImpacts} onFlyToLocation={onFlyToLocation} embedded />
+            </FoldedSection>
+          )}
 
-      {/* World Bank Macroeconomic Table */}
-      {markets.macro.length > 0 && (
-        <FoldedSection title="Vĩ mô 8 nền kinh tế (World Bank)">
-          <WorldBankSection markets={markets} />
-        </FoldedSection>
-      )}
+          {(markets.vnGold?.length ?? 0) > 0 && (
+            <FoldedSection title="Vàng trong nước">
+              <VnGoldSection markets={markets} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
+            </FoldedSection>
+          )}
 
-      {/* Compact Top 5 Macro & Geopolitical Probability Indicators (Polymarket) */}
-      {topMacroGeopoliticsPredictions.length > 0 && (
-        <FoldedSection title="Xác suất sự kiện (Polymarket)">
-          <PredictionOddsSection topMacroGeopoliticsPredictions={topMacroGeopoliticsPredictions} translateVi={translateVi} />
-        </FoldedSection>
+          {(markets.vnFuel?.length ?? 0) > 0 && (
+            <FoldedSection title="Xăng dầu bán lẻ trong nước">
+              <VnFuelSection markets={markets} />
+            </FoldedSection>
+          )}
+
+          {(markets.vn30?.length ?? 0) > 0 && (
+            <FoldedSection title="Cổ phiếu VN30">
+              <Vn30Section markets={markets} onPickSymbol={handlePickVnStock} />
+            </FoldedSection>
+          )}
+
+          {fxQuotes.length > 0 && (
+            <FoldedSection title="Tỷ giá ngoại hối">
+              <FxRatesSection fxQuotes={fxQuotes} />
+            </FoldedSection>
+          )}
+
+          {(markets.fred?.length ?? 0) > 0 && (
+            <FoldedSection title="Số liệu vĩ mô Mỹ (FRED)">
+              <FredSection markets={markets} />
+            </FoldedSection>
+          )}
+
+          {indexAndCommodityQuotes.length > 0 && (
+            <FoldedSection title="Chỉ số và hàng hóa">
+              <IndicesCommoditiesSection
+                indexAndCommodityQuotes={indexAndCommodityQuotes}
+                priceFlashes={priceFlashes}
+              />
+            </FoldedSection>
+          )}
+
+          {markets.cryptoDerivatives && (
+            <FoldedSection title="Đòn bẩy phái sinh & Dòng vốn Stablecoin">
+              <CryptoDerivativesSection derivatives={markets.cryptoDerivatives} />
+            </FoldedSection>
+          )}
+
+          {stablecoins.length > 0 && (
+            <FoldedSection title="Stablecoin">
+              <StablecoinSection stablecoins={stablecoins} />
+            </FoldedSection>
+          )}
+
+          {(volatileCrypto.length > 0 || markets.fearGreed !== null) && (
+            <FoldedSection title="Tiền số">
+              <CryptoSentimentSection
+                markets={markets}
+                priceFlashes={priceFlashes}
+                volatileCrypto={volatileCrypto}
+              />
+            </FoldedSection>
+          )}
+
+          {markets.macro.length > 0 && (
+            <FoldedSection title="Vĩ mô 8 nền kinh tế (World Bank)">
+              <WorldBankSection markets={markets} />
+            </FoldedSection>
+          )}
+
+          {topMacroGeopoliticsPredictions.length > 0 && (
+            <FoldedSection title="Xác suất sự kiện (Polymarket)">
+              <PredictionOddsSection
+                topMacroGeopoliticsPredictions={topMacroGeopoliticsPredictions}
+                translateVi={translateVi}
+              />
+            </FoldedSection>
+          )}
+        </>
       )}
+      </div>
     </div>
   );
 });

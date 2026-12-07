@@ -670,6 +670,13 @@ describe('Economic RSS Feeds & Independent External HPT (UPCoM · MST 0301447436
             engines: ['google'],
           },
           {
+            // Should be DROPPED: HPT CONS is a different (construction) company
+            title: 'HPT CONS hướng tới nâng cao năng lực xây dựng',
+            url: 'https://news.example.vn/hpt-cons-xay-dung',
+            content: 'HPT CONS ký hợp đồng thi công',
+            engines: ['google'],
+          },
+          {
             title: 'Công ty Cổ phần Dịch vụ Công nghệ Tin học HPT - HPT RPA Solution',
             url: 'https://www.facebook.com/Hpt.RPAsolution/posts/701379755328770/',
             content: 'Đối tác chuyển đổi số của bạn',

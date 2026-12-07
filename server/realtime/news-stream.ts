@@ -1,16 +1,20 @@
 import { sanitizeSeaSovereigntyText } from '@shared/sea-sovereignty-text';
 import type { NewsItem, NewsStreamStats } from '@shared/types';
 import {
-  areSameNewsStory,
   canonicalizeNewsUrl,
   decodeHtmlEntities,
   matchGeoLocation,
   mergeCorroboratedNewsItem,
-  normalizeNewsHeadlineKey,
 } from '../collectors/polymarket-news';
 import type { SnapshotStore } from '../cache/snapshot-store';
-import { clusterSameEvent, isRelevantNews } from '../collectors/news/dedup';
+import {
+  arePreparedHeadlinesSameStory,
+  clusterSameEvent,
+  isRelevantNews,
+  prepareHeadlineForDedup,
+} from '../collectors/news/dedup';
 import { judgeTitles } from '../lib/news-relevance';
+import { getVerdictsVersion } from '../lib/news-verdicts';
 import { NAMED_APP_UA, fetchJsonWithTimeout } from '../lib/http';
 import { globalViTranslator } from '../lib/translator';
 import type { RealtimeHub } from './hub';
@@ -345,6 +349,9 @@ export class UnifiedNewsStreamService {
   private readonly itemsById = new Map<string, NewsItem>();
   private readonly seenFingerprints = new Set<string>();
   private pendingLiveQueue: NewsItem[] = [];
+  private cachedUnified: NewsItem[] | null = null;
+  private cachedVerdictVersion = -1;
+  private cachedUnifiedAt = 0;
 
   constructor(
     private readonly hub: RealtimeHub,
@@ -387,12 +394,17 @@ export class UnifiedNewsStreamService {
     if (this.flushTimer) clearInterval(this.flushTimer);
     if (this.pollTimer) clearInterval(this.pollTimer);
     if (this.judgeTimer) clearInterval(this.judgeTimer);
+    this.wikiReconnectTimer = null;
+    this.flushTimer = null;
+    this.pollTimer = null;
+    this.judgeTimer = null;
     this.wikiAbort?.abort();
     this.wikiAbort = null;
   }
 
   ingestBatchItems(items: readonly NewsItem[], broadcastNew = false): NewsItem[] {
     const newlyAdded: NewsItem[] = [];
+    let mutated = false;
     for (const raw of items) {
       // Titles cached before double-encoded entities were decoded still carry them.
       const decode = (text: string) => (/&(#\w+|[a-zA-Z]+);/.test(text) ? decodeHtmlEntities(text) : text);
@@ -407,14 +419,20 @@ export class UnifiedNewsStreamService {
       // A date well in the future is a parsing error (e.g. cached from a zone-less feed); wait for a good copy.
       if (item.publishedAt > Date.now() + 10 * 60_000) continue;
       const urlFp = this.fingerprint(item);
-      const titleKey = normalizeNewsHeadlineKey(item.title);
+      const incomingPrep = prepareHeadlineForDedup(item.title);
+      const titleKey = incomingPrep.key;
       const titleFp = titleKey.length >= 20 ? `title:${titleKey}` : '';
       let matchedExisting: NewsItem | undefined = this.itemsById.get(item.id);
       if (!matchedExisting) {
         for (const existing of this.itemsById.values()) {
           if (
             this.fingerprint(existing) === urlFp ||
-            areSameNewsStory(existing.title, existing.publishedAt, item.title, item.publishedAt)
+            arePreparedHeadlinesSameStory(
+              prepareHeadlineForDedup(existing.title),
+              existing.publishedAt,
+              incomingPrep,
+              item.publishedAt,
+            )
           ) {
             matchedExisting = existing;
             break;
@@ -435,6 +453,7 @@ export class UnifiedNewsStreamService {
           this.itemsById.delete(matchedExisting.id);
         }
         this.itemsById.set(merged.id, merged);
+        mutated = true;
         continue;
       }
       if (this.seenFingerprints.has(urlFp) || (titleFp && this.seenFingerprints.has(titleFp))) {
@@ -444,6 +463,11 @@ export class UnifiedNewsStreamService {
       if (titleFp) this.seenFingerprints.add(titleFp);
       this.itemsById.set(sanitizedItem.id, sanitizedItem);
       newlyAdded.push(sanitizedItem);
+      mutated = true;
+    }
+
+    if (mutated) {
+      this.cachedUnified = null;
     }
 
     if (this.seenFingerprints.size > 3_000) {
@@ -473,9 +497,24 @@ export class UnifiedNewsStreamService {
         this.ingestBatchItems(cached, false);
       }
     }
-    const relevant = [...this.itemsById.values()].filter(isRelevantNews).sort((a, b) => b.publishedAt - a.publishedAt);
+    const now = Date.now();
+    const verdictVer = getVerdictsVersion();
+    if (
+      this.cachedUnified !== null &&
+      this.cachedVerdictVersion === verdictVer &&
+      now - this.cachedUnifiedAt < 60_000
+    ) {
+      return [...this.cachedUnified];
+    }
+    const relevant = [...this.itemsById.values()]
+      .filter(isRelevantNews)
+      .sort((a, b) => b.publishedAt - a.publishedAt);
     // Second pass: word weights change once duplicates are folded, which brings close pairs together.
-    return clusterSameEvent(clusterSameEvent(relevant)).slice(0, 200);
+    const clustered = clusterSameEvent(clusterSameEvent(relevant)).slice(0, 200);
+    this.cachedUnified = clustered;
+    this.cachedVerdictVersion = verdictVer;
+    this.cachedUnifiedAt = now;
+    return [...clustered];
   }
 
   getStats(): NewsStreamStats {
@@ -539,10 +578,21 @@ export class UnifiedNewsStreamService {
 
   private async connectWikimediaSse(): Promise<void> {
     if (this.stopped) return;
+    if (this.wikiReconnectTimer) {
+      clearTimeout(this.wikiReconnectTimer);
+      this.wikiReconnectTimer = null;
+    }
     const ctrl = new AbortController();
     this.wikiAbort = ctrl;
+    let inactivityTimer: ReturnType<typeof setTimeout> | null = null;
+    const armWatchdog = () => {
+      if (inactivityTimer) clearTimeout(inactivityTimer);
+      inactivityTimer = setTimeout(() => ctrl.abort(), 45_000);
+      if (typeof inactivityTimer.unref === 'function') inactivityTimer.unref();
+    };
 
     try {
+      armWatchdog();
       const res = await fetch(WIKIMEDIA_RECENTCHANGE_SSE, {
         headers: {
           'User-Agent': NAMED_APP_UA,
@@ -561,9 +611,13 @@ export class UnifiedNewsStreamService {
       let buffer = '';
 
       while (!this.stopped) {
+        armWatchdog();
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
+        if (buffer.length > 512_000) {
+          buffer = buffer.slice(-64_000);
+        }
 
         let newlineIdx = buffer.indexOf('\n');
         while (newlineIdx !== -1) {
@@ -589,6 +643,7 @@ export class UnifiedNewsStreamService {
     } catch {
       // Reconnect below
     } finally {
+      if (inactivityTimer) clearTimeout(inactivityTimer);
       this.wikiConnected = false;
       if (!this.stopped) {
         this.wikiReconnectTimer = setTimeout(() => {

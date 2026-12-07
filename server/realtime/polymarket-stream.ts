@@ -172,10 +172,11 @@ export class PolymarketRealtimeStream {
 
     if (this.stopped) return;
 
-    if (!this.ws || this.ws.readyState === WebSocket.CLOSED || this.ws.readyState === WebSocket.CLOSING) {
+    if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
       this.connect();
     } else if (changed && this.ws.readyState === WebSocket.OPEN) {
-      // Reconnect cleanly with updated asset_ids subscription set
+      // Reconnect cleanly with updated asset_ids subscription set without exponential penalty
+      this.backoffMs = 200;
       try {
         this.ws.close();
       } catch {
@@ -185,7 +186,17 @@ export class PolymarketRealtimeStream {
   }
 
   private connect(): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     if (this.stopped || this.activeTokenIds.length === 0 || typeof globalThis.WebSocket !== 'function') {
+      return;
+    }
+    if (
+      this.ws &&
+      (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+    ) {
       return;
     }
 
@@ -194,6 +205,14 @@ export class PolymarketRealtimeStream {
       this.ws = ws;
 
       ws.onopen = () => {
+        if (this.ws !== ws) {
+          try {
+            ws.close();
+          } catch {
+            // Ignore
+          }
+          return;
+        }
         this.backoffMs = 2_500;
         try {
           ws.send(
@@ -208,6 +227,7 @@ export class PolymarketRealtimeStream {
       };
 
       ws.onmessage = async (event) => {
+        if (this.ws !== ws || this.stopped) return;
         let rawText = '';
         if (typeof event.data === 'string') {
           rawText = event.data;
@@ -231,10 +251,11 @@ export class PolymarketRealtimeStream {
       };
 
       ws.onclose = () => {
+        if (this.ws !== ws) return;
         this.ws = null;
         if (this.stopped) return;
         const delay = this.backoffMs;
-        this.backoffMs = Math.min(30_000, this.backoffMs * 2);
+        this.backoffMs = Math.min(30_000, Math.max(2_500, this.backoffMs * 2));
         this.reconnectTimer = setTimeout(() => this.connect(), delay);
         if (typeof this.reconnectTimer.unref === 'function') {
           this.reconnectTimer.unref();
@@ -243,6 +264,9 @@ export class PolymarketRealtimeStream {
     } catch {
       if (!this.stopped) {
         this.reconnectTimer = setTimeout(() => this.connect(), this.backoffMs);
+        if (typeof this.reconnectTimer.unref === 'function') {
+          this.reconnectTimer.unref();
+        }
       }
     }
   }

@@ -16,9 +16,9 @@ export function CryptoSentimentSection({ markets, priceFlashes, volatileCrypto }
   );
   return (
     <section>
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-300">
-          <span>TIỀN SỐ</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[13px] font-semibold text-slate-100">
+          Tiền số &amp; tâm lý thị trường
         </h2>
         {markets.fearGreed && (
           <span className="inline-flex items-center gap-1 font-mono text-xs text-cyan-300 tabular-nums">
@@ -29,7 +29,7 @@ export function CryptoSentimentSection({ markets, priceFlashes, volatileCrypto }
       </div>
 
       {markets.fearGreed && (
-        <div className="mt-1.5 rounded border border-slate-800/90 bg-[#0d1524] p-2">
+        <div className="mt-2 rounded-md border border-slate-800 bg-slate-900/70 p-2">
           <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
             <div
               className="h-full rounded-full transition-all duration-500"
@@ -47,29 +47,29 @@ export function CryptoSentimentSection({ markets, priceFlashes, volatileCrypto }
         </div>
       )}
 
-      <div className="mt-1.5 divide-y divide-slate-800/80 rounded border border-slate-800/95 bg-[#0d1524]">
+      <div className="mt-2 divide-y divide-slate-800/80 rounded-md border border-slate-800 bg-slate-900/65">
         {volatileCrypto.map((coin) => {
           const up = coin.changePercent24h !== null && coin.changePercent24h >= 0;
           const flash = priceFlashes[coin.symbol];
           return (
             <div
               key={coin.id}
-              className={`flex items-center justify-between px-2.5 py-1.5 transition-colors duration-300 ${
+              className={`flex items-center justify-between gap-2 px-2.5 py-2 transition-colors duration-300 ${
                 flash === 'up'
-                  ? 'bg-emerald-500/22'
+                  ? 'bg-emerald-500/20'
                   : flash === 'down'
-                    ? 'bg-rose-500/22'
+                    ? 'bg-rose-500/20'
                     : ''
               }`}
             >
-              <div>
+              <div className="min-w-0">
                 <span className="font-mono text-[13px] font-semibold text-slate-100">
                   {coin.symbol}
                 </span>
                 <span className="ml-1.5 text-xs text-slate-400">{coin.name}</span>
-                {coin.retained && <span className="ml-1 text-xs text-amber-300">dữ liệu cũ</span>}
+                {coin.retained && <span className="ml-1 text-[11px] text-amber-300">dữ liệu cũ</span>}
               </div>
-              <div className="text-right font-mono tabular-nums">
+              <div className="shrink-0 text-right font-mono tabular-nums">
                 <div
                   className={`text-[13px] font-semibold ${
                     flash === 'up'
@@ -88,7 +88,7 @@ export function CryptoSentimentSection({ markets, priceFlashes, volatileCrypto }
                   <span className={coin.changePercent24h === null ? 'text-slate-400' : up ? 'text-emerald-400' : 'text-rose-400'}>
                     {coin.changePercent24h === null ? 'không rõ' : `${up ? '+' : ''}${coin.changePercent24h.toFixed(2)}%`}
                   </span>
-                  <span className="ml-1.5 text-slate-500">
+                  <span className="ml-1.5 text-slate-400">
                     MCap {formatCompactUsd(coin.marketCapUsd)}
                   </span>
                 </div>

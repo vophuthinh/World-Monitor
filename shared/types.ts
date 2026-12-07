@@ -369,11 +369,40 @@ export interface MarketOhlcBar {
   volume?: number;
 }
 
+export interface VnStockFundamentals {
+  symbol: string;
+  companyName: string;
+  exchange?: string;
+  industry?: string;
+  marketCapBillionVnd?: number;
+  peRatio?: number;
+  pbRatio?: number;
+  evEbitda?: number;
+  epsVnd?: number;
+  bookValueVnd?: number;
+  roePct?: number;
+  roaPct?: number;
+  dividendYieldPct?: number;
+  beta5y?: number;
+  freeFloatPct?: number;
+  volumeVs10dRatio?: number;
+  revenue5yGrowthPct?: number;
+  netIncome5yGrowthPct?: number;
+  scores?: {
+    valuation: number;
+    growth: number;
+    performance: number;
+    health: number;
+    dividend: number;
+  };
+}
+
 export interface MarketChartSeries {
   symbol: string;
   name: string;
   unit?: string;
   bars: MarketOhlcBar[];
+  fundamentals?: VnStockFundamentals;
   observedAt?: number;
   updatedAt: number;
   retained?: boolean;
@@ -398,6 +427,23 @@ export interface HoseSectorFlowItem {
   stockCount: number;
 }
 
+export interface VnScreenerStock {
+  symbol: string;
+  name: string;
+  sector?: string;
+  priceThousandVnd: number;
+  changePercent: number | null;
+  tradedValueBillionVnd: number;
+  foreignNetBillionVnd: number;
+  activeBuyPct?: number;
+  roePct?: number;
+  roaPct?: number;
+  ebitMarginPct?: number;
+  debtToEquity?: number;
+  dividendYieldPct?: number;
+  marketCapBillionVnd?: number;
+}
+
 export interface HoseMicrostructureSnapshot {
   indexValue: number;
   changePercent: number | null;
@@ -413,9 +459,11 @@ export interface HoseMicrostructureSnapshot {
   foreignSellBillionVnd: number;
   foreignNetBillionVnd: number;
   foreignParticipationPct?: number;
+  activeBuyPct?: number;
   topForeignNetBuy: HoseForeignFlowLeader[];
   topForeignNetSell: HoseForeignFlowLeader[];
   sectorFlows: HoseSectorFlowItem[];
+  screenerStocks?: VnScreenerStock[];
   observedAt?: number;
   updatedAt: number;
   source: string;

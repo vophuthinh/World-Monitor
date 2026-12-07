@@ -16,12 +16,12 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
   submitAiQuestion: (overridePrompt?: string) => Promise<void>;
 }) {
   return (
-    <section className="rounded border border-emerald-500/35 bg-gradient-to-b from-[#0d1829] to-[#0a1220] p-2.5 shadow-lg">
+    <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-emerald-200">
-          <Sparkle size={13} className="text-emerald-400" weight="fill" />
-          <span>BẢN TIN &amp; TRỢ LÝ AI</span>
-          <span className="rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.2 font-mono text-xs font-bold uppercase text-emerald-300">
+        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+          <Sparkle size={13} className="text-cyan-400" weight="fill" />
+          <span>Bản tin &amp; trợ lý AI</span>
+          <span className="rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200">
             {effectiveSitrep?.provider === 'groq-lpu'
               ? `GROQ LPU · ${effectiveSitrep.latencyMs}ms`
               : effectiveSitrep?.provider === 'gemini'
@@ -35,11 +35,11 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           onClick={() => void refreshAiSitrep()}
           disabled={sitrepRefreshing}
           title="Tổng hợp lại Bản tin AI Sitrep từ dữ liệu mới nhất"
-          className="inline-flex items-center gap-1 rounded border border-slate-700/90 bg-slate-900/90 px-1.5 py-0.5 font-mono text-xs text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 text-xs font-medium text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 disabled:opacity-50"
         >
           <ArrowsClockwise
-            size={10}
-            className={sitrepRefreshing ? 'animate-spin text-emerald-300' : ''}
+            size={11}
+            className={sitrepRefreshing ? 'animate-spin text-cyan-300' : ''}
           />
           <span>{sitrepRefreshing ? 'Đang phân tích...' : 'Làm mới AI'}</span>
         </button>
@@ -49,15 +49,15 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
       </p>
 
       {effectiveSitrep ? (
-        <div className="mt-1.5 space-y-1.5">
-          <p className="text-xs text-slate-400">Bản tin tạo {formatRelativeTime(effectiveSitrep.generatedAt)} · Dữ liệu tùy nguồn có thể cập nhật chậm.</p>
+        <div className="mt-2 space-y-2">
+          <p className="text-[11px] text-slate-400">Bản tin tạo {formatRelativeTime(effectiveSitrep.generatedAt)} · Dữ liệu tùy nguồn có thể cập nhật chậm.</p>
           <div className="text-[13px] font-semibold leading-snug text-slate-100">
             {renderInlineMarkdown(effectiveSitrep.headline)}
           </div>
-          <ul className="space-y-1 rounded border border-slate-800/85 bg-[#080e19]/90 p-2 text-xs leading-snug text-slate-200">
+          <ul className="space-y-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 p-2.5 text-xs leading-snug text-slate-200">
             {effectiveSitrep.bullets.map((b, idx) => (
               <li key={idx} className="flex flex-col items-start gap-0.5 sm:flex-row sm:gap-1.5">
-                <span className="mt-0.5 shrink-0 rounded border border-emerald-500/35 bg-emerald-500/12 px-1 py-0.1 font-mono text-xs font-bold text-emerald-300">
+                <span className="mt-0.5 shrink-0 rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200">
                   {b.tag}
                 </span>
                 <span className="text-slate-200">{renderInlineMarkdown(b.text)}</span>
@@ -66,12 +66,12 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           </ul>
         </div>
       ) : (
-        <div className="mt-1.5 py-2 text-center text-xs text-slate-400">
-          Chưa có bản tin. Chọn “Làm mới AI” để tổng hợp dữ liệu hiện có.
+        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 py-3 text-center text-xs text-slate-400">
+          Chưa có bản tin. Chọn &ldquo;Làm mới AI&rdquo; để tổng hợp dữ liệu hiện có.
         </div>
       )}
       {sitrepError && (
-        <div role="alert" className="mt-1.5 rounded border border-rose-500/40 bg-rose-950/40 px-2 py-1 text-xs text-rose-200">
+        <div role="alert" className="mt-2 rounded-md border border-rose-500/40 bg-rose-950/40 px-2.5 py-1.5 text-xs text-rose-200">
           Không thể làm mới bản tin: {sitrepError}
         </div>
       )}
@@ -82,7 +82,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           e.preventDefault();
           void submitAiQuestion();
         }}
-        className="mt-2 flex items-center gap-1.5"
+        className="mt-1.5 flex items-center gap-1.5"
       >
         <input
           id="ai-copilot-question"
@@ -94,19 +94,19 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           value={askInput}
           onChange={(e) => setAskInput(e.target.value)}
           placeholder="Ví dụ: Thị trường Việt Nam hôm nay thế nào?"
-          className="min-h-9 min-w-0 flex-1 rounded border border-slate-700/95 bg-[#070b12] px-2.5 py-1 text-base text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none sm:min-h-0 sm:px-2 sm:text-xs"
+          className="min-h-9 min-w-0 flex-1 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
         />
         <button
           type="submit"
           disabled={askLoading || !askInput.trim()}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded border border-emerald-500/50 bg-emerald-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/30 disabled:opacity-50 sm:min-h-0"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md border border-cyan-500/50 bg-cyan-500/18 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50 sm:min-h-0"
         >
           <PaperPlaneRight size={11} weight="fill" />
           <span>{askLoading ? 'Đang trả lời...' : 'Hỏi AI'}</span>
         </button>
       </form>
 
-      <div className="mt-1.5 flex flex-wrap gap-1 font-mono text-xs">
+      <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
         {[
           'Tin Việt Nam và thế giới nổi bật?',
           'Giá vàng SJC, USD/VND & VN-Index?',
@@ -120,7 +120,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
             type="button"
             disabled={askLoading}
             onClick={() => void submitAiQuestion(chip)}
-            className="rounded border border-slate-800 bg-slate-900/90 px-1.5 py-0.5 text-slate-300 transition hover:border-emerald-500/45 hover:text-emerald-200 disabled:opacity-50"
+            className="rounded border border-slate-800 bg-slate-900/70 px-2 py-0.5 text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 disabled:opacity-50"
           >
             {chip}
           </button>
@@ -128,14 +128,14 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
       </div>
 
       {askError && (
-        <div role="alert" className="mt-1.5 rounded border border-rose-500/40 bg-rose-950/40 px-2 py-1 text-xs text-rose-200">
+        <div role="alert" className="mt-2 rounded-md border border-rose-500/40 bg-rose-950/40 px-2.5 py-1.5 text-xs text-rose-200">
           {askError}
         </div>
       )}
 
       {askReply && (
-        <div className="mt-2 rounded border border-emerald-500/40 bg-[#070d17] p-2.5 text-xs leading-relaxed text-slate-100">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-1 font-mono text-xs text-emerald-300">
+        <div className="mt-2 rounded-md border border-cyan-500/35 bg-slate-900/70 p-2.5 text-xs leading-relaxed text-slate-100">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-1 font-mono text-xs text-cyan-300">
             <span>
               {askReply.provider === 'deterministic' ? 'TỔNG HỢP TỰ ĐỘNG' : `TRẢ LỜI AI (${askReply.model} · ${askReply.latencyMs}ms)`}
             </span>

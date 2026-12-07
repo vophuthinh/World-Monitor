@@ -254,9 +254,23 @@ export function parseBaoMoiHptSearchHtml(html: string, fallbackNow = Date.now())
 
 export const pdfAttachmentCache = new Map<string, string | null>();
 
+export function isTrustedCafeFDisclosureUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.toLowerCase();
+    return (
+      u.protocol === 'https:' &&
+      (host === 'cafef.vn' || host === 'www.cafef.vn' || host === 's.cafef.vn') &&
+      u.pathname.startsWith('/du-lieu/')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function enrichTopDisclosuresWithPdfLinks(items: HptCompanyItem[]): Promise<void> {
   const candidates = items
-    .filter((i) => i.category === 'exchange_filing' && i.url.includes('cafef.vn/du-lieu/'))
+    .filter((i) => i.category === 'exchange_filing' && isTrustedCafeFDisclosureUrl(i.url))
     .slice(0, 6);
 
   await Promise.allSettled(
@@ -272,7 +286,7 @@ export async function enrichTopDisclosuresWithPdfLinks(items: HptCompanyItem[]):
           retries: 0,
           userAgent: DEFAULT_BROWSER_UA,
         });
-        const pdfMatch = text.match(/https?:\/\/[^"'\s>]+\.pdf/i);
+        const pdfMatch = text.match(/https:\/\/[^"'\s>]+\.pdf/i);
         const foundPdf = pdfMatch?.[0] ?? null;
         setBounded(pdfAttachmentCache, item.url, foundPdf, 500);
         if (foundPdf) {

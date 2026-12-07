@@ -8,12 +8,12 @@ export function TrendingSpikesSection({ trendingSpikes, onJumpToNews, onJumpToTe
 }) {
   if (!(trendingSpikes.length > 0)) return null;
   return (
-    <section>
-      <h2 className="flex items-center gap-1 font-mono text-xs font-semibold tracking-wider text-slate-300">
-        <Fire size={12} className="text-amber-400" weight="fill" />
-        <span>TRENDING THREAT &amp; KEYWORD SPIKES</span>
+    <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
+      <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+        <Fire size={13} className="text-amber-400" weight="fill" />
+        <span>Từ khóa &amp; lỗ hổng tăng đột biến</span>
       </h2>
-      <div className="mt-1.5 flex flex-wrap gap-1">
+      <div className="mt-2 flex flex-wrap gap-1.5">
         {trendingSpikes.map((sp) => (
           <button
             key={sp.term}
@@ -26,16 +26,14 @@ export function TrendingSpikesSection({ trendingSpikes, onJumpToNews, onJumpToTe
                 onJumpToNews(keyword);
               }
             }}
-            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs transition hover:brightness-125 ${
+            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs transition ${
               sp.kind === 'cve'
-                ? 'border-rose-500/45 bg-rose-500/15 text-rose-200'
-                : sp.kind === 'tech_ai'
-                  ? 'border-violet-500/40 bg-violet-500/15 text-violet-200'
-                  : 'border-amber-500/40 bg-amber-500/12 text-amber-200'
+                ? 'border-rose-500/45 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20'
+                : 'border-slate-800 bg-slate-900/75 text-slate-200 hover:border-cyan-500/45 hover:text-cyan-200'
             }`}
           >
             <span className="font-semibold">{sp.term}</span>
-            <span>×{sp.mentions}</span>
+            <span className="text-slate-400">×{sp.mentions}</span>
           </button>
         ))}
       </div>

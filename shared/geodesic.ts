@@ -89,8 +89,12 @@ function unwrapLongitudes(coords: Array<[number, number]>): Array<[number, numbe
   for (let i = 1; i < coords.length; i += 1) {
     let [lon, lat] = coords[i];
     const prevLon = out[i - 1][0];
-    while (lon - prevLon > 180) lon -= 360;
-    while (lon - prevLon < -180) lon += 360;
+    if (Number.isFinite(lon) && Number.isFinite(prevLon)) {
+      const diff = lon - prevLon;
+      if (Math.abs(diff) > 180) {
+        lon -= Math.round(diff / 360) * 360;
+      }
+    }
     out.push([Number(lon.toFixed(5)), lat]);
   }
   return out;
@@ -126,9 +130,21 @@ export function computeGreatCircleArc(
     ];
   }
 
+  const steps = Math.max(2, segments);
+  // Near-antipodal points (omega ≈ π) collapse chord slerp through Earth's center [0,0,0]; route over meridian.
+  if (Math.PI - omega < 1e-4) {
+    const totalKm = omega * EARTH_RADIUS_KM;
+    const bearing = initialBearingDeg(lat1, lon1, lat2, lon2);
+    const fallbackBearing = Number.isFinite(bearing) ? bearing : 0;
+    const pts: Array<[number, number]> = [];
+    for (let i = 0; i <= steps; i += 1) {
+      pts.push(destinationPoint(lat1, lon1, fallbackBearing, (i / steps) * totalKm));
+    }
+    return unwrapLongitudes(pts);
+  }
+
   const sinOmega = Math.sin(omega);
   const pts: Array<[number, number]> = [];
-  const steps = Math.max(2, segments);
   for (let i = 0; i <= steps; i += 1) {
     const f = i / steps;
     const a = Math.sin((1 - f) * omega) / sinOmega;

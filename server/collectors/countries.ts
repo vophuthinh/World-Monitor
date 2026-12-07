@@ -53,11 +53,11 @@ export async function searchCountries(rawQuery: string, now = Date.now()): Promi
   if (!token) throw new Error('Chưa cấu hình RESTCOUNTRIES_API_KEY trên máy chủ.');
   calls = calls.filter((t) => t > now - 86_400_000);
   if (calls.length >= 30) throw new Error('Đã đạt giới hạn tra cứu quốc gia trong 24 giờ.');
-  calls.push(now);
   const params = new URLSearchParams({ q: query, limit: '25', response_fields: 'names.common,codes.alpha_3,capitals,region,population,currencies.code' });
   const payload = await fetchJsonWithTimeout<CountryPayload>(`https://api.restcountries.com/countries/v5?${params}`, {
     headers: { Authorization: `Bearer ${token}` }, timeoutMs: 8_000, retries: 0,
   });
+  calls.push(now);
   if (payload.data?._demo) throw new Error('REST Countries demo data cannot be used for live searches.');
   if (!Array.isArray(payload.data?.objects)) throw new Error('REST Countries trả về dữ liệu không hợp lệ.');
   const results: CountryReference[] = payload.data.objects.flatMap((item) => {

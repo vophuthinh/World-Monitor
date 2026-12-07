@@ -23,8 +23,8 @@ export function describeEnsemble(e: VietnamEnvEnsemble): {
         : 'high';
 
   const summary =
-    `24h · ${e.models} mô hình: Tmax ${e.tempMaxMeanC.toFixed(1)}° (${e.tempMaxMinC.toFixed(1)}–${e.tempMaxMaxC.toFixed(1)}) · ` +
-    `Mưa TB ${e.rainMeanMm.toFixed(1)}mm (${e.rainMinMm.toFixed(1)}–${e.rainMaxMm.toFixed(1)}) · ${e.wetModels}/${e.models} có mưa`;
+    `24h · ${e.models} mô hình: Tmax ${e.tempMaxMeanC.toFixed(1)}° (${e.tempMaxMinC.toFixed(1)}-${e.tempMaxMaxC.toFixed(1)}) · ` +
+    `Mưa TB ${e.rainMeanMm.toFixed(1)}mm (${e.rainMinMm.toFixed(1)}-${e.rainMaxMm.toFixed(1)}) · ${e.wetModels}/${e.models} có mưa`;
   const tooltip = e.perModel
     .map((m) => `${m.model}: Tmax ${m.tempMaxC.toFixed(1)}°, Tmin ${m.tempMinC.toFixed(1)}°, mưa ${m.rainMm.toFixed(1)}mm`)
     .join('\n');

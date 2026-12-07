@@ -141,6 +141,28 @@ export class SnapshotStore {
     this.bareFailures.delete(id);
   }
 
+  /**
+   * Mutates an existing snapshot's payload in-place (e.g. enriching a single policy item with AI summary)
+   * and persists it atomically to disk WITHOUT renewing `fetchedAt`, `retainedUntil`, or resetting `consecutiveFailures`.
+   */
+  async patchData<T>(id: CollectorId, updater: (current: T) => T): Promise<T | null> {
+    const snap = this.snapshots.get(id) as SnapshotEnvelope<T> | undefined;
+    if (!snap) return null;
+    const reg = this.registrations.get(id) as CollectorRegistration<T> | undefined;
+    const nextData = updater(snap.data);
+    const nextEnvelope: SnapshotEnvelope<T> = {
+      ...snap,
+      data: nextData,
+      itemCount: reg ? reg.countItems(nextData) : snap.itemCount,
+    };
+    this.snapshots.set(id, nextEnvelope);
+    if (reg?.retainExpiredForDiagnostics) {
+      this.diagnosticSnapshots.set(id, nextEnvelope);
+    }
+    await this.persistAtomically(id, nextEnvelope);
+    return nextData;
+  }
+
   getHealth(id: CollectorId, now = Date.now()): SourceHealth | null {
     const reg = this.registrations.get(id);
     if (!reg) return null;

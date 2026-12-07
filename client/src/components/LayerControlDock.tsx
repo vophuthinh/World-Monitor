@@ -12,8 +12,6 @@ import {
   Hurricane,
   Planet,
   Fire,
-  Pause,
-  Play,
   Pulse,
   RocketLaunch,
   ShareNetwork,
@@ -85,11 +83,6 @@ export const LayerControlDock = memo(function LayerControlDock({
   radarOpacity,
   onChangeRadarOpacity,
   weatherRadar,
-  radarFrames = [],
-  radarFrameIndex = 0,
-  radarPlaying = false,
-  onToggleRadarPlay,
-  onChangeRadarFrame,
   windyOpen = false,
   onToggleWindy,
   aisStreamConfigured,
@@ -121,9 +114,9 @@ export const LayerControlDock = memo(function LayerControlDock({
             onMobileExpand?.();
             setCollapsed(false);
           }}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-slate-700/80 bg-[#090f1a]/95 px-3 py-1.5 text-xs font-semibold text-slate-200 shadow-xl backdrop-blur-md transition hover:border-cyan-500/40 hover:text-cyan-200"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0a1220]/95 px-3 py-1.5 text-xs font-semibold text-slate-200 shadow-lg backdrop-blur-md transition hover:border-cyan-500/45 hover:text-cyan-200"
         >
-          <SlidersHorizontal size={15} className="text-cyan-400" />
+          <SlidersHorizontal size={14} className="text-cyan-400" />
           <span>
             Lớp bản đồ ({enabledCount}/{totalCount})
           </span>
@@ -134,125 +127,114 @@ export const LayerControlDock = memo(function LayerControlDock({
   }
 
   return (
-    <div className="perf-isolated-overlay pointer-events-auto min-h-0 w-[min(268px,calc(100vw-1.25rem))] overflow-y-auto overscroll-contain rounded-md border border-slate-800/95 bg-[#090f1a]/95 p-2.5 shadow-2xl backdrop-blur-md sm:w-[252px]">
-      <div className="sticky -top-2.5 z-10 -mx-2.5 -mt-2.5 flex items-center justify-between border-b border-slate-800/90 bg-[#090f1a] px-2.5 pb-1.5 pt-2">
+    <div className="perf-isolated-overlay pointer-events-auto flex max-h-full min-h-0 w-[min(256px,calc(100vw-1.25rem))] flex-col overflow-hidden rounded-lg border border-slate-800 bg-[#0a1220]/96 shadow-xl backdrop-blur-md sm:w-[244px]">
+      <div className="flex shrink-0 items-center justify-between border-b border-slate-800 px-2.5 py-2">
         <div className="flex items-center gap-1.5">
           <SlidersHorizontal size={14} className="text-cyan-400" />
-          <span className="font-mono text-[11px] font-semibold tracking-wider text-slate-200">
-            TACTICAL LAYERS
+          <span className="text-xs font-semibold text-slate-100">
+            Lớp bản đồ
+          </span>
+          <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+            ({enabledCount}/{totalCount})
           </span>
         </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => onSetAllLayers(enabledCount < totalCount)}
-            className="inline-flex min-h-9 items-center rounded px-2 py-0.5 font-mono text-[11px] text-slate-400 transition hover:bg-slate-800 hover:text-cyan-300 sm:min-h-0 sm:px-1.5"
+            className="inline-flex min-h-7 items-center rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-400 transition hover:bg-slate-800/80 hover:text-cyan-200 sm:min-h-0"
           >
-            {enabledCount < totalCount ? 'Tất cả' : 'Ẩn hết'}
+            {enabledCount < totalCount ? 'Bật hết' : 'Ẩn hết'}
           </button>
           <button
             type="button"
             onClick={() => setCollapsed(true)}
             aria-label="Thu gọn bảng lớp"
-            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100 sm:min-h-0 sm:min-w-0"
+            className="inline-flex min-h-7 min-w-7 items-center justify-center rounded p-1 text-slate-400 transition hover:bg-slate-800/80 hover:text-slate-100 sm:min-h-0 sm:min-w-0"
           >
-            <CaretLeft size={15} />
+            <CaretLeft size={14} />
           </button>
         </div>
       </div>
 
       {onApplyPreset && (
-        <div className="mt-2 grid grid-cols-4 gap-1 whitespace-nowrap border-b border-slate-800/80 pb-2 font-mono text-[11px] tracking-tight">
-          <button
-            type="button"
-            onClick={() => onApplyPreset('clean')}
-            title="Chế độ Tinh gọn (6 lớp cốt lõi — nhẹ & dễ quan sát)"
-            className="min-h-9 rounded border border-emerald-500/40 bg-emerald-500/12 py-1 font-semibold text-emerald-200 transition hover:bg-emerald-500/25 sm:min-h-0"
-          >
-            Tinh gọn
-          </button>
-          <button
-            type="button"
-            onClick={() => onApplyPreset('cyber')}
-            title="Chế độ An ninh mạng (C2/APT + Tuyến Tấn công + Cáp quang + AI DC)"
-            className="min-h-9 rounded border border-fuchsia-500/40 bg-fuchsia-500/12 py-1 font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/25 sm:min-h-0"
-          >
-            Mạng
-          </button>
-          <button
-            type="button"
-            onClick={() => onApplyPreset('maritime')}
-            title="Chế độ Hàng hải & Thương mại (Tàu hàng/dầu AIS + Eo biển + Cáp quang + Radar)"
-            className="min-h-9 rounded border border-cyan-500/40 bg-cyan-500/12 py-1 font-semibold text-cyan-200 transition hover:bg-cyan-500/25 sm:min-h-0"
-          >
-            Hàng hải
-          </button>
-          <button
-            type="button"
-            onClick={() => onApplyPreset('all')}
-            title="Bật toàn bộ 14 lớp dữ liệu"
-            className="min-h-9 rounded border border-slate-700 bg-slate-900 py-1 font-semibold text-slate-300 transition hover:border-slate-500 hover:text-slate-50 sm:min-h-0"
-          >
-            Tất cả
-          </button>
+        <div className="grid shrink-0 grid-cols-4 gap-1 border-b border-slate-800/80 px-2.5 py-1.5 text-[11px]">
+          {(
+            [
+              { id: 'clean', label: 'Tinh gọn', title: 'Chế độ Tinh gọn (6 lớp cốt lõi)' },
+              { id: 'cyber', label: 'Mạng', title: 'Chế độ An ninh mạng (C2/APT + Tuyến tấn công + Cáp quang)' },
+              { id: 'maritime', label: 'Hàng hải', title: 'Chế độ Hàng hải & Thương mại (AIS + Eo biển + Radar)' },
+              { id: 'all', label: 'Đầy đủ', title: 'Bật toàn bộ lớp dữ liệu' },
+            ] as const
+          ).map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => onApplyPreset(p.id)}
+              title={p.title}
+              className="min-h-7 rounded border border-slate-800 bg-slate-900/75 py-0.5 font-medium text-slate-300 transition hover:border-cyan-500/45 hover:bg-cyan-500/12 hover:text-cyan-200 sm:min-h-0"
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
       )}
 
-      <div className="mt-1.5 space-y-0.5">
-        {LAYER_META.map(({ id, label, dotColor, Icon }) => {
-          const active = activeLayers[id];
-          const count = layerCounts[id];
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onToggleLayer(id)}
-              className={`flex min-h-9 w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs transition sm:min-h-0 ${
-                active
-                  ? 'bg-slate-800/75 text-slate-100'
-                  : 'text-slate-400 hover:bg-slate-900/70 hover:text-slate-300'
-              }`}
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <span
-                  className={`h-2 w-2 shrink-0 rounded-full transition ${
-                    active ? dotColor : 'bg-slate-700'
-                  }`}
-                />
-                <Icon size={14} className={active ? 'shrink-0 text-slate-300' : 'shrink-0 text-slate-500'} />
-                <span className="truncate">{label}</span>
-              </span>
-              <span
-                className={`ml-1.5 rounded px-1.5 py-0.2 font-mono text-[11px] tabular-nums ${
-                  active ? 'bg-slate-900/90 text-slate-300' : 'text-slate-500'
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+        <div className="space-y-0.5">
+          {LAYER_META.map(({ id, label, dotColor, Icon }) => {
+            const active = activeLayers[id];
+            const count = layerCounts[id];
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onToggleLayer(id)}
+                className={`flex min-h-8 w-full items-center justify-between rounded-md px-2 py-1 text-left text-xs transition sm:min-h-0 ${
+                  active
+                    ? 'bg-slate-900/85 font-medium text-slate-100'
+                    : 'text-slate-400 hover:bg-slate-900/50 hover:text-slate-200'
                 }`}
               >
-                {id === 'weatherRadar' ? (weatherRadar ? 'LIVE' : '—') : count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full transition ${
+                      active ? dotColor : 'bg-slate-700'
+                    }`}
+                  />
+                  <Icon size={13} className={active ? 'shrink-0 text-slate-300' : 'shrink-0 text-slate-500'} />
+                  <span className="truncate">{label}</span>
+                </span>
+                <span
+                  className={`ml-1.5 rounded px-1.5 py-0.1 font-mono text-[11px] tabular-nums ${
+                    active ? 'bg-[#0a1220] text-slate-200' : 'text-slate-500'
+                  }`}
+                >
+                  {id === 'weatherRadar' ? (weatherRadar ? 'LIVE' : '-') : count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-      {activeLayers.vessels &&
-        (aisStreamConfigured ? (
-          <div className="mt-1.5 flex items-center justify-between rounded border border-emerald-500/35 bg-emerald-950/35 px-2 py-1 font-mono text-[11px] text-emerald-300">
-            <span>AISStream Biển Đông / Malacca</span>
-            <span className="font-semibold text-emerald-200">LIVE WS</span>
-          </div>
-        ) : (
-          <div className="mt-1.5 rounded border border-emerald-500/25 bg-emerald-950/30 px-2 py-1 font-mono text-[11px] text-emerald-300">
-            Open AIS đang bật · Thêm <code className="text-emerald-200">AISSTREAM_API_KEY</code> vào{' '}
-            <code className="text-emerald-200">.env</code> để mở thêm AIS Biển Đông/Hormuz.
-          </div>
-        ))}
+        {activeLayers.vessels &&
+          (aisStreamConfigured ? (
+            <div className="mt-2 flex items-center justify-between rounded-md border border-emerald-500/35 bg-emerald-950/30 px-2 py-1 font-mono text-[11px] text-emerald-300">
+              <span>AISStream Biển Đông</span>
+              <span className="font-semibold text-emerald-200">LIVE</span>
+            </div>
+          ) : (
+            <div className="mt-2 rounded-md border border-slate-800 bg-slate-900/70 px-2 py-1.5 text-[11px] text-slate-300">
+              Open AIS đang bật · Thêm <code className="text-cyan-300">AISSTREAM_API_KEY</code> vào{' '}
+              <code className="text-cyan-300">.env</code> để mở rộng AIS Biển Đông.
+            </div>
+          ))}
 
-      {activeLayers.weatherRadar && (
-        <div className="mt-2 space-y-2 rounded border border-slate-800/80 bg-[#0d1524] px-2.5 py-2">
-          <div>
+        {activeLayers.weatherRadar && (
+          <div className="mt-2 space-y-1.5 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-2">
             <div className="flex items-center justify-between font-mono text-[11px] text-slate-400">
-              <span>ĐỘ ĐẬM RADAR MƯA</span>
-              <span className="text-cyan-300 tabular-nums">{Math.round(radarOpacity * 100)}%</span>
+              <span>Độ đậm radar mưa</span>
+              <span className="font-semibold text-cyan-300 tabular-nums">{Math.round(radarOpacity * 100)}%</span>
             </div>
             <input
               id="dock-radar-opacity"
@@ -264,100 +246,41 @@ export const LayerControlDock = memo(function LayerControlDock({
               step={0.05}
               value={radarOpacity}
               onChange={(e) => onChangeRadarOpacity(Number(e.target.value))}
-              className="mt-1 h-1 w-full cursor-pointer accent-cyan-400"
+              className="h-1 w-full cursor-pointer accent-cyan-400"
             />
-            <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] text-slate-400">
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-xs bg-sky-400" /> Nhỏ
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-xs bg-yellow-400" /> Vừa
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-xs bg-orange-500" /> To
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-xs bg-red-500" /> Dông
-              </span>
+            {onToggleWindy && (
+              <button
+                type="button"
+                onClick={onToggleWindy}
+                className={`mt-1 flex w-full items-center justify-center gap-1.5 rounded border py-1 text-[11px] font-semibold transition ${
+                  windyOpen
+                    ? 'border-cyan-500/55 bg-cyan-500/20 text-cyan-200'
+                    : 'border-slate-700 bg-[#0a1220] text-slate-200 hover:border-cyan-500/45 hover:text-cyan-200'
+                }`}
+              >
+                <Wind size={12} weight="bold" />
+                <span>{windyOpen ? 'Đóng bản đồ gió Windy' : 'Bản đồ dòng gió Windy'}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {activeLayers.vessels && (
+          <div className="mt-2 border-t border-slate-800/80 pt-2">
+            <div className="text-[11px] font-medium text-slate-400">
+              Phân nhóm tàu thương mại
+            </div>
+            <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-1">
+              {VESSEL_ROLE_LEGEND.map((item) => (
+                <div key={item.label} className="flex items-center gap-1.5 text-[11px] text-slate-300">
+                  <span className="h-2 w-2 shrink-0 rounded-xs" style={{ backgroundColor: item.color }} />
+                  <span className="truncate">{item.label}</span>
+                </div>
+              ))}
             </div>
           </div>
-
-          {radarFrames.length > 1 && onChangeRadarFrame && onToggleRadarPlay && (
-            <div className="border-t border-slate-800/80 pt-1.5">
-              <div className="flex items-center justify-between gap-1 font-mono text-[11px]">
-                <button
-                  type="button"
-                  onClick={onToggleRadarPlay}
-                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-semibold transition ${
-                    radarPlaying
-                      ? 'border-cyan-400/60 bg-cyan-500/25 text-cyan-100'
-                      : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-cyan-500/45'
-                  }`}
-                >
-                  {radarPlaying ? <Pause size={10} weight="fill" /> : <Play size={10} weight="fill" />}
-                  <span>{radarPlaying ? 'Tạm dừng' : 'Phát động'}</span>
-                </button>
-                <span className="text-slate-300 tabular-nums">
-                  {weatherRadar
-                    ? new Date(weatherRadar.frameTime * 1000).toLocaleTimeString('vi-VN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })
-                    : ''}
-                  {radarFrames[radarFrameIndex]?.isForecast ? (
-                    <span className="ml-1 rounded bg-amber-500/20 px-1 py-0.1 text-[11px] font-bold text-amber-300">
-                      DỰ BÁO
-                    </span>
-                  ) : null}
-                </span>
-              </div>
-              <input
-                id="dock-radar-frame"
-                name="dockRadarFrame"
-                type="range"
-                aria-label="Chọn mốc thời gian radar mưa"
-                min={0}
-                max={Math.max(0, radarFrames.length - 1)}
-                step={1}
-                value={Math.min(radarFrameIndex, Math.max(0, radarFrames.length - 1))}
-                onChange={(e) => onChangeRadarFrame(Number(e.target.value))}
-                className="mt-1 h-1 w-full cursor-pointer accent-sky-400"
-              />
-            </div>
-          )}
-
-          {onToggleWindy && (
-            <button
-              type="button"
-              onClick={onToggleWindy}
-              className={`flex w-full items-center justify-center gap-1.5 rounded border py-1 font-mono text-[11px] font-semibold transition ${
-                windyOpen
-                  ? 'border-sky-400/65 bg-sky-500/25 text-sky-100'
-                  : 'border-sky-500/35 bg-sky-500/12 text-sky-200 hover:bg-sky-500/22'
-              }`}
-            >
-              <Wind size={12} weight="bold" />
-              <span>{windyOpen ? 'Đóng Bản đồ Gió Windy' : 'Bản đồ Dòng Gió & Sóng Windy'}</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {activeLayers.vessels && (
-        <div className="mt-2 border-t border-slate-800/90 pt-2">
-          <div className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
-            PHÂN NHÓM TÀU HÀNG HẢI THƯƠNG MẠI
-          </div>
-          <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-1">
-            {VESSEL_ROLE_LEGEND.map((item) => (
-              <div key={item.label} className="flex items-center gap-1.5 text-[11px] text-slate-300">
-                <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: item.color }} />
-                <span className="truncate">{item.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 });

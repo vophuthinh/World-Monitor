@@ -81,7 +81,7 @@ export function decodePngRgba(png: Uint8Array): RgbaImage | null {
   let height = 0;
   let supported = false;
   const idat: Buffer[] = [];
-  for (let i = 8; i + 8 <= buf.length; ) {
+  for (let i = 8; i + 8 <= buf.length;) {
     const len = buf.readUInt32BE(i);
     const type = buf.toString('latin1', i + 4, i + 8);
     const body = buf.subarray(i + 8, i + 8 + len);
@@ -381,8 +381,8 @@ export async function radarTile(
     z >= 4
       ? [[x >> (z - 4), y >> (z - 4)]]
       : RADAR_SAMPLE_TILES.map(([, px, py]) => [px, py] as const).filter(
-          ([px, py]) => px >> (4 - z) === x && py >> (4 - z) === y,
-        );
+        ([px, py]) => px >> (4 - z) === x && py >> (4 - z) === y,
+      );
   // An unreadable probe fails the tile only inside the monitored theatre; elsewhere serve it as is.
   const probe = (px: number, py: number) =>
     gridArea(id, px, py).catch((error: unknown) => {

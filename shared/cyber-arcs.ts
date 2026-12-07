@@ -80,10 +80,9 @@ function selectTargetForThreat(threat: GeoPointFeature, index: number): CyberTar
 }
 
 function wrapLon(lon: number): number {
-  let x = lon;
-  while (x > 180) x -= 360;
-  while (x < -180) x += 360;
-  return x;
+  if (!Number.isFinite(lon)) return 0;
+  const norm = ((((lon + 180) % 360) + 360) % 360) - 180;
+  return norm === -180 && lon > 0 ? 180 : norm;
 }
 
 /**
@@ -148,6 +147,14 @@ function buildCurvedSegments(
   return { segments, pathPoints };
 }
 
+const SEVERITY_RANK: Record<SeverityLevel, number> = {
+  critical: 4,
+  high: 3,
+  medium: 2,
+  low: 1,
+  info: 0,
+};
+
 export function buildCyberAttackArcs(
   cyberThreats: readonly GeoPointFeature[],
   maxArcs = 16,
@@ -158,6 +165,7 @@ export function buildCyberAttackArcs(
   const apts = cyberThreats.filter((c) => c.category === 'apt_group');
   const iocs = cyberThreats
     .filter((c) => c.category !== 'apt_group')
+    .sort((a, b) => (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0))
     .slice(0, Math.max(0, maxArcs - apts.length));
 
   const selected = [...apts, ...iocs].slice(0, maxArcs);

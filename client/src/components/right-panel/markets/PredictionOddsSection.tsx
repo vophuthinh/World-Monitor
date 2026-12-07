@@ -10,18 +10,18 @@ export function PredictionOddsSection({ topMacroGeopoliticsPredictions, translat
   if (!(topMacroGeopoliticsPredictions.length > 0)) return null;
   return (
     <section>
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-300">
-          <ChartBar size={13} className="text-cyan-400" />
-          <span>KỲ VỌNG HÀM Ý THỊ TRƯỜNG · VĨ MÔ &amp; ĐỊA CHÍNH TRỊ</span>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+          <ChartBar size={14} weight="duotone" className="shrink-0 text-cyan-400" />
+          <span>Kỳ vọng hàm ý thị trường</span>
         </h2>
-        <span className="font-mono text-xs text-slate-500">Polymarket</span>
+        <span className="font-mono text-[11px] text-slate-400">Polymarket</span>
       </div>
-      <p className="mt-0.5 text-xs text-slate-500">
+      <p className="mt-0.5 text-[11px] text-slate-400">
         Xác suất quy đổi từ giá hợp đồng trên Polymarket, không phải dự báo do hệ thống tự xây.
       </p>
 
-      <div className="mt-1.5 divide-y divide-slate-800/80 rounded border border-slate-800/95 bg-[#0d1524]">
+      <div className="mt-2 divide-y divide-slate-800/80 rounded-md border border-slate-800 bg-slate-900/65">
         {topMacroGeopoliticsPredictions.map((item) => {
           const label = translateVi ? item.titleVi || item.title : item.title;
           return (
@@ -30,15 +30,15 @@ export function PredictionOddsSection({ topMacroGeopoliticsPredictions, translat
               href={safeHref(item.url)}
               target="_blank"
               rel="noreferrer"
-              className="block px-2.5 py-2 transition hover:bg-[#111c30]"
+              className="block px-2.5 py-2 transition hover:bg-slate-800/50"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <span className="text-[13px] font-medium leading-snug text-slate-100">
+                  <span className="text-xs font-medium leading-snug text-slate-100">
                     {label}
                   </span>
                   {item.outcomeLabel && (
-                    <span className="ml-1.5 inline-block rounded border border-cyan-500/35 bg-cyan-500/12 px-1 py-0.2 font-mono text-xs text-cyan-200">
+                    <span className="ml-1.5 inline-block rounded border border-cyan-500/35 bg-cyan-500/12 px-1 py-0.2 font-mono text-[11px] text-cyan-200">
                       {item.outcomeLabel}
                     </span>
                   )}
@@ -54,7 +54,7 @@ export function PredictionOddsSection({ topMacroGeopoliticsPredictions, translat
                     style={{ width: `${Math.max(2, Math.min(98, item.yesPercent))}%` }}
                   />
                 </div>
-                <span className="shrink-0 font-mono text-xs text-slate-400 tabular-nums">
+                <span className="shrink-0 font-mono text-[11px] text-slate-400 tabular-nums">
                   Vol {formatCompactUsd(item.volumeUsd)}
                 </span>
               </div>

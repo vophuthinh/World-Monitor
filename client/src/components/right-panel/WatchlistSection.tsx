@@ -12,11 +12,11 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
   watchlistHitsMap: Map<string, Array<{ id: string; title: string; source: string; url: string; publishedAt: number }>>;
 }) {
   return (
-    <section className="rounded border border-slate-800/95 bg-[#0d1524] p-2">
+    <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1 font-mono text-xs font-semibold tracking-wider text-amber-200">
-          <Broadcast size={12} className="text-amber-400" weight="fill" />
-          <span>WATCHLIST TỪ KHÓA (CẢNH BÁO TỰ ĐỘNG)</span>
+        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+          <Broadcast size={13} className="text-cyan-400" weight="fill" />
+          <span>Theo dõi từ khóa tự động</span>
         </h2>
         <form
           onSubmit={(e) => {
@@ -38,33 +38,33 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
             value={newWatchTerm}
             onChange={(e) => setNewWatchTerm(e.target.value)}
             placeholder="+ Thêm từ khóa..."
-            className="min-h-9 w-32 rounded border border-slate-700/90 bg-[#070b12] px-2 py-0.5 font-mono text-base text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none sm:min-h-0 sm:w-28 sm:px-1.5 sm:text-xs"
+            className="min-h-9 w-36 rounded-md border border-slate-800 bg-slate-900/70 px-2 py-1 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:w-32 sm:text-xs"
           />
         </form>
       </div>
 
-      <div className="mt-1.5 flex flex-wrap gap-1">
+      <div className="mt-2 flex flex-wrap gap-1.5">
         {watchlistTerms.map((term) => {
           const count = watchlistHitsMap.get(term)?.length ?? 0;
           const active = selectedWatchTerm === term;
           return (
             <span
               key={term}
-              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-xs transition ${
+              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs transition ${
                 active
-                  ? 'border-amber-400/70 bg-amber-500/25 text-amber-100'
+                  ? 'border-cyan-500/55 bg-cyan-500/18 text-cyan-200'
                   : count > 0
                     ? 'border-amber-500/40 bg-amber-500/12 text-amber-200'
-                    : 'border-slate-800 bg-slate-900 text-slate-400'
+                    : 'border-slate-800 bg-slate-900/70 text-slate-400'
               }`}
             >
               <button
                 type="button"
                 onClick={() => setSelectedWatchTerm((prev) => (prev === term ? null : term))}
-                className="inline-flex items-center gap-1 font-semibold"
+                className="inline-flex items-center gap-1 font-medium"
               >
                 <span>{term}</span>
-                <span className="rounded bg-slate-950/60 px-1 text-xs">{count}</span>
+                <span className="rounded bg-[#0a1220] px-1 font-mono text-[11px] tabular-nums">{count}</span>
               </button>
               <button
                 type="button"
@@ -83,7 +83,7 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
       </div>
 
       {selectedWatchTerm && (
-        <div className="mt-2 max-h-[155px] divide-y divide-slate-800/80 overflow-y-auto rounded border border-amber-500/30 bg-[#090f1a] px-2 py-1">
+        <div className="mt-2 max-h-[160px] divide-y divide-slate-800/80 overflow-y-auto rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1">
           {(watchlistHitsMap.get(selectedWatchTerm) ?? []).length === 0 ? (
             <div className="py-2 text-center text-xs text-slate-400">
               Chưa có tín hiệu mới khớp từ khóa &ldquo;{selectedWatchTerm}&rdquo;.
@@ -95,9 +95,9 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
                 href={safeHref(hit.url)}
                 target="_blank"
                 rel="noreferrer"
-                className="block py-1.5 text-xs leading-snug text-slate-200 hover:text-amber-200"
+                className="block py-1.5 text-xs leading-snug text-slate-200 hover:text-cyan-200"
               >
-                <span className="mr-1.5 rounded bg-slate-800 px-1 py-0.2 font-mono text-xs text-amber-300">
+                <span className="mr-1.5 rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.2 font-mono text-[11px] text-cyan-300">
                   {hit.source}
                 </span>
                 <span>{hit.title}</span>

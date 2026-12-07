@@ -287,7 +287,8 @@ const STRATEGIC_MARKET_CORRIDORS: readonly ChokepointCorridorSpec[] = [
     zoom: 5.8,
     boxHalfLat: 3.5,
     boxHalfLon: 3.5,
-    polyRegex: /\b(taiwan|tsmc|china.*invade|china.*blockade)\b/i,
+    polyRegex:
+      /\b(taiwan\s+strait|(?:china|pla)\b.*\b(?:taiwan|invad|blockad|quarantin)|(?:invad|blockad|quarantin|attack|strike|war|conflict)\b.*\b(?:taiwan|tsmc)|(?:taiwan|tsmc)\b.*\b(?:invad|blockad|quarantin|attack|strike|disrupt))\b/i,
     commodityImpact: '90% Chip tiên tiến & 48% tàu container lớn → Rủi ro đứt gãy phần cứng AI toàn cầu',
     vnStockImpact: 'Dịch chuyển FDI & Gia công phần mềm: FPT, HPT, KBC, IDC · Nhạy cảm: Bán lẻ ICT',
   },
@@ -328,26 +329,39 @@ export function evaluateChokepointMarketImpacts(params: {
   const brent = quotes.find((q) => q.symbol === 'Brent Crude');
 
   const results = STRATEGIC_MARKET_CORRIDORS.map((spec): ChokepointMarketImpact => {
-    const seaInBox = vessels.filter((v) =>
-      inBox(v, spec.lat, spec.lon, spec.boxHalfLat, spec.boxHalfLon),
-    );
-    const seaCount = seaInBox.length;
-    const tankerCount = seaInBox.filter((v) => v.category === 'tanker').length;
-    const conflictEvents = geopolitics.filter((g) =>
-      inBox(g, spec.lat, spec.lon, spec.boxHalfLat + 1.5, spec.boxHalfLon + 1.5),
-    );
-    const criticalGeo = conflictEvents.filter((g) => g.severity === 'critical' || g.severity === 'high').length;
+    let seaCount = 0;
+    let tankerCount = 0;
+    for (const v of vessels) {
+      if (inBox(v, spec.lat, spec.lon, spec.boxHalfLat, spec.boxHalfLon)) {
+        seaCount += 1;
+        if (v.category === 'tanker') tankerCount += 1;
+      }
+    }
+
+    let conflictCount = 0;
+    let criticalGeo = 0;
+    for (const g of geopolitics) {
+      if (inBox(g, spec.lat, spec.lon, spec.boxHalfLat + 1.5, spec.boxHalfLon + 1.5)) {
+        conflictCount += 1;
+        if (g.severity === 'critical' || g.severity === 'high') criticalGeo += 1;
+      }
+    }
 
     // Check real-money Polymarket disruption odds on this corridor
     let polyRiskBoost = 0;
     let polymarketNote: string | undefined;
-    const matchingPoly = predictions
-      .filter((p) => spec.polyRegex.test(`${p.title} ${p.outcomeLabel ?? ''}`))
-      .sort((a, b) => b.volumeUsd - a.volumeUsd)[0];
+    let matchingPoly: PredictionItem | undefined;
+    for (const p of predictions) {
+      if (spec.polyRegex.test(`${p.title} ${p.outcomeLabel ?? ''}`)) {
+        if (!matchingPoly || p.volumeUsd > matchingPoly.volumeUsd) {
+          matchingPoly = p;
+        }
+      }
+    }
 
     if (matchingPoly) {
       // Handle inverted phrasing like "Strait of Hormuz traffic returns to normal ...? 3% YES" -> 97% disrupted!
-      const isReturnToNormal = /\breturns?\s+to\s+normal|reopen|ceasefire\b/i.test(matchingPoly.title);
+      const isReturnToNormal = /\b(?:returns?\s+to\s+normal|reopen|ceasefire|peace\s+deal)\b/i.test(matchingPoly.title);
       const disruptionProb = isReturnToNormal
         ? 100 - matchingPoly.yesPercent
         : matchingPoly.yesPercent;
@@ -369,7 +383,7 @@ export function evaluateChokepointMarketImpacts(params: {
     const rawScore =
       18 +
       Math.min(12, tankerCount * 1.5 + Math.min(8, seaCount * 0.25)) +
-      Math.min(32, conflictEvents.length * 4.5 + criticalGeo * 6) +
+      Math.min(32, conflictCount * 4.5 + criticalGeo * 6) +
       polyRiskBoost +
       oilSpikeBoost;
 
@@ -393,7 +407,7 @@ export function evaluateChokepointMarketImpacts(params: {
       status,
       statusLabel,
       seaCount,
-      conflictCount: conflictEvents.length,
+      conflictCount,
       ...(polymarketNote ? { polymarketNote } : {}),
       commodityImpact: spec.commodityImpact,
       vnStockImpact: spec.vnStockImpact,

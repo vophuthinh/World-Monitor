@@ -2,7 +2,18 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ArrowsClockwise, SidebarSimple, WarningDiamond } from '@phosphor-icons/react';
 import { THEATER_PRESETS } from '@shared/registries/theaters';
 import type { GeodesicWaypoint, StrategicRangeAnchor } from '@shared/geodesic';
-import type { BasemapTheme, GeoPointFeature, InspectableFeature, SpotWeatherResult, TheaterViewPreset } from '@shared/types';
+import type {
+  BasemapTheme,
+  CryptoQuote,
+  GeoPointFeature,
+  InspectableFeature,
+  MarketQuote,
+  MarketSnapshot,
+  SourceHealth,
+  SpotWeatherResult,
+  TheaterViewPreset,
+  WeatherRadarFrame,
+} from '@shared/types';
 import { FeatureInspector } from './components/FeatureInspector';
 import { LayerControlDock } from './components/LayerControlDock';
 import { LiveAlertStack, LiveTvPipWindow, WindyWeatherWindow } from './components/LiveOverlays';
@@ -25,6 +36,18 @@ const LazyTacticalRulerHud = lazy(() =>
 const LazyTimelineReplayBar = lazy(() =>
   import('./components/TacticalRulerHud').then((m) => ({ default: m.TimelineReplayBar })),
 );
+
+const EMPTY_MARKETS: MarketSnapshot = {
+  quotes: [],
+  crypto: [],
+  fearGreed: null,
+  macro: [],
+  updatedAt: 0,
+};
+const EMPTY_QUOTES: MarketQuote[] = [];
+const EMPTY_CRYPTO: CryptoQuote[] = [];
+const EMPTY_HEALTH: SourceHealth[] = [];
+const EMPTY_RADAR_FRAMES: WeatherRadarFrame[] = [];
 
 export function App() {
   const {
@@ -128,9 +151,33 @@ export function App() {
     [],
   );
 
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
+    return window.matchMedia('(min-width: 1024px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => {
+      setIsDesktopViewport(e.matches);
+      if (e.matches) {
+        setMobileIntelOpen(false);
+      }
+    };
+    setIsDesktopViewport(mql.matches);
+    mql.addEventListener?.('change', onChange);
+    return () => mql.removeEventListener?.('change', onChange);
+  }, []);
+
   // Command Palette ⌘K, Controlled Tab Sync & URL Deep-Link (#6)
   const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
   const [currentRightTab, setCurrentRightTab] = useState<RightTabId>(() => initialUrlState.tab ?? 'intel');
+  const [mapViewport, setMapViewport] = useState<{ lat?: number; lon?: number; zoom?: number }>(() => ({
+    lat: initialUrlState.lat,
+    lon: initialUrlState.lon,
+    zoom: initialUrlState.zoom,
+  }));
   const [externalNavRequest, setExternalNavRequest] = useState<{
     seq: number;
     tab: RightTabId;
@@ -159,13 +206,27 @@ export function App() {
   }, [loading]);
 
   useEffect(() => {
+    if (cameraTarget) {
+      setMapViewport({
+        lat: Number(cameraTarget.lat.toFixed(4)),
+        lon: Number(cameraTarget.lon.toFixed(4)),
+        zoom: Number(cameraTarget.zoom.toFixed(2)),
+      });
+    }
+  }, [cameraTarget]);
+
+  const effectiveViewLat = mapViewport.lat ?? cameraTarget?.lat;
+  const effectiveViewLon = mapViewport.lon ?? cameraTarget?.lon;
+  const effectiveViewZoom = mapViewport.zoom ?? cameraTarget?.zoom;
+
+  useEffect(() => {
     if (typeof window === 'undefined' || !window.history?.replaceState) return;
     return scheduleBackgroundTask(
       () => {
         const nextHash = serializeUrlViewHash({
-          lat: cameraTarget?.lat,
-          lon: cameraTarget?.lon,
-          zoom: cameraTarget?.zoom,
+          lat: effectiveViewLat,
+          lon: effectiveViewLon,
+          zoom: effectiveViewZoom,
           tab: currentRightTab,
           globe: isGlobe,
         });
@@ -180,7 +241,7 @@ export function App() {
       },
       { delayMs: 400 },
     );
-  }, [cameraTarget?.lat, cameraTarget?.lon, cameraTarget?.zoom, currentRightTab, isGlobe]);
+  }, [effectiveViewLat, effectiveViewLon, effectiveViewZoom, currentRightTab, isGlobe]);
 
   useEffect(() => {
     if (!replayOpen || !replayPlaying) return;
@@ -188,15 +249,17 @@ export function App() {
       setReplayOffsetHours((prev) => {
         if (prev >= 0) return -24;
         const next = Number((prev + 0.5).toFixed(1));
-        if (next >= 0) {
-          setReplayPlaying(false);
-          return 0;
-        }
-        return next;
+        return next >= 0 ? 0 : next;
       });
     }, 650);
     return () => clearInterval(timer);
   }, [replayOpen, replayPlaying]);
+
+  useEffect(() => {
+    if (replayPlaying && replayOffsetHours >= 0) {
+      setReplayPlaying(false);
+    }
+  }, [replayPlaying, replayOffsetHours]);
 
   const replayFilteredLayers = useMemo(() => {
     if (!replayOpen || replayOffsetHours >= 0) {
@@ -261,15 +324,15 @@ export function App() {
 
   const handleCopyShareLink = useCallback(() => {
     const url = buildShareableViewUrl({
-      lat: cameraTarget?.lat,
-      lon: cameraTarget?.lon,
-      zoom: cameraTarget?.zoom,
+      lat: effectiveViewLat,
+      lon: effectiveViewLon,
+      zoom: effectiveViewZoom,
       tab: currentRightTab,
       globe: isGlobe,
     });
     void navigator.clipboard?.writeText(url);
     showTemporaryToast('Đã sao chép liên kết góc nhìn vào Clipboard');
-  }, [cameraTarget?.lat, cameraTarget?.lon, cameraTarget?.zoom, currentRightTab, isGlobe, showTemporaryToast]);
+  }, [effectiveViewLat, effectiveViewLon, effectiveViewZoom, currentRightTab, isGlobe, showTemporaryToast]);
 
   const handleDownloadBriefingMd = useCallback(async () => {
     const { buildExecutiveBriefingMarkdown, downloadBriefingMarkdown } = await import(
@@ -345,7 +408,7 @@ export function App() {
     setSpotWeatherError(null);
   }, []);
 
-  const radarFrames = data?.weatherRadar?.pastFrames ?? [];
+  const radarFrames = data?.weatherRadar?.pastFrames ?? EMPTY_RADAR_FRAMES;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -368,13 +431,32 @@ export function App() {
     }
   }, [basemap]);
 
-  const handleToggleTheme = () => {
-    setTheme((current) => {
-      const next = current === 'dark' ? 'light' : 'dark';
-      setBasemap(next === 'dark' ? 'dark-matter' : 'voyager');
-      return next;
-    });
-  };
+  const handleToggleTheme = useCallback(() => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    setBasemap(next === 'dark' ? 'dark-matter' : 'voyager');
+  }, [theme]);
+
+  const handleToggleGlobe = useCallback(() => setIsGlobe((v) => !v), []);
+  const handleChangeBasemap = useCallback((nextBasemap: BasemapTheme) => {
+    setBasemap(nextBasemap);
+    setTheme(nextBasemap === 'dark-matter' ? 'dark' : 'light');
+  }, []);
+  const handleToggleDeadReckoning = useCallback(() => setDeadReckoning((v) => !v), [setDeadReckoning]);
+  const handleToggleLiveTv = useCallback(() => setLiveTvOpen((v) => !v), []);
+  const handleToggleDesktopIntel = useCallback(() => setDesktopIntelOpen((v) => !v), []);
+  const handleOpenCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
+  const handleCloseCommandPalette = useCallback(() => setCommandPaletteOpen(false), []);
+  const handleAddRulerWaypoint = useCallback((wp: GeodesicWaypoint) => {
+    setRulerWaypoints((prev) => [...prev.slice(-7), wp]);
+  }, []);
+  const handleViewportMoveEnd = useCallback((view: { lat: number; lon: number; zoom: number }) => {
+    setMapViewport(view);
+  }, []);
+  const handleCloseMobileIntel = useCallback(() => {
+    setMobileIntelOpen(false);
+    mobileIntelButtonRef.current?.focus();
+  }, []);
   const defaultRadarIdx = Math.max(
     0,
     radarFrames.reduce((lastPast, f, idx) => (!f.isForecast ? idx : lastPast), 0),
@@ -417,6 +499,24 @@ export function App() {
         if (mobileIntelOpen) {
           setMobileIntelOpen(false);
           mobileIntelButtonRef.current?.focus();
+          return;
+        }
+        if (rulerOpen) {
+          setRulerOpen(false);
+          return;
+        }
+        if (replayOpen) {
+          setReplayPlaying(false);
+          setReplayOpen(false);
+          return;
+        }
+        if (windyOpen) {
+          setWindyOpen(false);
+          return;
+        }
+        if (liveTvOpen) {
+          setLiveTvOpen(false);
+          return;
         }
         spotAbortRef.current?.abort();
         setSpotWeatherCoords(null);
@@ -440,25 +540,39 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [commandPaletteOpen, mobileIntelOpen, setSelectedFeature]);
+  }, [
+    commandPaletteOpen,
+    liveTvOpen,
+    mobileIntelOpen,
+    replayOpen,
+    rulerOpen,
+    setSelectedFeature,
+    windyOpen,
+  ]);
 
-  const handleSelectTheater = (preset: TheaterViewPreset) => {
-    setActiveTheaterId(preset.id);
-    flyTo(preset.lat, preset.lon, preset.zoom);
-  };
+  const handleSelectTheater = useCallback(
+    (preset: TheaterViewPreset) => {
+      setActiveTheaterId(preset.id);
+      flyTo(preset.lat, preset.lon, preset.zoom);
+    },
+    [flyTo],
+  );
 
-  const handlePickSearchHit = (hit: SearchHit) => {
-    setSearchQuery('');
-    if (hit.inspectable) {
-      setSpotWeatherCoords(null);
-      setSelectedFeature(hit.inspectable);
-    }
-    if (hit.lat !== undefined && hit.lon !== undefined) {
-      flyTo(hit.lat, hit.lon, 6.2);
-    } else if (safeHref(hit.url)) {
-      window.open(safeHref(hit.url), '_blank', 'noopener,noreferrer');
-    }
-  };
+  const handlePickSearchHit = useCallback(
+    (hit: SearchHit) => {
+      setSearchQuery('');
+      if (hit.inspectable) {
+        setSpotWeatherCoords(null);
+        setSelectedFeature(hit.inspectable);
+      }
+      if (hit.lat !== undefined && hit.lon !== undefined) {
+        flyTo(hit.lat, hit.lon, 6.2);
+      } else if (safeHref(hit.url)) {
+        window.open(safeHref(hit.url), '_blank', 'noopener,noreferrer');
+      }
+    },
+    [flyTo, setSearchQuery, setSelectedFeature],
+  );
 
   const handleToggleRuler = useCallback(() => {
     setRulerOpen((prev) => {
@@ -505,14 +619,11 @@ export function App() {
     <div className="app-shell fixed inset-0 flex h-[100dvh] w-[100dvw] flex-col overflow-hidden bg-[#070b12] text-slate-100">
       <TopCommandBar
         isGlobe={isGlobe}
-        onToggleGlobe={() => setIsGlobe((v) => !v)}
+        onToggleGlobe={handleToggleGlobe}
         theme={theme}
         onToggleTheme={handleToggleTheme}
         basemap={basemap}
-        onChangeBasemap={(nextBasemap) => {
-          setBasemap(nextBasemap);
-          setTheme(nextBasemap === 'dark-matter' ? 'dark' : 'light');
-        }}
+        onChangeBasemap={handleChangeBasemap}
         theaters={data?.theaters ?? THEATER_PRESETS}
         activeTheaterId={activeTheaterId}
         onSelectTheater={handleSelectTheater}
@@ -522,27 +633,27 @@ export function App() {
         onChangeSearch={setSearchQuery}
         searchResults={searchResults}
         onPickSearchHit={handlePickSearchHit}
-        health={data?.health ?? []}
+        health={data?.health ?? EMPTY_HEALTH}
         refreshingIds={refreshingIds}
         onForceRefresh={forceRefresh}
-        quotes={data?.markets.quotes ?? []}
-        crypto={data?.markets.crypto ?? []}
+        quotes={data?.markets.quotes ?? EMPTY_QUOTES}
+        crypto={data?.markets.crypto ?? EMPTY_CRYPTO}
         fearGreed={data?.markets.fearGreed ?? null}
         layerCounts={layerCounts}
         streamConnected={streamConnected}
         liveTickCount={liveTickCount}
         priceFlashes={priceFlashes}
         deadReckoning={deadReckoning}
-        onToggleDeadReckoning={() => setDeadReckoning((v) => !v)}
+        onToggleDeadReckoning={handleToggleDeadReckoning}
         liveTvOpen={liveTvOpen}
-        onToggleLiveTv={() => setLiveTvOpen((v) => !v)}
+        onToggleLiveTv={handleToggleLiveTv}
         desktopIntelOpen={desktopIntelOpen}
-        onToggleDesktopIntel={() => setDesktopIntelOpen((v) => !v)}
+        onToggleDesktopIntel={handleToggleDesktopIntel}
         rulerOpen={rulerOpen}
         onToggleRuler={handleToggleRuler}
         replayOpen={replayOpen}
         onToggleReplay24h={handleToggleReplay24h}
-        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        onOpenCommandPalette={handleOpenCommandPalette}
       />
 
       {error && (
@@ -613,12 +724,9 @@ export function App() {
             rangeAnchor={rangeAnchor}
             cameraTarget={cameraTarget}
             onSelectFeature={handleSelectMapFeature}
-            onPickSpotWeather={(lat, lon) => {
-              void handlePickSpotWeather(lat, lon);
-            }}
-            onAddRulerWaypoint={(wp) => {
-              setRulerWaypoints((prev) => [...prev.slice(-7), wp]);
-            }}
+            onPickSpotWeather={handlePickSpotWeather}
+            onAddRulerWaypoint={handleAddRulerWaypoint}
+            onViewportMoveEnd={handleViewportMoveEnd}
           />
 
           {/* Floating Left Layer Control Dock */}
@@ -655,14 +763,14 @@ export function App() {
             />
           </div>
 
-          {/* Floating Top-Center 24h Historical Replay Bar & Share Toast (pushed below mobile top buttons via top-14 lg:top-3) */}
-          <div className="pointer-events-none absolute inset-x-0 top-14 z-20 flex flex-col items-center gap-2 px-2.5 sm:px-3 lg:top-3">
+          {/* Floating Top-Center 24h Historical Replay Bar & Share Toast (clears left LayerControlDock on lg+) */}
+          <div className="pointer-events-none absolute inset-x-0 top-14 z-20 flex flex-col items-center gap-2 px-2.5 sm:px-3 lg:left-[268px] lg:right-3 lg:top-3">
             {shareToast && (
               <div
                 role="status"
-                className="rounded border border-emerald-400/50 bg-[#090f1a]/95 px-3 py-1 font-mono text-xs font-semibold text-emerald-200 shadow-xl"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/45 bg-[#0a1220]/95 px-3 py-1.5 font-mono text-xs font-semibold text-emerald-200 shadow-lg backdrop-blur-md"
               >
-                ✓ {shareToast}
+                <span>{shareToast}</span>
               </div>
             )}
             {replayOpen && (
@@ -696,8 +804,12 @@ export function App() {
             )}
           </div>
 
-          {/* Floating Top-Right Breaking Alert Stack & Tactical Geodesic Ruler */}
-          <div className="pointer-events-none absolute inset-x-2.5 top-14 z-20 flex flex-col items-end gap-2.5 sm:left-auto sm:right-3 lg:top-3">
+          {/* Floating Top-Right Breaking Alert Stack & Tactical Geodesic Ruler (steps down below Replay bar when replayOpen is true) */}
+          <div
+            className={`pointer-events-none absolute inset-x-2.5 top-14 z-20 flex flex-col items-end gap-2.5 sm:left-auto sm:right-3 ${
+              replayOpen ? 'lg:top-[82px]' : 'lg:top-3'
+            }`}
+          >
             {rulerOpen && (
               <Suspense fallback={null}>
                 <LazyTacticalRulerHud
@@ -722,11 +834,11 @@ export function App() {
             />
           </div>
 
-          {/* Floating Bottom Weather Radar Legend & Controls HUD (leaves right-12 clearance on mobile for MapLibre Zoom +/-) */}
+          {/* Floating Bottom Weather Radar Legend & Controls HUD (clears left LayerControlDock on lg+ so HUDs never overlap) */}
           {activeLayers.weatherRadar && (
             <div
-              className={`pointer-events-none absolute bottom-2.5 left-2.5 right-12 z-10 sm:inset-x-0 sm:bottom-3 sm:justify-center sm:px-3 ${
-                selectedFeature || spotWeatherCoords || rulerOpen ? 'hidden xl:flex' : 'flex'
+              className={`pointer-events-none absolute bottom-2.5 left-2.5 right-12 z-10 sm:bottom-3 sm:left-3 sm:right-12 sm:justify-center lg:left-[268px] lg:right-12 ${
+                selectedFeature || spotWeatherCoords ? 'hidden 2xl:flex 2xl:left-[632px]' : rulerOpen ? 'hidden xl:flex' : 'flex'
               }`}
             >
               <WeatherMapHud
@@ -752,9 +864,9 @@ export function App() {
             </div>
           )}
 
-          {/* Floating Bottom-Left Feature Inspector or Spot Weather Card (constrained height + right-12 clearance on mobile) */}
+          {/* Floating Bottom-Left Feature Inspector or Spot Weather Card (clears left LayerControlDock on lg+) */}
           {selectedFeature && (
-            <div className="pointer-events-none absolute bottom-3 left-2.5 right-12 z-30 sm:bottom-4 sm:left-3 sm:right-auto sm:z-20">
+            <div className="pointer-events-none absolute bottom-3 left-2.5 right-12 z-30 sm:bottom-4 sm:left-3 sm:right-auto sm:z-20 lg:left-[268px]">
               <FeatureInspector
                 selected={selectedFeature}
                 onClose={() => setSelectedFeature(null)}
@@ -763,7 +875,7 @@ export function App() {
             </div>
           )}
           {!selectedFeature && spotWeatherCoords && (
-            <div className="pointer-events-none absolute bottom-3 left-2.5 right-12 z-30 sm:bottom-4 sm:left-3 sm:right-auto sm:z-20">
+            <div className="pointer-events-none absolute bottom-3 left-2.5 right-12 z-30 sm:bottom-4 sm:left-3 sm:right-auto sm:z-20 lg:left-[268px]">
               <SpotWeatherCard
                 coords={spotWeatherCoords}
                 data={spotWeatherData}
@@ -786,7 +898,7 @@ export function App() {
           {/* Initial Boot Loading Skeleton Badge */}
           {loading && !data && (
             <div className="pointer-events-none absolute inset-x-0 top-14 z-20 flex justify-center px-3">
-              <div className="flex items-center gap-2 rounded-md border border-cyan-500/40 bg-[#090f1a]/95 px-4 py-2 font-mono text-xs text-cyan-200 shadow-2xl">
+              <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0a1220]/96 px-4 py-2 font-mono text-xs text-cyan-200 shadow-xl">
                 <ArrowsClockwise size={15} className="animate-spin text-cyan-400" />
                 Đang đồng bộ luồng dữ liệu Realtime từ các trạm Upstream toàn cầu...
               </div>
@@ -800,26 +912,19 @@ export function App() {
             onClick={() => setMobileIntelOpen((v) => !v)}
             aria-expanded={mobileIntelOpen}
             aria-controls="mobile-intel-panel"
-            className="absolute right-2.5 top-2.5 z-20 inline-flex min-h-10 items-center gap-1.5 rounded-md border border-cyan-500/45 bg-[#090f1a]/95 px-3 py-1.5 text-xs font-semibold text-cyan-200 shadow-lg lg:hidden"
+            className="absolute right-2.5 top-2.5 z-20 inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0a1220]/95 px-3 py-1.5 text-xs font-semibold text-cyan-200 shadow-lg lg:hidden"
           >
             <SidebarSimple size={15} />
             <span>{mobileIntelOpen ? 'Đóng Intel' : 'Bảng Intel'}</span>
           </button>
         </main>
 
-        {/* Desktop Right Intelligence Column */}
-        {desktopIntelOpen && (
+        {/* Desktop Right Intelligence Column — single-mounted only on lg+ when mobile sheet is closed */}
+        {isDesktopViewport && !mobileIntelOpen && desktopIntelOpen && (
           <div className="hidden h-full shrink-0 lg:block">
             <RightIntelPanel
-              markets={
-                data?.markets ?? {
-                  quotes: [],
-                  crypto: [],
-                  fearGreed: null,
-                  macro: [],
-                  updatedAt: 0,
-                }
-              }
+              initialTab={currentRightTab}
+              markets={data?.markets ?? EMPTY_MARKETS}
               predictions={filteredData.predictions}
               googleTrends={data?.googleTrends}
               news={filteredData.news}
@@ -856,22 +961,15 @@ export function App() {
         {mobileIntelOpen && (
           <div
             id="mobile-intel-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Bảng Intel"
             className="fixed inset-0 z-50 flex flex-col bg-[#090e18] shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:w-full sm:max-w-[420px] lg:hidden"
           >
             <RightIntelPanel
-              onClose={() => {
-                setMobileIntelOpen(false);
-                mobileIntelButtonRef.current?.focus();
-              }}
-              markets={
-                data?.markets ?? {
-                  quotes: [],
-                  crypto: [],
-                  fearGreed: null,
-                  macro: [],
-                  updatedAt: 0,
-                }
-              }
+              initialTab={currentRightTab}
+              onClose={handleCloseMobileIntel}
+              markets={data?.markets ?? EMPTY_MARKETS}
               predictions={filteredData.predictions}
               googleTrends={data?.googleTrends}
               news={filteredData.news}
@@ -909,7 +1007,7 @@ export function App() {
         <Suspense fallback={null}>
           <LazyCommandPaletteModal
             open={commandPaletteOpen}
-            onClose={() => setCommandPaletteOpen(false)}
+            onClose={handleCloseCommandPalette}
             theaters={data?.theaters ?? THEATER_PRESETS}
             activeLayers={activeLayers}
             onSelectTab={(tab) => requestPanelNav({ tab })}

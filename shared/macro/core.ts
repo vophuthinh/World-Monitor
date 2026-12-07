@@ -284,8 +284,11 @@ export function computeVn30MarketBreadth(vn30: readonly Vn30StockQuote[] | undef
     .map((s) => s.rsi14)
     .filter((r): r is number => typeof r === 'number' && Number.isFinite(r))
     .sort((a, b) => a - b);
-  const medianRsi14 =
-    rsis.length > 0 ? Number(rsis[Math.floor(rsis.length / 2)].toFixed(0)) : undefined;
+  const mid = Math.floor(rsis.length / 2);
+  const medianRaw = rsis.length > 0
+    ? (rsis.length % 2 === 1 ? rsis[mid] : (rsis[mid - 1] + rsis[mid]) / 2)
+    : undefined;
+  const medianRsi14 = medianRaw !== undefined ? Number(medianRaw.toFixed(0)) : undefined;
 
   return {
     sampleCount: Math.min(ma50Pool.length, ma200Pool.length),
@@ -307,13 +310,21 @@ export interface PolymarketMacroSignal {
   recessionProbPct?: number;
 }
 
+const NON_US_MACRO_RE =
+  /\b(ecb|european central bank|bank of england|boe|bank of japan|boj|bank of canada|boc|rba|pboc|sbv|eurozone|uk\b|britain|japan|canada|australia)\b/i;
+
 export function extractPolymarketMacroInsight(
   predictions: readonly PredictionItem[] | undefined,
 ): PolymarketMacroSignal | null {
   if (!predictions || predictions.length === 0) return null;
 
   const fedCandidates = predictions
-    .filter((p) => /\b(fed decision|fed rate|interest rates?|fomc)\b/i.test(p.title))
+    .filter(
+      (p) =>
+        !NON_US_MACRO_RE.test(p.title) &&
+        (/\b(fed\b|federal reserve|fomc)\b/i.test(p.title) || /\binterest rates?\b/i.test(p.title)) &&
+        /\b(fed decision|fed rate|interest rates?|fomc|rate cuts?|rate hikes?)\b/i.test(p.title),
+    )
     .sort((a, b) => {
       const aNextMeeting = /\bfed decision in\b/i.test(a.title);
       const bNextMeeting = /\bfed decision in\b/i.test(b.title);
@@ -322,7 +333,7 @@ export function extractPolymarketMacroInsight(
     });
 
   const recMarket = predictions
-    .filter((p) => /\b(recession)\b/i.test(p.title))
+    .filter((p) => /\b(recession)\b/i.test(p.title) && !NON_US_MACRO_RE.test(p.title))
     .sort((a, b) => b.volumeUsd - a.volumeUsd)[0];
 
   const topFed = fedCandidates[0];
@@ -359,13 +370,18 @@ export function extractPolymarketMacroInsight(
     fedActionLabel = `${prob}% Giữ nguyên lãi`;
   }
 
+  const recInverted = recMarket ? /\b(avoid|no)\s+(?:a\s+)?(?:us\s+)?recession\b/i.test(recMarket.title) : false;
+  const recessionProbPct = recMarket
+    ? (recInverted ? 100 - recMarket.yesPercent : recMarket.yesPercent)
+    : undefined;
+
   return {
     fedContractTitle: topFed.titleVi ?? topFed.title,
     fedActionLabel,
     fedProbPct: prob,
     fedVolumeUsd: topFed.volumeUsd,
     bias,
-    ...(recMarket ? { recessionProbPct: recMarket.yesPercent } : {}),
+    ...(recessionProbPct !== undefined ? { recessionProbPct } : {}),
   };
 }
 

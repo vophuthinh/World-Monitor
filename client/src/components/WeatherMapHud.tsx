@@ -18,8 +18,8 @@ import { WeatherConditionIcon } from './ui/TacticalIcons';
 
 export const RADAR_INTENSITY_LEGEND = [
   { label: 'Mưa nhỏ', rate: '<2.5 mm/h', color: '#38bdf8' },
-  { label: 'Mưa vừa', rate: '2.5–10 mm/h', color: '#eab308' },
-  { label: 'Mưa to', rate: '10–35 mm/h', color: '#f97316' },
+  { label: 'Mưa vừa', rate: '2.5-10 mm/h', color: '#eab308' },
+  { label: 'Mưa to', rate: '10-35 mm/h', color: '#f97316' },
   { label: 'Mưa rất to · Dông', rate: '>35 mm/h', color: '#ef4444' },
 ] as const;
 
@@ -69,11 +69,11 @@ export function WeatherMapHud({
         <button
           type="button"
           onClick={() => setCompact(false)}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-sky-500/40 bg-[#090f1a]/95 px-3 py-1.5 font-mono text-xs font-semibold text-sky-200 shadow-xl backdrop-blur-md transition hover:border-sky-400/70 sm:min-h-9"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0a1220]/95 px-3 py-1.5 text-xs font-semibold text-slate-200 shadow-lg backdrop-blur-md transition hover:border-cyan-500/45 hover:text-cyan-200 sm:min-h-9"
         >
-          <CloudRain size={15} weight="fill" className="text-sky-400" />
+          <CloudRain size={15} weight="fill" className="text-cyan-400" />
           <span>Thang mưa Radar{frameTimeLabel ? ` · ${frameTimeLabel}` : ''}</span>
-          {currentFrame?.masked && <span className="text-amber-300">· Đang che vùng radar lỗi</span>}
+          {currentFrame?.masked && <span className="hidden text-amber-300 sm:inline">· Đang che vùng radar lỗi</span>}
           <CaretUp size={13} />
         </button>
       </div>
@@ -84,16 +84,16 @@ export function WeatherMapHud({
     <div
       role="region"
       aria-label="Chú giải và điều khiển Radar thời tiết"
-      className="perf-isolated-overlay pointer-events-auto relative w-full max-w-[560px] rounded-md border border-slate-800/95 bg-[#090f1a]/95 px-3 py-2 shadow-2xl backdrop-blur-md sm:w-[min(560px,calc(100vw-24px))]"
+      className="perf-isolated-overlay pointer-events-auto relative w-full max-w-[560px] rounded-lg border border-slate-800 bg-[#0a1220]/96 px-3 py-2 shadow-xl backdrop-blur-md sm:w-[min(560px,calc(100vw-24px))]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <CloudRain size={14} weight="fill" className="text-sky-400" />
-          <span className="font-mono text-[11px] font-semibold tracking-wide text-slate-100">
-            CƯỜNG ĐỘ MƯA RADAR
+          <CloudRain size={14} weight="fill" className="text-cyan-400" />
+          <span className="text-xs font-semibold text-slate-100">
+            Cường độ mưa Radar
           </span>
           {frameTimeLabel && (
-            <span className="rounded border border-slate-700/80 bg-slate-900/90 px-1.5 py-0.5 font-mono text-[11px] text-cyan-300 tabular-nums">
+            <span className="rounded border border-slate-800 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[11px] text-cyan-300 tabular-nums">
               {currentFrame?.isForecast ? `Dự báo ${frameTimeLabel}` : `Quét ${frameTimeLabel}`}
             </span>
           )}
@@ -104,10 +104,10 @@ export function WeatherMapHud({
             <button
               type="button"
               onClick={onToggleRadarPlay}
-              className={`inline-flex min-h-9 items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] font-semibold transition sm:min-h-0 sm:px-1.5 ${
+              className={`inline-flex min-h-9 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition sm:min-h-0 sm:px-1.5 ${
                 radarPlaying
-                  ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-100'
-                  : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-cyan-500/45'
+                  ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/75 text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200'
               }`}
             >
               {radarPlaying ? <Pause size={10} weight="fill" /> : <Play size={10} weight="fill" />}
@@ -119,10 +119,10 @@ export function WeatherMapHud({
             onClick={onToggleWeatherStations}
             aria-pressed={showWeatherStations}
             title="Hiện/ẩn nhãn nhiệt độ, mưa & sóng biển của 15 trạm trực tiếp trên bản đồ"
-            className={`inline-flex min-h-9 items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] font-medium transition sm:min-h-0 sm:px-1.5 ${
+            className={`inline-flex min-h-9 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition sm:min-h-0 sm:px-1.5 ${
               showWeatherStations
-                ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
-                : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+                ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
+                : 'border-slate-800 bg-slate-900/75 text-slate-400 hover:text-slate-200'
             }`}
           >
             <MapPin size={11} weight="fill" />
@@ -133,10 +133,10 @@ export function WeatherMapHud({
             onClick={onToggleSpotProbe}
             aria-pressed={spotProbeEnabled}
             title="Khi bật: bấm vào bất kỳ điểm trống nào trên bản đồ để đo mưa, nhiệt độ và gió 6 giờ tới"
-            className={`inline-flex min-h-9 items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] font-medium transition sm:min-h-0 sm:px-1.5 ${
+            className={`inline-flex min-h-9 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition sm:min-h-0 sm:px-1.5 ${
               spotProbeEnabled
-                ? 'border-sky-500/50 bg-sky-500/18 text-sky-200'
-                : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+                ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
+                : 'border-slate-800 bg-slate-900/75 text-slate-400 hover:text-slate-200'
             }`}
           >
             <Crosshair size={11} weight="bold" />
@@ -164,7 +164,7 @@ export function WeatherMapHud({
         {RADAR_INTENSITY_LEGEND.map((band) => (
           <div
             key={band.label}
-            className="flex items-center gap-1.5 rounded border border-slate-800/80 bg-[#0d1524] px-2 py-1"
+            className="flex items-center gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2 py-1"
           >
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-sm"
@@ -191,7 +191,7 @@ export function WeatherMapHud({
             step={1}
             value={Math.min(radarFrameIndex, Math.max(0, radarFrames.length - 1))}
             onChange={(e) => onChangeRadarFrame(Number(e.target.value))}
-            className="h-1 flex-1 cursor-pointer accent-sky-400"
+            className="h-1 flex-1 cursor-pointer accent-cyan-400"
           />
           <span className="shrink-0 font-mono text-[10px] text-amber-300">Dự báo</span>
         </div>
@@ -231,14 +231,14 @@ export function SpotWeatherCard({
   return (
     <aside
       aria-label="Chi tiết thời tiết tại điểm chọn"
-      className="perf-isolated-overlay pointer-events-auto max-h-[calc(100dvh-11.5rem)] w-full overflow-y-auto overscroll-contain rounded-md border border-sky-500/40 bg-[#090f1a]/96 p-3 shadow-2xl backdrop-blur-md sm:max-h-none sm:w-[348px] sm:max-w-[calc(100vw-24px)]"
+      className="perf-isolated-overlay pointer-events-auto max-h-[calc(100dvh-11.5rem)] w-full overflow-y-auto overscroll-contain rounded-lg border border-slate-800 bg-[#0a1220]/96 p-3 shadow-xl backdrop-blur-md sm:max-h-none sm:w-[348px] sm:max-w-[calc(100vw-24px)]"
     >
       <div className="flex items-start justify-between gap-2 border-b border-slate-800/90 pb-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded border border-sky-500/35 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-200">
+            <span className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200">
               <Crosshair size={11} weight="bold" />
-              ĐO THỜI TIẾT ĐIỂM CHỌN
+              Đo thời tiết điểm chọn
             </span>
             {data?.stormWarning && (
               <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.5 font-mono text-[11px] font-bold text-rose-200">
@@ -292,7 +292,7 @@ export function SpotWeatherCard({
       {!loading && !error && data && (
         <div className="mt-2.5 space-y-2.5">
           {/* Hero current condition */}
-          <div className="flex items-center justify-between rounded border border-slate-800/90 bg-[#0d1524] px-2.5 py-2">
+          <div className="flex items-center justify-between rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2">
             <div className="flex items-center gap-2">
               <WeatherConditionIcon
                 code={data.weatherCode}
@@ -314,10 +314,10 @@ export function SpotWeatherCard({
 
           {/* Clear 2-card metrics */}
           <div className="grid grid-cols-2 gap-1.5 text-xs">
-            <div className="rounded border border-slate-800/80 bg-slate-900/70 px-2 py-1.5">
+            <div className="rounded-md border border-slate-800/80 bg-slate-900/70 px-2 py-1.5">
               <div className="flex items-center gap-1 font-mono text-[10px] text-slate-400">
                 <Drop size={11} className="text-sky-400" weight="fill" />
-                LƯỢNG MƯA
+                Lượng mưa
               </div>
               <div className="mt-0.5 font-mono font-semibold text-slate-100 tabular-nums">
                 {data.precipMm} mm/h
@@ -325,20 +325,20 @@ export function SpotWeatherCard({
               </div>
             </div>
 
-            <div className="rounded border border-slate-800/80 bg-slate-900/70 px-2 py-1.5">
+            <div className="rounded-md border border-slate-800/80 bg-slate-900/70 px-2 py-1.5">
               <div className="flex items-center gap-1 font-mono text-[10px] text-slate-400">
                 <Wind size={11} className="text-cyan-400" weight="bold" />
-                GIÓ &amp; GIẬT
+                Gió &amp; giật
               </div>
               <div className="mt-0.5 font-mono font-semibold text-slate-100 tabular-nums">
                 Cấp {data.beaufortScale}
-                {data.windDirLabel ? ` ${data.windDirLabel}` : ''} ({data.windKmh}–{data.windGustKmh} km/h)
+                {data.windDirLabel ? ` ${data.windDirLabel}` : ''} ({data.windKmh}-{data.windGustKmh} km/h)
               </div>
             </div>
           </div>
 
           {data.waveHeightM !== undefined && (
-            <div className="flex items-center justify-between rounded border border-sky-500/30 bg-sky-950/30 px-2.5 py-1.5 font-mono text-xs text-sky-200 tabular-nums">
+            <div className="flex items-center justify-between rounded-md border border-sky-500/30 bg-sky-950/30 px-2.5 py-1.5 font-mono text-xs text-sky-200 tabular-nums">
               <span className="inline-flex items-center gap-1">
                 <Waves size={13} className="text-sky-400" />
                 Sóng cao {data.waveHeightM.toFixed(2)} m
@@ -352,10 +352,10 @@ export function SpotWeatherCard({
           {data.hourly.length > 0 && (
             <div>
               <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-slate-400">
-                <span>DIỄN BIẾN 6 GIỜ TỚI TẠI ĐIỂM NÀY</span>
+                <span>Diễn biến 6 giờ tới tại điểm này</span>
                 <span>Mưa (mm) · Nhiệt độ</span>
               </div>
-              <div className="grid grid-cols-6 gap-1 rounded border border-slate-800/80 bg-[#0d1524] p-1.5 text-center font-mono">
+              <div className="grid grid-cols-6 gap-1 rounded-md border border-slate-800/80 bg-slate-900/70 p-1.5 text-center font-mono">
                 {data.hourly.map((h) => {
                   const rain = h.rainMm ?? 0;
                   const barPct = rain > 0 ? Math.max(16, Math.round((rain / maxHourlyRain) * 100)) : 0;
@@ -365,9 +365,9 @@ export function SpotWeatherCard({
                         {h.time.slice(11, 13)}h
                       </span>
                       <span className="mt-0.5 text-[11px] font-semibold text-slate-100 tabular-nums">
-                        {h.tempC !== null ? `${Math.round(h.tempC)}°` : '—'}
+                        {h.tempC !== null ? `${Math.round(h.tempC)}°` : '-'}
                       </span>
-                      <div className="my-1 flex h-6 w-full items-end justify-center rounded bg-slate-900/90 px-1">
+                      <div className="my-1 flex h-6 w-full items-end justify-center rounded bg-[#0a1220] px-1">
                         {barPct > 0 ? (
                           <div
                             className={`w-full rounded-t ${

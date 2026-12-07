@@ -9,10 +9,10 @@ export function IndicesCommoditiesSection({ indexAndCommodityQuotes, priceFlashe
 }) {
   return (
     <section>
-      <h2 className="font-mono text-xs font-semibold tracking-wider text-slate-300">
-        CHỈ SỐ CHỨNG KHOÁN &amp; HÀNG HÓA CHIẾN LƯỢC
+      <h2 className="text-[13px] font-semibold text-slate-100">
+        Chỉ số chứng khoán &amp; hàng hóa chiến lược
       </h2>
-      <div className="mt-1.5 divide-y divide-slate-800/80 rounded border border-slate-800/95 bg-[#0d1524]">
+      <div className="mt-2 divide-y divide-slate-800/80 rounded-md border border-slate-800 bg-slate-900/65">
         {indexAndCommodityQuotes.map((q) => {
           const up = q.changePercent24h != null && q.changePercent24h >= 0;
           const isVn = q.symbol.includes('VN');
@@ -20,13 +20,13 @@ export function IndicesCommoditiesSection({ indexAndCommodityQuotes, priceFlashe
           return (
             <div
               key={q.symbol}
-              className={`flex items-center justify-between px-2.5 py-2 transition-colors duration-300 ${
+              className={`flex items-center justify-between gap-2 px-2.5 py-2 transition-colors duration-300 ${
                 flash === 'up'
-                  ? 'bg-emerald-500/25'
+                  ? 'bg-emerald-500/20'
                   : flash === 'down'
-                    ? 'bg-rose-500/25'
+                    ? 'bg-rose-500/20'
                     : isVn
-                      ? 'bg-emerald-500/8'
+                      ? 'bg-cyan-500/8'
                       : ''
               }`}
             >
@@ -35,14 +35,14 @@ export function IndicesCommoditiesSection({ indexAndCommodityQuotes, priceFlashe
                   <span className="font-mono text-[13px] font-semibold text-slate-100">
                     {q.symbol}
                   </span>
-                  <span className="rounded bg-slate-800 px-1 py-0.2 font-mono text-xs uppercase text-slate-400">
+                  <span className="rounded bg-slate-800 px-1 py-0.2 font-mono text-[10px] uppercase text-slate-400">
                     {q.group}
                   </span>
-                  {q.retained && <span className="text-xs text-amber-300">dữ liệu cũ</span>}
+                  {q.retained && <span className="text-[11px] text-amber-300">dữ liệu cũ</span>}
                 </div>
                 <div className="truncate text-xs text-slate-400">{q.name}</div>
                 {(q.source === 'Yahoo Finance Chart v8' || q.source === 'HOSE / VNDirect Feed' || q.source === 'HOSE / Stooq Feed') && (
-                  <div className="text-xs text-slate-400">
+                  <div className="text-[11px] text-slate-400">
                     {q.symbol === 'VN-Index' ? 'Phiên' : 'Giá lúc'}: {q.observedAt
                       ? q.symbol === 'VN-Index' ? new Date(q.observedAt).toLocaleDateString('vi-VN', { timeZone: 'UTC' }) : new Date(q.observedAt).toLocaleString('vi-VN')
                       : 'không rõ'}

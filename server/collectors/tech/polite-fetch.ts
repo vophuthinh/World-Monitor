@@ -9,6 +9,7 @@ import { join } from 'node:path';
 
 const REUSE_MS = 3 * 3_600_000;
 const BLOCKED_MS = 6 * 3_600_000;
+const MAX_FALLBACK_AGE_MS = 24 * 3_600_000;
 
 const results = new Map<string, { at: number; value: unknown }>();
 const blockedUntil = new Map<string, number>();
@@ -16,14 +17,43 @@ const FILE = 'polite-fetch.json';
 let dir: string | null = null;
 let saving: NodeJS.Timeout | null = null;
 
+function pruneMaps(now = Date.now()): void {
+  for (const [key, entry] of results) {
+    if (!entry || typeof entry.at !== 'number' || now - entry.at > MAX_FALLBACK_AGE_MS) {
+      results.delete(key);
+    }
+  }
+  for (const [key, until] of blockedUntil) {
+    if (typeof until !== 'number' || until <= now) {
+      blockedUntil.delete(key);
+    }
+  }
+}
+
 export function loadPoliteFetch(cacheDir: string): void {
   dir = cacheDir;
   results.clear();
   blockedUntil.clear();
   try {
-    const saved = JSON.parse(readFileSync(join(cacheDir, FILE), 'utf8'));
-    for (const [key, entry] of saved.results) results.set(key, entry);
-    for (const [key, until] of saved.blockedUntil) blockedUntil.set(key, until);
+    const saved = JSON.parse(readFileSync(join(cacheDir, FILE), 'utf8')) as {
+      results?: unknown;
+      blockedUntil?: unknown;
+    };
+    if (Array.isArray(saved?.results)) {
+      for (const pair of saved.results) {
+        if (Array.isArray(pair) && typeof pair[0] === 'string' && pair[1]) {
+          results.set(pair[0], pair[1] as { at: number; value: unknown });
+        }
+      }
+    }
+    if (Array.isArray(saved?.blockedUntil)) {
+      for (const pair of saved.blockedUntil) {
+        if (Array.isArray(pair) && typeof pair[0] === 'string' && typeof pair[1] === 'number') {
+          blockedUntil.set(pair[0], pair[1]);
+        }
+      }
+    }
+    pruneMaps();
   } catch {
     // No file yet, or a damaged one: start empty.
   }
@@ -35,11 +65,13 @@ function save(): void {
   if (!target || saving) return;
   saving = setTimeout(() => {
     saving = null;
+    pruneMaps();
     // Write then rename, so a crash mid-write cannot lose the active blocks.
     const file = join(target, FILE);
+    const tmp = `${file}.${process.pid}.tmp`;
     void mkdir(target, { recursive: true })
-      .then(() => writeFile(`${file}.tmp`, JSON.stringify({ results: [...results], blockedUntil: [...blockedUntil] }), 'utf8'))
-      .then(() => rename(`${file}.tmp`, file))
+      .then(() => writeFile(tmp, JSON.stringify({ results: [...results], blockedUntil: [...blockedUntil] }), 'utf8'))
+      .then(() => rename(tmp, file))
       .catch(() => {});
   }, 1_000);
   saving.unref();

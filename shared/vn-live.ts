@@ -2,8 +2,13 @@ import type { MarketSnapshot, VnLiveTick } from './types';
 
 /** Patches intraday prices onto a snapshot. Daily indicators (moving averages, RSI) stay as collected. */
 export function applyVnTick(markets: MarketSnapshot, tick: VnLiveTick): MarketSnapshot {
-  const session = Date.parse(`${tick.sessionDate}T00:00:00Z`);
-  const newer = (observedAt: number | undefined) => Math.max(observedAt ?? 0, session);
+  const parsedSession = Date.parse(`${tick.sessionDate}T00:00:00Z`);
+  const session = Number.isFinite(parsedSession) ? parsedSession : 0;
+  const newer = (observedAt: number | undefined) => {
+    const prev = observedAt !== undefined && Number.isFinite(observedAt) ? observedAt : 0;
+    const best = Math.max(prev, session);
+    return best > 0 ? best : observedAt;
+  };
   const stocks = new Map(tick.stocks.map((s) => [s.symbol, s]));
   return {
     ...markets,

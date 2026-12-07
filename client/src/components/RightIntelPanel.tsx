@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Buildings,
   ChartLineUp,
@@ -59,6 +59,15 @@ function pushRecentTab(list: readonly RightTabId[], tab: RightTabId): RightTabId
   return next.slice(0, MAX_CACHED_TABS);
 }
 
+/** Keeps previous prop references stable while a cached tab is hidden, letting `React.memo` bail out in O(1). */
+function useFrozenWhenInactive<T>(value: T, isActive: boolean): T {
+  const ref = useRef<T>(value);
+  if (isActive) {
+    ref.current = value;
+  }
+  return ref.current;
+}
+
 export interface RightIntelPanelProps {
   markets: MarketSnapshot;
   predictions: PredictionItem[];
@@ -88,6 +97,7 @@ export interface RightIntelPanelProps {
   onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   onOpenWindy?: () => void;
   onClose?: () => void;
+  initialTab?: RightTabId;
   externalNavRequest?: {
     seq: number;
     tab: RightTabId;
@@ -134,15 +144,17 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   onFlyToLocation,
   onOpenWindy,
   onClose,
+  initialTab = 'intel',
   externalNavRequest = null,
   onActiveTabChange,
 }: RightIntelPanelProps) {
-  const [activeTab, setActiveTab] = useState<RightTabId>('intel');
-  const [cachedTabs, setCachedTabs] = useState<RightTabId[]>(['intel']);
+  const [activeTab, setActiveTab] = useState<RightTabId>(() => initialTab);
+  const [cachedTabs, setCachedTabs] = useState<RightTabId[]>(() => pushRecentTab(['intel'], initialTab));
   const [translateVi, setTranslateVi] = useState<boolean>(true);
   const [techJumpPayload, setTechJumpPayload] = useState<TechCyberJumpPayload | null>(null);
   const [newsJumpPayload, setNewsJumpPayload] = useState<NewsJumpPayload | null>(null);
   const [stockJumpPayload, setStockJumpPayload] = useState<{ symbol: string; seq: number } | null>(null);
+  const lastExternalSeqRef = useRef<number>(0);
 
   const activateTabWithLru = useCallback((nextTab: RightTabId) => {
     setActiveTab(nextTab);
@@ -173,7 +185,8 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   );
 
   useEffect(() => {
-    if (!externalNavRequest) return;
+    if (!externalNavRequest || externalNavRequest.seq === lastExternalSeqRef.current) return;
+    lastExternalSeqRef.current = externalNavRequest.seq;
     const { tab, scanIoc, stockSymbol } = externalNavRequest;
     void TAB_PRELOADERS[tab]?.();
     startTransition(() => {
@@ -243,6 +256,46 @@ export const RightIntelPanel = memo(function RightIntelPanel({
     return (hptIntel?.items ?? []).some((it) => it.publishedAt >= cutoff);
   }, [hptIntel?.items]);
 
+  const intelActive = activeTab === 'intel';
+  const techActive = activeTab === 'techCyber';
+  const newsActive = activeTab === 'news';
+  const policyActive = activeTab === 'policy';
+  const marketsActive = activeTab === 'markets';
+  const hptActive = activeTab === 'hpt';
+
+  const intelPredictions = useFrozenWhenInactive(predictions, intelActive);
+  const intelTrends = useFrozenWhenInactive(googleTrends, intelActive);
+  const intelNews = useFrozenWhenInactive(news, intelActive);
+  const intelTech = useFrozenWhenInactive(techCyber, intelActive);
+  const intelPolicy = useFrozenWhenInactive(policyLegal, intelActive);
+  const intelVnEnv = useFrozenWhenInactive(vietnamEnv, intelActive);
+  const intelSpaceWx = useFrozenWhenInactive(spaceWeather, intelActive);
+  const intelSitrep = useFrozenWhenInactive(aiSitrep, intelActive);
+  const intelVessels = useFrozenWhenInactive(vessels, intelActive);
+  const intelEarthquakes = useFrozenWhenInactive(earthquakes, intelActive);
+  const intelThreatLayers = useFrozenWhenInactive(threatLayers, intelActive);
+  const intelGeopolitics = useFrozenWhenInactive(geopolitics, intelActive);
+  const intelCyber = useFrozenWhenInactive(cyberThreats, intelActive);
+  const intelGps = useFrozenWhenInactive(gpsOutages, intelActive);
+
+  const techSnapshot = useFrozenWhenInactive(techCyber, techActive);
+  const techCyberPts = useFrozenWhenInactive(cyberThreats, techActive);
+
+  const firehoseNews = useFrozenWhenInactive(news, newsActive);
+  const firehoseStats = useFrozenWhenInactive(newsStreamStats, newsActive);
+  const firehoseFreshIds = useFrozenWhenInactive(freshNewsIds, newsActive);
+
+  const policySnapshot = useFrozenWhenInactive(policyLegal, policyActive);
+
+  const mktSnapshot = useFrozenWhenInactive(markets, marketsActive);
+  const mktPredictions = useFrozenWhenInactive(predictions, marketsActive);
+  const mktRegimeHistory = useFrozenWhenInactive(regimeHistory, marketsActive);
+  const mktVessels = useFrozenWhenInactive(vessels, marketsActive);
+  const mktGeopolitics = useFrozenWhenInactive(geopolitics, marketsActive);
+
+  const hptSnapshot = useFrozenWhenInactive(hptIntel, hptActive);
+  const hptFrozenStats = useFrozenWhenInactive(hptSentimentStats, hptActive);
+
   return (
     <aside className="intel-panel flex h-full w-full flex-col border-l border-slate-800/95 bg-[#090e18] lg:w-[454px] xl:w-[494px] 2xl:w-[548px]">
       {/* Command Header: Live Intel · AI & ML · Tin nóng · Chính sách · Thị trường · HPT */}
@@ -252,10 +305,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           type="button"
           onClick={() => selectTab('intel')}
           aria-pressed={activeTab === 'intel'}
-          className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
+          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-xs ${
             activeTab === 'intel'
-              ? 'border-fuchsia-400 bg-fuchsia-500/12 text-fuchsia-200'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-cyan-400 bg-cyan-500/10 text-cyan-200'
+              : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
           }`}
         >
           <Target size={13} className="shrink-0" />
@@ -267,10 +320,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           onFocus={() => warmTab('techCyber')}
           onClick={() => selectTab('techCyber')}
           aria-pressed={activeTab === 'techCyber'}
-          className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
+          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-xs ${
             activeTab === 'techCyber'
-              ? 'border-violet-400 bg-violet-500/12 text-violet-200'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-cyan-400 bg-cyan-500/10 text-cyan-200'
+              : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
           }`}
         >
           <Cpu size={13} className="shrink-0" />
@@ -282,10 +335,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           onFocus={() => warmTab('news')}
           onClick={() => selectTab('news')}
           aria-pressed={activeTab === 'news'}
-          className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
+          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-xs ${
             activeTab === 'news'
               ? 'border-cyan-400 bg-cyan-500/10 text-cyan-200'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
           }`}
         >
           <Newspaper size={13} className="shrink-0" />
@@ -297,10 +350,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           onFocus={() => warmTab('policy')}
           onClick={() => selectTab('policy')}
           aria-pressed={activeTab === 'policy'}
-          className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
+          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-xs ${
             activeTab === 'policy'
-              ? 'border-amber-400 bg-amber-500/12 text-amber-200'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-cyan-400 bg-cyan-500/10 text-cyan-200'
+              : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
           }`}
         >
           <Scales size={13} className="shrink-0" />
@@ -312,10 +365,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           onFocus={() => warmTab('markets')}
           onClick={() => selectTab('markets')}
           aria-pressed={activeTab === 'markets'}
-          className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
+          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-xs ${
             activeTab === 'markets'
               ? 'border-cyan-400 bg-cyan-500/10 text-cyan-200'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
           }`}
         >
           <ChartLineUp size={13} className="shrink-0" />
@@ -327,10 +380,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           onFocus={() => warmTab('hpt')}
           onClick={() => selectTab('hpt')}
           aria-pressed={activeTab === 'hpt'}
-          className={`flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold transition lg:flex-1 lg:px-1 lg:text-xs xl:text-xs ${
+          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-xs ${
             activeTab === 'hpt'
-              ? 'border-emerald-400 bg-emerald-500/12 text-emerald-200'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-cyan-400 bg-cyan-500/10 text-cyan-200'
+              : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
           }`}
         >
           <Buildings size={13} className="shrink-0" />
@@ -338,12 +391,12 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           {hptSentimentStats.neg > 0 ? (
             <span
               title={`${hptSentimentStats.neg} bài mang sắc thái tiêu cực cần chú ý`}
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400 shadow-[0_0_6px_rgba(251,113,133,0.9)]"
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400"
             />
           ) : hptHasRecent24h ? (
             <span
               title="Có bài viết mới về HPT trong 24 giờ qua"
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)]"
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"
             />
           ) : null}
         </button>
@@ -369,21 +422,21 @@ export const RightIntelPanel = memo(function RightIntelPanel({
             inert={activeTab !== 'intel' ? true : undefined}
           >
             <LiveIntelTab
-              predictions={predictions}
-              googleTrends={googleTrends}
-              news={news}
-              techCyber={techCyber}
-              policyLegal={policyLegal}
-              vietnamEnv={vietnamEnv}
-              spaceWeather={spaceWeather}
-              aiSitrep={aiSitrep}
-              vessels={vessels}
-              earthquakes={earthquakes}
-              threatLayers={threatLayers}
-              geopolitics={geopolitics}
-              cyberThreats={cyberThreats}
-              gpsOutages={gpsOutages}
-              predictionFlashes={activeTab === 'intel' ? predictionFlashes : EMPTY_FLASHES}
+              predictions={intelPredictions}
+              googleTrends={intelTrends}
+              news={intelNews}
+              techCyber={intelTech}
+              policyLegal={intelPolicy}
+              vietnamEnv={intelVnEnv}
+              spaceWeather={intelSpaceWx}
+              aiSitrep={intelSitrep}
+              vessels={intelVessels}
+              earthquakes={intelEarthquakes}
+              threatLayers={intelThreatLayers}
+              geopolitics={intelGeopolitics}
+              cyberThreats={intelCyber}
+              gpsOutages={intelGps}
+              predictionFlashes={intelActive ? predictionFlashes : EMPTY_FLASHES}
               refreshingIds={refreshingIds}
               onForceRefresh={onForceRefresh}
               streamConnected={streamConnected}
@@ -405,8 +458,8 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           >
             <Suspense fallback={<TabLoadingFallback />}>
               <TechCyberTab
-                techCyber={techCyber}
-                cyberThreats={cyberThreats}
+                techCyber={techSnapshot}
+                cyberThreats={techCyberPts}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
                 onFlyToLocation={onFlyToLocation}
@@ -425,9 +478,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           >
             <Suspense fallback={<TabLoadingFallback />}>
               <NewsFirehoseTab
-                news={news}
-                newsStreamStats={newsStreamStats}
-                freshNewsIds={freshNewsIds}
+                news={firehoseNews}
+                newsStreamStats={firehoseStats}
+                freshNewsIds={firehoseFreshIds}
                 onFlyToLocation={onFlyToLocation}
                 translateVi={translateVi}
                 onToggleTranslateVi={toggleTranslateVi}
@@ -444,7 +497,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           >
             <Suspense fallback={<TabLoadingFallback />}>
               <PolicyLegalTab
-                policyLegal={policyLegal}
+                policyLegal={policySnapshot}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
               />
@@ -459,12 +512,12 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           >
             <Suspense fallback={<TabLoadingFallback />}>
               <MarketsMacroTab
-                markets={markets}
-                predictions={predictions}
-                regimeHistory={regimeHistory}
-                vessels={vessels}
-                geopolitics={geopolitics}
-                priceFlashes={activeTab === 'markets' ? priceFlashes : EMPTY_FLASHES}
+                markets={mktSnapshot}
+                predictions={mktPredictions}
+                regimeHistory={mktRegimeHistory}
+                vessels={mktVessels}
+                geopolitics={mktGeopolitics}
+                priceFlashes={marketsActive ? priceFlashes : EMPTY_FLASHES}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
                 streamConnected={streamConnected}
@@ -483,9 +536,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           >
             <Suspense fallback={<TabLoadingFallback />}>
               <HptCorporateTab
-                hptIntel={hptIntel}
+                hptIntel={hptSnapshot}
                 sourceStale={hptSourceStale}
-                sentimentStats={hptSentimentStats}
+                sentimentStats={hptFrozenStats}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
                 onFlyToLocation={onFlyToLocation}

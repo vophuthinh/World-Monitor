@@ -63,8 +63,15 @@ export async function judgeTitles(kind: FeedKind, titles: readonly string[], now
       },
       { role: 'user', content: batch.map((title, i) => `${i + 1}. ${title.replace(/\s+/g, ' ').slice(0, 110)}`).join('\n') },
     ],
-    // Reasoning tokens count against maxTokens too.
-    { maxTokens: 2_000, temperature: 0, timeoutMs: 12_000, models: FILTER_MODELS, budgetShare: FILTER_SHARE },
+    // Reasoning tokens count against maxTokens too; never spill background filtering onto Gemini fallback.
+    {
+      maxTokens: 2_000,
+      temperature: 0,
+      timeoutMs: 12_000,
+      models: FILTER_MODELS,
+      budgetShare: FILTER_SHARE,
+      allowGeminiFallback: false,
+    },
   );
   const match = reply?.text.match(/KEEP\s*=\s*([\d,\s]*);\s*CHECKED\s*=\s*(\d+)/i);
   if (!match || Number(match[2]) !== batch.length) return;

@@ -515,7 +515,11 @@ export function collectCompassFactorSignals(
     f5FxVolatility.push({ score: smoothFactorScore(vixSpot.value, 20.0, 6.5, true), weight: 0.35 });
   }
 
-  const sessionDay = (t: number | undefined) => (t === undefined ? undefined : new Date(t).toISOString().slice(0, 10));
+  // Align CBOE VIX / VIX3M observation day to US Eastern session (-5h) and guard non-finite timestamps
+  const sessionDay = (t: number | undefined) =>
+    t !== undefined && Number.isFinite(t) && t > 0
+      ? new Date(t - 5 * 3_600_000).toISOString().slice(0, 10)
+      : undefined;
   const vixDay = sessionDay(vix?.observedAt);
   if (vix && vix3m && vix3m.price > 0 && vixDay !== undefined && vixDay === sessionDay(vix3m.observedAt)) {
     vixTermRatio = vix.price / vix3m.price;

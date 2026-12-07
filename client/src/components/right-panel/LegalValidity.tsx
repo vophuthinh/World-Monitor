@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowSquareOut, Scales } from '@phosphor-icons/react';
 import type { LegalValidityMatch } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
@@ -17,19 +17,36 @@ type State = 'idle' | 'loading' | { matches: LegalValidityMatch[] } | { error: s
 
 export function LegalValidity({ docCode, fallbackUrl }: { docCode: string; fallbackUrl: string }) {
   const [state, setState] = useState<State>('idle');
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    abortRef.current?.abort();
+    setState('idle');
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [docCode]);
 
   const check = async () => {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     setState('loading');
     try {
-      const resp = await fetch(`/api/legal-validity?code=${encodeURIComponent(docCode)}`);
+      const resp = await fetch(`/api/legal-validity?code=${encodeURIComponent(docCode)}`, {
+        signal: ctrl.signal,
+      });
       const body = (await resp.json()) as { matches?: LegalValidityMatch[]; error?: string };
+      if (ctrl.signal.aborted) return;
       setState(
         resp.ok && body.matches
           ? { matches: body.matches }
           : { error: body.error ?? 'Chưa tra được, thử lại sau.' },
       );
     } catch {
-      setState({ error: 'Chưa tra được, thử lại sau.' });
+      if (!ctrl.signal.aborted) {
+        setState({ error: 'Chưa tra được, thử lại sau.' });
+      }
     }
   };
 
@@ -46,7 +63,7 @@ export function LegalValidity({ docCode, fallbackUrl }: { docCode: string; fallb
           type="button"
           disabled={state === 'loading'}
           onClick={() => void check()}
-          className="inline-flex items-center gap-1 rounded border border-teal-500/50 bg-teal-500/15 px-2 py-1 font-semibold text-teal-200 transition hover:bg-teal-500/25 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-1 font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
         >
           <Scales size={13} />
           {state === 'loading' ? 'Đang tra...' : 'Còn hiệu lực không?'}

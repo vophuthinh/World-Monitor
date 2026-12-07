@@ -24,6 +24,84 @@ import { usableMacroInputs } from '../shared/macro/inputs';
 import type { FredMacroMetric, MarketSnapshot } from '../shared/types';
 
 describe('observation freshness', () => {
+  it('uses the annual GDP comparison when a retained quarterly value expires', () => {
+    const now = Date.UTC(2026, 11, 6);
+    const market: MarketSnapshot = {
+      quotes: [], crypto: [], fearGreed: null, updatedAt: now,
+      macro: [{ countryCode: 'VNM', countryName: 'Việt Nam', regionLabel: 'ASEAN', isVietnam: true,
+        gdpGrowthPct: 7, gdpPrevPct: 6, gdpGrowthYear: 2025, gdpCurrentUsd: null, gdpCurrentYear: null,
+        cpiInflationPct: null, cpiYear: null }],
+      vnMacroPulse: {
+        quarterlyGdpPct: 8, quarterlyGdpPrevPct: 2, updatedAt: now,
+        fieldMeta: { quarterlyGdpPct: { source: 'NSO', period: 'Q3/2026', fetchedAt: now - 8 * 86_400_000, retained: true } },
+      },
+    };
+    const original = structuredClone(market);
+    expect(usableMacroInputs(market, now).vnMacroPulse).not.toHaveProperty('quarterlyGdpPrevPct');
+    const gdp = evaluateMacroHealth(market, [], now).vn?.pillars.flatMap((p) => p.metrics).find((m) => m.id === 'vn-gdp');
+    expect(gdp?.trendLabel).toBe('+1% vs kỳ trước');
+    expect(usableMacroInputs({ ...market, vnMacroPulse: { quarterlyGdpPct: 8, quarterlyGdpPrevPct: 2, updatedAt: now } }, now).vnMacroPulse)
+      .not.toHaveProperty('quarterlyGdpPrevPct');
+    expect(market).toEqual(original);
+  });
+
+  it('omits Vietcombank rates with old or unknown source periods', () => {
+    const now = Date.UTC(2026, 11, 6, 12);
+    const market: MarketSnapshot = {
+      quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now,
+      vnMacroPulse: { vcbSellUsdVnd: 26000, updatedAt: now,
+        fieldMeta: { vcbSellUsdVnd: { source: 'Vietcombank', period: '06/12/2026', fetchedAt: now } } },
+    };
+    expect(usableMacroInputs(market, now).vnMacroPulse?.vcbSellUsdVnd).toBe(26000);
+    market.vnMacroPulse!.fieldMeta!.vcbSellUsdVnd!.period = '01/01/2025';
+    expect(usableMacroInputs(market, now).vnMacroPulse?.vcbSellUsdVnd).toBeUndefined();
+    expect(collectObservationWarnings(market, now).vn).toContain('Tỷ giá bán Vietcombank: 01/01/2025');
+    market.vnMacroPulse!.fieldMeta!.vcbSellUsdVnd!.period = undefined;
+    expect(usableMacroInputs(market, now).vnMacroPulse?.vcbSellUsdVnd).toBeUndefined();
+    market.vnMacroPulse!.fieldMeta!.vcbSellUsdVnd!.period = 'T12/2026';
+    expect(usableMacroInputs(market, now).vnMacroPulse?.vcbSellUsdVnd).toBeUndefined();
+  });
+
+  it('filters annual, quarterly and monthly observations across year boundaries without mutating the snapshot', () => {
+    const now = Date.UTC(2027, 0, 15);
+    const market: MarketSnapshot = {
+      quotes: [], crypto: [], fearGreed: null, updatedAt: now,
+      macro: [{
+        countryCode: 'VNM', countryName: 'Việt Nam', regionLabel: 'ASEAN', isVietnam: true,
+        gdpGrowthPct: 7, gdpGrowthYear: 2026, gdpCurrentUsd: 100, gdpCurrentYear: 2025,
+        cpiInflationPct: 3, cpiYear: null, creditPctGdp: 125, creditYear: 2028,
+      }],
+      vnMacroPulse: {
+        quarterlyGdpPct: 6, manufacturingPmi: 52, monthlyCpiPct: 3, updatedAt: now,
+        fieldMeta: {
+          quarterlyGdpPct: { source: 'test', period: 'Q4/2026', fetchedAt: now },
+          manufacturingPmi: { source: 'test', period: 'T12/2026', fetchedAt: now },
+          monthlyCpiPct: { source: 'test', period: 'T11/2026', fetchedAt: now },
+        },
+      },
+      fred: [
+        { id: 'CPIAUCSL', label: 'CPI', subtitle: 'CPI', value: 3, change: 0, unit: '%', date: '2026-12-01', sparkline: [] },
+        { id: 'FEDFUNDS', label: 'Fed', subtitle: 'Fed', value: 4, change: 0, unit: '%', date: '2026-11-01', sparkline: [] },
+        { id: 'A191RL1Q225SBEA', label: 'GDP', subtitle: 'GDP', value: 2, change: 0, unit: '%', date: '2026-10-01', sparkline: [] },
+      ],
+    };
+    const original = structuredClone(market);
+    const usable = usableMacroInputs(market, now);
+    expect(usable.macro[0]).toMatchObject({ gdpGrowthPct: 7, gdpCurrentUsd: null, cpiInflationPct: null, creditPctGdp: null });
+    expect(usable.vnMacroPulse).toMatchObject({ quarterlyGdpPct: 6, manufacturingPmi: 52 });
+    expect(usable.vnMacroPulse?.monthlyCpiPct).toBeUndefined();
+    expect(usable.fred?.map((metric) => metric.id)).toEqual(['CPIAUCSL', 'A191RL1Q225SBEA']);
+    expect(market).toEqual(original);
+    market.vnMacroPulse!.fieldMeta!.quarterlyGdpPct!.period = 'T12/2026';
+    expect(usableMacroInputs(market, now).vnMacroPulse?.quarterlyGdpPct).toBe(6);
+    market.vnMacroPulse!.fieldMeta!.quarterlyGdpPct!.period = 'T11/2026';
+    expect(usableMacroInputs(market, now).vnMacroPulse).not.toHaveProperty('quarterlyGdpPct');
+    market.vnMacroPulse!.fieldMeta!.quarterlyGdpPct!.period = 'Q3/2026';
+    market.vnMacroPulse!.fieldMeta!.manufacturingPmi!.period = 'T13/2026';
+    expect(usableMacroInputs(market, now).vnMacroPulse).not.toHaveProperty('quarterlyGdpPct');
+    expect(usableMacroInputs(market, now).vnMacroPulse).not.toHaveProperty('manufacturingPmi');
+  });
+
   it('excludes old and undated VN market observations from macro inputs', () => {
     const now = Date.UTC(2026, 10, 23);
     const stock = { symbol: 'VCB', name: 'VCB', sector: 'bank', priceThousandVnd: 80, changePercent: 0, volume: 1, sparkline: [], updatedAt: now };
@@ -85,7 +163,7 @@ describe('observation freshness', () => {
     expect(report?.warningFlags.some((flag) => flag.text.includes('Thiếu dữ liệu World Bank'))).toBe(true);
   });
 
-  it('warns about old observations and unknown periods without excluding fresh fetches', () => {
+  it('warns about and excludes old observations even when freshly fetched', () => {
     const now = Date.UTC(2026, 10, 23);
     const market: MarketSnapshot = {
       quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now,
@@ -104,7 +182,7 @@ describe('observation freshness', () => {
     const warnings = collectObservationWarnings(market, now);
     expect(warnings.us).toEqual(['CPI Mỹ: 2025-01-01']);
     expect(warnings.vn).toEqual(['PMI sản xuất: T1/2026']);
-    expect(evaluateMacroHealth(market, [], now).us?.pillars.flatMap((pillar) => pillar.metrics).some((m) => m.id === 'CPIAUCSL')).toBe(true);
+    expect(evaluateMacroHealth(market, [], now).us?.pillars.flatMap((pillar) => pillar.metrics).some((m) => m.id === 'CPIAUCSL')).toBe(false);
     market.vnMacroPulse!.fieldMeta!.manufacturingPmi!.period = undefined;
     expect(collectObservationWarnings(market, now).vn).toContain('PMI sản xuất: không rõ kỳ');
     market.vnMacroPulse!.fieldMeta!.quarterlyGdpPct!.period = 'Q4/2026';
@@ -228,7 +306,7 @@ describe('Macro indicator source, period, and retained-on-failure tracking', () 
     };
     expect(cpiFor('2026-03-01')).toBeUndefined();
     expect(cpiFor('unknown')).toBeUndefined();
-    expect(cpiFor('2026-08-01')?.actual).toBe(9);
+    expect(cpiFor('2026-08-01')).toBeUndefined();
     expect(cpiFor('Oct/26')?.actual).toBe(9);
     expect(cpiFor('2026-12-01')).toBeUndefined();
     expect(cpiFor('2026-11-30')).toBeUndefined();
@@ -260,7 +338,7 @@ describe('Macro indicator source, period, and retained-on-failure tracking', () 
     const markup = renderToStaticMarkup(createElement(ExpiredMacroNotices, { notices: report?.expiredMetrics ?? [] }));
     expect(markup).toContain('CPI Lõi Bình quân Lũy kế');
     expect(markup).toContain('10T/2026');
-    expect(markup).toContain('6.00%');
+    expect(markup).not.toContain('6.00%');
   });
 
   it('uses CPI core only when its period matches headline CPI and does not treat prior-year CPI as current', () => {
@@ -376,7 +454,7 @@ describe('Macro indicator source, period, and retained-on-failure tracking', () 
     expect(evaluateInvestmentCompass(snapshot, [], now)?.vnErpPct).toBeUndefined();
 
     const freshBond = { ...snapshot, vnMacroPulse: { ...snapshot.vnMacroPulse!, fieldMeta: {
-      vn10yYieldPct: { source: 'TE', fetchedAt: now, retained: false },
+      vn10yYieldPct: { source: 'TE', period: '22/11/2026', fetchedAt: now, retained: false },
     } } };
     expect(vnMetrics(freshBond)?.find((metric) => metric.id === 'vn-erp')).toBeDefined();
     expect(evaluateInvestmentCompass(freshBond, [], now)?.vnErpPct).toBeDefined();
@@ -509,18 +587,18 @@ describe('Macro indicator source, period, and retained-on-failure tracking', () 
     expect(cpiOut?.retained).toBe(true);
     expect(cpiOut?.fetchedAt).toBe(t1);
 
-    // World Bank: GDP is 2025 while Private Credit/GDP is lagged at 2023
+    // World Bank: GDP and Private Credit/GDP have independently tracked years.
     const wbRows = normalizeWorldBankIndicators(
       [{}, [{ countryiso3code: 'VNM', date: '2025', value: 6.5 }]],
       [{}, [{ countryiso3code: 'VNM', date: '2025', value: 460_000_000_000 }]],
       [{}, [{ countryiso3code: 'VNM', date: '2025', value: 3.6 }]],
       {
-        creditRaw: [{}, [{ countryiso3code: 'VNM', date: '2023', value: 125.4 }]],
+        creditRaw: [{}, [{ countryiso3code: 'VNM', date: '2025', value: 125.4 }]],
       },
     );
     const vnRow = wbRows.find((r) => r.countryCode === 'VNM');
     expect(vnRow?.gdpGrowthYear).toBe(2025);
-    expect(vnRow?.creditYear).toBe(2023);
+    expect(vnRow?.creditYear).toBe(2025);
 
     // Propagate sourceLabel, exact periodLabel, and retained flag into EconomyHealthReport metrics
     const health = evaluateMacroHealth(
@@ -554,7 +632,7 @@ describe('Macro indicator source, period, and retained-on-failure tracking', () 
     expect(vnPmiMetric?.periodLabel).toBe('T10/2026');
     expect(vnPmiMetric?.retained).toBe(true);
     expect(vnCreditMetric?.sourceLabel).toBe('World Bank');
-    expect(vnCreditMetric?.periodLabel).toBe('Năm 2023');
+    expect(vnCreditMetric?.periodLabel).toBe('Năm 2025');
 
     const usCpiMetric = health.us?.pillars.flatMap((p) => p.metrics).find((m) => m.id === 'CPIAUCSL');
     const usFedMetric = health.us?.pillars.flatMap((p) => p.metrics).find((m) => m.id === 'FEDFUNDS');
@@ -628,6 +706,7 @@ describe('Macro indicator source, period, and retained-on-failure tracking', () 
     const newYearVn = Date.UTC(2026, 11, 31, 17, 0, 0);
     const crossYearTradeSnap: MarketSnapshot = {
       ...legacyNoMeta,
+      macro: legacyNoMeta.macro.map((row) => ({ ...row, gdpGrowthYear: 2026 })),
       vnMacroPulse: {
         tradeBalanceBillionUsd: 1.8,
         ytdTradeBalanceBillionUsd: -12.07,

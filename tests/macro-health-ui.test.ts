@@ -43,7 +43,8 @@ describe('macro health presentation', () => {
       setMacroRegion: vi.fn(),
     }));
 
-    expect(html).toMatch(/aria-pressed="false"[^>]*>🇻🇳 Việt Nam/);
-    expect(html).toMatch(/aria-pressed="true"[^>]*>🇺🇸 Mỹ/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>[\s\S]*?Việt Nam/);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>[\s\S]*?Mỹ/);
+    expect(html).not.toMatch(/🇻🇳|🇺🇸/);
   });
 });

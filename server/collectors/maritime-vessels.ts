@@ -265,13 +265,13 @@ export interface CachedShipStatic {
 }
 
 export function parseAisStreamMessage(
-  rawJson: string,
+  rawJson: string | AisStreamEnvelope,
   now = Date.now(),
   staticCache?: Map<number, CachedShipStatic>,
   existingVessel?: GeoPointFeature,
 ): GeoPointFeature | null {
   try {
-    const msg = JSON.parse(rawJson) as AisStreamEnvelope;
+    const msg = (typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson) as AisStreamEnvelope;
     const meta = msg?.MetaData;
     const mmsi = Number(meta?.MMSI ?? 0);
     if (!mmsi) return null;
@@ -487,40 +487,66 @@ export class MaritimeVesselStreamManager {
   }
 
   private connectAisStream(): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     if (this.stopped || !this.apiKey || typeof globalThis.WebSocket !== 'function') return;
+    if (
+      this.ws &&
+      (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+    ) {
+      return;
+    }
 
     try {
       const ws = new WebSocket(AISSTREAM_WS_URL);
       this.ws = ws;
 
       ws.onopen = () => {
-        ws.send(
-          JSON.stringify({
-            APIKey: this.apiKey,
-            BoundingBoxes: STRATEGIC_AIS_BOXES,
-            FilterMessageTypes: [
-              'PositionReport',
-              'StandardClassBPositionReport',
-              'ExtendedClassBPositionReport',
-              'ShipStaticData',
-            ],
-          }),
-        );
+        if (this.ws !== ws) {
+          try {
+            ws.close();
+          } catch {
+            // Ignore
+          }
+          return;
+        }
+        try {
+          ws.send(
+            JSON.stringify({
+              APIKey: this.apiKey,
+              BoundingBoxes: STRATEGIC_AIS_BOXES,
+              FilterMessageTypes: [
+                'PositionReport',
+                'StandardClassBPositionReport',
+                'ExtendedClassBPositionReport',
+                'ShipStaticData',
+              ],
+            }),
+          );
+        } catch {
+          // Ignore send race
+        }
       };
 
       ws.onmessage = (event) => {
+        if (this.ws !== ws || this.stopped) return;
         void extractWsPayloadText(event.data).then((rawText) => {
-          if (this.stopped || !rawText) return;
-          let mmsiKey = '';
+          if (this.ws !== ws || this.stopped || !rawText) return;
+          let frame: AisStreamEnvelope;
           try {
-            const peek = JSON.parse(rawText) as { MetaData?: { MMSI?: number } };
-            if (peek?.MetaData?.MMSI) mmsiKey = `ais:${peek.MetaData.MMSI}`;
+            frame = JSON.parse(rawText) as AisStreamEnvelope;
           } catch {
             return;
           }
+          const mmsiRaw = frame?.MetaData?.MMSI;
+          const mmsiKey = mmsiRaw ? `ais:${mmsiRaw}` : '';
           const existing = mmsiKey ? this.wsVessels.get(mmsiKey) : undefined;
-          const parsed = parseAisStreamMessage(rawText, Date.now(), this.staticCache, existing);
+          const parsed = parseAisStreamMessage(frame, Date.now(), this.staticCache, existing);
           if (parsed) {
+            // Delete before re-inserting so active vessels move to the newest LRU tail
+            this.wsVessels.delete(parsed.id);
             this.wsVessels.set(parsed.id, parsed);
             this.dirty = true;
             if (this.wsVessels.size > 580) {
@@ -550,6 +576,7 @@ export class MaritimeVesselStreamManager {
       };
 
       ws.onclose = () => {
+        if (this.ws !== ws) return;
         this.ws = null;
         if (this.stopped) return;
         this.reconnectTimer = setTimeout(() => this.connectAisStream(), 5_000);
@@ -560,6 +587,9 @@ export class MaritimeVesselStreamManager {
     } catch {
       if (!this.stopped) {
         this.reconnectTimer = setTimeout(() => this.connectAisStream(), 5_000);
+        if (typeof this.reconnectTimer.unref === 'function') {
+          this.reconnectTimer.unref();
+        }
       }
     }
   }

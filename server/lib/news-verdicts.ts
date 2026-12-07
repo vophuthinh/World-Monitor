@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setBounded } from './bounded-map';
 
@@ -9,15 +9,28 @@ export type FeedKind = 'news' | 'tech';
 /** A verdict is only trusted this long, so a wrong or manipulated one does not stick. */
 const VERDICT_TTL_MS = 3 * 86_400_000;
 const verdicts = new Map<string, { keep: boolean; at: number }>();
+let verdictsVersion = 0;
 let file: string | null = null;
+
+export function getVerdictsVersion(): number {
+  return verdictsVersion;
+}
 
 /** Verdicts cost model quota, so they survive restarts. */
 export function loadVerdicts(cacheDir: string): void {
   file = join(cacheDir, 'news-verdicts-v2.json');
   try {
-    for (const [key, keep, at] of JSON.parse(readFileSync(file, 'utf8')) as Array<[string, boolean, number?]>) {
-      verdicts.set(key, { keep, at: at ?? Date.now() });
+    const parsed = JSON.parse(readFileSync(file, 'utf8')) as unknown;
+    if (!Array.isArray(parsed)) return;
+    const now = Date.now();
+    for (const entry of parsed) {
+      if (!Array.isArray(entry) || typeof entry[0] !== 'string' || typeof entry[1] !== 'boolean') continue;
+      const at = typeof entry[2] === 'number' && Number.isFinite(entry[2]) ? entry[2] : now;
+      if (now - at < VERDICT_TTL_MS) {
+        setBounded(verdicts, entry[0], { keep: entry[1], at }, 6_000);
+      }
     }
+    verdictsVersion += 1;
   } catch {
     // No file yet, or unreadable: titles are simply judged again.
   }
@@ -25,9 +38,19 @@ export function loadVerdicts(cacheDir: string): void {
 
 export async function saveVerdicts(): Promise<void> {
   if (!file) return;
-  await mkdir(dirname(file), { recursive: true });
-  const rows = [...verdicts].map(([key, { keep, at }]) => [key, keep, at]);
-  await writeFile(file, JSON.stringify(rows), 'utf8').catch(() => {});
+  try {
+    await mkdir(dirname(file), { recursive: true });
+    const now = Date.now();
+    const rows: Array<[string, boolean, number]> = [];
+    for (const [key, { keep, at }] of verdicts) {
+      if (now - at < VERDICT_TTL_MS) rows.push([key, keep, at]);
+    }
+    const tmp = `${file}.${process.pid}.${now}.tmp`;
+    await writeFile(tmp, JSON.stringify(rows), 'utf8');
+    await rename(tmp, file);
+  } catch {
+    // Ignore transient persistence errors
+  }
 }
 
 export function verdictFor(kind: FeedKind, title: string, now = Date.now()): boolean | undefined {
@@ -35,5 +58,7 @@ export function verdictFor(kind: FeedKind, title: string, now = Date.now()): boo
   return held && now - held.at < VERDICT_TTL_MS ? held.keep : undefined;
 }
 
-export const rememberVerdict = (kind: FeedKind, title: string, keep: boolean, now = Date.now()): void =>
+export function rememberVerdict(kind: FeedKind, title: string, keep: boolean, now = Date.now()): void {
   setBounded(verdicts, `${kind}:${title}`, { keep, at: now }, 6_000);
+  verdictsVersion += 1;
+}

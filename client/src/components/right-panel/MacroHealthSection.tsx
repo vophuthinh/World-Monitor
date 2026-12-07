@@ -1,5 +1,7 @@
+import { memo } from 'react';
 import { ArrowsClockwise, Gauge, Warning, WarningOctagon } from '@phosphor-icons/react';
 import type { CollectorId, EconomyHealthReport, ExpiredMacroMetricNotice } from '@shared/types';
+import { UsFlagIcon, VietnamFlagIcon } from '../ui/TacticalIcons';
 
 export function ExpiredMacroNotices({ notices }: { notices: readonly ExpiredMacroMetricNotice[] }) {
   if (notices.length === 0) return null;
@@ -16,7 +18,7 @@ export function ExpiredMacroNotices({ notices }: { notices: readonly ExpiredMacr
           <li key={ex.id}>
             • {ex.label} ({ex.sourceLabel}
             {ex.periodLabel ? ` · Kỳ ${ex.periodLabel}` : ''}
-            {ex.lastValueLabel ? ` · số cuối ${ex.lastValueLabel}` : ''})
+            )
           </li>
         ))}
       </ul>
@@ -28,7 +30,7 @@ const PILLAR_SHORT_NAME = { growth: 'Tăng trưởng', inflation: 'Lạm phát, 
 
 const scoreColor = (score: number) => (score >= 70 ? '#10b981' : score >= 52 ? '#f59e0b' : '#f43f5e');
 
-export function MacroHealthSection({
+export const MacroHealthSection = memo(function MacroHealthSection({
   activeMacroReport,
   macroHealth,
   setMacroRegion,
@@ -41,6 +43,11 @@ export function MacroHealthSection({
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   refreshingIds?: ReadonlySet<string>;
 }) {
+  const isRefreshingMacro = Boolean(
+    refreshingIds?.has('markets-crypto') ||
+      refreshingIds?.has('macro-worldbank') ||
+      refreshingIds?.has('polymarket-news'),
+  );
   const retainedCount = activeMacroReport.pillars.reduce(
     (sum, p) => sum + p.metrics.filter((m) => m.retained).length,
     0,
@@ -49,25 +56,26 @@ export function MacroHealthSection({
   const otherFlags = activeMacroReport.warningFlags.filter((flag) => flag.severity === 'good');
 
   return (
-      <section className="rounded-md border border-cyan-500/35 bg-[#0a1322] p-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <h2 className="flex items-center gap-1.5 font-mono text-[13px] font-bold tracking-wider text-cyan-300">
-            <Gauge size={14} weight="fill" className="text-cyan-400" />
+      <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-200">
+            <Gauge size={14} weight="duotone" className="shrink-0 text-cyan-400" />
             <span>SỨC KHỎE &amp; CHẾ ĐỘ VĨ MÔ</span>
           </h2>
-          <div className="flex flex-wrap items-center gap-1 font-mono text-[13px]">
+          <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
             {macroHealth.vn && (
               <button
                 type="button"
                 onClick={() => setMacroRegion('VN')}
                 aria-pressed={activeMacroReport.id === 'VN'}
-                className={`min-h-11 rounded border px-2 py-1 font-semibold transition ${
+                className={`inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1 font-semibold transition sm:min-h-7 ${
                   activeMacroReport.id === 'VN'
-                    ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
-                    : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                    ? 'border-cyan-500/55 bg-cyan-500/15 text-cyan-200'
+                    : 'border-slate-800 bg-slate-900/75 text-slate-400 hover:text-slate-200'
                 }`}
               >
-                🇻🇳 Việt Nam ({macroHealth.vn.compositeScore})
+                <VietnamFlagIcon size={13} />
+                <span>Việt Nam ({macroHealth.vn.compositeScore})</span>
               </button>
             )}
             {macroHealth.us && (
@@ -75,18 +83,20 @@ export function MacroHealthSection({
                 type="button"
                 onClick={() => setMacroRegion('US')}
                 aria-pressed={activeMacroReport.id === 'US'}
-                className={`min-h-11 rounded border px-2 py-1 font-semibold transition ${
+                className={`inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1 font-semibold transition sm:min-h-7 ${
                   activeMacroReport.id === 'US'
-                    ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
-                    : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                    ? 'border-cyan-500/55 bg-cyan-500/15 text-cyan-200'
+                    : 'border-slate-800 bg-slate-900/75 text-slate-400 hover:text-slate-200'
                 }`}
               >
-                🇺🇸 Mỹ · FRED ({macroHealth.us.compositeScore})
+                <UsFlagIcon size={13} />
+                <span>Mỹ · FRED ({macroHealth.us.compositeScore})</span>
               </button>
             )}
             {onForceRefresh && (
               <button
                 type="button"
+                disabled={isRefreshingMacro}
                 onClick={() => {
                   onForceRefresh('markets-crypto');
                   onForceRefresh('macro-worldbank');
@@ -94,25 +104,21 @@ export function MacroHealthSection({
                 }}
                 title="Làm mới dữ liệu FRED & World Bank"
                 aria-label="Làm mới dữ liệu FRED và World Bank"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-400/50 hover:text-cyan-200"
+                className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-md border border-slate-700 bg-slate-900/75 text-slate-300 transition hover:border-cyan-400/50 hover:text-cyan-200 disabled:opacity-50 sm:min-h-7 sm:min-w-7"
               >
                 <ArrowsClockwise
-                  size={10}
-                  className={
-                    refreshingIds?.has('markets-crypto') || refreshingIds?.has('macro-worldbank')
-                      ? 'animate-spin text-cyan-300'
-                      : ''
-                  }
+                  size={12}
+                  className={isRefreshingMacro ? 'animate-spin text-cyan-300' : ''}
                 />
               </button>
             )}
           </div>
         </div>
 
-        <div className="mt-2 rounded border border-slate-800/95 bg-[#070d18] p-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <div className="font-mono text-[13px] text-slate-300">{activeMacroReport.subtitle}</div>
+        <div className="mt-2.5 rounded-md border border-slate-800 bg-slate-900/65 p-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="font-mono text-xs text-slate-300">{activeMacroReport.subtitle}</div>
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-bold ${
@@ -131,7 +137,7 @@ export function MacroHealthSection({
                 </span>
                 {activeMacroReport.recessionProb12m !== undefined && (
                   <span
-                    title="Tín hiệu xác suất suy thoái 12 tháng riêng theo công thức NY Fed (độ dốc lợi suất 10Y–3M), không phải dự báo GDP/CPI của hệ thống"
+                    title="Tín hiệu xác suất suy thoái 12 tháng riêng theo công thức NY Fed (độ dốc lợi suất 10Y-3M), không phải dự báo GDP/CPI của hệ thống"
                     className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                       activeMacroReport.recessionProb12m >= 40
                         ? 'border-rose-500/45 bg-rose-500/15 text-rose-200'
@@ -140,7 +146,7 @@ export function MacroHealthSection({
                           : 'border-cyan-500/40 bg-cyan-500/10 text-cyan-200'
                     }`}
                   >
-                    Tín hiệu NY Fed (10Y–3M): {activeMacroReport.recessionProb12m.toFixed(1)}%
+                    NY Fed (10Y-3M): {activeMacroReport.recessionProb12m.toFixed(1)}%
                   </span>
                 )}
               </div>
@@ -150,43 +156,44 @@ export function MacroHealthSection({
                 {activeMacroReport.compositeScore}
                 <span className="text-xs font-normal text-slate-400">/100</span>
               </div>
-              <div className="mt-0.5 text-xs text-slate-400">ĐIỂM CHẾ ĐỘ VĨ MÔ</div>
+              <div className="mt-0.5 text-[11px] text-slate-400">Điểm chế độ</div>
             </div>
           </div>
 
-          <ul aria-label="Điểm ba trụ cột" className="mt-2 space-y-1">
+          <ul aria-label="Điểm ba trụ cột" className="mt-2.5 space-y-1.5">
             {activeMacroReport.pillars.map((pillar) => (
-              <li key={pillar.id} className="grid grid-cols-[1fr_96px_28px] items-center gap-2 text-[13px] text-slate-200">
-                <span>{PILLAR_SHORT_NAME[pillar.id]}</span>
-                <span className="h-2 overflow-hidden rounded-full bg-slate-800">
+              <li key={pillar.id} className="grid grid-cols-[1fr_92px_28px] items-center gap-2 text-xs text-slate-200">
+                <span className="truncate">{PILLAR_SHORT_NAME[pillar.id]}</span>
+                <span className="h-1.5 overflow-hidden rounded-full bg-slate-800">
                   <span
                     className="block h-full rounded-full"
                     style={{ width: `${pillar.score}%`, backgroundColor: scoreColor(pillar.score) }}
                   />
                 </span>
-                <span className="text-right font-bold tabular-nums">{pillar.score}</span>
+                <span className="text-right font-mono font-bold tabular-nums">{pillar.score}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 text-[13px] leading-snug text-slate-200">
+          <p className="mt-2 text-xs leading-relaxed text-slate-200">
             {activeMacroReport.regimeSummary}
           </p>
-          <p className="mt-1 text-xs leading-snug text-slate-400">
+          <p className="mt-1 text-[11px] leading-snug text-slate-400">
             Điểm mô tả dữ liệu đã công bố, không phải dự báo GDP hay CPI.
           </p>
           {retainedCount > 0 && (
-            <div className="mt-1.5 rounded border border-amber-500/45 bg-amber-950/35 px-2 py-1 font-mono text-[13px] text-amber-200">
-              ⟳ Có {retainedCount} chỉ báo đang giữ lại số phiên trước (dưới 7 ngày) do nguồn tạm lỗi ở lần quét gần nhất.
+            <div className="mt-2 flex items-start gap-1.5 rounded border border-amber-500/45 bg-amber-950/35 px-2 py-1.5 font-mono text-xs text-amber-200">
+              <ArrowsClockwise size={13} className="mt-0.5 shrink-0 text-amber-300" />
+              <span>Có {retainedCount} chỉ báo đang giữ lại số phiên trước (dưới 7 ngày) do nguồn tạm lỗi ở lần quét gần nhất.</span>
             </div>
           )}
           <ExpiredMacroNotices notices={activeMacroReport.expiredMetrics ?? []} />
 
           {importantFlags.length > 0 && (
-            <ul className="mt-2 divide-y divide-slate-800 rounded border border-slate-700">
+            <ul className="mt-2 divide-y divide-slate-800 rounded-md border border-slate-700 bg-[#0a1220]">
               {importantFlags.map((flag, idx) => (
                 <li
                   key={idx}
-                  className={`flex items-start gap-1.5 border-l-4 px-2 py-1.5 text-[13px] leading-snug text-slate-100 ${
+                  className={`flex items-start gap-1.5 border-l-4 px-2.5 py-1.5 text-xs leading-snug text-slate-100 ${
                     flag.severity === 'critical' ? 'border-l-rose-500' : 'border-l-amber-500'
                   }`}
                 >
@@ -201,13 +208,13 @@ export function MacroHealthSection({
             </ul>
           )}
           {activeMacroReport.quadrant && (
-            <details className="mt-2 rounded border border-slate-800/90 bg-[#0b1322] p-2 font-mono">
-              <summary className="cursor-pointer text-[13px] text-sky-300">Xem ma trận 4 pha vĩ mô</summary>
-              <div className="mb-1 mt-2 flex flex-wrap items-center justify-between gap-1 text-[13px] text-slate-300">
-                <span className="font-semibold text-sky-300">
-                  MA TRẬN 4 PHA VĨ MÔ (GIP / ALL-WEATHER)
+            <details className="mt-2 rounded-md border border-slate-800 bg-[#0a1220] p-2 font-mono">
+              <summary className="cursor-pointer text-xs font-medium text-cyan-300">Xem ma trận 4 pha vĩ mô</summary>
+              <div className="mb-1.5 mt-2 flex flex-wrap items-center justify-between gap-1 text-xs text-slate-300">
+                <span className="font-semibold text-slate-200">
+                  Ma trận 4 pha (GIP / All-Weather)
                 </span>
-                <span className="tabular-nums text-slate-300">
+                <span className="tabular-nums text-slate-400">
                   Growth Z{' '}
                   {activeMacroReport.growthZ !== undefined && activeMacroReport.growthZ >= 0
                     ? '+'
@@ -219,31 +226,31 @@ export function MacroHealthSection({
                   {activeMacroReport.inflationZ?.toFixed(2) ?? '0.00'}σ
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-1 text-[13px]">
+              <div className="grid grid-cols-2 gap-1.5 text-xs">
                 {(
                   [
                     {
                       id: 'Q1_GOLDILOCKS',
-                      short: 'Q1 · GOLDILOCKS',
-                      desc: 'Tăng trưởng ↑ · Lạm phát ↓',
+                      short: 'Q1 · Goldilocks',
+                      desc: 'Tăng trưởng tăng · Lạm phát hạ',
                       activeCls: 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200',
                     },
                     {
                       id: 'Q2_REFLATION',
-                      short: 'Q2 · REFLATION / NÓNG',
-                      desc: 'Tăng trưởng ↑ · Lạm phát ↑',
+                      short: 'Q2 · Reflation',
+                      desc: 'Tăng trưởng tăng · Lạm phát tăng',
                       activeCls: 'border-amber-400/70 bg-amber-500/20 text-amber-200',
                     },
                     {
                       id: 'Q4_DEFLATION',
-                      short: 'Q4 · GIẢM TỐC',
-                      desc: 'Tăng trưởng ↓ · Lạm phát ↓',
+                      short: 'Q4 · Giảm tốc',
+                      desc: 'Tăng trưởng chậm · Lạm phát hạ',
                       activeCls: 'border-sky-400/65 bg-sky-500/20 text-sky-200',
                     },
                     {
                       id: 'Q3_STAGFLATION',
-                      short: 'Q3 · ĐÌNH LẠM',
-                      desc: 'Tăng trưởng ↓ · Lạm phát ↑',
+                      short: 'Q3 · Đình lạm',
+                      desc: 'Tăng trưởng chậm · Lạm phát tăng',
                       activeCls: 'border-rose-400/70 bg-rose-500/22 text-rose-200',
                     },
                   ] as const
@@ -252,17 +259,17 @@ export function MacroHealthSection({
                   return (
                     <div
                       key={q.id}
-                      className={`rounded border px-1.5 py-1 transition ${
+                      className={`rounded border px-2 py-1.5 transition ${
                         isCurrent
-                          ? `${q.activeCls} font-bold shadow-sm`
-                          : 'border-slate-800/80 bg-[#070d17] text-slate-300'
+                          ? `${q.activeCls} font-bold shadow-xs`
+                          : 'border-slate-800 bg-slate-900/70 text-slate-300'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span>{q.short}</span>
-                        {isCurrent && <span className="text-xs">● HIỆN TẠI</span>}
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate">{q.short}</span>
+                        {isCurrent && <span className="shrink-0 text-[10px]">Hiện tại</span>}
                       </div>
-                      <div className={`text-xs ${isCurrent ? 'opacity-95' : 'text-slate-400'}`}>
+                      <div className={`mt-0.5 text-[11px] ${isCurrent ? 'opacity-95' : 'text-slate-400'}`}>
                         {q.desc}
                       </div>
                     </div>
@@ -273,8 +280,8 @@ export function MacroHealthSection({
           )}
 
           {otherFlags.length > 0 && (
-            <details className="mt-2 rounded border border-slate-700 px-2 py-1.5 text-[13px] text-slate-200">
-              <summary className="cursor-pointer">Xem {otherFlags.length} tín hiệu bổ sung</summary>
+            <details className="mt-2 rounded-md border border-slate-800 bg-[#0a1220] px-2.5 py-1.5 text-xs text-slate-200">
+              <summary className="cursor-pointer font-medium">Xem {otherFlags.length} tín hiệu bổ sung</summary>
               <ul className="mt-2 space-y-1">
                 {otherFlags.map((flag, idx) => (
                   <li key={idx} className="rounded border border-emerald-500/35 bg-emerald-950/25 px-2 py-1 text-emerald-200">
@@ -286,117 +293,117 @@ export function MacroHealthSection({
           )}
         </div>
 
-        <details className="mt-2 rounded border border-slate-700 p-2">
-          <summary className="cursor-pointer text-[13px] font-semibold text-slate-200">Xem chi tiết các chỉ báo vĩ mô</summary>
-        <div className="mt-2 space-y-2">
-          {activeMacroReport.pillars.map((pillar) => (
-            <div
-              key={pillar.id}
-              className="rounded border border-slate-800/90 bg-[#0d1524] px-2.5 py-2"
-            >
-              <div className="mb-1.5 flex items-center justify-between font-mono text-[13px]">
-                <span className="font-bold text-slate-200">{pillar.title}</span>
-                <span
-                  className={`rounded px-1.5 py-0.2 font-bold tabular-nums ${
-                    pillar.score >= 70
-                      ? 'bg-emerald-500/15 text-emerald-300'
-                      : pillar.score >= 52
-                        ? 'bg-amber-500/15 text-amber-300'
-                        : 'bg-rose-500/20 text-rose-300'
-                  }`}
-                >
-                  {pillar.score}/100
-                </span>
-              </div>
-
-              <div className="divide-y divide-slate-800/75">
-                {pillar.metrics.map((m) => (
-                  <div
-                    key={m.id}
-                    className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
+        <details className="mt-2 rounded-md border border-slate-800 bg-slate-900/50 p-2.5">
+          <summary className="cursor-pointer text-xs font-semibold text-slate-200">Xem chi tiết các chỉ báo vĩ mô</summary>
+          <div className="mt-2.5 space-y-2">
+            {activeMacroReport.pillars.map((pillar) => (
+              <div
+                key={pillar.id}
+                className="rounded-md border border-slate-800 bg-[#0a1220] px-2.5 py-2"
+              >
+                <div className="mb-1.5 flex items-center justify-between font-mono text-xs">
+                  <span className="font-bold text-slate-200">{pillar.title}</span>
+                  <span
+                    className={`rounded px-1.5 py-0.2 font-bold tabular-nums ${
+                      pillar.score >= 70
+                        ? 'bg-emerald-500/15 text-emerald-300'
+                        : pillar.score >= 52
+                          ? 'bg-amber-500/15 text-amber-300'
+                          : 'bg-rose-500/20 text-rose-300'
+                    }`}
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                            m.status === 'good'
-                              ? 'bg-emerald-400'
-                              : m.status === 'watch'
-                                ? 'bg-amber-400'
-                                : 'bg-rose-400'
-                          }`}
-                        />
-                        <span className="text-[13px] font-medium text-slate-100">
-                          {m.name}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-xs text-slate-300">
-                        {m.sourceLabel && (
-                          <span className="rounded border border-slate-700/80 bg-slate-900/90 px-1 py-0.1 text-slate-300">
-                            {m.sourceLabel}
-                          </span>
-                        )}
-                        <span className="rounded border border-cyan-500/25 bg-cyan-950/30 px-1 py-0.1 text-cyan-200/90">
-                          Kỳ: {m.periodLabel}
-                        </span>
-                        {m.scored === false && (
-                          <span className="rounded border border-slate-600 bg-slate-800/80 px-1 py-0.1 text-slate-300">
-                            Tham khảo · không chấm điểm
-                          </span>
-                        )}
-                        {m.retained ? (
-                          <span
-                            title="Nguồn không trả dữ liệu mới ở lần quét gần nhất; đang hiển thị số giữ lại từ phiên thành công trước đó"
-                            className="rounded border border-amber-500/50 bg-amber-500/15 px-1 py-0.1 font-semibold text-amber-200"
-                          >
-                            ⟳ Giữ lại
-                          </span>
-                        ) : (
-                          <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1 py-0.1 text-emerald-300">
-                            Lấy thành công
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-xs text-slate-300">
-                        <span>
-                          {m.benchmarkLabel}: {m.benchmarkValue.toLocaleString('en-US')}
-                          {m.unit.startsWith('%') ? m.unit : m.unit === '₫' ? '₫' : ` ${m.unit}`}
-                        </span>
-                        {m.trendLabel && (
-                          <span className="rounded bg-slate-800/90 px-1 py-0.1 text-slate-300">
-                            {m.trendLabel}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    {pillar.score}/100
+                  </span>
+                </div>
 
-                    <div className="shrink-0 text-right font-mono tabular-nums">
-                      <div className="text-[13px] font-bold text-cyan-200">
-                        {m.unit === '₫'
-                          ? `${m.actual.toLocaleString('en-US')}₫`
-                          : `${m.actual.toFixed(2)}${m.unit.startsWith('%') ? m.unit : ` ${m.unit}`}`}
+                <div className="divide-y divide-slate-800/75">
+                  {pillar.metrics.map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                              m.status === 'good'
+                                ? 'bg-emerald-400'
+                                : m.status === 'watch'
+                                  ? 'bg-amber-400'
+                                  : 'bg-rose-400'
+                            }`}
+                          />
+                          <span className="text-xs font-medium text-slate-100">
+                            {m.name}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-[11px] text-slate-300">
+                          {m.sourceLabel && (
+                            <span className="rounded border border-slate-800 bg-slate-900/80 px-1 py-0.1 text-slate-300">
+                              {m.sourceLabel}
+                            </span>
+                          )}
+                          <span className="rounded border border-cyan-500/25 bg-cyan-950/30 px-1 py-0.1 text-cyan-200/90">
+                            Kỳ: {m.periodLabel}
+                          </span>
+                          {m.scored === false && (
+                            <span className="rounded border border-slate-700 bg-slate-800/80 px-1 py-0.1 text-slate-300">
+                              Tham khảo · không chấm điểm
+                            </span>
+                          )}
+                          {m.retained ? (
+                            <span
+                              title="Nguồn không trả dữ liệu mới ở lần quét gần nhất; đang hiển thị số giữ lại từ phiên thành công trước đó"
+                              className="rounded border border-amber-500/50 bg-amber-500/15 px-1 py-0.1 font-semibold text-amber-200"
+                            >
+                              Giữ lại
+                            </span>
+                          ) : (
+                            <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1 py-0.1 text-emerald-300">
+                              Lấy thành công
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-400">
+                          <span>
+                            {m.benchmarkLabel}: {m.benchmarkValue.toLocaleString('en-US')}
+                            {m.unit.startsWith('%') ? m.unit : m.unit === '₫' ? '₫' : ` ${m.unit}`}
+                          </span>
+                          {m.trendLabel && (
+                            <span className="rounded bg-slate-900 px-1 py-0.1 text-slate-300">
+                              {m.trendLabel}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div
-                        className={`text-xs font-semibold ${
-                          m.status === 'good'
-                            ? 'text-emerald-400'
-                            : m.status === 'watch'
-                              ? 'text-amber-300'
-                              : 'text-rose-400'
-                        }`}
-                      >
-                        Δ {m.deltaVsBenchmark >= 0 ? '+' : ''}
-                        {m.deltaVsBenchmark.toFixed(2)}
-                        {m.unit.includes('%') || m.unit === '₫' ? '%' : ''}
+
+                      <div className="shrink-0 text-right font-mono tabular-nums">
+                        <div className="text-xs font-bold text-cyan-200">
+                          {m.unit === '₫'
+                            ? `${m.actual.toLocaleString('en-US')}₫`
+                            : `${m.actual.toFixed(2)}${m.unit.startsWith('%') ? m.unit : ` ${m.unit}`}`}
+                        </div>
+                        <div
+                          className={`text-[11px] font-semibold ${
+                            m.status === 'good'
+                              ? 'text-emerald-400'
+                              : m.status === 'watch'
+                                ? 'text-amber-300'
+                                : 'text-rose-400'
+                          }`}
+                        >
+                          Δ {m.deltaVsBenchmark >= 0 ? '+' : ''}
+                          {m.deltaVsBenchmark.toFixed(2)}
+                          {m.unit.includes('%') || m.unit === '₫' ? '%' : ''}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
         </details>
       </section>
   );
-}
+});
