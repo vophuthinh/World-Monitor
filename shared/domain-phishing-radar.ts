@@ -1,0 +1,237 @@
+import type { HptCtDomainEntry } from './types';
+
+export interface RawCtLogCertificate {
+  name_value?: string;
+  common_name?: string;
+  issuer_name?: string;
+  entry_timestamp?: string;
+  not_before?: string;
+}
+
+const PHISHING_LURE_KEYWORDS = [
+  'login',
+  'signin',
+  'auth',
+  'sso',
+  'verify',
+  'portal',
+  'secure',
+  'update',
+  'mail',
+  'webmail',
+  'vpn',
+  'admin',
+  'support',
+  'account',
+  'hr',
+  'invoice',
+  'payment',
+] as const;
+
+const SUSPICIOUS_TLDS = new Set([
+  'xyz',
+  'top',
+  'click',
+  'shop',
+  'online',
+  'site',
+  'live',
+  'icu',
+  'buzz',
+  'tk',
+  'ml',
+  'ga',
+  'cf',
+  'gq',
+  'zip',
+  'mov',
+]);
+
+function levenshteinDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+
+  const prev = new Uint16Array(b.length + 1);
+  const curr = new Uint16Array(b.length + 1);
+  for (let j = 0; j <= b.length; j += 1) prev[j] = j;
+
+  for (let i = 1; i <= a.length; i += 1) {
+    curr[0] = i;
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+      curr[j] = Math.min(
+        prev[j] + 1,
+        curr[j - 1] + 1,
+        prev[j - 1] + cost,
+      );
+    }
+    prev.set(curr);
+  }
+  return prev[b.length];
+}
+
+function normalizeCandidateDomain(raw: string): string | null {
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^\*\./, '')
+    .replace(/\.$/, '');
+  if (!cleaned || cleaned.includes(' ') || !cleaned.includes('.')) return null;
+  if (!/^[a-z0-9.-]+$/.test(cleaned)) return null;
+  return cleaned;
+}
+
+/**
+ * Scores a domain against an official corporate domain (e.g. `hpt.vn`),
+ * adapting `x0rz/phishing_catcher` Certificate Transparency heuristics.
+ */
+export function scoreBrandDomainCandidate(
+  rawDomain: string,
+  officialRoot = 'hpt.vn',
+  meta?: { issuer?: string; loggedAt?: string },
+): HptCtDomainEntry | null {
+  const domain = normalizeCandidateDomain(rawDomain);
+  if (!domain) return null;
+
+  const root = officialRoot.toLowerCase();
+  const brandToken = root.split('.')[0]; // 'hpt'
+
+  // 1. Official verified corporate domain or subdomain (`hpt.vn` or `*.hpt.vn`)
+  if (domain === root || domain.endsWith(`.${root}`)) {
+    return {
+      domain,
+      kind: 'verified_asset',
+      riskScore: 0,
+      reasons: ['Chứng chỉ TLS thuộc miền chính thức ' + root],
+      issuer: meta?.issuer,
+      loggedAt: meta?.loggedAt,
+    };
+  }
+
+  // Extract registrable-like label before TLD/SLD (e.g. `hpt-vn.com` -> `hpt-vn`, `login.hpt-vietnam.xyz` -> `login.hpt-vietnam`)
+  const parts = domain.split('.');
+  const tld = parts[parts.length - 1];
+  const sldLabel =
+    parts.length >= 3 && (tld === 'vn' || tld === 'uk' || tld === 'sg') && parts[parts.length - 2].length <= 3
+      ? parts[parts.length - 3]
+      : parts[parts.length - 2];
+  const prefixText = parts.slice(0, -1).join('.');
+
+  let score = 0;
+  const reasons: string[] = [];
+
+  // Punycode IDN homograph check
+  if (domain.includes('xn--') && prefixText.includes(brandToken)) {
+    score += 65;
+    reasons.push('Tên miền mã hóa Punycode (IDN Homograph)');
+  }
+
+  // Direct brand + suffix spoofing (`hpt-vn`, `hptvietnam`, `hptcyber`, `hpthsoc`, `hptgroup`)
+  const brandSpoofRe = new RegExp(
+    `(?:^|[.-])${brandToken}(?:[-_]?vn|[-_]?vietnam|[-_]?cyber|[-_]?hsoc|[-_]?corp|[-_]?tech|[-_]?portal|[-_]?login|[-_]?mail)(?:$|[.-])`,
+    'i',
+  );
+  if (brandSpoofRe.test(prefixText)) {
+    score += 55;
+    reasons.push(`Giả mạo cụm nhận diện thương hiệu (${sldLabel})`);
+  } else if (
+    sldLabel !== brandToken &&
+    sldLabel.length >= 3 &&
+    sldLabel.length <= 7 &&
+    levenshteinDistance(sldLabel.replace(/1/g, 'l').replace(/0/g, 'o'), brandToken) === 1 &&
+    domain.endsWith('.vn')
+  ) {
+    score += 42;
+    reasons.push(`Tên miền .vn sai khác 1 ký tự (Typosquatting: ${sldLabel})`);
+  } else if (sldLabel === brandToken && !domain.endsWith(`.${root}`)) {
+    // Exact `hpt.<suspicious-tld>` combined with phishing lure or risky TLD
+    if (SUSPICIOUS_TLDS.has(tld)) {
+      score += 48;
+      reasons.push(`Đăng ký trùng tên ngắn trên TLD rủi ro cao (.${tld})`);
+    }
+  }
+
+  const matchedLures = PHISHING_LURE_KEYWORDS.filter((kw) =>
+    new RegExp(`(?:^|[.-_])${kw}(?:$|[.-_])`, 'i').test(prefixText),
+  );
+  if (matchedLures.length > 0 && (score > 0 || sldLabel.includes(brandToken))) {
+    score += Math.min(35, matchedLures.length * 20);
+    reasons.push(`Chứa từ khóa mồi nhử đăng nhập (${matchedLures.slice(0, 2).join(', ')})`);
+  }
+
+  if (score > 0 && SUSPICIOUS_TLDS.has(tld) && !reasons.some((r) => r.includes('TLD'))) {
+    score += 18;
+    reasons.push(`TLD lừa đảo phổ biến (.${tld})`);
+  }
+
+  if (score < 45) return null;
+
+  return {
+    domain,
+    kind: 'suspicious_lookalike',
+    riskScore: Math.min(100, score),
+    reasons,
+    issuer: meta?.issuer,
+    loggedAt: meta?.loggedAt,
+  };
+}
+
+function cleanIssuerName(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const cnMatch = raw.match(/CN=([^,/]+)/i) ?? raw.match(/O=([^,/]+)/i);
+  const label = (cnMatch ? cnMatch[1] : raw).replace(/^"|"$/g, '').trim();
+  return label ? label.slice(0, 48) : undefined;
+}
+
+/**
+ * Parses `crt.sh` JSON rows into deduplicated official corporate TLS assets
+ * and high-risk lookalike domains.
+ */
+export function analyzeCtCertificateEntries(
+  rows: readonly RawCtLogCertificate[],
+  officialRoot = 'hpt.vn',
+): {
+  verifiedAssets: HptCtDomainEntry[];
+  suspiciousLookalikes: HptCtDomainEntry[];
+} {
+  const verifiedMap = new Map<string, HptCtDomainEntry>();
+  const suspiciousMap = new Map<string, HptCtDomainEntry>();
+
+  for (const row of rows) {
+    const rawNames = `${row.name_value ?? ''}\n${row.common_name ?? ''}`
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const issuer = cleanIssuerName(row.issuer_name);
+    const loggedAt = (row.entry_timestamp ?? row.not_before)?.slice(0, 10);
+
+    for (const rawName of rawNames) {
+      const evaluated = scoreBrandDomainCandidate(rawName, officialRoot, { issuer, loggedAt });
+      if (!evaluated) continue;
+
+      if (evaluated.kind === 'verified_asset') {
+        const prev = verifiedMap.get(evaluated.domain);
+        if (!prev || (evaluated.loggedAt && (!prev.loggedAt || evaluated.loggedAt > prev.loggedAt))) {
+          verifiedMap.set(evaluated.domain, evaluated);
+        }
+      } else {
+        const prev = suspiciousMap.get(evaluated.domain);
+        if (!prev || evaluated.riskScore > prev.riskScore) {
+          suspiciousMap.set(evaluated.domain, evaluated);
+        }
+      }
+    }
+  }
+
+  const verifiedAssets = [...verifiedMap.values()]
+    .toSorted((a, b) => (b.loggedAt ?? '').localeCompare(a.loggedAt ?? '') || a.domain.localeCompare(b.domain))
+    .slice(0, 16);
+
+  const suspiciousLookalikes = [...suspiciousMap.values()]
+    .toSorted((a, b) => b.riskScore - a.riskScore || (b.loggedAt ?? '').localeCompare(a.loggedAt ?? ''))
+    .slice(0, 10);
+
+  return { verifiedAssets, suspiciousLookalikes };
+}

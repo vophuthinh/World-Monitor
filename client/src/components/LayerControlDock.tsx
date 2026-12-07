@@ -10,6 +10,7 @@ import {
   CloudRain,
   Cpu,
   Hurricane,
+  MoonStars,
   Planet,
   Fire,
   Pulse,
@@ -39,6 +40,10 @@ interface LayerControlDockProps {
   onChangeRadarFrame?: (idx: number) => void;
   windyOpen?: boolean;
   onToggleWindy?: () => void;
+  showWindParticles?: boolean;
+  onToggleWindParticles?: () => void;
+  showNightLights?: boolean;
+  onToggleNightLights?: () => void;
   aisStreamConfigured?: boolean;
   collapseSignal?: number;
   onMobileExpand?: () => void;
@@ -85,6 +90,10 @@ export const LayerControlDock = memo(function LayerControlDock({
   weatherRadar,
   windyOpen = false,
   onToggleWindy,
+  showWindParticles = false,
+  onToggleWindParticles,
+  showNightLights = false,
+  onToggleNightLights,
   aisStreamConfigured,
   collapseSignal = 0,
   onMobileExpand,
@@ -216,6 +225,69 @@ export const LayerControlDock = memo(function LayerControlDock({
             );
           })}
         </div>
+
+        {(onToggleWindParticles || onToggleNightLights) && (
+          <div className="mt-1.5 space-y-0.5 border-t border-slate-800/80 pt-1.5">
+            {onToggleWindParticles && (
+              <button
+                type="button"
+                aria-pressed={showWindParticles}
+                onClick={onToggleWindParticles}
+                className={`flex min-h-8 w-full items-center justify-between rounded-md px-2 py-1 text-left text-xs transition sm:min-h-0 ${
+                  showWindParticles
+                    ? 'bg-slate-900/85 font-medium text-slate-100'
+                    : 'text-slate-400 hover:bg-slate-900/50 hover:text-slate-200'
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full transition ${
+                      showWindParticles ? 'bg-cyan-400' : 'bg-slate-700'
+                    }`}
+                  />
+                  <Wind size={13} className={showWindParticles ? 'shrink-0 text-cyan-300' : 'shrink-0 text-slate-500'} />
+                  <span className="truncate">Hạt gió Biển Đông (Live)</span>
+                </span>
+                <span
+                  className={`ml-1.5 rounded px-1.5 py-0.1 font-mono text-[10px] ${
+                    showWindParticles ? 'bg-cyan-500/20 text-cyan-200' : 'text-slate-500'
+                  }`}
+                >
+                  {showWindParticles ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            )}
+            {onToggleNightLights && (
+              <button
+                type="button"
+                aria-pressed={showNightLights}
+                onClick={onToggleNightLights}
+                className={`flex min-h-8 w-full items-center justify-between rounded-md px-2 py-1 text-left text-xs transition sm:min-h-0 ${
+                  showNightLights
+                    ? 'bg-slate-900/85 font-medium text-slate-100'
+                    : 'text-slate-400 hover:bg-slate-900/50 hover:text-slate-200'
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full transition ${
+                      showNightLights ? 'bg-amber-300' : 'bg-slate-700'
+                    }`}
+                  />
+                  <MoonStars size={13} className={showNightLights ? 'shrink-0 text-amber-300' : 'shrink-0 text-slate-500'} />
+                  <span className="truncate">Ánh sáng Đêm NASA VIIRS</span>
+                </span>
+                <span
+                  className={`ml-1.5 rounded px-1.5 py-0.1 font-mono text-[10px] ${
+                    showNightLights ? 'bg-amber-500/20 text-amber-200' : 'text-slate-500'
+                  }`}
+                >
+                  {showNightLights ? 'GIBS' : 'OFF'}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
 
         {activeLayers.vessels &&
           (aisStreamConfigured ? (

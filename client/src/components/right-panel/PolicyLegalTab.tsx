@@ -7,7 +7,9 @@ import {
   ClipboardText,
   ClockCountdown,
   FilePdf,
+  Graph,
   HourglassHigh,
+  ListBullets,
   MagnifyingGlass,
   Scales,
   Scroll,
@@ -24,6 +26,7 @@ import type {
 } from '@shared/types';
 import { formatRelativeTime, legalBadgeStyle, renderInlineMarkdown } from './shared';
 import { safeHref } from '../../lib/safe-href';
+import { LegalKnowledgeGraphView } from './LegalKnowledgeGraphView';
 import { LegalValidity } from './LegalValidity';
 
 function isEffectiveWatchDoc(doc: PolicyLegalItem): boolean {
@@ -76,6 +79,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   const [legalFilter, setLegalFilter] = useState<
     'all' | 'most' | 'effective_watch' | 'ai_only' | LegalDocType
   >('all');
+  const [viewMode, setViewMode] = useState<'list' | 'graph'>('list');
   const [legalPillar, setLegalPillar] = useState<'57' | '59' | '66' | '68' | null>(null);
   const [legalQuery, setLegalQuery] = useState('');
   const [onDemandPolicyAi, setOnDemandPolicyAi] = useState<Record<string, string[]>>({});
@@ -188,9 +192,47 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
       <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-100">Văn bản &amp; hiệu lực</h2>
-          <p className="mt-0.5 text-xs text-slate-400">Tìm văn bản, bấm &ldquo;Còn hiệu lực không?&rdquo; để tra tình trạng trên vbpl.vn.</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-100">Văn bản &amp; hiệu lực</h2>
+            <p className="mt-0.5 text-xs text-slate-400">
+              {viewMode === 'list'
+                ? 'Tìm văn bản, bấm “Còn hiệu lực không?” để tra tình trạng trên vbpl.vn.'
+                : 'Sơ đồ dẫn chiếu sửa đổi, thay thế, bãi bỏ và triển khai Nghị quyết trụ cột.'}
+            </p>
+          </div>
+          <div
+            role="group"
+            aria-label="Chế độ xem văn bản pháp luật"
+            className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900/75 p-0.5 font-mono text-[11px]"
+          >
+            <button
+              type="button"
+              aria-pressed={viewMode === 'list'}
+              onClick={() => setViewMode('list')}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition ${
+                viewMode === 'list'
+                  ? 'bg-cyan-500/20 font-semibold text-cyan-200'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <ListBullets size={12} />
+              <span>Danh sách</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'graph'}
+              onClick={() => setViewMode('graph')}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition ${
+                viewMode === 'graph'
+                  ? 'bg-cyan-500/20 font-semibold text-cyan-200'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Graph size={12} weight="duotone" />
+              <span>Đồ thị Pháp lý</span>
+            </button>
+          </div>
         </div>
         <div className="flex items-center justify-between gap-2 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-xs">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -389,6 +431,15 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         </p>
       </div>
 
+      {viewMode === 'graph' ? (
+        <LegalKnowledgeGraphView
+          items={filteredPolicy}
+          aiSummaryEnabled={policyLegal?.aiSummaryEnabled}
+          onDemandPolicyAi={onDemandPolicyAi}
+          policyAiLoadingIds={policyAiLoadingIds}
+          onRequestAiSummary={requestPolicyAiSummary}
+        />
+      ) : (
       <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredPolicy.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
@@ -573,6 +624,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           </>
         )}
       </div>
+      )}
     </div>
   );
 });

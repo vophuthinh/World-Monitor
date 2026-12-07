@@ -979,6 +979,23 @@ export interface HptStockSnapshot {
   updatedAt: number;
 }
 
+export interface HptCtDomainEntry {
+  domain: string;
+  kind: 'verified_asset' | 'suspicious_lookalike';
+  riskScore: number;
+  reasons: string[];
+  issuer?: string;
+  loggedAt?: string;
+}
+
+export interface HptBrandRadarSummary {
+  verifiedAssets: HptCtDomainEntry[];
+  suspiciousLookalikes: HptCtDomainEntry[];
+  scannedCertCount: number;
+  updatedAt: number;
+  retained?: boolean;
+}
+
 export interface HptCompanyIntelSnapshot {
   stock: HptStockSnapshot | null;
   items: HptCompanyItem[];
@@ -986,6 +1003,7 @@ export interface HptCompanyIntelSnapshot {
   stockRetained?: boolean;
   itemsRetained?: boolean;
   aiSentimentEnabled: boolean;
+  brandRadar?: HptBrandRadarSummary;
   updatedAt: number;
 }
 

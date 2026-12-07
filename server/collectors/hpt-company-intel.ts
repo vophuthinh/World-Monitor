@@ -4,6 +4,7 @@ import type { DataCrossCheckSide, HptCompanyIntelSnapshot, HptCompanyItem, HptFu
 import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
 import { fetchVndRatios } from './markets/cross-check';
 import { maybeEnrichHptWithGroqSentiment } from './hpt/ai';
+import { fetchHptCtBrandRadar } from './hpt/ct-radar';
 import { BAOMOI_HPT_SEARCH_URL, CAFEF_HPT_EVENTS_URL, CAFEF_HPT_NEWS_URL, DEFAULT_HPT_TELEGRAM_CHANNELS, HPT_EXTERNAL_FEEDS, HPT_FALSE_POSITIVE_NOISE_RE, HPT_HQ_LAT, HPT_HQ_LON, HPT_RECRUITMENT_DOMAIN_RE, HPT_RECRUITMENT_NOISE_RE, HPT_STATIC_DIRECTORY_URL_RE, HPT_TAX_CODE, REDDIT_HPT_SEARCH_URL, SIMPLIZE_HPT_SUMMARY_URL, areSameHptStory, isHptSelfSocialPost } from './hpt/config';
 import { GoogleCseSearchPayload, MetaGraphPostsPayload, RedditSearchPayload, SearxngSearchPayload, SerperSearchPayload, SimplizeSummaryPayload, enrichTopDisclosuresWithPdfLinks, normalizeSimplizeHptSummary, parseBaoMoiHptSearchHtml, parseCafeFHptDisclosuresHtml, parseGoogleCseHptSearchJson, parseHptExternalRss, parseMetaPageMentionsJson, parseRedditHptSearchJson, parseSearxngHptSearchJson, parseSerperHptSearchJson, parseTelegramPublicChannelHtml } from './hpt/sources';
 
@@ -589,7 +590,10 @@ export async function fetchHptCompanyIntelligence(
   const itemsRetained = !hasFreshItems && (deduped.length > 0 || Boolean(previous?.items.length));
 
   await enrichTopDisclosuresWithPdfLinks(deduped);
-  const enriched = await maybeEnrichHptWithGroqSentiment(deduped);
+  const [enriched, brandRadar] = await Promise.all([
+    maybeEnrichHptWithGroqSentiment(deduped),
+    fetchHptCtBrandRadar(now, previous?.brandRadar),
+  ]);
 
   const stock = freshStock ?? previous?.stock ?? null;
 
@@ -600,6 +604,7 @@ export async function fetchHptCompanyIntelligence(
     stockRetained: !freshStock && Boolean(stock),
     itemsRetained,
     aiSentimentEnabled: enriched.aiEnabled,
+    ...(brandRadar ? { brandRadar } : {}),
     updatedAt: now,
   };
 }

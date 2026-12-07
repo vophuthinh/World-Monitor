@@ -43,6 +43,7 @@ import { CryptoSentimentSection } from './markets/CryptoSentimentSection';
 import { WorldBankSection } from './markets/WorldBankSection';
 import { PredictionOddsSection } from './markets/PredictionOddsSection';
 import { MarketOverviewSection } from './markets/MarketOverviewSection';
+import { VnMarketHeatmapSection } from './markets/VnMarketHeatmapSection';
 import { VnMicrostructureSection } from './markets/VnMicrostructureSection';
 import { QuantRiskSection } from './markets/QuantRiskSection';
 import { VietnamForecastSection } from './markets/VietnamForecastSection';
@@ -346,6 +347,11 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {workspace === 'vn_stocks' && (
         <>
           {renderInteractiveChart()}
+          <VnMarketHeatmapSection
+            vn30={markets.vn30}
+            hose={markets.hoseMicrostructure}
+            onPickSymbol={handlePickVnStock}
+          />
           {markets.hoseMicrostructure && (
             <VnMicrostructureSection
               hose={markets.hoseMicrostructure}
@@ -496,6 +502,12 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           {investmentCompass && (
             <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
           )}
+
+          <VnMarketHeatmapSection
+            vn30={markets.vn30}
+            hose={markets.hoseMicrostructure}
+            onPickSymbol={handlePickVnStock}
+          />
 
           {markets.hoseMicrostructure && (
             <VnMicrostructureSection

@@ -123,6 +123,8 @@ export function App() {
   const [desktopIntelOpen, setDesktopIntelOpen] = useState<boolean>(true);
   const [liveTvOpen, setLiveTvOpen] = useState<boolean>(false);
   const [windyOpen, setWindyOpen] = useState<boolean>(false);
+  const [showWindParticles, setShowWindParticles] = useState<boolean>(false);
+  const [showNightLights, setShowNightLights] = useState<boolean>(false);
   const [radarPlaying, setRadarPlaying] = useState<boolean>(false);
   const [radarFrameIndex, setRadarFrameIndex] = useState<number>(-1);
   const [showWeatherStations, setShowWeatherStations] = useState<boolean>(true);
@@ -717,6 +719,8 @@ export function App() {
             vietnamSeaLabels={filteredData.vietnamSeaLabels}
             vietnamEnv={data?.vietnamEnv ?? null}
             showWeatherStations={showWeatherStations}
+            showWindParticles={showWindParticles}
+            showNightLights={showNightLights}
             spotProbeEnabled={spotProbeEnabled && !rulerOpen}
             spotWeatherPin={spotWeatherCoords}
             rulerActive={rulerOpen}
@@ -750,6 +754,10 @@ export function App() {
               }}
               windyOpen={windyOpen}
               onToggleWindy={() => setWindyOpen((v) => !v)}
+              showWindParticles={showWindParticles}
+              onToggleWindParticles={() => setShowWindParticles((v) => !v)}
+              showNightLights={showNightLights}
+              onToggleNightLights={() => setShowNightLights((v) => !v)}
               aisStreamConfigured={data?.aisStreamConfigured}
               collapseSignal={layerDockCollapseSeq}
               onMobileExpand={() => {
