@@ -898,12 +898,12 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
     const mdItems = parseTechFeedXml(
       `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
         <item>
-          <title>M365 Agents Toolkit: Connect MCP Server To Declarative Agent</title>
+          <title>Copilot Studio: Connect An MCP Server To Your Bot</title>
           <link>https://www.matthewdevaney.com/m365-agents-toolkit-connect-mcp-server/</link>
           <pubDate>Sun, 22 Nov 2026 21:19:47 +0000</pubDate>
         </item>
         <item>
-          <title>Video: M365 Agents Toolkit: Connect MCP Server To Declarative Agent</title>
+          <title>Video: Copilot Studio: Connect An MCP Server To Your Bot</title>
           <link>https://www.matthewdevaney.com/video-m365-agents-toolkit-connect-mcp-server/</link>
           <pubDate>Sun, 15 Nov 2026 18:46:21 +0000</pubDate>
         </item>

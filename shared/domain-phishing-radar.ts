@@ -28,6 +28,8 @@ const PHISHING_LURE_KEYWORDS = [
   'payment',
 ] as const;
 
+const GENERIC_SECOND_LEVEL = new Set(['com', 'net', 'org', 'edu', 'gov', 'co', 'ac']);
+
 const SUSPICIOUS_TLDS = new Set([
   'xyz',
   'top',
@@ -114,7 +116,7 @@ export function scoreBrandDomainCandidate(
   const parts = domain.split('.');
   const tld = parts[parts.length - 1];
   const sldLabel =
-    parts.length >= 3 && (tld === 'vn' || tld === 'uk' || tld === 'sg') && parts[parts.length - 2].length <= 3
+    parts.length >= 3 && (tld === 'vn' || tld === 'uk' || tld === 'sg') && GENERIC_SECOND_LEVEL.has(parts[parts.length - 2])
       ? parts[parts.length - 3]
       : parts[parts.length - 2];
   const prefixText = parts.slice(0, -1).join('.');
@@ -130,7 +132,7 @@ export function scoreBrandDomainCandidate(
 
   // Direct brand + suffix spoofing (`hpt-vn`, `hptvietnam`, `hptcyber`, `hpthsoc`, `hptgroup`)
   const brandSpoofRe = new RegExp(
-    `(?:^|[.-])${brandToken}(?:[-_]?vn|[-_]?vietnam|[-_]?cyber|[-_]?hsoc|[-_]?corp|[-_]?tech|[-_]?portal|[-_]?login|[-_]?mail)(?:$|[.-])`,
+    `(?:^|[.-])${brandToken}(?:[-_]?vn|[-_]?vietnam|[-_]?cyber|[-_]?hsoc|[-_]?corp|[-_]?tech|[-_]?portal|[-_]?login|[-_]?mail|[-_]?group)(?:$|[.-])`,
     'i',
   );
   if (brandSpoofRe.test(prefixText)) {
@@ -154,7 +156,7 @@ export function scoreBrandDomainCandidate(
   }
 
   const matchedLures = PHISHING_LURE_KEYWORDS.filter((kw) =>
-    new RegExp(`(?:^|[.-_])${kw}(?:$|[.-_])`, 'i').test(prefixText),
+    new RegExp(`(?:^|[._-])${kw}(?:$|[._-])`, 'i').test(prefixText),
   );
   if (matchedLures.length > 0 && (score > 0 || sldLabel.includes(brandToken))) {
     score += Math.min(35, matchedLures.length * 20);

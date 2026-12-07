@@ -262,10 +262,13 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     ) : (
                       <ShieldCheck size={13} weight="duotone" className="text-emerald-300" />
                     )}
-                    <span>Bảo vệ thương hiệu &amp; SSL CT Logs (hpt.vn)</span>
+                    <span>
+                      Bảo vệ thương hiệu &amp; SSL CT Logs (hpt.vn)
+                      {hptIntel.brandRadar.retained && <span className="text-amber-300"> · dữ liệu lưu từ lần quét trước</span>}
+                    </span>
                   </span>
                   <span
-                    className={`rounded border px-1.5 py-0.2 text-[10px] tabular-nums ${
+                    className={`rounded border px-1.5 py-0.5 text-[10px] tabular-nums ${
                       hptIntel.brandRadar.suspiciousLookalikes.length > 0
                         ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
                         : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'

@@ -437,6 +437,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           aiSummaryEnabled={policyLegal?.aiSummaryEnabled}
           onDemandPolicyAi={onDemandPolicyAi}
           policyAiLoadingIds={policyAiLoadingIds}
+          policyAiErrors={policyAiErrors}
           onRequestAiSummary={requestPolicyAiSummary}
         />
       ) : (

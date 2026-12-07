@@ -160,7 +160,7 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
     maxItems: 5,
   },
 
-  // 5. Hệ sinh thái Microsoft: Chính hãng MS + Chuyên gia MVP / Phân tích độc lập (75 nguồn 100% HTTP 200 keyless)
+  // 5. Hệ sinh thái Microsoft: Chính hãng MS + Chuyên gia MVP / Phân tích độc lập (75 nguồn keyless)
   // 5a. AI, Copilot, Foundry & Frontier Research
   {
     name: 'Microsoft Official Blog',

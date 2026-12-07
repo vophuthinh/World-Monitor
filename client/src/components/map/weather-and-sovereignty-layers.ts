@@ -318,6 +318,7 @@ export function syncWeatherAndCycloneMapLayers(params: {
       type: 'raster',
       tiles: [NASA_VIIRS_NIGHT_TILE_URL],
       tileSize: 256,
+      minzoom: 1, // the z0 tile is solid black
       maxzoom: 8,
       attribution: 'NASA Earthdata GIBS · VIIRS',
     });

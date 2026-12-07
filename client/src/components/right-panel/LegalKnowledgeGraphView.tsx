@@ -55,12 +55,14 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
   aiSummaryEnabled,
   onDemandPolicyAi,
   policyAiLoadingIds,
+  policyAiErrors,
   onRequestAiSummary,
 }: {
   items: readonly PolicyLegalItem[];
   aiSummaryEnabled?: boolean;
   onDemandPolicyAi: Record<string, string[]>;
   policyAiLoadingIds: ReadonlySet<string>;
+  policyAiErrors: Record<string, string>;
   onRequestAiSummary: (doc: PolicyLegalItem) => void;
 }) {
   const [relationFilter, setRelationFilter] = useState<LegalRelationKind | 'all'>('all');
@@ -135,7 +137,8 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
       const found = graph.nodes.find((n) => n.id === focusHubId);
       if (found) return found;
     }
-    return graph.hubs[0] ?? graph.nodes[0] ?? null;
+    // hubs are ranked on the full graph, so the top one may be cut from the drawn subgraph
+    return graph.nodes.find((n) => graph.hubs.some((h) => h.id === n.id)) ?? graph.nodes[0] ?? null;
   }, [selectedNodeId, focusHubId, graph.nodes, graph.hubs]);
 
   const connectedEdges = useMemo(() => {
@@ -149,14 +152,6 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
     () => new Map(graph.nodes.map((n) => [n.id, n])),
     [graph.nodes],
   );
-
-  if (graph.edges.length === 0) {
-    return (
-      <div className="p-6 text-center text-xs text-slate-400">
-        Chưa có cặp quan hệ dẫn chiếu pháp lý nào khớp bộ lọc hiện tại. Hãy xóa từ khóa tìm kiếm hoặc chọn &ldquo;Tất cả&rdquo;.
-      </div>
-    );
-  }
 
   const selectedDoc = activeSelectedNode?.item;
   const aiBullets = selectedDoc
@@ -182,6 +177,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                 { id: 'guides', label: 'Hướng dẫn' },
                 { id: 'replaces', label: 'Thay thế' },
                 { id: 'repeals', label: 'Bãi bỏ' },
+                { id: 'consolidates', label: 'Hợp nhất' },
               ] as const
             ).map((f) => (
               <button
@@ -241,11 +237,16 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
         )}
       </div>
 
-      {/* Interactive Directed Legal Graph SVG Canvas */}
+      {graph.edges.length === 0 ? (
+        <div className="p-6 text-center text-xs text-slate-400">
+          Chưa có cặp quan hệ dẫn chiếu pháp lý nào khớp bộ lọc hiện tại. Hãy xóa từ khóa tìm kiếm hoặc chọn &ldquo;Tất cả&rdquo;.
+        </div>
+      ) : (
+      /* Interactive Directed Legal Graph SVG Canvas */
       <div className="max-h-[340px] overflow-y-auto rounded-md border border-slate-800 bg-slate-950/80 p-1.5">
         <svg
           viewBox={`0 0 400 ${layout.svgHeight}`}
-          role="img"
+          role="group"
           aria-label="Đồ thị quan hệ sửa đổi, thay thế, bãi bỏ và hướng dẫn văn bản pháp luật Việt Nam"
           className="w-full select-none"
         >
@@ -347,7 +348,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                     setSelectedNodeId(node.id);
                   }
                 }}
-                className="cursor-pointer focus:outline-none"
+                className="cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400"
               >
                 <rect
                   width={layout.nodeW}
@@ -393,6 +394,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
           })}
         </svg>
       </div>
+      )}
 
       {/* Selected Node Inspector & AI Summary Action Card */}
       {activeSelectedNode && (
@@ -408,6 +410,9 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
             </div>
 
             <div className="flex items-center gap-1.5">
+              {selectedDoc && !aiBullets && policyAiErrors[selectedDoc.id] && (
+                <span role="alert" className="text-xs text-rose-300">{policyAiErrors[selectedDoc.id]}</span>
+              )}
               {selectedDoc && aiSummaryEnabled && !aiBullets && (
                 <button
                   type="button"

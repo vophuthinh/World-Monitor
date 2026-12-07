@@ -592,7 +592,9 @@ export async function fetchHptCompanyIntelligence(
   await enrichTopDisclosuresWithPdfLinks(deduped);
   const [enriched, brandRadar] = await Promise.all([
     maybeEnrichHptWithGroqSentiment(deduped),
-    fetchHptCtBrandRadar(now, previous?.brandRadar),
+    fetchHptCtBrandRadar(now, previous?.brandRadar).catch(() =>
+      previous?.brandRadar ? { ...previous.brandRadar, retained: true } : undefined,
+    ),
   ]);
 
   const stock = freshStock ?? previous?.stock ?? null;

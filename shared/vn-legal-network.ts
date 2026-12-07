@@ -153,7 +153,7 @@ export function buildVietnamLegalGraph(
       const targetId = ensureTargetCodeNode(rel.targetCode);
       if (targetId === sourceId) continue;
 
-      if (pillar && normalizeLegalCodeKey(rel.targetCode).includes(`${pillar}-NQ`)) {
+      if (pillar && normalizeLegalCodeKey(rel.targetCode).startsWith(`${pillar}-NQ`)) {
         linkedToPillarCode = true;
       }
 
@@ -216,12 +216,12 @@ export function buildVietnamLegalGraph(
   }
 
   const hubs = allScoredNodes
-    .filter((n) => n.inDegree >= 1 || n.degree >= 2)
+    .filter((n) => n.role === 'hub')
     .toSorted((a, b) => b.degree - a.degree || b.inDegree - a.inDegree)
     .slice(0, 8);
 
   // Filter edges around focusNodeId (1-hop + 2-hop neighborhood) or pick highest-centrality edges
-  const focusId = options?.focusNodeId && rawNodes.has(options.focusNodeId) ? options.focusNodeId : null;
+  const focusId = allScoredNodes.some((n) => n.id === options?.focusNodeId) ? options!.focusNodeId! : null;
   let selectedEdges: LegalGraphEdge[];
 
   if (focusId) {
@@ -232,6 +232,8 @@ export function buildVietnamLegalGraph(
     }
     selectedEdges = rawEdges
       .filter((e) => directNeighbors.has(e.sourceId) || directNeighbors.has(e.targetId))
+      // direct edges first, so the maxEdges cut drops 2-hop edges
+      .toSorted((a, b) => Number(b.sourceId === focusId || b.targetId === focusId) - Number(a.sourceId === focusId || a.targetId === focusId))
       .slice(0, maxEdges);
   } else {
     const degById = new Map(allScoredNodes.map((n) => [n.id, n.degree]));

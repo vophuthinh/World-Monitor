@@ -10,8 +10,8 @@ interface HeatmapTilePayload {
   symbolOrId: string;
   label: string;
   sublabel: string;
-  changePct: number;
-  tradedBillionVnd: number;
+  changePct: number | null;
+  tradedBillionVnd?: number;
   foreignNetBillionVnd?: number;
   clickableSymbol?: string;
 }
@@ -79,14 +79,15 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
 }) {
   const hasSectors = (hose?.sectorFlows?.length ?? 0) >= 3;
   const hasVn30 = (vn30?.length ?? 0) >= 4;
-  const [scope, setScope] = useState<HeatmapScope>(() => (hasVn30 ? 'vn30' : 'sectors'));
+  const [scope, setScope] = useState<HeatmapScope | null>(null); // null = not picked yet, VN30 first
   const [colorMetric, setColorMetric] = useState<HeatmapColorMetric>('change');
 
-  const activeScope: HeatmapScope = scope === 'vn30' && hasVn30 ? 'vn30' : hasSectors ? 'sectors' : 'vn30';
+  const activeScope: HeatmapScope = scope !== 'sectors' && hasVn30 ? 'vn30' : hasSectors ? 'sectors' : 'vn30';
   const hasForeignData =
     activeScope === 'sectors' ||
     (hose?.screenerStocks?.length ?? 0) > 0 ||
-    (hose?.topForeignNetBuy?.length ?? 0) > 0;
+    (hose?.topForeignNetBuy?.length ?? 0) > 0 ||
+    (hose?.topForeignNetSell?.length ?? 0) > 0;
   const activeMetric: HeatmapColorMetric = hasForeignData ? colorMetric : 'change';
 
   const layoutRects = useMemo<TreemapRect<HeatmapTilePayload>[]>(() => {
@@ -108,16 +109,16 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
         const priceK = st.closeThousandVnd ?? st.priceThousandVnd;
         const estBillionVnd =
           tradedBySym.get(st.symbol) ??
-          (st.volume && st.volume > 0 ? Math.max(8, (priceK * st.volume) / 1_000_000) : 45);
+          (st.volume && st.volume > 0 ? (priceK * st.volume) / 1_000_000 : undefined);
         return {
           id: st.symbol,
-          weight: Math.pow(estBillionVnd, 0.65),
+          weight: Math.pow(Math.max(8, estBillionVnd ?? 0), 0.65), // floor is layout only, keeps the tile clickable
           data: {
             symbolOrId: st.symbol,
             label: st.symbol,
             sublabel: `${priceK.toFixed(1)}k`,
-            changePct: st.changePercent ?? 0,
-            tradedBillionVnd: Number(estBillionVnd.toFixed(0)),
+            changePct: st.changePercent,
+            tradedBillionVnd: estBillionVnd === undefined ? undefined : Number(estBillionVnd.toFixed(0)),
             foreignNetBillionVnd: foreignBySym.get(st.symbol),
             clickableSymbol: st.symbol,
           } satisfies HeatmapTilePayload,
@@ -129,7 +130,7 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
     if (hose?.sectorFlows && hose.sectorFlows.length > 0) {
       const items = hose.sectorFlows.slice(0, 14).map((sec) => ({
         id: sec.id,
-        weight: Math.max(12, Math.pow(Math.max(1, sec.tradedValueBillionVnd), 0.72)),
+        weight: sec.tradedValueBillionVnd > 0 ? Math.max(12, Math.pow(sec.tradedValueBillionVnd, 0.72)) : 0,
         data: {
           symbolOrId: sec.id,
           label: sec.name,
@@ -214,14 +215,18 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
       >
         {layoutRects.map((rect) => {
           const d = rect.data;
-          const tone = tileTone(activeMetric, d.changePct, d.foreignNetBillionVnd ?? 0);
+          const missing = activeMetric === 'foreign' ? d.foreignNetBillionVnd === undefined : d.changePct === null;
+          const tone = tileTone(activeMetric, d.changePct ?? 0, d.foreignNetBillionVnd ?? 0);
           const isCompact = rect.w < 13 || rect.h < 15;
           const isTiny = rect.w < 9 || rect.h < 10.5;
-          const metricLabel =
-            activeMetric === 'foreign' && d.foreignNetBillionVnd !== undefined
-              ? `${d.foreignNetBillionVnd > 0 ? '+' : ''}${d.foreignNetBillionVnd.toFixed(0)} tỷ`
-              : `${d.changePct > 0 ? '+' : ''}${d.changePct.toFixed(2)}%`;
-          const tooltip = `${d.label} (${metricLabel}) · GTGD ~${d.tradedBillionVnd.toLocaleString('en-US')} tỷ ₫${
+          const metricLabel = missing
+            ? '—'
+            : activeMetric === 'foreign'
+              ? `${d.foreignNetBillionVnd! > 0 ? '+' : ''}${d.foreignNetBillionVnd!.toFixed(0)} tỷ`
+              : `${d.changePct! > 0 ? '+' : ''}${d.changePct!.toFixed(2)}%`;
+          const tooltip = `${d.label} (${missing ? 'chưa có dữ liệu' : metricLabel}) · GTGD ${
+            d.tradedBillionVnd === undefined ? 'chưa có' : `~${d.tradedBillionVnd.toLocaleString('en-US')} tỷ ₫`
+          }${
             d.foreignNetBillionVnd !== undefined
               ? ` · NN ${d.foreignNetBillionVnd > 0 ? '+' : ''}${d.foreignNetBillionVnd.toFixed(1)} tỷ`
               : ''
@@ -234,6 +239,7 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
             height: `${rect.h.toFixed(2)}%`,
             backgroundColor: tone.bg,
             borderColor: tone.border,
+            borderStyle: missing ? 'dashed' : 'solid',
           };
 
           if (d.clickableSymbol && onPickSymbol) {

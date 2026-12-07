@@ -384,7 +384,7 @@ export interface VolumeProfileResult {
 
 /**
  * Computes Visible-Range Volume Profile (VPVR) with Point of Control (POC)
- * and 70% CME-style Value Area (VAL..VAH) across OHLCV bars.
+ * and 70% Value Area (VAL..VAH, grown one bin at a time toward the heavier side) across OHLCV bars.
  */
 export function computeVolumeProfile(
   rawBars: readonly MarketOhlcBar[],
@@ -623,7 +623,7 @@ export function computeSquarifiedTreemap<T>(
   let rh = height;
   let idx = 0;
 
-  while (idx < scaled.length && rw > 0.01 && rh > 0.01) {
+  while (idx < scaled.length) {
     const shortSide = Math.min(rw, rh);
     const row: typeof scaled = [scaled[idx]];
     const rowAreas: number[] = [scaled[idx].area];

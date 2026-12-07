@@ -226,6 +226,9 @@ export function parseTechFeedXml(
     if (feed.msTopic === 'ms_learn' && isMsLearnNoiseTitle(title)) continue;
     if (isMicrosoftFeedNoise(title, url, feed)) continue;
 
+    const rawDate = cleanNodeText(entry?.pubDate ?? entry?.published ?? entry?.updated);
+    const parsedTs = rawDate ? parseFeedDate(rawDate) : Number.NaN;
+    if (isMsLearnSearchRss && !Number.isFinite(parsedTs)) continue;
     // Deduplicate companion "Video: <Same Title>" posts within MVP blogs so every slot holds a distinct topic
     const baseStoryKey = title
       .replace(/^(?:video|podcast|watch)\s*:\s*/i, '')
@@ -237,9 +240,6 @@ export function parseTechFeedXml(
       seenWithinFeedKeys.add(baseStoryKey);
     }
 
-    const rawDate = cleanNodeText(entry?.pubDate ?? entry?.published ?? entry?.updated);
-    const parsedTs = rawDate ? parseFeedDate(rawDate) : Number.NaN;
-    if (isMsLearnSearchRss && !Number.isFinite(parsedTs)) continue;
     const publishedAt = Number.isFinite(parsedTs) ? Math.min(parsedTs, fallbackNow) : fallbackNow;
 
     const cveMatch = /\b(CVE-\d{4}-\d{4,7})\b/i.exec(title);
@@ -254,7 +254,7 @@ export function parseTechFeedXml(
     const resolvedMsPillar =
       feed.msOrigin === 'community' &&
       feed.msPillar === 'data_bizapps' &&
-      /\b(copilot studio|m365 agents|declarative agent|agent 365|agent hooks|ai agent)\b/i.test(displayTitle)
+      /\b(copilot studio|m365 agents|declarative agents?|agent 365|agent hooks|ai agents?)\b/i.test(displayTitle)
         ? 'ai_copilot'
         : feed.msPillar;
 

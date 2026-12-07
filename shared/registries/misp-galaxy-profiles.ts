@@ -22,7 +22,7 @@ export const MISP_GALAXY_PROFILES: readonly ThreatActorProfile[] = [
     kind: 'apt',
     originCountry: 'APAC',
     originLabelVi: 'Đông Nam Á / APAC',
-    aliases: ['OceanLotus', 'APT32', 'SeaLotus', 'Cobalt Kitty', 'Canvas Cyclone', 'BISMUTH'],
+    aliases: ['OceanLotus', 'APT32', 'SeaLotus', 'Cobalt Kitty', 'Canvas Cyclone'],
     targetSectorsVi: ['Chính phủ ASEAN', 'Hàng hải & Năng lượng', 'Sản xuất Ô tô', 'Truyền thông'],
     summaryVi:
       'Nhóm chiến dịch gián điệp mạng trình độ cao tại Đông Nam Á, nổi tiếng với kỹ thuật living-off-the-land, macro độc hại, Cobalt Strike tùy biến và watering-hole.',
@@ -50,7 +50,7 @@ export const MISP_GALAXY_PROFILES: readonly ThreatActorProfile[] = [
   },
   {
     id: 'volt-typhoon',
-    primaryName: 'Volt Typhoon ( Vanguard Panda )',
+    primaryName: 'Volt Typhoon (Vanguard Panda)',
     kind: 'apt',
     originCountry: 'CN',
     originLabelVi: 'Trung Quốc (Hạ tầng trọng yếu)',
@@ -86,7 +86,7 @@ export const MISP_GALAXY_PROFILES: readonly ThreatActorProfile[] = [
     kind: 'apt',
     originCountry: 'CN',
     originLabelVi: 'Trung Quốc (Gián điệp & Chuỗi cung ứng)',
-    aliases: ['APT41', 'Wicked Panda', 'Brass Typhoon', 'BARIUM', 'Winnti', 'Earth Baku'],
+    aliases: ['APT41', 'Wicked Panda', 'Brass Typhoon', 'Winnti', 'Earth Baku'],
     targetSectorsVi: ['Bán dẫn & Công nghệ cao', 'Phần mềm / Game', 'Tài chính', 'Y tế'],
     summaryVi:
       'Kết hợp gián điệp công nghệ cao với tấn công chuỗi cung ứng phần mềm (ShadowPad, Cobalt Strike, nhúng mã độc vào bộ cài được ký số hợp lệ).',
@@ -118,7 +118,7 @@ export const MISP_GALAXY_PROFILES: readonly ThreatActorProfile[] = [
     kind: 'apt',
     originCountry: 'RU',
     originLabelVi: 'Nga (Tình báo Quân sự GRU)',
-    aliases: ['APT28', 'Fancy Bear', 'Forest Blizzard', 'STRONTIUM', 'Sofacy', 'Pawn Storm'],
+    aliases: ['APT28', 'Fancy Bear', 'Forest Blizzard', 'Sofacy', 'Pawn Storm'],
     targetSectorsVi: ['Quốc phòng & NATO', 'Năng lượng', 'Cơ quan Ngoại giao', 'Hàng không'],
     summaryVi:
       'Khai thác cực nhanh lỗ hổng zero-day trên Microsoft Outlook/Exchange, router biên và thu thập thông tin đăng nhập OAuth/Webmail.',
@@ -134,7 +134,7 @@ export const MISP_GALAXY_PROFILES: readonly ThreatActorProfile[] = [
     kind: 'apt',
     originCountry: 'RU',
     originLabelVi: 'Nga (Tác chiến Phá hoại OT/ICS)',
-    aliases: ['Sandworm', 'APT44', 'Seashell Blizzard', 'IRIDIUM', 'Voodoo Bear'],
+    aliases: ['Sandworm', 'APT44', 'Seashell Blizzard', 'Voodoo Bear'],
     targetSectorsVi: ['Lưới điện SCADA/ICS', 'Viễn thông', 'Cảng & Đường sắt', 'Chính phủ'],
     summaryVi:
       'Nhóm tác chiến mạng chuyên sử dụng wiper phá hủy dữ liệu và mã độc điều khiển công nghiệp (Industroyer, CaddyWiper) nhắm vào hệ thống điện và OT.',
@@ -182,7 +182,7 @@ export const MISP_GALAXY_PROFILES: readonly ThreatActorProfile[] = [
     kind: 'ransomware',
     originCountry: 'CYBERCRIME',
     originLabelVi: 'Tội phạm mạng RaaS',
-    aliases: ['RansomHub', 'Cyclops', 'Knight'],
+    aliases: ['RansomHub'],
     targetSectorsVi: ['Viễn thông', 'Năng lượng & Dầu khí', 'Dịch vụ Tài chính', 'Chính quyền địa phương'],
     summaryVi:
       'Nhóm RaaS tốc độ lây lan ngang rất nhanh, lạm dụng công cụ điều khiển từ xa (AnyDesk/Atera), EDR killer (BYOVD) và Zerologon/Active Directory.',

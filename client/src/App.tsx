@@ -739,7 +739,13 @@ export function App() {
               activeLayers={activeLayers}
               layerCounts={layerCounts}
               onToggleLayer={toggleLayer}
-              onSetAllLayers={setAllLayers}
+              onSetAllLayers={(enabled) => {
+                setAllLayers(enabled);
+                if (!enabled) {
+                  setShowWindParticles(false);
+                  setShowNightLights(false);
+                }
+              }}
               onApplyPreset={applyLayerPreset}
               radarOpacity={radarOpacity}
               onChangeRadarOpacity={setRadarOpacity}

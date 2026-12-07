@@ -183,7 +183,7 @@ export class WindParticleOverlayController {
     ctx.restore();
 
     const zoom = typeof this.map.getZoom === 'function' ? this.map.getZoom() : 4.5;
-    // Scale angular step inversely with zoom so visual pixel speed stays natural across zoom 2..9
+    // Larger angular step when zoomed out. Only partly compensates: pixel speed still rises with zoom.
     const degScale = 0.0026 * Math.pow(2, Math.max(0, 5.2 - Math.min(8.5, zoom)) * 0.55);
 
     ctx.lineWidth = zoom >= 5.5 ? 1.55 : 1.25;

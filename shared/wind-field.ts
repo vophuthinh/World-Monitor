@@ -47,10 +47,12 @@ export function buildWindVectorSamples(
   const out: WindVectorSample[] = [];
   for (const loc of locations) {
     if (!Number.isFinite(loc.lat) || !Number.isFinite(loc.lon)) continue;
-    const speed = Number.isFinite(loc.windKmh) && loc.windKmh >= 0 ? loc.windKmh : 0;
-    // Default seasonal NE/SW fallback only if direction missing; prefer real Open-Meteo `windDirDeg`
-    const dir = typeof loc.windDirDeg === 'number' && Number.isFinite(loc.windDirDeg) ? loc.windDirDeg : 65;
-    const { uKmh, vKmh } = meteorologicalToUvKmh(speed, dir);
+    const speed = loc.windKmh;
+    if (!Number.isFinite(speed) || speed < 0) continue;
+    // Calm needs no direction; moving air without one is unknown, so skip it.
+    const dir = typeof loc.windDirDeg === 'number' && Number.isFinite(loc.windDirDeg) ? loc.windDirDeg : null;
+    if (speed > 0 && dir === null) continue;
+    const { uKmh, vKmh } = meteorologicalToUvKmh(speed, dir ?? 0);
     out.push({
       lat: loc.lat,
       lon: loc.lon,
@@ -70,7 +72,8 @@ export function buildCycloneVortexSamples(
   const out: CycloneVortexSample[] = [];
   for (const st of list) {
     if (!Number.isFinite(st.lat) || !Number.isFinite(st.lon)) continue;
-    const kmh = typeof st.windKmh === 'number' && Number.isFinite(st.windKmh) && st.windKmh > 0 ? st.windKmh : 75;
+    const kmh = st.windKmh;
+    if (typeof kmh !== 'number' || !Number.isFinite(kmh) || kmh <= 0) continue;
     out.push({
       lat: st.lat,
       lon: st.lon,
