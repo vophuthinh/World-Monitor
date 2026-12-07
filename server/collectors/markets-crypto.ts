@@ -403,27 +403,27 @@ export function mergeVietnamMacroPulse(
     }
   }
 
-  if (fresh?.monthlyCpiPct !== undefined) {
-    if (fresh.monthlyCpiPrevPct !== undefined) out.monthlyCpiPrevPct = fresh.monthlyCpiPrevPct;
-  } else if (previous?.monthlyCpiPrevPct !== undefined) {
+  if (fieldMeta.monthlyCpiPct?.retained === false) {
+    if (fresh?.monthlyCpiPrevPct !== undefined) out.monthlyCpiPrevPct = fresh.monthlyCpiPrevPct;
+  } else if (fieldMeta.monthlyCpiPct && previous?.monthlyCpiPrevPct !== undefined) {
     out.monthlyCpiPrevPct = previous.monthlyCpiPrevPct;
   }
 
-  if (fresh?.manufacturingPmi !== undefined) {
-    if (fresh.manufacturingPmiPrev !== undefined) out.manufacturingPmiPrev = fresh.manufacturingPmiPrev;
-  } else if (previous?.manufacturingPmiPrev !== undefined) {
+  if (fieldMeta.manufacturingPmi?.retained === false) {
+    if (fresh?.manufacturingPmiPrev !== undefined) out.manufacturingPmiPrev = fresh.manufacturingPmiPrev;
+  } else if (fieldMeta.manufacturingPmi && previous?.manufacturingPmiPrev !== undefined) {
     out.manufacturingPmiPrev = previous.manufacturingPmiPrev;
   }
 
-  if (fresh?.quarterlyGdpPct !== undefined) {
-    if (fresh.quarterlyGdpPrevPct !== undefined) out.quarterlyGdpPrevPct = fresh.quarterlyGdpPrevPct;
-  } else if (previous?.quarterlyGdpPrevPct !== undefined) {
+  if (fieldMeta.quarterlyGdpPct?.retained === false) {
+    if (fresh?.quarterlyGdpPrevPct !== undefined) out.quarterlyGdpPrevPct = fresh.quarterlyGdpPrevPct;
+  } else if (fieldMeta.quarterlyGdpPct && previous?.quarterlyGdpPrevPct !== undefined) {
     out.quarterlyGdpPrevPct = previous.quarterlyGdpPrevPct;
   }
 
-  if (fresh?.ytdAvgCpiPct !== undefined) {
-    if (fresh.ytdCpiMonths !== undefined) out.ytdCpiMonths = fresh.ytdCpiMonths;
-  } else if (previous?.ytdCpiMonths !== undefined) {
+  if (fieldMeta.ytdAvgCpiPct?.retained === false) {
+    if (fresh?.ytdCpiMonths !== undefined) out.ytdCpiMonths = fresh.ytdCpiMonths;
+  } else if (fieldMeta.ytdAvgCpiPct && previous?.ytdCpiMonths !== undefined) {
     out.ytdCpiMonths = previous.ytdCpiMonths;
   }
 

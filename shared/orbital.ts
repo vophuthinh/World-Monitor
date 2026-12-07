@@ -138,9 +138,21 @@ export interface OrbitalGroundTrack {
 }
 
 function normalizeLongitude(lonDeg: number): number {
+  if (!Number.isFinite(lonDeg)) return 0;
   let lon = ((lonDeg + 180) % 360 + 360) % 360 - 180;
   if (lon === -180) lon = 180;
   return lon;
+}
+
+const satrecCache = new WeakMap<OrbitalOmmRecord, satellite.SatRec>();
+
+function getSatrec(omm: OrbitalOmmRecord): satellite.SatRec {
+  let rec = satrecCache.get(omm);
+  if (!rec) {
+    rec = satellite.json2satrec(omm as unknown as satellite.OMMJsonObject);
+    satrecCache.set(omm, rec);
+  }
+  return rec;
 }
 
 function computeBearingDeg(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -189,11 +201,19 @@ export function isValidOmmRecord(raw: unknown): raw is OrbitalOmmRecord {
   return (
     typeof r.OBJECT_NAME === 'string' &&
     typeof r.EPOCH === 'string' &&
+    Number.isFinite(Date.parse(r.EPOCH)) &&
     typeof r.NORAD_CAT_ID === 'number' &&
+    Number.isFinite(r.NORAD_CAT_ID) &&
     typeof r.MEAN_MOTION === 'number' &&
+    Number.isFinite(r.MEAN_MOTION) &&
     r.MEAN_MOTION > 0.5 &&
+    r.MEAN_MOTION < 25 &&
     typeof r.ECCENTRICITY === 'number' &&
-    typeof r.INCLINATION === 'number'
+    Number.isFinite(r.ECCENTRICITY) &&
+    r.ECCENTRICITY >= 0 &&
+    r.ECCENTRICITY < 1 &&
+    typeof r.INCLINATION === 'number' &&
+    Number.isFinite(r.INCLINATION)
   );
 }
 
@@ -202,7 +222,7 @@ export function propagateSatelliteFeature(
   nowMs = Date.now(),
 ): GeoPointFeature | null {
   try {
-    const satrec = satellite.json2satrec(entry.omm as unknown as satellite.OMMJsonObject);
+    const satrec = getSatrec(entry.omm);
     const cur = propagateSingleInstant(satrec, nowMs);
     if (!cur) return null;
 
@@ -253,21 +273,28 @@ export function computeSatelliteGroundTrack(
   if (entry.omm.MEAN_MOTION < 1.5) return null;
 
   try {
-    const satrec = satellite.json2satrec(entry.omm as unknown as satellite.OMMJsonObject);
+    const satrec = getSatrec(entry.omm);
+    const safeStep = Number.isFinite(stepMin) && stepMin > 0 ? stepMin : 2;
+    const safeHalfWindow = Number.isFinite(halfWindowMin) && halfWindowMin >= 0 ? halfWindowMin : 44;
     const segments: [number, number][][] = [];
     let currentSeg: [number, number][] = [];
 
-    for (let offsetMin = -halfWindowMin; offsetMin <= halfWindowMin; offsetMin += stepMin) {
+    for (let offsetMin = -safeHalfWindow; offsetMin <= safeHalfWindow; offsetMin += safeStep) {
       const state = propagateSingleInstant(satrec, nowMs + offsetMin * 60_000);
       if (!state) continue;
       const pt: [number, number] = [Number(state.lon.toFixed(3)), Number(state.lat.toFixed(3))];
 
       if (currentSeg.length > 0) {
-        const prevLon = currentSeg[currentSeg.length - 1][0];
-        // Split across the ±180° antimeridian so MapLibre never draws a horizontal wrap-around line
+        const [prevLon, prevLat] = currentSeg[currentSeg.length - 1];
+        // Split across the ±180° antimeridian with interpolated boundary latitude
         if (Math.abs(pt[0] - prevLon) > 170) {
+          const borderLon = prevLon > 0 ? 180 : -180;
+          const span = 360 - Math.abs(pt[0] - prevLon);
+          const frac = span > 0 ? (180 - Math.abs(prevLon)) / span : 0.5;
+          const borderLat = Number((prevLat + (pt[1] - prevLat) * frac).toFixed(3));
+          currentSeg.push([borderLon, borderLat]);
           if (currentSeg.length >= 2) segments.push(currentSeg);
-          currentSeg = [pt];
+          currentSeg = [[-borderLon, borderLat], pt];
           continue;
         }
       }

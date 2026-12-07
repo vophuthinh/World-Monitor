@@ -656,8 +656,11 @@ async function fetchCloudflareOutagePosts(now: number): Promise<GeoPointFeature[
   }
 }
 
-async function probeEwZonesStaggered(now: number): Promise<GeoPointFeature[]> {
+async function probeEwZonesStaggered(
+  now: number,
+): Promise<{ features: GeoPointFeature[]; probeSuccessCount: number }> {
   const results: GeoPointFeature[] = [];
+  let probeSuccessCount = 0;
 
   // Alternate between adsb.fi and adsb.lol with a 650ms stagger so neither provider ever sees >1 req/sec (prevents HTTP 429)
   for (let idx = 0; idx < EW_THEATER_PROBES.length; idx++) {
@@ -679,6 +682,7 @@ async function probeEwZonesStaggered(now: number): Promise<GeoPointFeature[]> {
           retries: 0,
           userAgent: 'Mozilla/5.0',
         });
+        probeSuccessCount += 1;
         const list = payload.ac ?? payload.aircraft ?? [];
         const zoneFeature = normalizeAdsbGpsJammingZone(zone, list, now);
         if (zoneFeature) results.push(zoneFeature);
@@ -689,13 +693,13 @@ async function probeEwZonesStaggered(now: number): Promise<GeoPointFeature[]> {
     }
   }
 
-  return results;
+  return { features: results, probeSuccessCount };
 }
 
 export async function fetchGpsAndBgpOutages(): Promise<GeoPointFeature[]> {
   const now = Date.now();
 
-  const [ewFeatures, ripeResults, cfOutages] = await Promise.all([
+  const [ewOutcome, ripeResults, cfOutages] = await Promise.all([
     probeEwZonesStaggered(now),
     Promise.allSettled(
       RIPE_BGP_WATCHLIST.map(async (country) => {
@@ -711,7 +715,12 @@ export async function fetchGpsAndBgpOutages(): Promise<GeoPointFeature[]> {
     fetchCloudflareOutagePosts(now),
   ]);
 
-  const features: GeoPointFeature[] = [...ewFeatures];
+  const ripeSuccessCount = ripeResults.filter((r) => r.status === 'fulfilled').length;
+  if (ewOutcome.probeSuccessCount === 0 && ripeSuccessCount === 0 && cfOutages.length === 0) {
+    throw new Error('All ADS-B EW, RIPE BGP, and Cloudflare outage probes failed');
+  }
+
+  const features: GeoPointFeature[] = [...ewOutcome.features];
   for (const r of ripeResults) {
     if (r.status === 'fulfilled' && r.value) features.push(r.value);
   }

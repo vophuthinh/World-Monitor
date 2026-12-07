@@ -1,4 +1,5 @@
 import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { createSearchMatcher } from '@shared/search';
 import {
   ArrowsClockwise,
   ArrowSquareOut,
@@ -56,7 +57,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
 
   const filteredHptItems = useMemo(() => {
     const list = hptIntel?.items ?? [];
-    const q = deferredHptQuery.trim().toLowerCase();
+    const matcher = deferredHptQuery.trim() ? createSearchMatcher(deferredHptQuery) : null;
     return list.filter((item) => {
       if (hptFilter === 'filings' && item.category !== 'exchange_filing') return false;
       if (hptFilter === 'negative' && item.sentiment !== 'negative') return false;
@@ -68,12 +69,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
       ) {
         return false;
       }
-      if (
-        q &&
-        !`${item.title} ${item.aiSummary ?? ''} ${item.source} ${item.badge}`
-          .toLowerCase()
-          .includes(q)
-      ) {
+      if (matcher && !matcher(`${item.title} ${item.aiSummary ?? ''} ${item.source} ${item.badge}`)) {
         return false;
       }
       return true;
@@ -81,14 +77,14 @@ const HptCorporateTab = memo(function HptCorporateTab({
   }, [hptIntel?.items, hptFilter, deferredHptQuery]);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="space-y-2 border-b border-slate-800/90 bg-[#08101d] p-2.5">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
+      <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="rounded border border-emerald-400/55 bg-emerald-500/20 px-1.5 py-0.5 font-mono text-xs font-bold text-emerald-200">
+            <span className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-xs font-bold text-cyan-200">
               HPT · UPCoM
             </span>
-            <h2 className="truncate text-[13px] font-semibold tracking-wide text-slate-100">
+            <h2 className="truncate text-sm font-semibold text-slate-100">
               Tin về HPT
             </h2>
             <span className="hidden font-mono text-xs text-slate-500 sm:inline">
@@ -102,7 +98,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                 type="button"
                 onClick={() => onOpenStockChart('HPT')}
                 title="Mở biểu đồ nến lịch sử, MA50/MA200 & RSI(14) của cổ phiếu HPT"
-                className="inline-flex items-center gap-0.5 rounded border border-emerald-500/40 bg-emerald-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-200 hover:bg-emerald-500/22"
+                className="inline-flex items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
               >
                 <ChartLineUp size={11} weight="bold" />
                 Nến HPT
@@ -113,7 +109,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                 type="button"
                 onClick={() => onFlyToLocation(hptIntel.stock!.hqLat, hptIntel.stock!.hqLon, 12.5)}
                 title="Bay tới Trụ sở HPT tại Khu Công nghệ cao TP.HCM (SHTP)"
-                className="inline-flex items-center gap-0.5 rounded border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 font-mono text-xs text-cyan-300 hover:bg-cyan-500/20"
+                className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 font-mono text-xs text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
               >
                 <Crosshair size={10} />
                 SHTP
@@ -124,11 +120,11 @@ const HptCorporateTab = memo(function HptCorporateTab({
                 type="button"
                 onClick={() => onForceRefresh('hpt-intel')}
                 title="Quét mới Đấu thầu, CBTT HNX/UBCKNN, Simplize, Báo chí & Diễn đàn về HPT"
-                className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-xs text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200"
+                className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 text-xs font-medium text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
               >
                 <ArrowsClockwise
                   size={10}
-                  className={refreshingIds?.has('hpt-intel') ? 'animate-spin text-emerald-300' : ''}
+                  className={refreshingIds?.has('hpt-intel') ? 'animate-spin text-cyan-300' : ''}
                 />
                 <span>Làm mới</span>
               </button>
@@ -136,13 +132,16 @@ const HptCorporateTab = memo(function HptCorporateTab({
           </div>
         </div>
 
-        <div className="space-y-1.5 rounded border border-slate-800/90 bg-[#0d1729] px-2.5 py-2 font-mono">
+        <div className="space-y-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2 font-mono">
           {(sourceStale || hptIntel?.stockRetained || hptIntel?.itemsRetained) && (
-            <div className="text-xs text-amber-300" role="status">
-              {sourceStale ? '⟳ Nguồn HPT lỗi; dữ liệu có thể đã cũ' : `⟳ Giữ lại dữ liệu cũ: ${[
-                hptIntel?.stockRetained && 'giá HPT',
-                hptIntel?.itemsRetained && 'tin HPT',
-              ].filter(Boolean).join(', ')}`}
+            <div className="flex items-center gap-1.5 text-xs text-amber-300" role="status">
+              <ArrowsClockwise size={12} aria-hidden="true" className="shrink-0" />
+              <span>
+                {sourceStale ? 'Nguồn HPT lỗi; dữ liệu có thể đã cũ' : `Giữ lại dữ liệu cũ: ${[
+                  hptIntel?.stockRetained && 'giá HPT',
+                  hptIntel?.itemsRetained && 'tin HPT',
+                ].filter(Boolean).join(', ')}`}
+              </span>
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -179,14 +178,14 @@ const HptCorporateTab = memo(function HptCorporateTab({
             )}
 
             <div className="text-right text-xs">
-              <div className="inline-flex items-center justify-end gap-1 font-semibold text-emerald-300">
+              <div className="inline-flex items-center justify-end gap-1 font-semibold text-cyan-300">
                 {hptIntel?.aiSentimentEnabled ? (
                   <>
-                    <Sparkle size={12} weight="fill" aria-hidden="true" className="shrink-0 text-emerald-400" />
-                    <span>AI PHÂN TÍCH TÍN HIỆU</span>
+                    <Sparkle size={12} weight="fill" aria-hidden="true" className="shrink-0 text-cyan-400" />
+                    <span>AI phân tích tín hiệu</span>
                   </>
                 ) : (
-                  'TỔNG HỢP ĐA NGUỒN'
+                  'Tổng hợp đa nguồn'
                 )}
               </div>
               <div className="mt-0.5 text-slate-400 tabular-nums">
@@ -266,7 +265,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                   href={safeHref(ext.href)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-0.5 rounded border border-slate-700/90 bg-slate-900/90 px-1.5 py-0.2 text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
+                  className="inline-flex items-center gap-0.5 rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
                 >
                   <span>{ext.label}</span>
                   <ArrowSquareOut size={10} aria-hidden="true" className="shrink-0" />
@@ -320,10 +319,10 @@ const HptCorporateTab = memo(function HptCorporateTab({
               type="button"
               aria-pressed={hptFilter === tab.id}
               onClick={() => setHptFilter(tab.id)}
-              className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition ${
                 hptFilter === tab.id
-                  ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
-                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
               }`}
             >
               {tab.icon}
@@ -345,7 +344,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
             onChange={(e) => setHptQuery(e.target.value)}
             placeholder="Tìm nhanh cổ tức, đấu thầu, đối tác Microsoft, HSOC, Reddit..."
             aria-label="Tìm tin tức về HPT"
-            className="min-h-9 w-full rounded border border-slate-800 bg-[#0d1524] py-1 pl-7 pr-2 text-base text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none sm:min-h-0 sm:text-[13px]"
+            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
         </div>
         <p className="text-xs text-slate-400" aria-live="polite">
@@ -353,7 +352,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
         </p>
       </div>
 
-      <div className="divide-y divide-slate-800/80 bg-[#080f1c]">
+      <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredHptItems.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             {!hptIntel || hptIntel.items.length === 0
@@ -381,7 +380,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
               return (
                 <article
                   key={item.id}
-                  className="perf-card px-3 py-2.5 transition hover:bg-[#0f1a2e]"
+                  className="perf-card px-3 py-2.5 transition hover:bg-slate-900/65"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
                     <div className="flex flex-wrap items-center gap-1">
@@ -411,14 +410,14 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     href={safeHref(item.url)}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-1.5 block text-[13px] font-semibold leading-relaxed text-slate-100 hover:text-emerald-300"
+                    className="mt-1.5 block text-[13px] font-semibold leading-relaxed text-slate-100 hover:text-cyan-300"
                   >
                     {item.title}
                   </a>
 
                   {item.aiSummary && (
-                    <p className="mt-1.5 flex items-start gap-1.5 rounded border border-slate-800/80 bg-[#0b1424] px-2.5 py-1.5 text-xs leading-snug text-emerald-200/90">
-                      <Sparkle size={13} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-400" />
+                    <p className="mt-1.5 flex items-start gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 text-xs leading-snug text-slate-200">
+                      <Sparkle size={13} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0 text-cyan-400" />
                       <span>{renderInlineMarkdown(item.aiSummary)}</span>
                     </p>
                   )}
@@ -441,7 +440,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                         href={safeHref(item.url)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-0.5 text-slate-400 hover:text-emerald-200"
+                        className="inline-flex items-center gap-0.5 text-slate-400 hover:text-cyan-200"
                       >
                         Chi tiết <ArrowSquareOut size={10} />
                       </a>
@@ -455,7 +454,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                 <button
                   type="button"
                   onClick={() => setVisibleLimit((v) => v + 40)}
-                  className="rounded border border-slate-700 bg-slate-900 px-3 py-1 font-mono text-xs text-slate-300 transition hover:border-emerald-400 hover:text-emerald-200"
+                  className="rounded border border-slate-800 bg-slate-900/80 px-3 py-1.5 font-mono text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
                 >
                   Xem thêm ({filteredHptItems.length - visibleLimit} bài còn lại)
                 </button>

@@ -10,16 +10,16 @@ export function VnFuelSection({ markets }: { markets: MarketSnapshot }) {
   const isRetained = fuels.some((f) => f.retained);
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-slate-800 bg-[#080f1c] px-2 py-1.5 font-mono text-[11px] text-slate-300">
-        <span className="inline-flex items-center gap-1 font-semibold text-amber-300">
-          <GasPump size={13} weight="fill" />
-          Petrolimex bán lẻ (đ/lít)
-          {isRetained && <span className="text-amber-400">· dữ liệu lưu tạm</span>}
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
+    <section className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+          <GasPump size={14} weight="duotone" className="shrink-0 text-cyan-400" />
+          <span>Petrolimex bán lẻ (đ/lít)</span>
+          {isRetained && <span className="font-mono text-[11px] font-normal text-amber-300">· dữ liệu lưu tạm</span>}
+        </h2>
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
           {wti && (
-            <span>
+            <span className="text-slate-300">
               WTI: <strong className="text-slate-100">${wti.price.toFixed(2)}</strong>
               {wti.changePercent24h !== null && (
                 <span className={wti.changePercent24h >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
@@ -29,16 +29,16 @@ export function VnFuelSection({ markets }: { markets: MarketSnapshot }) {
             </span>
           )}
           {brent && (
-            <span>
+            <span className="text-slate-300">
               Brent: <strong className="text-slate-100">${brent.price.toFixed(2)}</strong>
             </span>
           )}
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded border border-slate-800/90">
+      <div className="overflow-x-auto rounded-md border border-slate-800">
         <table className="w-full text-left font-mono text-xs">
-          <thead className="bg-slate-900/90 text-[11px] text-slate-400">
+          <thead className="bg-slate-900/85 text-[11px] text-slate-400">
             <tr>
               <th className="px-2 py-1.5 font-medium">Mặt hàng</th>
               <th className="px-2 py-1.5 text-right font-medium">Vùng 1</th>
@@ -46,21 +46,21 @@ export function VnFuelSection({ markets }: { markets: MarketSnapshot }) {
               <th className="px-2 py-1.5 text-right font-medium">Kỳ ĐH</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/75 bg-[#070d18]">
+          <tbody className="divide-y divide-slate-800/75 bg-slate-900/35">
             {fuels.map((f) => {
               const chg = f.changeVnd;
               return (
-                <tr key={f.code} className="hover:bg-slate-900/50">
+                <tr key={f.code} className="hover:bg-slate-800/45">
                   <td className="px-2 py-1.5 font-sans font-medium text-slate-100">{f.name}</td>
                   <td className="px-2 py-1.5 text-right font-semibold text-amber-200 tabular-nums">
                     {f.zone1Vnd.toLocaleString('vi-VN')}
                   </td>
                   <td className="px-2 py-1.5 text-right text-slate-300 tabular-nums">
-                    {f.zone2Vnd ? f.zone2Vnd.toLocaleString('vi-VN') : '—'}
+                    {f.zone2Vnd ? f.zone2Vnd.toLocaleString('vi-VN') : '-'}
                   </td>
                   <td className="px-2 py-1.5 text-right tabular-nums">
                     {chg === undefined || chg === null ? (
-                      <span className="text-slate-500">—</span>
+                      <span className="text-slate-500">-</span>
                     ) : chg === 0 ? (
                       <span className="text-slate-400">0</span>
                     ) : (
@@ -75,9 +75,9 @@ export function VnFuelSection({ markets }: { markets: MarketSnapshot }) {
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-slate-500">
-        Tham khảo từ bảng niêm yết công khai ({fuels[0]?.source}); dấu tăng giá kỳ điều hành tô đỏ theo hướng chi phí đầu vào / CPI.
+      <p className="text-[11px] leading-snug text-slate-400">
+        Tham khảo từ bảng niêm yết công khai ({fuels[0]?.source}); mức tăng giá kỳ điều hành tô đỏ theo hướng áp lực chi phí đầu vào / CPI.
       </p>
-    </div>
+    </section>
   );
 }

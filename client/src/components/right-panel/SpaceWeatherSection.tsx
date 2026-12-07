@@ -71,9 +71,9 @@ export function SpaceWeatherSection({
         };
 
   return (
-    <section className="rounded-md border border-slate-800/95 bg-[#0a1220] p-2.5">
+    <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-200">
+        <h2 className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
           <Sun size={13} className="text-amber-400" weight="fill" />
           <span>THỜI TIẾT KHÔNG GIAN &amp; BÃO TỪ (NOAA SWPC)</span>
         </h2>
@@ -88,20 +88,20 @@ export function SpaceWeatherSection({
               type="button"
               onClick={() => onForceRefresh('space-weather')}
               title="Làm mới chỉ số bão từ Kp, thang G/R/S và gió Mặt Trời từ NOAA SWPC"
-              className="inline-flex items-center rounded border border-slate-700/90 bg-slate-900 px-1.5 py-0.5 text-slate-300 transition hover:border-amber-400/50 hover:text-amber-200"
+              className="inline-flex items-center rounded border border-slate-800 bg-slate-900/75 px-1.5 py-0.5 text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
             >
               <ArrowsClockwise
                 size={10}
-                className={refreshingIds?.has('space-weather') ? 'animate-spin text-amber-300' : ''}
+                className={refreshingIds?.has('space-weather') ? 'animate-spin text-cyan-300' : ''}
               />
             </button>
           )}
         </div>
       </div>
 
-      {/* 4 Telemetry Tiles */}
-      <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-        <div className="rounded border border-slate-800/90 bg-[#0d1626] px-2 py-1.5">
+      {/* 4 Telemetry Tiles (2x2 inside right panel so tiles never cramp) */}
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2">
           <div className="text-[11px] text-slate-400">Chỉ số Kp</div>
           <div
             className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
@@ -119,7 +119,7 @@ export function SpaceWeatherSection({
           </div>
         </div>
 
-        <div className="rounded border border-slate-800/90 bg-[#0d1626] px-2 py-1.5">
+        <div className="rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2">
           <div className="text-[11px] text-slate-400">Thang bão hiện tại</div>
           <div className="mt-0.5 font-mono text-sm font-bold text-slate-100 tabular-nums">
             G{gScale} · R{rScale} · S{sScale}
@@ -130,21 +130,21 @@ export function SpaceWeatherSection({
           </div>
         </div>
 
-        <div className="rounded border border-slate-800/90 bg-[#0d1626] px-2 py-1.5">
+        <div className="rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2">
           <div className="text-[11px] text-slate-400">Gió Mặt Trời (L1)</div>
           <div
             className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
               (solarWindSpeedKms ?? 0) >= 600 ? 'text-amber-300' : 'text-cyan-300'
             }`}
           >
-            {solarWindSpeedKms !== undefined ? `${solarWindSpeedKms} km/s` : '—'}
+            {solarWindSpeedKms !== undefined ? `${solarWindSpeedKms} km/s` : '-'}
           </div>
           <div className="font-mono text-[11px] text-slate-400 tabular-nums">
-            F10.7: {solarFluxF107 !== undefined ? `${solarFluxF107} sfu` : '—'}
+            F10.7: {solarFluxF107 !== undefined ? `${solarFluxF107} sfu` : '-'}
           </div>
         </div>
 
-        <div className="rounded border border-slate-800/90 bg-[#0d1626] px-2 py-1.5">
+        <div className="rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2">
           <div className="text-[11px] text-slate-400">Từ trường IMF Bz</div>
           <div
             className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
@@ -155,17 +155,17 @@ export function SpaceWeatherSection({
                   : 'text-slate-100'
             }`}
           >
-            {imfBzNt !== undefined ? `${imfBzNt > 0 ? '+' : ''}${imfBzNt} nT` : '—'}
+            {imfBzNt !== undefined ? `${imfBzNt > 0 ? '+' : ''}${imfBzNt} nT` : '-'}
           </div>
           <div className="font-mono text-[11px] text-slate-400 tabular-nums">
-            Bt: {imfBtNt !== undefined ? `${imfBtNt} nT` : '—'}
+            Bt: {imfBtNt !== undefined ? `${imfBtNt} nT` : '-'}
           </div>
         </div>
       </div>
 
       {/* 8-bar 24h Planetary Kp Strip */}
       {kpHistory24h.length > 0 && (
-        <div className="mt-2 rounded border border-slate-800/80 bg-[#080f1b] px-2 py-1.5">
+        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2">
           <div className="mb-1 flex items-center justify-between font-mono text-[11px] text-slate-400">
             <span>Diễn biến Kp 24 giờ qua (chu kỳ 3h/cột · ngưỡng bão từ Kp ≥ 5)</span>
             <span className="tabular-nums">Quan sát {formatRelativeTime(observedAt)}</span>
@@ -196,12 +196,12 @@ export function SpaceWeatherSection({
 
       {/* Cross-Correlation Diagnostic: Ionosphere (EIA Biển Đông) vs Local GPS/RF Jamming */}
       <div
-        className={`mt-2 flex items-start gap-1.5 rounded border px-2 py-1.5 text-xs leading-snug ${
+        className={`mt-2 flex items-start gap-1.5 rounded-md border px-2.5 py-2 text-xs leading-snug ${
           isStormActive
             ? 'border-rose-500/40 bg-rose-950/30 text-rose-200'
             : gpsOutagesCount > 0
-              ? 'border-cyan-500/30 bg-cyan-950/20 text-slate-200'
-              : 'border-slate-800/80 bg-[#080f1b] text-slate-300'
+              ? 'border-cyan-500/35 bg-cyan-950/20 text-slate-200'
+              : 'border-slate-800/80 bg-slate-900/70 text-slate-300'
         }`}
       >
         <Broadcast

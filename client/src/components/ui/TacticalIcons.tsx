@@ -35,13 +35,42 @@ export function VietnamFlagIcon({ size = 14, className = '' }: { size?: number; 
       viewBox="0 0 28 20"
       fill="none"
       aria-hidden="true"
-      className={`shrink-0 rounded-[2px] ring-1 ring-white/15 ${className}`.trim()}
+      className={`shrink-0 rounded-[2px] ring-1 ring-slate-500/25 ${className}`.trim()}
     >
       <rect width="28" height="20" rx="2" fill="#DA251D" />
       <path
         d="M14 4.2L15.65 9.15H20.85L16.65 12.2L18.25 17.15L14 14.1L9.75 17.15L11.35 12.2L7.15 9.15H12.35L14 4.2Z"
         fill="#FFFF00"
       />
+    </svg>
+  );
+}
+
+export function UsFlagIcon({ size = 14, className = '' }: { size?: number; className?: string }) {
+  const height = Math.round((size * 10) / 14);
+  return (
+    <svg
+      width={size}
+      height={height}
+      viewBox="0 0 28 20"
+      fill="none"
+      aria-hidden="true"
+      className={`shrink-0 rounded-[2px] ring-1 ring-slate-500/25 ${className}`.trim()}
+    >
+      <rect width="28" height="20" rx="2" fill="#FFFFFF" />
+      <rect y="0" width="28" height="2.86" fill="#B22234" />
+      <rect y="5.71" width="28" height="2.86" fill="#B22234" />
+      <rect y="11.43" width="28" height="2.86" fill="#B22234" />
+      <rect y="17.14" width="28" height="2.86" fill="#B22234" />
+      <rect width="12.5" height="11.43" fill="#3C3B6E" />
+      <circle cx="3.2" cy="3" r="0.9" fill="#FFFFFF" />
+      <circle cx="6.25" cy="3" r="0.9" fill="#FFFFFF" />
+      <circle cx="9.3" cy="3" r="0.9" fill="#FFFFFF" />
+      <circle cx="4.7" cy="5.7" r="0.9" fill="#FFFFFF" />
+      <circle cx="7.8" cy="5.7" r="0.9" fill="#FFFFFF" />
+      <circle cx="3.2" cy="8.4" r="0.9" fill="#FFFFFF" />
+      <circle cx="6.25" cy="8.4" r="0.9" fill="#FFFFFF" />
+      <circle cx="9.3" cy="8.4" r="0.9" fill="#FFFFFF" />
     </svg>
   );
 }

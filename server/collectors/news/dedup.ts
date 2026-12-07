@@ -51,6 +51,10 @@ const NAMED_HTML_ENTITIES: Record<string, string> = {
   Yacute: 'Ý',
 };
 
+function isValidHtmlCodePoint(code: number): boolean {
+  return Number.isInteger(code) && code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+}
+
 export function decodeHtmlEntities(input: string): string {
   return input
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -59,11 +63,11 @@ export function decodeHtmlEntities(input: string): string {
     .replace(/&amp;(?=(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);)/g, '&')
     .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => {
       const code = parseInt(hex, 16);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
+      return isValidHtmlCodePoint(code) ? String.fromCodePoint(code) : '';
     })
     .replace(/&#(\d+);/g, (_, dec: string) => {
       const code = parseInt(dec, 10);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
+      return isValidHtmlCodePoint(code) ? String.fromCodePoint(code) : '';
     })
     .replace(/&([a-zA-Z]+);/g, (full, name: string) => NAMED_HTML_ENTITIES[name] ?? full)
     .replace(/\s+/g, ' ')
@@ -138,6 +142,60 @@ function tokenizeHeadlineForDedup(key: string): { words: Set<string>; numbers: S
   return { words, numbers };
 }
 
+export interface PreparedHeadlineDedup {
+  key: string;
+  words: Set<string>;
+  numbers: Set<string>;
+}
+
+export function prepareHeadlineForDedup(rawTitle: string): PreparedHeadlineDedup {
+  const key = normalizeNewsHeadlineKey(rawTitle);
+  const { words, numbers } = key ? tokenizeHeadlineForDedup(key) : { words: new Set<string>(), numbers: new Set<string>() };
+  return { key, words, numbers };
+}
+
+export function arePreparedHeadlinesSameStory(
+  prepA: PreparedHeadlineDedup,
+  publishedAtA: number,
+  prepB: PreparedHeadlineDedup,
+  publishedAtB: number,
+): boolean {
+  const { key: keyA, words: wordsA, numbers: numbersA } = prepA;
+  const { key: keyB, words: wordsB, numbers: numbersB } = prepB;
+  if (!keyA || !keyB) return false;
+  if (keyA === keyB && keyA.length >= 20) return true;
+
+  if (Math.abs(publishedAtA - publishedAtB) > 36 * 3_600_000) return false;
+
+  const shorter = keyA.length <= keyB.length ? keyA : keyB;
+  const longer = keyA.length <= keyB.length ? keyB : keyA;
+  if (shorter.length >= 28 && longer.startsWith(shorter)) {
+    return true;
+  }
+
+  if (wordsA.size < 6 || wordsB.size < 6) return false;
+
+  // Never merge two stories that cite distinct specific numbers (e.g. Decree 415 vs Decree 416)
+  if (numbersA.size > 0 && numbersB.size > 0) {
+    let sharedNum = false;
+    for (const n of numbersA) {
+      if (numbersB.has(n)) {
+        sharedNum = true;
+        break;
+      }
+    }
+    if (!sharedNum) return false;
+  }
+
+  let overlap = 0;
+  for (const w of wordsA) {
+    if (wordsB.has(w)) overlap += 1;
+  }
+  const minSize = Math.min(wordsA.size, wordsB.size);
+  const unionSize = wordsA.size + wordsB.size - overlap;
+  return overlap >= 5 && overlap / minSize >= 0.8 && overlap / unionSize >= 0.62;
+}
+
 /**
  * Detects whether two headlines refer to the same underlying news event (exact match,
  * Google News `...` prefix truncation, or >=80% content-token containment within 36h)
@@ -149,43 +207,12 @@ export function areSameNewsStory(
   titleB: string,
   publishedAtB: number,
 ): boolean {
-  const keyA = normalizeNewsHeadlineKey(titleA);
-  const keyB = normalizeNewsHeadlineKey(titleB);
-  if (!keyA || !keyB) return false;
-  if (keyA === keyB && keyA.length >= 20) return true;
-
-  const withinWindow = Math.abs(publishedAtA - publishedAtB) <= 36 * 3_600_000;
-  if (!withinWindow) return false;
-
-  const shorter = keyA.length <= keyB.length ? keyA : keyB;
-  const longer = keyA.length <= keyB.length ? keyB : keyA;
-  if (shorter.length >= 28 && longer.startsWith(shorter)) {
-    return true;
-  }
-
-  const tokA = tokenizeHeadlineForDedup(keyA);
-  const tokB = tokenizeHeadlineForDedup(keyB);
-  if (tokA.words.size < 6 || tokB.words.size < 6) return false;
-
-  // Never merge two stories that cite distinct specific numbers (e.g. Decree 415 vs Decree 416)
-  if (tokA.numbers.size > 0 && tokB.numbers.size > 0) {
-    let sharedNum = false;
-    for (const n of tokA.numbers) {
-      if (tokB.numbers.has(n)) {
-        sharedNum = true;
-        break;
-      }
-    }
-    if (!sharedNum) return false;
-  }
-
-  let overlap = 0;
-  for (const w of tokA.words) {
-    if (tokB.words.has(w)) overlap += 1;
-  }
-  const minSize = Math.min(tokA.words.size, tokB.words.size);
-  const unionSize = tokA.words.size + tokB.words.size - overlap;
-  return overlap >= 5 && overlap / minSize >= 0.8 && overlap / unionSize >= 0.62;
+  return arePreparedHeadlinesSameStory(
+    prepareHeadlineForDedup(titleA),
+    publishedAtA,
+    prepareHeadlineForDedup(titleB),
+    publishedAtB,
+  );
 }
 
 function isGoogleWrappedNewsUrl(url: string): boolean {
@@ -263,24 +290,29 @@ export function deduplicateNewsItems(items: readonly NewsItem[]): NewsItem[] {
   const byUrl = new Map<string, number>();
   const byTitle = new Map<string, number>();
   const out: NewsItem[] = [];
+  const outPrep: PreparedHeadlineDedup[] = [];
 
   for (const item of items) {
     const urlKey = canonicalizeNewsUrl(item.url);
-    const titleKey = normalizeNewsHeadlineKey(item.title);
+    const prep = prepareHeadlineForDedup(item.title);
+    const titleKey = prep.key;
     let existingIdx =
       (urlKey ? byUrl.get(urlKey) : undefined) ??
       (titleKey.length >= 20 ? byTitle.get(titleKey) : undefined);
 
     if (existingIdx === undefined && titleKey.length >= 24) {
-      const fuzzyIdx = out.findIndex((existing) =>
-        areSameNewsStory(existing.title, existing.publishedAt, item.title, item.publishedAt),
-      );
-      if (fuzzyIdx !== -1) existingIdx = fuzzyIdx;
+      for (let i = 0; i < out.length; i += 1) {
+        if (arePreparedHeadlinesSameStory(outPrep[i], out[i].publishedAt, prep, item.publishedAt)) {
+          existingIdx = i;
+          break;
+        }
+      }
     }
 
     if (existingIdx === undefined) {
       const idx = out.length;
       out.push(item);
+      outPrep.push(prep);
       if (urlKey) byUrl.set(urlKey, idx);
       if (titleKey.length >= 20) byTitle.set(titleKey, idx);
       continue;
@@ -288,6 +320,9 @@ export function deduplicateNewsItems(items: readonly NewsItem[]): NewsItem[] {
 
     const merged = mergeCorroboratedNewsItem(out[existingIdx], item);
     out[existingIdx] = merged;
+    if (merged.title !== out[existingIdx].title) {
+      outPrep[existingIdx] = prepareHeadlineForDedup(merged.title);
+    }
     const mergedUrlKey = canonicalizeNewsUrl(merged.url);
     if (mergedUrlKey) byUrl.set(mergedUrlKey, existingIdx);
   }
@@ -367,24 +402,63 @@ export function clusterSameEvent<T extends Story>(
   // titles and require a word that no third headline uses (a company or product name).
   { threshold = 0.3, namesOnly = false } = {},
 ): T[] {
-  const docs = items.map((item) => ({
+  if (items.length <= 1) return [...items];
+
+  const rawDocs = items.map((item) => ({
     vi: eventWords(namesOnly ? item.title : item.titleVi || item.title),
     raw: eventWords(item.title),
   }));
   const df = new Map<string, number>();
-  for (const doc of docs) for (const w of new Set([...doc.vi, ...doc.raw])) df.set(w, (df.get(w) ?? 0) + 1);
-  const weight = (w: string) => Math.log(1 + items.length / (df.get(w) ?? 1));
-  const norm = (set: Set<string>) => Math.sqrt([...set].reduce((sum, w) => sum + weight(w) ** 2, 0));
-  const similarity = (a: Set<string>, b: Set<string>) => {
-    const shared = [...a].filter((w) => b.has(w));
+  for (const doc of rawDocs) {
+    for (const w of new Set([...doc.vi, ...doc.raw])) {
+      df.set(w, (df.get(w) ?? 0) + 1);
+    }
+  }
+  const weightSqMap = new Map<string, number>();
+  for (const [w, count] of df) {
+    const wt = Math.log(1 + items.length / count);
+    weightSqMap.set(w, wt * wt);
+  }
+
+  interface PreparedClusterSide {
+    words: Set<string>;
+    numbers: string[];
+    norm: number;
+  }
+  const prepareSide = (set: Set<string>): PreparedClusterSide => {
+    let sumSq = 0;
+    const numbers: string[] = [];
+    for (const w of set) {
+      sumSq += weightSqMap.get(w) ?? 0;
+      if (/^\d+$/.test(w)) numbers.push(w);
+    }
+    return { words: set, numbers, norm: Math.sqrt(sumSq) };
+  };
+
+  const docs = rawDocs.map((d) => ({
+    vi: prepareSide(d.vi),
+    raw: prepareSide(d.raw),
+  }));
+
+  const similarity = (a: PreparedClusterSide, b: PreparedClusterSide): number => {
+    if (a.words.size < 3 || b.words.size < 3 || a.norm === 0 || b.norm === 0) return 0;
+    const shared: string[] = [];
+    for (const w of a.words) {
+      if (b.words.has(w)) shared.push(w);
+    }
     if (shared.length < 3) return 0;
-    const numbersA = [...a].filter((w) => /^\d+$/.test(w));
     // Different figures usually mean different events (serial updates, casualty counts of two fires).
-    if (numbersA.length && [...b].some((w) => /^\d+$/.test(w)) && !numbersA.some((w) => b.has(w))) return 0;
+    if (a.numbers.length > 0 && b.numbers.length > 0 && !a.numbers.some((w) => b.words.has(w))) return 0;
     if (namesOnly && !shared.some((w) => df.get(w) === 2)) return 0;
-    const score = shared.reduce((sum, w) => sum + weight(w) ** 2, 0) / (norm(a) * norm(b));
-    // A shared uncommon figure (a death toll) is strong evidence, which lets two languages' wording meet.
-    const sameFigure = shared.some((w) => /^\d{2,}$/.test(w) && !/^20[23]\d$/.test(w) && (df.get(w) ?? 0) <= 3);
+    let sharedSumSq = 0;
+    let sameFigure = false;
+    for (const w of shared) {
+      sharedSumSq += weightSqMap.get(w) ?? 0;
+      if (!sameFigure && /^\d{2,}$/.test(w) && !/^20[23]\d$/.test(w) && (df.get(w) ?? 0) <= 3) {
+        sameFigure = true;
+      }
+    }
+    const score = sharedSumSq / (a.norm * b.norm);
     return sameFigure ? score * 1.6 : score;
   };
 

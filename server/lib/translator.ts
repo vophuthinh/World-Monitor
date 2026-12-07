@@ -124,27 +124,40 @@ export class VietnamTranslator {
     const uniqueTexts = [...pendingUnique.keys()];
     const chunkSize = 12;
 
-    for (let offset = 0; offset < uniqueTexts.length; offset += chunkSize) {
-      const chunk = uniqueTexts.slice(offset, offset + chunkSize);
-      const masks = chunk.map(maskNames);
-      let translatedChunk: string[];
-      try {
-        const raw = await this.batchTranslateFn(masks.map((m) => m.masked));
-        translatedChunk = chunk.map((orig, j) => masks[j].restore(raw[j] ?? '') ?? orig);
-      } catch {
-        translatedChunk = chunk;
-      }
+      for (let offset = 0; offset < uniqueTexts.length; offset += chunkSize) {
+        const chunk = uniqueTexts.slice(offset, offset + chunkSize);
+        const masks = chunk.map(maskNames);
+        let translatedChunk: string[];
+        const canCache = new Array<boolean>(chunk.length).fill(false);
+        try {
+          const raw = await this.batchTranslateFn(masks.map((m) => m.masked));
+          translatedChunk = chunk.map((orig, j) => {
+            const candidate = (raw[j] ?? '').trim();
+            if (!candidate) return orig;
+            const restored = masks[j].restore(candidate);
+            if (restored === null) return orig;
+            // Only cache when upstream actually translated or produced non-empty output without losing masks
+            if (restored.trim() !== orig || isLikelyVietnamese(restored)) {
+              canCache[j] = true;
+            }
+            return restored;
+          });
+        } catch {
+          translatedChunk = chunk;
+        }
 
-      for (let j = 0; j < chunk.length; j++) {
-        const orig = chunk[j];
-        const vi = sanitizeSeaSovereigntyText((translatedChunk[j] ?? orig).trim() || orig);
-        this.remember(orig, vi);
-        const indices = pendingUnique.get(orig) ?? [];
-        for (const idx of indices) {
-          results[idx] = vi;
+        for (let j = 0; j < chunk.length; j++) {
+          const orig = chunk[j];
+          const vi = sanitizeSeaSovereigntyText((translatedChunk[j] ?? orig).trim() || orig);
+          if (canCache[j]) {
+            this.remember(orig, vi);
+          }
+          const indices = pendingUnique.get(orig) ?? [];
+          for (const idx of indices) {
+            results[idx] = vi;
+          }
         }
       }
-    }
 
     return results;
   }

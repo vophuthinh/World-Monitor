@@ -81,10 +81,10 @@ function formatMetaLabel(key: string): string {
 }
 
 function formatMetaValue(val: string | number | boolean | null): string {
-  if (val === null || val === undefined || val === '') return '—';
+  if (val === null || val === undefined || val === '') return '-';
   if (typeof val === 'boolean') return val ? 'CÓ' : 'KHÔNG';
   if (typeof val === 'number') return val.toLocaleString('en-US');
-  return sanitizeSeaSovereigntyText(String(val));
+  return sanitizeSeaSovereigntyText(String(val)).replace(/\s*[—–]\s*/g, ' - ');
 }
 
 export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspectorProps) {
@@ -96,11 +96,11 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
     const sev = SEVERITY_BADGE[cable.severity];
 
     return (
-      <aside className="pointer-events-auto max-h-[calc(100dvh-11.5rem)] w-full overflow-y-auto overscroll-contain rounded-md border border-cyan-500/30 bg-[#090f1a]/95 p-3.5 shadow-2xl backdrop-blur-md sm:max-h-none sm:w-[340px] sm:max-w-[calc(100vw-24px)]">
+      <aside className="pointer-events-auto max-h-[calc(100dvh-11.5rem)] w-full overflow-y-auto overscroll-contain rounded-lg border border-slate-800 bg-[#0a1220]/96 p-3.5 shadow-xl backdrop-blur-md sm:max-h-none sm:w-[340px] sm:max-w-[calc(100vw-24px)]">
         <div className="flex items-start justify-between gap-2 border-b border-slate-800/90 pb-2.5">
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-300">
+              <span className="inline-flex items-center gap-1 rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200">
                 <ShareNetwork size={12} weight="bold" />
                 {LAYER_LABELS.cables}
               </span>
@@ -121,10 +121,10 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
         </div>
 
         <div className="mt-2.5 space-y-2 text-xs">
-          <div className="grid grid-cols-2 gap-2 rounded border border-slate-800/80 bg-[#0d1524] p-2 font-mono">
+          <div className="grid grid-cols-2 gap-2 rounded-md border border-slate-800/80 bg-slate-900/70 p-2 font-mono">
             <div>
               <div className="text-[11px] text-slate-400">NĂM VẬN HÀNH</div>
-              <div className="mt-0.5 font-semibold text-slate-100 tabular-nums">{cable.rfsYear ?? '—'}</div>
+              <div className="mt-0.5 font-semibold text-slate-100 tabular-nums">{cable.rfsYear ?? '-'}</div>
             </div>
             <div>
               <div className="text-[11px] text-slate-400">TRẠM CẬP BỜ</div>
@@ -182,11 +182,11 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
   );
 
   return (
-    <aside className="pointer-events-auto max-h-[calc(100dvh-11.5rem)] w-full overflow-y-auto overscroll-contain rounded-md border border-cyan-500/30 bg-[#090f1a]/95 p-3.5 shadow-2xl backdrop-blur-md sm:max-h-none sm:w-[350px] sm:max-w-[calc(100vw-24px)]">
+    <aside className="pointer-events-auto max-h-[calc(100dvh-11.5rem)] w-full overflow-y-auto overscroll-contain rounded-lg border border-slate-800 bg-[#0a1220]/96 p-3.5 shadow-xl backdrop-blur-md sm:max-h-none sm:w-[350px] sm:max-w-[calc(100vw-24px)]">
       <div className="flex items-start justify-between gap-2 border-b border-slate-800/90 pb-2.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800/90 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-200">
+            <span className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-200">
               <GlobeHemisphereEast size={12} />
               {LAYER_LABELS[pt.layer] ?? pt.layer.toUpperCase()}
             </span>
@@ -202,11 +202,11 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
             </span>
           </div>
           <h3 className="mt-1.5 break-words text-sm font-semibold leading-snug text-slate-100">
-            {sanitizeSeaSovereigntyText(pt.title)}
+            {sanitizeSeaSovereigntyText(pt.title).replace(/\s*[—–]\s*/g, ' - ')}
           </h3>
           {pt.subtitle && (
             <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
-              {sanitizeSeaSovereigntyText(pt.subtitle)}
+              {sanitizeSeaSovereigntyText(pt.subtitle).replace(/\s*[—–]\s*/g, ' - ')}
             </p>
           )}
         </div>
@@ -220,7 +220,7 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
         </button>
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between rounded border border-slate-800/90 bg-[#0d1524] px-2.5 py-1.5 font-mono text-[11px] tabular-nums">
+      <div className="mt-2.5 flex items-center justify-between rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-[11px] tabular-nums">
         <span className="text-slate-400">
           LAT <strong className="text-cyan-300">{pt.lat.toFixed(4)}°</strong> · LON{' '}
           <strong className="text-cyan-300">{pt.lon.toFixed(4)}°</strong>
@@ -235,7 +235,7 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
       {entries.length > 0 && (
         <dl className="mt-2.5 grid max-h-48 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5">
           {entries.map(([k, v]) => (
-            <div key={k} className="rounded border border-slate-800/70 bg-slate-900/65 px-2 py-1.5">
+            <div key={k} className="rounded-md border border-slate-800/70 bg-slate-900/70 px-2 py-1.5">
               <dt className="truncate font-mono text-[11px] text-slate-400">{formatMetaLabel(k)}</dt>
               <dd className="mt-0.5 break-words font-mono text-[11px] font-medium text-slate-100 tabular-nums">
                 {formatMetaValue(v)}

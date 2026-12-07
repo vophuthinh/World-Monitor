@@ -34,7 +34,7 @@ export function buildVietnamMacroHealth(
   // Prefer live Quarterly GDP & Monthly CPI/PMI when available, falling back seamlessly to World Bank annual
   const hasLiveQuarterlyGdp = pulse?.quarterlyGdpPct !== undefined;
   const gdp = (pulse?.quarterlyGdpPct ?? vn.gdpGrowthPct)!;
-  const gdpPrev = pulse?.quarterlyGdpPrevPct ?? vn.gdpPrevPct ?? undefined;
+  const gdpPrev = hasLiveQuarterlyGdp ? pulse?.quarterlyGdpPrevPct : vn.gdpPrevPct ?? undefined;
   const gdpMeta = fm?.quarterlyGdpPct;
   const gdpPeriod = hasLiveQuarterlyGdp
     ? gdpMeta?.period ?? 'Quý mới nhất'

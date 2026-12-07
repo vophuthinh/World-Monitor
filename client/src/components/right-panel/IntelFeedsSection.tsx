@@ -34,11 +34,11 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
   onJumpToTechCyber: (opts: { query?: string; scanIoc?: string }) => void;
 }) {
   return (
-    <section>
-      <h2 className="font-mono text-xs font-semibold tracking-wider text-slate-300">
-        LIVE INTELLIGENCE STREAMS &amp; CYBER IOCs
+    <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
+      <h2 className="text-[13px] font-semibold text-slate-100">
+        Luồng tình báo &amp; chỉ báo C2/IOC
       </h2>
-      <div className="mt-1.5 flex flex-wrap gap-1">
+      <div className="mt-2 flex flex-wrap gap-1">
         {INTEL_TOPIC_TABS.map((tab) => {
           const count =
             tab.id === 'c2_ioc' ? cyberThreats.length : intelTopicBuckets[tab.id].length;
@@ -46,11 +46,12 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
             <button
               key={tab.id}
               type="button"
+              aria-pressed={intelTopic === tab.id}
               onClick={() => setIntelTopic(tab.id)}
-              className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition ${
                 intelTopic === tab.id
-                  ? 'border border-fuchsia-500/50 bg-fuchsia-500/20 text-fuchsia-200'
-                  : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
               }`}
             >
               {INTEL_TOPIC_ICONS[tab.id]}
@@ -62,16 +63,16 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
         })}
       </div>
 
-      <div className="mt-2 max-h-[300px] divide-y divide-slate-800/80 overflow-y-auto rounded border border-slate-800/95 bg-[#0d1524]">
+      <div className="mt-2 max-h-[300px] divide-y divide-slate-800/80 overflow-y-auto rounded-md border border-slate-800/80 bg-slate-900/70">
         {intelTopic === 'c2_ioc' ? (
           cyberThreats.slice(0, 35).map((ioc) => (
-            <div key={ioc.id} className="px-2.5 py-2 transition hover:bg-slate-900/70">
+            <div key={ioc.id} className="px-2.5 py-2 transition hover:bg-slate-900">
               <div className="flex items-center justify-between gap-2 font-mono text-xs">
                 <span
                   className={`rounded border px-1.5 py-0.2 font-semibold ${
                     ioc.category === 'apt_group'
                       ? 'border-rose-500/45 bg-rose-500/20 text-rose-200'
-                      : 'border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-300'
+                      : 'border-slate-800 bg-[#0a1220] text-cyan-300'
                   }`}
                 >
                   {ioc.category === 'apt_group' ? 'APT ACTOR' : ioc.source}
@@ -87,7 +88,7 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
                   <button
                     type="button"
                     onClick={() => onFlyToLocation(ioc.lat, ioc.lon, 6.0)}
-                    className="inline-flex items-center gap-1 rounded border border-fuchsia-500/35 bg-fuchsia-500/10 px-2 py-0.5 font-mono text-xs text-fuchsia-200 hover:bg-fuchsia-500/20"
+                    className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/12 px-2 py-0.5 font-mono text-xs text-cyan-200 hover:bg-cyan-500/20"
                   >
                     <Crosshair size={10} />
                     Định vị C2
@@ -146,7 +147,7 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
                   href={safeHref(item.url)}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-1 block text-[13px] font-medium leading-snug text-slate-100 hover:text-fuchsia-300"
+                  className="mt-1 block text-[13px] font-medium leading-snug text-slate-100 hover:text-cyan-300"
                 >
                   {headline}
                 </a>

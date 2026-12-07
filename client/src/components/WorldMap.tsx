@@ -95,6 +95,7 @@ export interface WorldMapProps {
   onSelectFeature: (item: InspectableFeature) => void;
   onPickSpotWeather?: (lat: number, lon: number) => void;
   onAddRulerWaypoint?: (wp: GeodesicWaypoint) => void;
+  onViewportMoveEnd?: (view: { lat: number; lon: number; zoom: number }) => void;
 }
 
 const CLICKABLE_LAYERS = [
@@ -155,6 +156,7 @@ export const WorldMap = memo(function WorldMap({
   onSelectFeature,
   onPickSpotWeather,
   onAddRulerWaypoint,
+  onViewportMoveEnd,
 }: WorldMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -215,6 +217,7 @@ export const WorldMap = memo(function WorldMap({
     rangeAnchor,
     onPickSpotWeather,
     onAddRulerWaypoint,
+    onViewportMoveEnd,
   });
 
   latestPropsRef.current = {
@@ -254,6 +257,7 @@ export const WorldMap = memo(function WorldMap({
     rangeAnchor,
     onPickSpotWeather,
     onAddRulerWaypoint,
+    onViewportMoveEnd,
   };
 
   useEffect(() => {
@@ -476,7 +480,22 @@ export const WorldMap = memo(function WorldMap({
       ensureLayersAndData(map);
     });
 
+    const canvas = typeof map.getCanvas === 'function' ? map.getCanvas() : null;
     let hoverRafId: number | null = null;
+    let lastHoverKey = '';
+    const clearHoverPopup = () => {
+      if (hoverRafId !== null) {
+        cancelAnimationFrame(hoverRafId);
+        hoverRafId = null;
+      }
+      lastHoverKey = '';
+      if (canvas?.style) canvas.style.cursor = '';
+      popup.remove();
+    };
+
+    map.on('movestart', clearHoverPopup);
+    canvas?.addEventListener?.('mouseleave', clearHoverPopup);
+
     map.on('mousemove', (e) => {
       if (map.isMoving() || hoverRafId !== null) return;
       const pt = e.point;
@@ -490,25 +509,35 @@ export const WorldMap = memo(function WorldMap({
 
         const rendered = map.queryRenderedFeatures(pt, { layers: [...availableLayers] });
         if (!rendered.length) {
-          map.getCanvas().style.cursor = '';
-          popup.remove();
+          clearHoverPopup();
           return;
         }
 
-        map.getCanvas().style.cursor = 'pointer';
+        if (canvas?.style) canvas.style.cursor = 'pointer';
         const top = rendered[0];
         const title = sanitizeSeaSovereigntyText(String(top.properties?.title ?? ''));
-        const subtitle = sanitizeSeaSovereigntyText(String(top.properties?.subtitle ?? ''));
+        const subtitle = sanitizeSeaSovereigntyText(String(top.properties?.subtitle ?? '')).slice(0, 110);
+        const hoverKey = `${String(top.properties?.featureId ?? '')}|${title}|${subtitle}`;
 
-        popup
-          .setLngLat(lngLat)
-          .setHTML(
-            `<div style="font-size:12px;font-weight:600;line-height:1.3;">${title.replace(/</g, '&lt;')}</div>` +
-              (subtitle
-                ? `<div style="font-size: 11px;opacity:0.8;margin-top:2px;line-height:1.35;">${subtitle.slice(0, 110).replace(/</g, '&lt;')}</div>`
-                : ''),
-          )
-          .addTo(map);
+        popup.setLngLat(lngLat);
+        if (hoverKey !== lastHoverKey) {
+          lastHoverKey = hoverKey;
+          const wrap = document.createElement('div');
+          const titleEl = document.createElement('div');
+          titleEl.style.cssText = 'font-size:12px;font-weight:600;line-height:1.3;';
+          titleEl.textContent = title;
+          wrap.appendChild(titleEl);
+          if (subtitle) {
+            const subEl = document.createElement('div');
+            subEl.style.cssText = 'font-size:11px;opacity:0.8;margin-top:2px;line-height:1.35;';
+            subEl.textContent = subtitle;
+            wrap.appendChild(subEl);
+          }
+          popup.setDOMContent(wrap);
+        }
+        if (!popup.isOpen()) {
+          popup.addTo(map);
+        }
       });
     });
 
@@ -583,7 +612,10 @@ export const WorldMap = memo(function WorldMap({
     }
 
     return () => {
+      if (hoverRafId !== null) cancelAnimationFrame(hoverRafId);
       if (resizeRaf !== null) cancelAnimationFrame(resizeRaf);
+      map.off('movestart', clearHoverPopup);
+      canvas?.removeEventListener?.('mouseleave', clearHoverPopup);
       resizeObserver?.disconnect();
       popup.remove();
       map.remove();
@@ -592,10 +624,29 @@ export const WorldMap = memo(function WorldMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Continuous Dead-Reckoning interpolation loop (auto-pauses when tab is hidden)
   useEffect(() => {
-    if (!deadReckoning) return;
-    let tickStep = 0;
+    const map = mapRef.current;
+    if (!map || !onViewportMoveEnd) return;
+    const handleMoveEnd = () => {
+      if (typeof map.getCenter !== 'function' || typeof map.getZoom !== 'function') return;
+      const c = map.getCenter();
+      onViewportMoveEnd({
+        lat: Number(c.lat.toFixed(4)),
+        lon: Number(c.lng.toFixed(4)),
+        zoom: Number(map.getZoom().toFixed(2)),
+      });
+    };
+    map.on('moveend', handleMoveEnd);
+    return () => {
+      map.off('moveend', handleMoveEnd);
+    };
+  }, [onViewportMoveEnd]);
+
+  const hasAnimatedLayer = activeLayers.vessels || activeLayers.cyberArcs || activeLayers.orbits;
+
+  // Continuous Dead-Reckoning interpolation loop (runs every 3s only when an animated layer is ON & visible)
+  useEffect(() => {
+    if (!deadReckoning || !hasAnimatedLayer) return;
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       if (
@@ -609,33 +660,29 @@ export const WorldMap = memo(function WorldMap({
       if (!map || !map.isStyleLoaded() || map.isMoving()) return;
       const state = latestPropsRef.current;
       const now = Date.now();
-      tickStep += 1;
 
-      // Vessels move slowly (~10-18 kn), so updating WebGL buffers every 3s saves 67% GPU upload cost
-      if (tickStep % 2 === 0 && state.activeLayers.vessels && state.vessels.length > 0) {
+      if (state.activeLayers.vessels && state.vessels.length > 0) {
         const vslSrc = map.getSource('vessels-src') as GeoJSONSource | undefined;
         if (vslSrc) {
-          const advancedVessels = advanceDeadReckoning(state.vessels, now, 50);
+          const advancedVessels = advanceDeadReckoning(state.vessels, now, 30);
           vslSrc.setData(pointsToFeatureCollection(advancedVessels));
         }
       }
 
-      // Update cyber packets only when cyberArcs layer is explicitly toggled ON
-      if (tickStep % 2 === 0 && state.activeLayers.cyberArcs && state.cyberArcs.length > 0) {
+      if (state.activeLayers.cyberArcs && state.cyberArcs.length > 0) {
         const pktSrc = map.getSource('cyber-packets-src') as GeoJSONSource | undefined;
         if (pktSrc) {
           pktSrc.setData(cyberPacketsToFeatureCollection(advanceCyberArcPackets(state.cyberArcs, now)));
         }
       }
 
-      // Propagate real-time SGP4 satellite positions every 3s when orbits layer is ON
-      if (tickStep % 2 === 0 && state.activeLayers.orbits && state.orbitalSatellites) {
+      if (state.activeLayers.orbits && state.orbitalSatellites) {
         tickOrbitalPositions(map, state.orbitalSatellites, pointLookupRef.current, now);
       }
-    }, 1_500);
+    }, 3_000);
 
     return () => clearInterval(timer);
-  }, [deadReckoning]);
+  }, [deadReckoning, hasAnimatedLayer]);
 
   useEffect(() => {
     const map = mapRef.current;

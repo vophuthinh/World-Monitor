@@ -85,24 +85,42 @@ function inBbox(pt: { lat: number; lon: number }, bbox: [number, number, number,
   return pt.lat >= bbox[0] && pt.lat <= bbox[2] && pt.lon >= bbox[1] && pt.lon <= bbox[3];
 }
 
+/** Unicode-aware word boundary regex so Vietnamese diacritics (`Đài Loan`, `Hoa Kỳ`, `phóng xạ`) match reliably. */
+function uWordRegex(alternation: string): RegExp {
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternation})(?![\\p{L}\\p{N}])`, 'iu');
+}
+
 export function computeTheaterPostures(input: {
   vessels: readonly GeoPointFeature[];
   geopolitics: readonly GeoPointFeature[];
   cyberThreats: readonly GeoPointFeature[];
 }): TheaterPostureSummary[] {
   return THEATER_SPECS.map((spec) => {
-    const seaInBox = input.vessels.filter((f) => inBbox(f, spec.bbox));
-    const conflictInBox = input.geopolitics.filter((f) => inBbox(f, spec.bbox));
-    const cyberInBox = input.cyberThreats.filter((f) => inBbox(f, spec.bbox));
+    let seaCount = 0;
+    for (const f of input.vessels) {
+      if (inBbox(f, spec.bbox)) seaCount += 1;
+    }
 
-    const criticalConflictCount = conflictInBox.filter((c) => c.severity === 'critical' || c.severity === 'high').length;
+    let conflictCount = 0;
+    let criticalConflictCount = 0;
+    for (const c of input.geopolitics) {
+      if (inBbox(c, spec.bbox)) {
+        conflictCount += 1;
+        if (c.severity === 'critical' || c.severity === 'high') criticalConflictCount += 1;
+      }
+    }
+
+    let cyberCount = 0;
+    for (const f of input.cyberThreats) {
+      if (inBbox(f, spec.bbox)) cyberCount += 1;
+    }
 
     const rawScore =
       10 +
-      Math.min(18, seaInBox.length * 0.1) +
-      conflictInBox.length * 5 +
+      Math.min(18, seaCount * 0.1) +
+      conflictCount * 5 +
       criticalConflictCount * 6 +
-      cyberInBox.length * 3;
+      cyberCount * 3;
 
     const score = Math.min(98, Math.max(12, Math.round(rawScore)));
     const posture: PostureLevel = score >= 65 ? 'CRITICAL' : score >= 36 ? 'ELEVATED' : 'NORMAL';
@@ -115,9 +133,9 @@ export function computeTheaterPostures(input: {
       zoom: spec.zoom,
       posture,
       score,
-      seaCount: seaInBox.length,
-      conflictCount: conflictInBox.length,
-      cyberCount: cyberInBox.length,
+      seaCount,
+      conflictCount,
+      cyberCount,
     };
   });
 }
@@ -156,7 +174,7 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 16.0,
     lon: 108.0,
     bbox: [8.0, 102.0, 23.5, 115.0],
-    keywords: /\b(việt nam|vietnam|hà nội|hanoi)\b/i,
+    keywords: uWordRegex('việt nam|vietnam|hà nội|hanoi|tp\\.?\\s*hcm|đà nẵng'),
     isVietnam: true,
   },
   {
@@ -166,7 +184,7 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 49.0,
     lon: 31.4,
     bbox: [44.0, 22.0, 52.5, 40.5],
-    keywords: /\b(ukraine|kyiv|kharkiv|odesa|donetsk)\b/i,
+    keywords: uWordRegex('ukraine|kyiv|kharkiv|odesa|donetsk'),
   },
   {
     code: 'IL',
@@ -175,7 +193,7 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 31.8,
     lon: 35.0,
     bbox: [29.5, 34.0, 34.5, 36.5],
-    keywords: /\b(israel|gaza|tel aviv|jerusalem|hezbollah|lebanon)\b/i,
+    keywords: uWordRegex('israel|gaza|tel aviv|jerusalem|hezbollah|lebanon'),
   },
   {
     code: 'IR',
@@ -184,7 +202,7 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 32.4,
     lon: 53.7,
     bbox: [25.0, 44.0, 39.8, 63.3],
-    keywords: /\b(iran|tehran|hormuz|natanz|irgc)\b/i,
+    keywords: uWordRegex('iran|tehran|hormuz|natanz|irgc'),
   },
   {
     code: 'RU',
@@ -193,7 +211,7 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 55.75,
     lon: 37.62,
     bbox: [41.2, 27.0, 70.0, 145.0],
-    keywords: /\b(russia|moscow|kremlin|nga)\b/i,
+    keywords: uWordRegex('russia|moscow|kremlin|nga'),
   },
   {
     code: 'MM',
@@ -202,7 +220,7 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 19.76,
     lon: 96.07,
     bbox: [9.8, 92.2, 28.5, 101.2],
-    keywords: /\b(myanmar|yangon|mandalay)\b/i,
+    keywords: uWordRegex('myanmar|yangon|mandalay'),
   },
   {
     code: 'KP',
@@ -211,7 +229,7 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 39.03,
     lon: 125.75,
     bbox: [37.7, 124.2, 43.0, 130.7],
-    keywords: /\b(north korea|dprk|pyongyang|triều tiên|lazarus)\b/i,
+    keywords: uWordRegex('north korea|dprk|pyongyang|triều tiên|lazarus'),
   },
   {
     code: 'TW',
@@ -220,7 +238,7 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 23.8,
     lon: 121.0,
     bbox: [21.8, 119.5, 25.5, 122.3],
-    keywords: /\b(taiwan|taipei|đài loan|tsmc)\b/i,
+    keywords: uWordRegex('taiwan|taipei|đài loan|tsmc'),
   },
   {
     code: 'CN',
@@ -229,7 +247,7 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 35.86,
     lon: 104.19,
     bbox: [18.2, 73.5, 53.5, 134.8],
-    keywords: /\b(china|beijing|trung quốc|pla|bắc kinh)\b/i,
+    keywords: uWordRegex('china|beijing|trung quốc|pla|bắc kinh'),
   },
   {
     code: 'PH',
@@ -238,7 +256,7 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 14.6,
     lon: 120.98,
     bbox: [5.0, 117.0, 19.5, 126.6],
-    keywords: /\b(philippines|manila|luzon)\b/i,
+    keywords: uWordRegex('philippines|manila|luzon'),
   },
   {
     code: 'US',
@@ -247,7 +265,7 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 38.9,
     lon: -77.04,
     bbox: [24.5, -125.0, 49.5, -66.9],
-    keywords: /\b(united states|pentagon|washington|white house|fed\b|hoa kỳ)\b/i,
+    keywords: uWordRegex('united states|pentagon|washington|white house|fed|hoa kỳ'),
   },
   {
     code: 'SG',
@@ -256,9 +274,35 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     lat: 1.35,
     lon: 103.82,
     bbox: [1.15, 103.6, 1.48, 104.1],
-    keywords: /\b(singapore)\b/i,
+    keywords: uWordRegex('singapore'),
   },
 ];
+
+function matchesCountryFeature(pt: GeoPointFeature, seed: CountryRiskSeed): boolean {
+  const iso = typeof pt.meta?.country === 'string' ? pt.meta.country.trim().toUpperCase() : '';
+  if (/^[A-Z]{2}$/.test(iso)) {
+    return iso === seed.code;
+  }
+  if (!inBbox(pt, seed.bbox)) return false;
+
+  // Disambiguate untagged coordinates where coarse rectangular country boxes overlap neighbors
+  if (seed.code === 'VN') {
+    if (pt.lat >= 18.15 && pt.lon >= 108.55) return false; // Hainan / Guangdong / Shenzhen / HK
+    if (pt.lat >= 21.55 && pt.lon >= 108.1) return false; // Guangxi / Guangdong borderlands
+    if (pt.lat >= 10.45 && pt.lat < 14.2 && pt.lon < 105.6) return false; // Cambodia interior
+    if (pt.lat >= 14.2 && pt.lat < 19.5 && pt.lon < 104.2) return false; // Laos / Thailand interior
+  } else if (seed.code === 'CN') {
+    if (inBbox(pt, [21.8, 119.5, 25.5, 122.3])) return false; // Taiwan
+    if (inBbox(pt, [37.7, 124.2, 43.0, 130.7])) return false; // DPRK
+    if (inBbox(pt, [9.8, 92.2, 28.5, 101.2])) return false; // Myanmar
+    if (pt.lat < 21.5 && pt.lon >= 102.0 && pt.lon <= 115.0 && !(pt.lat >= 18.15 && pt.lon >= 108.55)) {
+      return false; // Vietnam mainland & East Sea archipelagos
+    }
+  } else if (seed.code === 'RU') {
+    if (inBbox(pt, [44.0, 22.0, 52.5, 40.5])) return false; // Ukraine
+  }
+  return true;
+}
 
 function scoreToBand(score: number): CiiBand {
   if (score >= 75) return 'CRITICAL';
@@ -273,12 +317,25 @@ export function computeCountryInstabilityScores(input: {
   cyberThreats: readonly GeoPointFeature[];
   news: readonly NewsItem[];
 }): CountryInstabilityEntry[] {
+  const normalizedNews = input.news.map((n) =>
+    `${n.title} ${n.titleVi ?? ''} ${n.matchedLocation ?? ''}`.normalize('NFC'),
+  );
+
   const rows = COUNTRY_RISK_SEEDS.map((seed) => {
-    const conflicts = input.geopolitics.filter((g) => inBbox(g, seed.bbox)).length;
-    const cyber = input.cyberThreats.filter((c) => inBbox(c, seed.bbox)).length;
-    const newsMentions = input.news.filter((n) =>
-      seed.keywords.test(`${n.title} ${n.titleVi ?? ''} ${n.matchedLocation ?? ''}`),
-    ).length;
+    let conflicts = 0;
+    for (const g of input.geopolitics) {
+      if (matchesCountryFeature(g, seed)) conflicts += 1;
+    }
+
+    let cyber = 0;
+    for (const c of input.cyberThreats) {
+      if (matchesCountryFeature(c, seed)) cyber += 1;
+    }
+
+    let newsMentions = 0;
+    for (const text of normalizedNews) {
+      if (seed.keywords.test(text)) newsMentions += 1;
+    }
 
     const conflictComponent = Math.min(100, seed.baseline + conflicts * 6);
     const cyberComponent = Math.min(100, Math.round(seed.baseline * 0.5 + cyber * 5));
@@ -333,17 +390,24 @@ export interface UnifiedIntelFeedItem {
   matchedLocation?: string;
 }
 
+const TOPIC_IDS: readonly IntelTopicId[] = ['cyber', 'nuclear', 'sanctions', 'intelligence', 'maritime'];
+
 const TOPIC_MATCHERS: Record<IntelTopicId, RegExp> = {
-  cyber:
-    /\b(cyber|ransomware|malware|zero-day|0-day|cve-\d{4}-\d+|apt\d*|phishing|data breach|hack|botnet|ddos|backdoor|exploit|an ninh mạng|tin tặc|mã độc|lỗ hổng)\b/i,
-  nuclear:
-    /\b(nuclear|uranium|enrichment|iaea|plutonium|warhead|icbm|reactor|zaporizhzhia|natanz|yongbyon|hạt nhân|phóng xạ|làm giàu uranium)\b/i,
-  sanctions:
-    /\b(sanction|embargo|tariff|trade war|export control|blacklist|ofac|trừng phạt|cấm vận|thuế quan|chiến tranh thương mại)\b/i,
-  intelligence:
-    /\b(espionage|spy|intelligence agency|cia\b|mossad|mi6|fsb|mss|reconnaissance|surveillance|covert|osint|bellingcat|gián điệp|tình báo|trinh sát)\b/i,
-  maritime:
-    /\b(tankers?|cargo (?:ship|vessel)s?|container (?:ship|vessel|port)s?|freight|shipping (?:lane|route|line)s?|strait of hormuz|south china sea|biển đông|hoàng sa|trường sa|malacca|red sea|bab el-mandeb|suez|piracy|tàu biển|tàu hàng|cảng biển|eo biển)\b/i,
+  cyber: uWordRegex(
+    'cyber|ransomware|malware|zero-day|0-day|cve-\\d{4}-\\d+|apt\\d*|phishing|data breach|hack|botnet|ddos|backdoor|exploit|an ninh mạng|tin tặc|mã độc|lỗ hổng',
+  ),
+  nuclear: uWordRegex(
+    'nuclear|uranium|enrichment|iaea|plutonium|warhead|icbm|reactor|zaporizhzhia|natanz|yongbyon|hạt nhân|phóng xạ|làm giàu uranium',
+  ),
+  sanctions: uWordRegex(
+    'sanctions?|embargo|tariffs?|trade war|export controls?|blacklist|ofac|trừng phạt|cấm vận|thuế quan|chiến tranh thương mại',
+  ),
+  intelligence: uWordRegex(
+    'espionage|spy|intelligence agency|cia|mossad|mi6|fsb|mss|reconnaissance|surveillance|covert|osint|bellingcat|gián điệp|tình báo|trinh sát',
+  ),
+  maritime: uWordRegex(
+    'tankers?|cargo (?:ship|vessel)s?|container (?:ship|vessel|port)s?|freight|shipping (?:lane|route|line)s?|strait of hormuz|south china sea|biển đông|hoàng sa|trường sa|malacca|red sea|biển đỏ|bab el-mandeb|suez|piracy|tàu biển|tàu hàng|cảng biển|eo biển',
+  ),
 };
 
 export function classifyLiveIntelTopics(
@@ -358,8 +422,30 @@ export function classifyLiveIntelTopics(
     maritime: [],
   };
 
-  const combined: UnifiedIntelFeedItem[] = [
-    ...news.map((n) => ({
+  const seenByTopic: Record<IntelTopicId, Set<string>> = {
+    cyber: new Set(),
+    nuclear: new Set(),
+    sanctions: new Set(),
+    intelligence: new Set(),
+    maritime: new Set(),
+  };
+
+  const ingestItem = (item: UnifiedIntelFeedItem) => {
+    const hay = `${item.title} ${item.titleVi ?? ''} ${item.source} ${item.cveId ?? ''}`.normalize('NFC');
+    let cleanUrl: string | undefined;
+    for (const topicId of TOPIC_IDS) {
+      if (TOPIC_MATCHERS[topicId].test(hay)) {
+        cleanUrl ??= item.url.split(/[?#]/)[0];
+        if (!seenByTopic[topicId].has(cleanUrl)) {
+          seenByTopic[topicId].add(cleanUrl);
+          buckets[topicId].push(item);
+        }
+      }
+    }
+  };
+
+  for (const n of news) {
+    ingestItem({
       id: n.id,
       title: n.title,
       titleVi: n.titleVi,
@@ -369,45 +455,26 @@ export function classifyLiveIntelTopics(
       matchedLat: n.matchedLat,
       matchedLon: n.matchedLon,
       matchedLocation: n.matchedLocation,
-    })),
-    ...techItems
-      .filter((t) => t.subCategory === 'cyber' || Boolean(t.cveId))
-      .map((t) => ({
-        id: t.id,
-        title: t.title,
-        titleVi: t.titleVi,
-        source: t.source,
-        publishedAt: t.publishedAt,
-        url: t.url,
-        cveId: t.cveId,
-        matchedLat: t.matchedLat,
-        matchedLon: t.matchedLon,
-        matchedLocation: t.matchedLocation,
-      })),
-  ];
-
-  const seenByTopic: Record<IntelTopicId, Set<string>> = {
-    cyber: new Set(),
-    nuclear: new Set(),
-    sanctions: new Set(),
-    intelligence: new Set(),
-    maritime: new Set(),
-  };
-
-  for (const item of combined) {
-    const hay = `${item.title} ${item.titleVi ?? ''} ${item.source} ${item.cveId ?? ''}`;
-    for (const topicId of Object.keys(TOPIC_MATCHERS) as IntelTopicId[]) {
-      if (TOPIC_MATCHERS[topicId].test(hay)) {
-        const cleanUrl = item.url.split('?')[0];
-        if (!seenByTopic[topicId].has(cleanUrl)) {
-          seenByTopic[topicId].add(cleanUrl);
-          buckets[topicId].push(item);
-        }
-      }
-    }
+    });
   }
 
-  for (const topicId of Object.keys(buckets) as IntelTopicId[]) {
+  for (const t of techItems) {
+    if (t.subCategory !== 'cyber' && !t.cveId) continue;
+    ingestItem({
+      id: t.id,
+      title: t.title,
+      titleVi: t.titleVi,
+      source: t.source,
+      publishedAt: t.publishedAt,
+      url: t.url,
+      cveId: t.cveId,
+      matchedLat: t.matchedLat,
+      matchedLon: t.matchedLon,
+      matchedLocation: t.matchedLocation,
+    });
+  }
+
+  for (const topicId of TOPIC_IDS) {
     buckets[topicId] = buckets[topicId]
       .sort((a, b) => b.publishedAt - a.publishedAt)
       .slice(0, 35);
@@ -428,33 +495,40 @@ const WATCHED_SPIKE_ENTITIES: ReadonlyArray<{
   kind: TrendingSpikeItem['kind'];
   pattern: RegExp;
 }> = [
-  { label: 'Biển Đông', kind: 'flashpoint', pattern: /\b(biển đông|south china sea|trường sa|hoàng sa)\b/i },
-  { label: 'Hormuz / Iran', kind: 'flashpoint', pattern: /\b(hormuz|iran|tehran)\b/i },
-  { label: 'Ukraine / Nga', kind: 'flashpoint', pattern: /\b(ukraine|kyiv|russia|moscow)\b/i },
-  { label: 'Đài Loan / TSMC', kind: 'flashpoint', pattern: /\b(taiwan|đài loan|tsmc)\b/i },
-  { label: 'Biển Đỏ / Levant', kind: 'flashpoint', pattern: /\b(red sea|biển đỏ|israel|gaza|lebanon)\b/i },
-  { label: 'Zero-Day / Ransomware', kind: 'cve', pattern: /\b(zero-day|0-day|ransomware|exploit)\b/i },
-  { label: 'OpenAI / GPT', kind: 'tech_ai', pattern: /\b(openai|chatgpt|gpt-\d|stargate)\b/i },
-  { label: 'Gemini / DeepMind', kind: 'tech_ai', pattern: /\b(gemini|deepmind|alphafold|alphagenome)\b/i },
-  { label: 'NVIDIA / Chip AI', kind: 'tech_ai', pattern: /\b(nvidia|blackwell|gpu|semiconductor|bán dẫn)\b/i },
-  { label: 'Thuế quan / Fed', kind: 'macro', pattern: /\b(tariff|thuế quan|federal reserve|fed\b|lãi suất)\b/i },
+  { label: 'Biển Đông', kind: 'flashpoint', pattern: uWordRegex('biển đông|south china sea|trường sa|hoàng sa') },
+  { label: 'Hormuz / Iran', kind: 'flashpoint', pattern: uWordRegex('hormuz|iran|tehran') },
+  { label: 'Ukraine / Nga', kind: 'flashpoint', pattern: uWordRegex('ukraine|kyiv|russia|moscow') },
+  { label: 'Đài Loan / TSMC', kind: 'flashpoint', pattern: uWordRegex('taiwan|đài loan|tsmc') },
+  { label: 'Biển Đỏ / Levant', kind: 'flashpoint', pattern: uWordRegex('red sea|biển đỏ|israel|gaza|lebanon') },
+  { label: 'Zero-Day / Ransomware', kind: 'cve', pattern: uWordRegex('zero-day|0-day|ransomware|exploit') },
+  { label: 'OpenAI / GPT', kind: 'tech_ai', pattern: uWordRegex('openai|chatgpt|gpt-\\d|stargate') },
+  { label: 'Gemini / DeepMind', kind: 'tech_ai', pattern: uWordRegex('gemini|deepmind|alphafold|alphagenome') },
+  { label: 'NVIDIA / Chip AI', kind: 'tech_ai', pattern: uWordRegex('nvidia|blackwell|gpu|semiconductor|bán dẫn') },
+  { label: 'Thuế quan / Fed', kind: 'macro', pattern: uWordRegex('tariffs?|thuế quan|federal reserve|fed|lãi suất') },
 ];
 
 export function detectTrendingSpikes(
   news: readonly NewsItem[],
   techItems: readonly TechCyberItem[],
 ): TrendingSpikeItem[] {
-  const allDocs = [
-    ...news.map((n) => ({ text: `${n.title} ${n.titleVi ?? ''}`, source: n.source })),
-    ...techItems.map((t) => ({ text: `${t.title} ${t.titleVi ?? ''} ${t.cveId ?? ''}`, source: t.source })),
-  ];
+  const allDocs: Array<{ text: string; source: string }> = [];
+  for (const n of news) {
+    allDocs.push({ text: `${n.title} ${n.titleVi ?? ''}`.normalize('NFC'), source: n.source });
+  }
+  for (const t of techItems) {
+    allDocs.push({ text: `${t.title} ${t.titleVi ?? ''} ${t.cveId ?? ''}`.normalize('NFC'), source: t.source });
+  }
 
   const cveMap = new Map<string, { mentions: number; sources: Set<string> }>();
   for (const doc of allDocs) {
     const matches = doc.text.match(/\bCVE-\d{4}-\d{4,7}\b/gi);
     if (!matches) continue;
+    // Deduplicate identical CVE tokens within a single bilingual document (`title` + `titleVi` + `cveId`)
+    const seenInDoc = new Set<string>();
     for (const raw of matches) {
-      const cve = raw.toUpperCase();
+      seenInDoc.add(raw.toUpperCase());
+    }
+    for (const cve of seenInDoc) {
       const entry = cveMap.get(cve) ?? { mentions: 0, sources: new Set<string>() };
       entry.mentions += 1;
       entry.sources.add(doc.source);
@@ -536,29 +610,30 @@ const MITRE_TECHNIQUE_RULES: ReadonlyArray<{
   name: string;
   pattern: RegExp;
 }> = [
-  { id: 'T1566', name: 'Phishing', pattern: /\b(phish(?:ing)?|spear-?phish(?:ing)?|smishing|vishing|lừa đảo)\b/i },
-  { id: 'T1486', name: 'Ransomware', pattern: /\b(ransomware|lockbit|blackcat|alphv|cl0p|akira|mã hóa tống tiền)\b/i },
+  { id: 'T1566', name: 'Phishing', pattern: uWordRegex('phish(?:ing)?|spear-?phish(?:ing)?|smishing|vishing|lừa đảo') },
+  { id: 'T1486', name: 'Ransomware', pattern: uWordRegex('ransomware|lockbit|blackcat|alphv|cl0p|akira|mã hóa tống tiền') },
   {
     id: 'T1190',
     name: 'Exploit Public App',
-    pattern: /\b(rce\b|remote code execution|zero-day|0-day|sql injection|sqli|ssrf|path traversal|auth bypass|cve-\d{4}-\d+)\b/i,
+    pattern: uWordRegex('rce|remote code execution|zero-day|0-day|sql injection|sqli|ssrf|path traversal|auth bypass|cve-\\d{4}-\\d+'),
   },
-  { id: 'T1071', name: 'C2 Protocol', pattern: /\b(cobalt\s*strike|sliver|brute\s*ratel|c2\b|command and control|botnet|beacon)\b/i },
-  { id: 'T1195', name: 'Supply Chain', pattern: /\b(supply[- ]chain|npm package|pypi|malicious package|chuỗi cung ứng)\b/i },
-  { id: 'T1498', name: 'DDoS Impact', pattern: /\b(ddos|denial[- ]of[- ]service|botnet flood|tấn công từ chối dịch vụ)\b/i },
-  { id: 'T1059', name: 'Command Exec', pattern: /\b(powershell|shellcode|reverse shell|bash script|command injection)\b/i },
-  { id: 'T1003', name: 'Credential Theft', pattern: /\b(infostealer|stealer|mimikatz|credential|password dump|session token|cookie theft)\b/i },
-  { id: 'T1110', name: 'Brute Force', pattern: /\b(brute[- ]?force|credential stuffing|password spray|ssh attack)\b/i },
-  { id: 'T1485', name: 'Data Wiper', pattern: /\b(wiper|destructive malware|sabotage|scada|ics attack)\b/i },
-  { id: 'T1505', name: 'Web Shell', pattern: /\b(webshell|web shell|backdoor|cửa hậu)\b/i },
-  { id: 'T1041', name: 'Data Exfil', pattern: /\b(data breach|exfiltrat|leaked database|rò rỉ dữ liệu|đánh cắp dữ liệu)\b/i },
+  { id: 'T1071', name: 'C2 Protocol', pattern: uWordRegex('cobalt\\s*strike|sliver|brute\\s*ratel|c2|command and control|botnet|beacon') },
+  { id: 'T1195', name: 'Supply Chain', pattern: uWordRegex('supply[- ]chain|npm package|pypi|malicious package|chuỗi cung ứng') },
+  { id: 'T1498', name: 'DDoS Impact', pattern: uWordRegex('ddos|denial[- ]of[- ]service|botnet flood|tấn công từ chối dịch vụ') },
+  { id: 'T1059', name: 'Command Exec', pattern: uWordRegex('powershell|shellcode|reverse shell|bash script|command injection') },
+  { id: 'T1003', name: 'Credential Theft', pattern: uWordRegex('infostealer|stealer|mimikatz|credentials?|password dump|session token|cookie theft') },
+  { id: 'T1110', name: 'Brute Force', pattern: uWordRegex('brute[- ]?force|credential stuffing|password spray|ssh attack') },
+  { id: 'T1485', name: 'Data Wiper', pattern: uWordRegex('wiper|destructive malware|sabotage|scada|ics attack') },
+  { id: 'T1505', name: 'Web Shell', pattern: uWordRegex('webshell|web shell|backdoor|cửa hậu') },
+  { id: 'T1041', name: 'Data Exfil', pattern: uWordRegex('data breach|exfiltrat\\p{L}*|leaked database|rò rỉ dữ liệu|đánh cắp dữ liệu') },
 ];
 
 export function detectMitreTechniques(text: string, maxTags = 3): MitreTechniqueTag[] {
   if (!text) return [];
+  const normalized = text.normalize('NFC');
   const out: MitreTechniqueTag[] = [];
   for (const rule of MITRE_TECHNIQUE_RULES) {
-    if (rule.pattern.test(text)) {
+    if (rule.pattern.test(normalized)) {
       out.push({ id: rule.id, name: rule.name });
       if (out.length >= maxTags) break;
     }
@@ -578,18 +653,34 @@ export function computeGlobalThreat24h(
   layers: Record<'vessels' | 'geopolitics' | 'cyberThreats' | 'earthquakes', readonly GeoPointFeature[]>,
   now: number,
 ): GlobalThreatAssessment {
-  // timestamp <= 0 means undated, kept as the time filter does.
-  const recent = (items: readonly GeoPointFeature[]) =>
-    items.filter((f) => f.timestamp <= 0 || now - f.timestamp <= 24 * 3_600_000);
-  const geopolitics = recent(layers.geopolitics);
-  const cyberThreats = recent(layers.cyberThreats);
+  const maxFutureSkewMs = 5 * 60_000;
+  // timestamp <= 0 means undated, kept as the time filter does; reject bogus far-future timestamps.
+  const isRecent = (f: GeoPointFeature) =>
+    f.timestamp <= 0 || (f.timestamp <= now + maxFutureSkewMs && now - f.timestamp <= 24 * 3_600_000);
+
+  const geopolitics = layers.geopolitics.filter(isRecent);
+  const cyberThreats = layers.cyberThreats.filter(isRecent);
+  const vessels = layers.vessels.filter(isRecent);
+
+  let earthquakeMajorCount = 0;
+  for (const e of layers.earthquakes) {
+    if (isRecent(e) && (e.magnitude ?? 0) >= 5.0) earthquakeMajorCount += 1;
+  }
+
+  let geopoliticsCriticalCount = 0;
+  for (const g of geopolitics) {
+    if (g.severity === 'critical') geopoliticsCriticalCount += 1;
+  }
+
   return computeGlobalThreatLevel({
     theaterPostures: computeTheaterPostures({
-      vessels: recent(layers.vessels), geopolitics, cyberThreats,
+      vessels,
+      geopolitics,
+      cyberThreats,
     }),
     cyberCount: cyberThreats.length,
-    earthquakeMajorCount: recent(layers.earthquakes).filter((e) => (e.magnitude ?? 0) >= 5.0).length,
-    geopoliticsCriticalCount: geopolitics.filter((g) => g.severity === 'critical').length,
+    earthquakeMajorCount,
+    geopoliticsCriticalCount,
   });
 }
 
@@ -599,12 +690,15 @@ export function computeGlobalThreatLevel(input: {
   earthquakeMajorCount: number;
   geopoliticsCriticalCount: number;
 }): GlobalThreatAssessment {
-  const criticalTheaters = input.theaterPostures.filter((t) => t.posture === 'CRITICAL').length;
-  const elevatedTheaters = input.theaterPostures.filter((t) => t.posture === 'ELEVATED').length;
-  const avgTheater =
-    input.theaterPostures.length > 0
-      ? input.theaterPostures.reduce((acc, t) => acc + t.score, 0) / input.theaterPostures.length
-      : 28;
+  let criticalTheaters = 0;
+  let elevatedTheaters = 0;
+  let scoreSum = 0;
+  for (const t of input.theaterPostures) {
+    scoreSum += t.score;
+    if (t.posture === 'CRITICAL') criticalTheaters += 1;
+    else if (t.posture === 'ELEVATED') elevatedTheaters += 1;
+  }
+  const avgTheater = input.theaterPostures.length > 0 ? scoreSum / input.theaterPostures.length : 28;
 
   const rawScore =
     avgTheater * 0.45 +
@@ -621,7 +715,10 @@ export function computeGlobalThreatLevel(input: {
       defcon: 2,
       score,
       label: 'DEFCON 2 · NGUY CƠ CAO',
-      summary: `${criticalTheaters} chiến trường CRITICAL · C2/APT cường độ cao`,
+      summary:
+        input.cyberCount > 0
+          ? `${criticalTheaters} chiến trường CRITICAL · ${input.cyberCount} C2/APT hoạt động`
+          : `${criticalTheaters} chiến trường CRITICAL · Xung đột địa chính trị cường độ cao`,
     };
   }
   if (score >= 52 || criticalTheaters >= 1) {

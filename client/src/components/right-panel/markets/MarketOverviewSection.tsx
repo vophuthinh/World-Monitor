@@ -25,15 +25,14 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
   ];
 
   return (
-    <section aria-labelledby="market-overview-heading" className="rounded-md border border-slate-700 bg-slate-900 p-3">
-      <div className="flex flex-wrap items-end justify-between gap-2">
+    <section aria-labelledby="market-overview-heading" className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Thị trường</p>
-          <h2 id="market-overview-heading" className="mt-1 text-base font-semibold text-slate-100">Toàn cảnh giá</h2>
+          <h2 id="market-overview-heading" className="text-sm font-semibold text-slate-100">Toàn cảnh giá</h2>
         </div>
         <span className="text-xs text-slate-400">Thời điểm theo từng nguồn</span>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-2.5 grid grid-cols-2 gap-2">
         {cards.map((card) => {
           const value = card.value;
           const available = value !== undefined && Number.isFinite(value);
@@ -44,22 +43,22 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
           const stale = available && (card.retained || (old && !quiet));
           const timestamp = card.time === undefined ? null : new Date(card.time);
           return (
-            <div key={card.label} className={`min-w-0 rounded border bg-[#0d1524] p-2.5 transition-colors ${
-              card.flash === 'up' ? 'border-emerald-400' : card.flash === 'down' ? 'border-rose-400' : 'border-slate-700'
+            <div key={card.label} className={`min-w-0 rounded-md border bg-slate-900/75 p-2.5 transition-colors ${
+              card.flash === 'up' ? 'border-emerald-400' : card.flash === 'down' ? 'border-rose-400' : 'border-slate-800'
             }`}>
-              <div className="text-xs font-semibold text-slate-300">{card.label}</div>
-              <div className="mt-1 font-mono text-base font-bold text-slate-100 tabular-nums">
-                {available ? value.toLocaleString('en-US', { maximumFractionDigits: card.digits }) : '—'}
+              <div className="truncate text-xs font-medium text-slate-300">{card.label}</div>
+              <div className="mt-0.5 font-mono text-[15px] font-bold text-slate-100 tabular-nums">
+                {available ? value.toLocaleString('en-US', { maximumFractionDigits: card.digits }) : '-'}
               </div>
-              <div className="text-xs text-slate-400">{card.unit}</div>
+              <div className="text-[11px] text-slate-400">{card.unit}</div>
               {available ? (
                 <>
                   {card.change != null && Number.isFinite(card.change) && (
                     <div className={`mt-1 font-mono text-xs font-semibold tabular-nums ${card.change >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-                      {card.change >= 0 ? '+' : ''}{card.change.toFixed(2)}% <span className="font-sans font-normal text-slate-400">{card.changeNote ?? (card.label === 'Bitcoin' ? '· 24 giờ' : '· so với phiên trước')}</span>
+                      {card.change >= 0 ? '+' : ''}{card.change.toFixed(2)}% <span className="font-sans text-[11px] font-normal text-slate-400">{card.changeNote ?? (card.label === 'Bitcoin' ? '· 24 giờ' : '· phiên trước')}</span>
                     </div>
                   )}
-                  <div className="mt-1 text-xs text-slate-400">
+                  <div className="mt-1 truncate text-[11px] text-slate-400">
                     {timestamp && Number.isFinite(timestamp.getTime()) && timestamp.getTime() > 0
                       // A daily bar is stamped midnight UTC: show the date only, not a made-up 07:00.
                       ? card.label === 'VN-Index' && timestamp.getTime() % 86_400_000 === 0
@@ -67,17 +66,17 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
                         : timestamp.toLocaleString('vi-VN')
                       : 'Không rõ thời điểm'}
                   </div>
-                  {quiet && <div className="mt-1 text-xs text-slate-400">{card.quietLabel}</div>}
-                  {stale && <div className="mt-1 text-xs font-semibold text-amber-300">Dữ liệu cũ hoặc chưa rõ</div>}
+                  {quiet && <div className="mt-0.5 text-[11px] text-slate-400">{card.quietLabel}</div>}
+                  {stale && <div className="mt-0.5 text-[11px] font-semibold text-amber-300">Dữ liệu cũ hoặc chưa rõ</div>}
                 </>
               ) : <div className="mt-1 text-xs text-slate-400">Chưa có dữ liệu</div>}
             </div>
           );
         })}
       </div>
-      <nav aria-label="Đi tới mục thị trường" className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-cyan-300">
-        <a className="underline underline-offset-2" href="#market-analysis">Phân tích vĩ mô</a>
-        <a className="underline underline-offset-2" href="#market-details">Xem dữ liệu chi tiết</a>
+      <nav aria-label="Đi tới mục thị trường" className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-slate-800/80 pt-2 text-xs font-semibold text-cyan-300">
+        <a className="hover:underline underline-offset-2" href="#market-analysis">Phân tích vĩ mô ↓</a>
+        <a className="hover:underline underline-offset-2" href="#market-details">Xem dữ liệu chi tiết ↓</a>
       </nav>
     </section>
   );

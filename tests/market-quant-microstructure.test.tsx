@@ -12,6 +12,7 @@ import {
 } from '../server/collectors/markets/crypto-derivatives';
 import { normalizeSsiHoseMicrostructure } from '../server/collectors/markets/vn-microstructure';
 import { evaluateInvestmentCompass, evaluateQuantRiskReport } from '../shared/macro-health';
+import { isFreshQuantRiskSeries } from '../shared/macro/quant-risk';
 import type { MarketChartSeries, MarketOhlcBar } from '../shared/types';
 
 let container: HTMLDivElement;
@@ -63,6 +64,21 @@ function generateSyntheticSeries(
 }
 
 describe('Institutional Market Analysis Upgrades (vnstock HOSE Flow, QuantStats Risk, DefiLlama + Binance Perps, Lightweight Charts)', () => {
+  it('excludes risk series with stale, missing, or future observations while preserving history', () => {
+    const now = Date.UTC(2026, 11, 6, 12);
+    const series = generateSyntheticSeries('VN-Index', 'VN-Index', 1500, () => 0.001);
+    series.bars[series.bars.length - 1].time = '2026-12-05';
+    series.observedAt = now - 86_400_000;
+    series.retained = true;
+    expect(isFreshQuantRiskSeries(series, now)).toBe(true);
+    expect(isFreshQuantRiskSeries(series, now + 8 * 86_400_000)).toBe(false);
+    expect(isFreshQuantRiskSeries({ ...series, observedAt: undefined }, now)).toBe(false);
+    expect(isFreshQuantRiskSeries({ ...series, observedAt: now + 1 }, now)).toBe(false);
+    expect(isFreshQuantRiskSeries({ ...series, bars: [...series.bars.slice(0, -1), { ...series.bars.at(-1)!, time: '2025-01-01' }] }, now)).toBe(false);
+    expect(isFreshQuantRiskSeries({ ...series, bars: [...series.bars.slice(0, -1), { ...series.bars.at(-1)!, close: 0 }] }, now)).toBe(false);
+    expect(isFreshQuantRiskSeries({ ...series, symbol: 'BTC', observedAt: now - 3 * 86_400_000 }, now)).toBe(false);
+    expect(evaluateQuantRiskReport([series], 60)).not.toBeNull();
+  });
   it('normalizes HOSE exchange breadth, matched vs put-through liquidity, foreign net flow, and 8-sector rotation without ETF contamination', () => {
     const now = Date.parse('2026-12-05T04:30:00Z');
     const snap = normalizeSsiHoseMicrostructure(

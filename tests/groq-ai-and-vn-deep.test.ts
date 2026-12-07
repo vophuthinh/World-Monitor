@@ -67,7 +67,7 @@ it('treats a flat price history as neutral and keeps zero or negative real yield
 });
 
 it('does not fabricate missing ERP or four-week net liquidity change in AI context', () => {
-  const now = Date.now();
+  const now = Date.UTC(2026, 10, 22);
   const metric = (id: string, value: number) => ({
     id, label: id, subtitle: id, value, change: 0, unit: 'B', date: '2026-11-20', sparkline: [],
   });
@@ -573,9 +573,13 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
           cpiPrevPct: 3.25,
           cpiYear: 2025,
           manufacturingGrowthPct: 9.97,
+          manufacturingYear: 2025,
           exportsPctGdp: 87.2,
+          exportsYear: 2025,
           fdiPctGdp: 4.27,
+          fdiYear: 2025,
           unemploymentPct: 1.52,
+          unemploymentYear: 2025,
         },
       ],
       vnMacroPulse: {
@@ -625,7 +629,7 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
           value: 3.72,
           change: 0.36,
           unit: '%',
-          date: '2026-09-01',
+          date: '2026-10-01',
           pillar: 'inflation',
           benchmarkValue: 2.0,
           trendSlope: 0.35,
@@ -673,10 +677,10 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
 
     const compassMarkets: Parameters<typeof evaluateInvestmentCompass>[0] = {
       quotes: [
-        { symbol: 'Copper', name: 'Dr. Copper', group: 'commodity', price: 5.48, ma50: 5.2, changePercent24h: 1.4, updatedAt: 1700000000000, source: 'Yahoo' },
-        { symbol: 'Gold', name: 'Gold', group: 'commodity', price: 3550, ma50: 3550, changePercent24h: 0.2, observedAt: 1700000000000, updatedAt: 1700000000000, source: 'Yahoo' },
-        { symbol: 'SOX Semi', name: 'PHLX Semiconductor', group: 'index', price: 8408, changePercent24h: 1.8, updatedAt: 1700000000000, source: 'Yahoo' },
-        { symbol: 'USD/VND', name: 'USD/VND', group: 'fx', price: 25780, changePercent24h: 0, observedAt: 1700000000000, updatedAt: 1700000000000, source: 'FX' },
+        { symbol: 'Copper', name: 'Dr. Copper', group: 'commodity', price: 5.48, ma50: 5.2, changePercent24h: 1.4, updatedAt: testNow, source: 'Yahoo' },
+        { symbol: 'Gold', name: 'Gold', group: 'commodity', price: 3550, ma50: 3550, changePercent24h: 0.2, observedAt: testNow, updatedAt: testNow, source: 'Yahoo' },
+        { symbol: 'SOX Semi', name: 'PHLX Semiconductor', group: 'index', price: 8408, changePercent24h: 1.8, updatedAt: testNow, source: 'Yahoo' },
+        { symbol: 'USD/VND', name: 'USD/VND', group: 'fx', price: 25780, changePercent24h: 0, observedAt: testNow, updatedAt: testNow, source: 'FX' },
       ],
       crypto: [],
       fearGreed: null,
@@ -692,13 +696,13 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
           worldParityRetained: false,
           changeBuyPercent: 0,
           changeSellPercent: 0,
-          observedAt: 1700000000000,
-          updatedAt: 1700000000000,
+          observedAt: testNow,
+          updatedAt: testNow,
           source: 'Mi Hồng',
         },
       ],
       fred: [
-        { id: 'M2SL', label: 'M2', subtitle: 'M2 YoY', value: 5.71, change: 0.3, unit: '%', date: '2026-09-01', pillar: 'leading', sparkline: [5.1, 5.4, 5.71] },
+        { id: 'M2SL', label: 'M2', subtitle: 'M2 YoY', value: 5.71, change: 0.3, unit: '%', date: '2026-10-01', pillar: 'leading', sparkline: [5.1, 5.4, 5.71] },
         { id: 'NFCI', label: 'NFCI', subtitle: 'NFCI', value: -0.48, change: -0.02, unit: 'idx', date: '2026-11-13', pillar: 'leading', sparkline: [-0.4, -0.45, -0.48] },
         { id: 'BAMLH0A0HYM2', label: 'HY Spread', subtitle: 'HY Spread', value: 3.52, change: -0.04, unit: '%', date: '2026-11-19', pillar: 'leading', sparkline: [3.6, 3.56, 3.52] },
         { id: 'DFII10', label: '10Y Real', subtitle: '10Y Real', value: 2.88, change: 0.03, unit: '%', date: '2026-11-19', pillar: 'leading', sparkline: [2.8, 2.85, 2.88] },
@@ -706,9 +710,9 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
         { id: 'ICSA', label: 'Claims', subtitle: 'Claims', value: 203000, change: -2000, unit: 'đơn', date: '2026-11-14', pillar: 'leading', sparkline: [208000, 205000, 203000] },
         { id: 'PERMIT', label: 'Permits', subtitle: 'Permits', value: -8.67, change: -1.1, unit: '%', date: '2026-10-01', pillar: 'leading', sparkline: [-6.5, -7.5, -8.67] },
       ],
-      updatedAt: 1700000000000,
+      updatedAt: testNow,
     };
-    const compass = evaluateInvestmentCompass(compassMarkets, [], 1700000000000);
+    const compass = evaluateInvestmentCompass(compassMarkets, [], testNow);
 
     expect(compass).not.toBeNull();
     expect(compass?.stance).toBe('selective_growth');
@@ -829,7 +833,7 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
         { id: 'T10Y3M', label: '10Y3M', subtitle: '10Y3M', value: 0.6, change: 0.02, unit: '%', date: '2026-11-01', frequency: 'monthly', pillar: 'leading', sparkline: [] },
       ],
       updatedAt: 1700000000000,
-    });
+    }, undefined, Date.UTC(2026, 10, 22));
 
     expect(dualCompass).not.toBeNull();
     expect(dualCompass?.netLiquidityBillions).toBeCloseTo(5824.4, 1);
@@ -898,7 +902,9 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
       crypto: [],
       fearGreed: null,
       macro: [],
-      vnMacroPulse: { vn10yYieldPct: 5.2, updatedAt: 1 },
+      vnMacroPulse: { vn10yYieldPct: 5.2, updatedAt: 1, fieldMeta: {
+        vn10yYieldPct: { source: 'test', period: '20/11/2026', fetchedAt: Date.UTC(2026, 10, 22) },
+      } },
       fred: [
         { id: 'M2SL', label: 'M2', subtitle: 'M2', value: 5.7, change: 0.2, unit: '%', date: '2026-10-01', pillar: 'leading', sparkline: [] },
         { id: 'VIXCLS', label: 'VIX', subtitle: 'VIX', value: 24.2, change: 3.1, unit: 'pts', date: '2026-11-20', pillar: 'market', sparkline: [] },
@@ -906,7 +912,7 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
         { id: 'T5YIFR', label: '5Y5Y', subtitle: '5Y5Y', value: 2.31, change: -0.01, unit: '%', date: '2026-11-21', pillar: 'inflation', sparkline: [] },
       ],
       updatedAt: 1,
-    });
+    }, undefined, Date.UTC(2026, 10, 22));
 
     expect(compass?.vnIndexPe).toBe(10.46);
     expect(compass?.vnErpPct).toBeCloseTo(4.36, 1);
@@ -928,10 +934,10 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
     const vnPulse = parseTradingEconomicsVietnamHtml(
       `<table>
         <tr><td><a href='/vietnam/inflation-cpi'>Inflation Rate</a></td><td>5.09</td><td>5.08</td><td>Oct/26</td></tr>
-        <tr><td><a href='/vietnam/manufacturing-pmi'>Manufacturing PMI</a></td><td>52.3</td><td>51.9</td></tr>
-        <tr><td><a href='/vietnam/interbank-rate'>Interbank Rate</a></td><td>7.66</td><td>7.04</td></tr>
-        <tr><td><a href='/vietnam/gdp-growth-annual'>GDP Annual Growth Rate</a></td><td>9.95</td><td>8.81</td></tr>
-        <tr><td><a href='/vietnam/balance-of-trade'>Balance of Trade</a></td><td>7.31</td><td>1.27</td></tr>
+        <tr><td><a href='/vietnam/manufacturing-pmi'>Manufacturing PMI</a></td><td>52.3</td><td>51.9</td><td>Oct/26</td></tr>
+        <tr><td><a href='/vietnam/interbank-rate'>Interbank Rate</a></td><td>7.66</td><td>7.04</td><td>Nov/26</td></tr>
+        <tr><td><a href='/vietnam/gdp-growth-annual'>GDP Annual Growth Rate</a></td><td>9.95</td><td>8.81</td><td>Q3/2026</td></tr>
+        <tr><td><a href='/vietnam/balance-of-trade'>Balance of Trade</a></td><td>7.31</td><td>1.27</td><td>Oct/26</td></tr>
       </table>`,
       `<meta name="description" content="The yield on Vietnam 10Y Bond Yield held steady at 4.57% on November 20, 2026." />`,
       now,
@@ -998,12 +1004,13 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
       ],
       fred: [
         { id: 'DGS10', label: 'US 10Y', subtitle: 'US 10Y', value: 5.04, change: 0, unit: '%', date: '2026-11-20', pillar: 'market' as const, sparkline: [] },
-        { id: 'PCEPILFE', label: 'Core PCE', subtitle: 'Core PCE', value: 3.12, change: 0.09, zScore: 1.01, unit: '%', date: '2026-09-01', pillar: 'inflation' as const, sparkline: [] },
-        { id: 'M2SL', label: 'M2', subtitle: 'M2', value: 5.71, change: 0.1, unit: '%', date: '2026-09-01', pillar: 'leading' as const, sparkline: [] },
+        { id: 'PCEPILFE', label: 'Core PCE', subtitle: 'Core PCE', value: 3.12, change: 0.09, zScore: 1.01, unit: '%', date: '2026-10-01', pillar: 'inflation' as const, sparkline: [] },
+        { id: 'M2SL', label: 'M2', subtitle: 'M2', value: 5.71, change: 0.1, unit: '%', date: '2026-10-01', pillar: 'leading' as const, sparkline: [] },
       ],
       vnMacroPulse: {
         ...vnPulse,
         sp500PeRatio: 23.55,
+        fieldMeta: { ...vnPulse.fieldMeta, sp500PeRatio: { source: 'test', period: '20/11/2026', fetchedAt: now } },
         updatedAt: 1,
       },
       updatedAt: 1,
@@ -1150,6 +1157,25 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
     }
   });
 
+  it('uses the Vietcombank XML timestamp and rejects missing, invalid, and future timestamps', () => {
+    const now = Date.UTC(2026, 11, 6, 17);
+    const xml = (date: string) => `<ExrateList>${date}<Exrate CurrencyCode="USD" Sell="25,980.00" /></ExrateList>`;
+    const parse = (date: string) => parseVietnamOfficialYtdContext({ now, vcbFxXml: xml(date) });
+    expect(parse('<DateTime>12/6/2026 11:55:30 PM</DateTime>')).toMatchObject({
+      vcbSellUsdVnd: 25980, fieldMeta: { vcbSellUsdVnd: { period: '06/12/2026' } },
+    });
+    expect(parse('<DateTime>1/1/2025 12:00:00 AM</DateTime>').fieldMeta?.vcbSellUsdVnd?.period).toBe('01/01/2025');
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(parse('').vcbSellUsdVnd).toBeUndefined();
+      expect(parse('<DateTime>2/30/2026 12:00:00 PM</DateTime>').vcbSellUsdVnd).toBeUndefined();
+      expect(parse('<DateTime>12/7/2026 1:00:00 AM</DateTime>').vcbSellUsdVnd).toBeUndefined();
+      expect(warning).toHaveBeenCalledTimes(3);
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
   it('aligns Vietnam CPI strictly on YTD Average vs 4.5% National Assembly target and flags lagged 2025 Current Account vs 2026 YTD Trade Deficit', () => {
     const ytdCtx = parseVietnamOfficialYtdContext({
       now: Date.UTC(2026, 10, 22, 12, 0, 0),
@@ -1187,7 +1213,7 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
           <item><title>Xuất nhập khẩu vượt 1.070 tỷ USD, nhập siêu còn 11,74 tỷ USD</title><pubDate>Wed, 18 Nov 2026 09:00:00 GMT</pubDate></item>
         </channel></rss>
       `,
-      vcbFxXml: `<ExrateList><Exrate CurrencyCode="USD" Buy="25,570.00" Transfer="25,600.00" Sell="25,980.00" /></ExrateList>`,
+      vcbFxXml: `<ExrateList><DateTime>11/22/2026 10:00:00 AM</DateTime><Exrate CurrencyCode="USD" Buy="25,570.00" Transfer="25,600.00" Sell="25,980.00" /></ExrateList>`,
     });
 
     expect(ytdCtx.ytdCpiMonths).toBe(10);
@@ -1258,7 +1284,7 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
           ytdTradeBalanceBillionUsd: { source: 'Cục Thống kê (NSO)', period: '10T/2026', fetchedAt: pulseNow, retained: false },
           interbankRatePct: { source: 'SBV / TE', fetchedAt: pulseNow, retained: false },
           vn10yYieldPct: { source: 'VBMA / TE', fetchedAt: pulseNow, retained: false },
-          vcbSellUsdVnd: { source: 'Vietcombank', fetchedAt: pulseNow, retained: false },
+          vcbSellUsdVnd: { source: 'Vietcombank', period: '22/11/2026', fetchedAt: pulseNow, retained: false },
         },
         updatedAt: pulseNow,
       },
@@ -1349,12 +1375,12 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
         { id: 'T10Y3M', label: 'T10Y3M', subtitle: 'T10Y3M', value: 0.6, change: -0.1, unit: '%', date: '2026-11-20', sparkline: [0.6] },
         { id: 'T10Y2Y', label: 'T10Y2Y', subtitle: 'Độ dốc 10Y-2Y', value: 0.29, change: 0.01, unit: '%', date: '2026-11-20', sparkline: [0.29] },
         { id: 'DGS10', label: 'US 10Y', subtitle: 'US 10Y', value: 5.04, change: 0, unit: '%', date: '2026-11-19', sparkline: [5.04] },
-        { id: 'PCEPILFE', label: 'Core PCE', subtitle: 'Core PCE', value: 3.12, change: 0.1, unit: '%', date: '2026-09-01', sparkline: [3.12] },
+        { id: 'PCEPILFE', label: 'Core PCE', subtitle: 'Core PCE', value: 3.12, change: 0.1, unit: '%', date: '2026-10-01', sparkline: [3.12] },
         { id: 'T5YIFR', label: '5Y5Y Breakeven', subtitle: 'Lạm phát Hòa vốn Kỳ hạn 5Y5Y', value: 2.12, change: 0, unit: '%', date: '2026-11-20', sparkline: [2.12] },
       ],
       vnMacroPulse: { sp500PeRatio: 23.55, updatedAt: 1 },
       updatedAt: 1,
-    });
+    }, [], Date.UTC(2026, 10, 22));
 
     expect(usHealth.us?.recessionProb12m).toBe(12.4);
     expect(usHealth.us?.pillars[1].title).toBe('2. CORE PCE · CPI & LẠM PHÁT HÒA VỐN TRÁI PHIẾU');

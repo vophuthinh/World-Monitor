@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** Free-tier tokens per day, per model, as Groq reports them in its 429 replies. */
@@ -14,7 +14,13 @@ let dir: string | null = null;
 export function loadGroqUsage(cacheDir: string): void {
   dir = cacheDir;
   try {
-    spent = JSON.parse(readFileSync(join(cacheDir, 'groq-usage.json'), 'utf8'));
+    const parsed = JSON.parse(readFileSync(join(cacheDir, 'groq-usage.json'), 'utf8')) as unknown;
+    spent = Array.isArray(parsed)
+      ? parsed.filter(
+          (s): s is { at: number; model: string; tokens: number } =>
+            Boolean(s && typeof s.at === 'number' && typeof s.model === 'string' && typeof s.tokens === 'number'),
+        )
+      : [];
   } catch {
     spent = [];
   }
@@ -36,8 +42,12 @@ export function recordUsage(model: string, tokens: number, now = Date.now()): vo
   spent = [...spent.filter((s) => now - s.at < DAY_MS), { at: now, model, tokens }];
   const target = dir;
   if (target) {
+    const file = join(target, 'groq-usage.json');
+    const tmp = `${file}.${process.pid}.${now}.tmp`;
+    const payload = JSON.stringify(spent);
     void mkdir(target, { recursive: true })
-      .then(() => writeFile(join(target, 'groq-usage.json'), JSON.stringify(spent), 'utf8'))
+      .then(() => writeFile(tmp, payload, 'utf8'))
+      .then(() => rename(tmp, file))
       .catch(() => {});
   }
 }

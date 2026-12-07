@@ -1,5 +1,6 @@
 import { selectTopHotPolymarket } from '@shared/intelligence';
 import { evaluateInvestmentCompass, evaluateMacroHealth } from '@shared/macro-health';
+import { isUsableFredObservation } from '@shared/macro/observation-freshness';
 import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type {
   AiAskResponse,
@@ -60,6 +61,7 @@ export async function callGroqChatCompletion(
     apiKey?: string;
     models?: readonly string[];
     budgetShare?: number;
+    allowGeminiFallback?: boolean;
   } = {},
 ): Promise<LlmCallResult | null> {
   const groqKey = (options.apiKey ?? process.env.GROQ_API_KEY ?? '').trim();
@@ -121,16 +123,33 @@ export async function callGroqChatCompletion(
     }
   }
 
-  if (geminiKey) {
+  if (geminiKey && options.allowGeminiFallback !== false) {
     const t0 = Date.now();
     try {
-      const prompt = messages.map((m) => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n');
+      const sysParts = messages.filter((m) => m.role === 'system').map((m) => m.content);
+      const userParts = messages.filter((m) => m.role !== 'system');
+      const prompt = (userParts.length > 0 ? userParts : messages)
+        .map((m) => (userParts.length > 1 ? `[${m.role.toUpperCase()}]\n${m.content}` : m.content))
+        .join('\n\n');
+      const geminiBody: Record<string, unknown> = {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature,
+          maxOutputTokens: maxTokens,
+        },
+      };
+      if (sysParts.length > 0) {
+        geminiBody.systemInstruction = { parts: [{ text: sysParts.join('\n\n') }] };
+      }
       const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': geminiKey,
+          },
+          body: JSON.stringify(geminiBody),
           signal: AbortSignal.timeout(timeoutMs),
         },
       );
@@ -247,8 +266,9 @@ export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now()):
       lines.push(`[GIÁ XĂNG DẦU] ${fuelSummary}`);
     }
 
-    if (markets.fred && markets.fred.length > 0) {
-      const fredSummary = markets.fred
+    const currentFred = markets.fred?.filter((metric) => isUsableFredObservation(metric, now)) ?? [];
+    if (currentFred.length > 0) {
+      const fredSummary = currentFred
         .map(
           (f) =>
             `${f.label}: ${f.value}${f.unit === '%' ? '%' : ` ${f.unit}`} (${f.change >= 0 ? '+' : ''}${f.change})`,
@@ -562,6 +582,13 @@ export async function generateAiSitrep(
 ): Promise<AiSitrepSnapshot> {
   const now = Date.now();
   const populated = countPopulatedCollectors(store, now);
+
+  if (!cachedSitrep) {
+    const hydrated = store.get<AiSitrepSnapshot>('ai-sitrep', now);
+    if (hydrated && typeof hydrated.generatedAt === 'number' && now - hydrated.generatedAt < SITREP_TTL_MS) {
+      cachedSitrep = { snapshot: hydrated, populatedCount: populated };
+    }
+  }
 
   if (
     !forceRefresh &&

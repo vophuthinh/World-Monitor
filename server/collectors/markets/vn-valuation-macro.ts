@@ -328,8 +328,6 @@ export function parseVietnamOfficialYtdContext(params: {
   const currentYear = vnNow.getUTCFullYear();
   const currentMonth = vnNow.getUTCMonth() + 1;
   const dayOfMonth = vnNow.getUTCDate();
-  const vnDateStr = `${String(dayOfMonth).padStart(2, '0')}/${String(currentMonth).padStart(2, '0')}/${currentYear}`;
-
   // GSO releases cumulative M-month CPI & trade around the 3rd–6th day of month M+1.
   // Before Feb 5 of a new year, multi-month YTD belongs to the prior year (12M); otherwise cap to published months of currentYear.
   const isEarlyNewYear = currentMonth === 1 || (currentMonth === 2 && dayOfMonth < 5);
@@ -340,17 +338,29 @@ export function parseVietnamOfficialYtdContext(params: {
 
   if (params.vcbFxXml) {
     const vcbMatch = params.vcbFxXml.match(/CurrencyCode=["']USD["'][^>]*Sell=["']([0-9,.]+)["']/i);
-    if (vcbMatch) {
+    const dateMatch = params.vcbFxXml.match(/<DateTime>\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})\s+(AM|PM)\s*<\/DateTime>/i);
+    if (vcbMatch && dateMatch) {
       const num = Number(vcbMatch[1].replace(/,/g, ''));
-      if (Number.isFinite(num) && num > 18_000 && num < 40_000) {
+      const [, monthText, dayText, yearText, hourText, minuteText, secondText, meridiem] = dateMatch;
+      const month = Number(monthText), day = Number(dayText), year = Number(yearText);
+      const hour = Number(hourText), minute = Number(minuteText), second = Number(secondText);
+      const date = new Date(Date.UTC(year, month - 1, day));
+      const validDate = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+      const timestamp = Date.UTC(year, month - 1, day, hour % 12 + (meridiem.toUpperCase() === 'PM' ? 12 : 0) - 7, minute, second);
+      if (Number.isFinite(num) && num > 18_000 && num < 40_000 && validDate &&
+        hour >= 1 && hour <= 12 && minute < 60 && second < 60 && timestamp <= ts) {
         out.vcbSellUsdVnd = Math.round(num);
         fieldMeta.vcbSellUsdVnd = {
           source: 'Vietcombank',
-          period: vnDateStr,
+          period: `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`,
           fetchedAt: ts,
           retained: false,
         };
+      } else {
+        console.warn('[markets] Vietcombank USD rate or source timestamp is invalid');
       }
+    } else if (vcbMatch) {
+      console.warn('[markets] Vietcombank USD rate has no valid source timestamp');
     }
   }
 

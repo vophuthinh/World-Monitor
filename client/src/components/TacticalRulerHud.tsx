@@ -35,13 +35,13 @@ export function TacticalRulerHud({
   return (
     <aside
       aria-label="Thước đo Hải lý, Phương vị, ETA & Vòng bán kính EEZ"
-      className="perf-isolated-overlay pointer-events-auto max-h-[46dvh] w-full overflow-y-auto overscroll-contain rounded-md border border-cyan-500/45 bg-[#090f1a]/96 p-3 shadow-2xl backdrop-blur-md sm:max-h-none sm:w-[356px] sm:max-w-[calc(100vw-24px)]"
+      className="perf-isolated-overlay pointer-events-auto max-h-[46dvh] w-full overflow-y-auto overscroll-contain rounded-lg border border-slate-800 bg-[#0a1220]/96 p-3 shadow-xl backdrop-blur-md sm:max-h-none sm:w-[356px] sm:max-w-[calc(100vw-24px)]"
     >
       <div className="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-2">
         <div className="flex items-center gap-1.5">
           <Ruler size={14} weight="bold" className="text-cyan-400" />
-          <span className="font-mono text-[11px] font-bold tracking-wider text-cyan-200">
-            THƯỚC ĐO HẢI LÝ · ETA &amp; VÒNG EEZ
+          <span className="text-xs font-semibold text-slate-100">
+            Thước đo hải lý · ETA &amp; vòng EEZ
           </span>
         </div>
         <div className="flex items-center gap-1">
@@ -98,7 +98,7 @@ export function TacticalRulerHud({
       {/* Distance, Bearing & ETA Results */}
       {waypoints.length >= 2 ? (
         <div className="mt-2.5 space-y-2">
-          <div className="grid grid-cols-2 gap-1.5 rounded border border-cyan-500/30 bg-[#0d1524] p-2 font-mono tabular-nums">
+          <div className="grid grid-cols-2 gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 p-2 font-mono tabular-nums">
             <div>
               <div className="text-[10px] text-slate-400">TỔNG KHOẢNG CÁCH</div>
               <div className="mt-0.5 text-sm font-bold text-cyan-300">
@@ -122,7 +122,7 @@ export function TacticalRulerHud({
             </div>
           </div>
 
-          <div className="rounded border border-slate-800/90 bg-slate-950/60 px-2.5 py-1.5">
+          <div className="rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5">
             <div className="mb-1 flex items-center gap-1 font-mono text-[10px] text-slate-400">
               <Timer size={11} className="text-sky-400" />
               THỜI GIAN TIẾP CẬN DỰ KIẾN (ETA)
@@ -140,7 +140,7 @@ export function TacticalRulerHud({
           </div>
         </div>
       ) : (
-        <div className="mt-2 rounded border border-slate-800/80 bg-[#0d1524] px-2.5 py-2 text-xs text-slate-300">
+        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2 text-xs text-slate-300">
           {waypoints.length === 0
             ? 'Chưa có mốc đo. Bấm điểm đầu tiên trên bản đồ hoặc chọn mốc ở trên.'
             : `Đã ghim mốc 1 (${waypoints[0].label ?? `${Math.abs(waypoints[0].lat).toFixed(2)}°${waypoints[0].lat >= 0 ? 'N' : 'S'}, ${Math.abs(waypoints[0].lon).toFixed(2)}°${waypoints[0].lon >= 0 ? 'E' : 'W'}`}). Hãy bấm điểm thứ 2 trên bản đồ.`}
@@ -151,8 +151,8 @@ export function TacticalRulerHud({
       <div className="mt-2.5 border-t border-slate-800/90 pt-2">
         <div className="flex items-center justify-between font-mono text-[10px] text-slate-400">
           <span className="inline-flex items-center gap-1">
-            <Crosshair size={11} className="text-amber-400" />
-            VÒNG BÁN KÍNH 12 NM &amp; 200 NM EEZ
+            <Crosshair size={11} className="text-cyan-400" />
+            Vòng bán kính 12 nm &amp; 200 nm EEZ
           </span>
           {rangeAnchor && (
             <button
@@ -175,8 +175,8 @@ export function TacticalRulerHud({
                 onClick={() => onSelectRangeAnchor(active ? null : anc)}
                 className={`min-h-8 rounded border px-2 py-1 font-mono text-[10px] transition sm:min-h-0 sm:px-1.5 sm:py-0.5 ${
                   active
-                    ? 'border-amber-400/65 bg-amber-500/20 font-semibold text-amber-100'
-                    : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:text-slate-200'
+                    ? 'border-cyan-500/55 bg-cyan-500/18 font-semibold text-cyan-200'
+                    : 'border-slate-800 bg-slate-900/75 text-slate-400 hover:text-slate-200'
                 }`}
               >
                 {anc.name}
@@ -200,8 +200,8 @@ export function TacticalRulerHud({
               }
               className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition ${
                 rangeAnchor?.id === 'ruler-origin'
-                  ? 'border-amber-400/65 bg-amber-500/20 font-semibold text-amber-100'
-                  : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:text-slate-200'
+                  ? 'border-cyan-500/55 bg-cyan-500/18 font-semibold text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/75 text-slate-400 hover:text-slate-200'
               }`}
             >
               Quanh Mốc #1
@@ -247,7 +247,7 @@ export function TimelineReplayBar({
     <div
       role="region"
       aria-label="Thanh tua ngược diễn biến 24 giờ trên bản đồ"
-      className="perf-isolated-overlay pointer-events-auto w-full max-w-[540px] rounded-md border border-amber-500/45 bg-[#090f1a]/95 px-3 py-2 shadow-2xl backdrop-blur-md"
+      className="perf-isolated-overlay pointer-events-auto w-full max-w-[540px] rounded-lg border border-slate-800 bg-[#0a1220]/96 px-3 py-2 shadow-xl backdrop-blur-md"
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
@@ -256,14 +256,14 @@ export function TimelineReplayBar({
             onClick={onTogglePlay}
             className={`inline-flex min-h-9 items-center gap-1 rounded border px-2.5 py-1 font-semibold transition sm:min-h-0 sm:px-2 sm:py-0.5 ${
               playing
-                ? 'border-amber-400/65 bg-amber-500/25 text-amber-100'
-                : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/50'
+                ? 'border-cyan-500/55 bg-cyan-500/18 text-cyan-200'
+                : 'border-slate-800 bg-slate-900/80 text-slate-200 hover:border-cyan-500/45'
             }`}
           >
             {playing ? <Pause size={10} weight="fill" /> : <Play size={10} weight="fill" />}
             <span>{playing ? 'Tạm dừng' : 'Phát lại 24h'}</span>
           </button>
-          <span className="rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 font-bold text-amber-200 tabular-nums">
+          <span className="rounded border border-slate-800 bg-slate-900/80 px-1.5 py-0.5 font-semibold text-cyan-200 tabular-nums">
             {offsetHours === 0 ? 'TRỰC TIẾP' : `Mốc ${offsetHours}h (${vnTime})`}
           </span>
         </div>
@@ -302,7 +302,7 @@ export function TimelineReplayBar({
           step={0.5}
           value={offsetHours}
           onChange={(e) => onChangeOffsetHours(Number(e.target.value))}
-          className="h-1 flex-1 cursor-pointer accent-amber-400"
+          className="h-1 flex-1 cursor-pointer accent-cyan-400"
         />
         <span className="text-emerald-300">Live</span>
       </div>

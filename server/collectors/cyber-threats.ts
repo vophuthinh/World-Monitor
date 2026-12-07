@@ -1,5 +1,7 @@
 import type { GeoPointFeature, SeverityLevel } from '@shared/types';
+import { setBounded } from '../lib/bounded-map';
 import { NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
+import { isPublicIpv4 } from '../lib/ioc-scanner';
 
 const FEODO_BLOCKLIST_URL = 'https://feodotracker.abuse.ch/downloads/ipblocklist.json';
 const C2_INTEL_CSV_URL =
@@ -442,7 +444,7 @@ interface IpApiBatchResponseItem {
 }
 
 async function resolveIpGeolocations(ips: readonly string[]): Promise<Map<string, IpGeoRecord>> {
-  const uncached = ips.filter((ip) => !ipGeoCache.has(ip)).slice(0, 90);
+  const uncached = ips.filter((ip) => isPublicIpv4(ip) && !ipGeoCache.has(ip)).slice(0, 90);
 
   if (uncached.length > 0) {
     try {
@@ -461,25 +463,25 @@ async function resolveIpGeolocations(ips: readonly string[]): Promise<Map<string
         if (Array.isArray(rows)) {
           for (const row of rows) {
             if (row?.status === 'success' && row.query && Number.isFinite(row.lat) && Number.isFinite(row.lon)) {
-              ipGeoCache.set(row.query, {
-                lat: Number(row.lat),
-                lon: Number(row.lon),
-                country: row.country ?? 'Unknown',
-                countryCode: row.countryCode,
-                city: row.city ?? '',
-                org: row.org || row.isp || row.as || 'Autonomous System',
-              });
+              setBounded(
+                ipGeoCache,
+                row.query,
+                {
+                  lat: Number(row.lat),
+                  lon: Number(row.lon),
+                  country: row.country ?? 'Unknown',
+                  countryCode: row.countryCode,
+                  city: row.city ?? '',
+                  org: row.org || row.isp || row.as || 'Autonomous System',
+                },
+                1_500,
+              );
             }
           }
         }
       }
     } catch {
       // Keep cached entries if ip-api batch temporarily throttles
-    }
-
-    if (ipGeoCache.size > 1_500) {
-      const oldest = ipGeoCache.keys().next().value;
-      if (oldest) ipGeoCache.delete(oldest);
     }
   }
 
@@ -525,6 +527,11 @@ export async function fetchCyberThreats(): Promise<GeoPointFeature[]> {
       userAgent: NAMED_APP_UA,
     }),
   ]);
+
+  const feedOutcomes = [feodoRes, c2Res, sansRes, ipsumRes, etRes, fireholRes, sshRes];
+  if (!feedOutcomes.some((r) => r.status === 'fulfilled')) {
+    throw new Error('All 7 live cyber threat feeds timed out or failed');
+  }
 
   const candidates: RawCyberIocCandidate[] = [];
   if (feodoRes.status === 'fulfilled') {

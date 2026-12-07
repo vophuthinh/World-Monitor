@@ -32,16 +32,18 @@ import type {
 import type { CollectorScheduler } from './cache/scheduler';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
 import { fetchVnStockChartSeries, isValidVnStockSymbol } from './collectors/markets/vn-stock-chart';
+import { fetchVietnamForecasts } from './collectors/vietnam-forecast';
 import { radarTile } from './collectors/weather-radar';
 import { searchCountries } from './collectors/countries';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
 import { answerMonitorQuestion, generateAiSitrep } from './lib/groq-intel';
 import { lookupLiveIocOrCve } from './lib/ioc-scanner';
+import { buildMarketingBrief } from './lib/marketing-brief';
 import { fetchSpotWeather } from './lib/spot-weather';
 import { setBounded } from './lib/bounded-map';
 import type { RegimeHistoryLedger } from './lib/regime-ledger';
-import { RealtimeHub } from './realtime/hub';
+import { RealtimeHub, encodeSseEventFrame } from './realtime/hub';
 
 const STATIC_GEO_BUNDLE = buildStaticGeoBundle();
 /** Cap on simultaneous live (SSE) connections; the API has no login, so anyone on the network can open one. */
@@ -53,6 +55,8 @@ const encoder = new TextEncoder();
 const DEFAULT_TRUSTED_ORIGINS = new Set([
   'http://localhost:5173',
   'http://127.0.0.1:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5174',
   'http://localhost:8787',
   'http://127.0.0.1:8787',
 ]);
@@ -105,6 +109,8 @@ export function createApp(
 ): Hono {
   const app = new Hono();
   const store = scheduler.getStore();
+  let vietnamForecastCache: Awaited<ReturnType<typeof fetchVietnamForecasts>> | undefined;
+  let vietnamForecastRequest: ReturnType<typeof fetchVietnamForecasts> | undefined;
   let lastSitrepRefreshMs = 0;
   const policySummaryBuckets = new Map<string, number[]>();
   const SITREP_COOLDOWN_MS = 20_000;
@@ -170,20 +176,23 @@ export function createApp(
 
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
-        const pushFrame = (frame: string) => {
+        const pushBytes = (bytes: Uint8Array) => {
           // desiredSize <= 0 means the client is not reading: stop buffering for it.
           if ((controller.desiredSize ?? 1) <= 0) {
             cleanupFn?.();
             return;
           }
           try {
-            controller.enqueue(encoder.encode(frame));
+            controller.enqueue(bytes);
           } catch {
             // Stream closed
           }
         };
+        const pushFrame = (frame: string) => {
+          pushBytes(encoder.encode(frame));
+        };
         const sendEvent = (event: RealtimeServerEvent) => {
-          pushFrame(`data: ${JSON.stringify(event)}\n\n`);
+          pushBytes(encodeSseEventFrame(event));
         };
 
         sendEvent({
@@ -232,11 +241,56 @@ export function createApp(
     return c.json(store.getAllHealth());
   });
 
+  app.get('/api/vietnam-forecast', async (c) => {
+    try {
+      const now = Date.now();
+      const currentMonth = new Date(now + 7 * 3_600_000).toISOString().slice(0, 7);
+      const cachedMonth = vietnamForecastCache
+        ? new Date(vietnamForecastCache.generatedAt + 7 * 3_600_000).toISOString().slice(0, 7)
+        : '';
+      if (!vietnamForecastCache || now - vietnamForecastCache.generatedAt >= 6 * 3_600_000 || currentMonth !== cachedMonth) {
+        vietnamForecastRequest ??= fetchVietnamForecasts();
+        try {
+          vietnamForecastCache = await vietnamForecastRequest;
+        } finally {
+          vietnamForecastRequest = undefined;
+        }
+      }
+      return c.json(vietnamForecastCache);
+    } catch (error) {
+      console.error('[vietnam-forecast]', error);
+      return c.json({ error: 'Không thể tải dữ liệu dự báo Việt Nam từ World Bank' }, 503);
+    }
+  });
+
+  app.get('/api/marketing-brief', (c) => {
+    const now = Date.now();
+    const liveUnifiedNews = options.getUnifiedNews?.();
+    const resolvedNews =
+      liveUnifiedNews && liveUnifiedNews.length > 0
+        ? liveUnifiedNews
+        : store.get<NewsItem[]>('rss-news', now) ?? [];
+    const items = buildMarketingBrief(
+      store.get<TechCyberSnapshot>('tech-cyber', now),
+      store.get<PolicyLegalSnapshot>('policy-legal', now),
+      resolvedNews,
+    );
+    return c.json({ items });
+  });
+
+  const iocLookupBuckets = new Map<string, number[]>();
   app.get('/api/ioc-lookup', async (c) => {
     const q = (c.req.query('q') ?? '').trim();
     if (!q) {
       return c.json({ error: 'Thiếu tham số q (IP hoặc mã CVE)' }, 400);
     }
+    const now = Date.now();
+    const clientIp = clientIpOf(c);
+    const recent = (iocLookupBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= 15) {
+      return c.json({ error: 'Tra cứu IOC/CVE quá nhanh, vui lòng đợi ít giây.' }, 429);
+    }
+    setBounded(iocLookupBuckets, clientIp, [...recent, now], 200);
     try {
       const result = await lookupLiveIocOrCve(q);
       return c.json(result);
@@ -248,15 +302,23 @@ export function createApp(
     }
   });
 
+  const radarTileBuckets = new Map<string, number[]>();
   app.get('/api/radar-tile/v2/radar/:id{[A-Za-z0-9_]+}/:size{256|512}/:z{[0-7]}/:x{[0-9]+}/:file{[0-9]+\\.png}', async (c) => {
     const { id, size, z, x, file } = c.req.param();
     const [zoom, col, row] = [Number(z), Number(x), Number.parseInt(file, 10)];
     if (col >= 2 ** zoom || row >= 2 ** zoom) return c.json({ error: 'Tile out of range' }, 400);
+    const now = Date.now();
     // Only frames of the current snapshot, so made-up ids cannot drive outbound requests.
-    const radar = store.get<WeatherRadarSnapshot>('weather-radar', Date.now());
+    const radar = store.get<WeatherRadarSnapshot>('weather-radar', now);
     if (!radar?.pastFrames.some((f) => f.path === `/v2/radar/${id}`)) {
       return c.json({ error: 'Unknown radar frame' }, 404);
     }
+    const clientIp = clientIpOf(c);
+    const recent = (radarTileBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= 240) {
+      return c.json({ error: 'Quá nhiều yêu cầu ảnh radar, vui lòng đợi ít giây.' }, 429);
+    }
+    setBounded(radarTileBuckets, clientIp, [...recent, now], 200);
     try {
       const tile = await radarTile(id, Number(size) as 256 | 512, zoom, col, row);
       c.header('Cache-Control', 'public, max-age=3600');
@@ -313,6 +375,14 @@ export function createApp(
   });
 
   app.get('/api/ai-sitrep', async (c) => {
+    const existing = store.get<AiSitrepSnapshot>('ai-sitrep');
+    if (existing && Date.now() - existing.generatedAt < 10 * 60_000) {
+      return c.json(existing);
+    }
+    if (store.getRegistration('ai-sitrep')) {
+      const refreshed = await store.refresh('ai-sitrep', () => generateAiSitrep(store, false));
+      if (refreshed) return c.json(refreshed);
+    }
     const sitrep = await generateAiSitrep(store, false);
     store.set('ai-sitrep', sitrep, 2 * 3_600_000, sitrep.bullets.length);
     return c.json(sitrep);
@@ -329,14 +399,26 @@ export function createApp(
         429,
       );
     }
+    if (store.getRegistration('ai-sitrep')) {
+      const refreshed = await store.refresh('ai-sitrep', () => generateAiSitrep(store, true));
+      if (refreshed) return c.json(refreshed);
+    }
     const sitrep = await generateAiSitrep(store, true);
     store.set('ai-sitrep', sitrep, 2 * 3_600_000, sitrep.bullets.length);
     return c.json(sitrep);
   });
 
+  const countryLookupBuckets = new Map<string, number[]>();
   app.get('/api/countries', async (c) => {
     const query = (c.req.query('q') ?? '').trim();
     if (query.length < 2 || query.length > 80) return c.json({ error: 'Nhập tên quốc gia từ 2 đến 80 ký tự.' }, 400);
+    const now = Date.now();
+    const clientIp = clientIpOf(c);
+    const recent = (countryLookupBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= 12) {
+      return c.json({ error: 'Tra cứu quốc gia quá nhanh, vui lòng đợi ít giây.' }, 429);
+    }
+    setBounded(countryLookupBuckets, clientIp, [...recent, now], 200);
     try {
       return c.json({ countries: await searchCountries(query) });
     } catch (error) {
@@ -403,12 +485,7 @@ export function createApp(
           429,
         );
       }
-      recent.push(now);
-      policySummaryBuckets.set(clientIp, recent);
-      if (policySummaryBuckets.size > 200) {
-        const firstKey = policySummaryBuckets.keys().next().value;
-        if (firstKey) policySummaryBuckets.delete(firstKey);
-      }
+      setBounded(policySummaryBuckets, clientIp, [...recent, now], 200);
 
       // Never trust client-supplied title/docCode: they feed the AI prompt and the result is
       // persisted on the item, so take them from the server-side snapshot by id.
@@ -431,14 +508,21 @@ export function createApp(
         legalRelations: target.legalRelations,
       });
 
-      const latestPolicy = store.get<PolicyLegalSnapshot>('policy-legal') ?? currentPolicy;
-      const updatedPolicy: PolicyLegalSnapshot = {
+      const patched = await store.patchData<PolicyLegalSnapshot>('policy-legal', (latestPolicy) => ({
         ...latestPolicy,
         items: latestPolicy.items.map((item) =>
           item.id === summary.id ? { ...item, highlights: summary.highlights, aiSummarized: true } : item,
         ),
-      };
-      store.set('policy-legal', updatedPolicy, 12 * 3_600_000, updatedPolicy.items.length);
+      }));
+      if (!patched) {
+        const updatedPolicy: PolicyLegalSnapshot = {
+          ...currentPolicy,
+          items: currentPolicy.items.map((item) =>
+            item.id === summary.id ? { ...item, highlights: summary.highlights, aiSummarized: true } : item,
+          ),
+        };
+        store.set('policy-legal', updatedPolicy, 12 * 3_600_000, updatedPolicy.items.length);
+      }
 
       return c.json(summary);
     } catch (err) {
@@ -465,7 +549,7 @@ export function createApp(
     const liveWsVessels = options.getLiveVessels?.();
     const resolvedVessels = resolveFreshVessels(
       store.get<GeoPointFeature[]>('maritime-vessels', now) ?? [], now, liveWsVessels,
-    ).slice(0, 500);
+    ).slice(0, 750);
 
     const liveUnifiedNews = options.getUnifiedNews?.();
     const resolvedNews = (
@@ -538,7 +622,7 @@ export function createApp(
     const liveWsVessels = options.getLiveVessels?.();
     const resolvedVessels = resolveFreshVessels(
       store.get<GeoPointFeature[]>('maritime-vessels', now) ?? [], now, liveWsVessels,
-    );
+    ).slice(0, 750);
 
     const payload: LiveFastResponse = {
       serverTime: now,

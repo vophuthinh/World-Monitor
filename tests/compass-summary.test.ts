@@ -11,7 +11,10 @@ describe('compass summary', () => {
     const report = evaluateInvestmentCompass({
       quotes: [quote('VN-Index', 93.1, { peRatio: 10 }), quote('S&P 500', 102)],
       crypto: [], fearGreed: null, macro: [], updatedAt: now,
-      vnMacroPulse: { vn10yYieldPct: 4.5, interbankRatePct: 4.9, updatedAt: now },
+      vnMacroPulse: { vn10yYieldPct: 4.5, interbankRatePct: 4.9, updatedAt: now, fieldMeta: {
+        vn10yYieldPct: { source: 'test', period: '24/11/2026', fetchedAt: now },
+        interbankRatePct: { source: 'test', period: '24/11/2026', fetchedAt: now },
+      } },
       fred: [fred('M2SL', 5), fred('BAMLH0A0HYM2', 3.72), fred('SAHMREALTIME', 0), fred('VIXCLS', 26.36), fred('DFII10', 2.79)],
     }, undefined, now)!;
     expect(report.summary).toBe(

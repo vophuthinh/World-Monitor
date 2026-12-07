@@ -79,20 +79,32 @@ export function CommandPaletteModal({
   const [activeIndex, setActiveIndex] = useState(0);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const activeOptionRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
     if (open) {
-      if (typeof dialog.showModal === 'function') {
-        if (!dialog.open) dialog.showModal();
-      } else {
-        dialog.setAttribute('open', '');
+      previousFocusRef.current =
+        typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+      if (dialog) {
+        if (typeof dialog.showModal === 'function') {
+          if (!dialog.open) dialog.showModal();
+        } else {
+          dialog.setAttribute('open', '');
+        }
       }
       setQuery('');
       setActiveIndex(0);
       queueMicrotask(() => inputRef.current?.focus());
-    } else if (dialog.open || dialog.hasAttribute('open')) {
+      return () => {
+        const prev = previousFocusRef.current;
+        if (prev && typeof prev.focus === 'function' && prev.isConnected) {
+          queueMicrotask(() => prev.focus());
+        }
+      };
+    }
+    if (dialog && (dialog.open || dialog.hasAttribute('open'))) {
       if (typeof dialog.close === 'function') {
         dialog.close();
       } else {
@@ -100,6 +112,11 @@ export function CommandPaletteModal({
       }
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    activeOptionRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeIndex, open]);
 
   const baseActions = useMemo<PaletteAction[]>(
     () => [
@@ -357,7 +374,7 @@ export function CommandPaletteModal({
           executeItem(filteredActions[activeIndex]);
         }
       }}
-      className="command-palette-dialog m-0 mt-3 mx-auto w-[min(580px,calc(100vw-1rem))] max-w-[580px] overflow-hidden rounded-lg border border-cyan-500/45 bg-[#090f1a] p-0 text-slate-100 shadow-2xl sm:mt-[10vh] sm:w-[min(580px,calc(100vw-1.5rem))]"
+      className="command-palette-dialog m-0 mt-3 mx-auto w-[min(580px,calc(100vw-1rem))] max-w-[580px] overflow-hidden rounded-lg border border-slate-800 bg-[#0a1220] p-0 text-slate-100 shadow-2xl sm:mt-[10vh] sm:w-[min(580px,calc(100vw-1.5rem))]"
     >
       <div className="w-full overflow-hidden">
         <div className="flex items-center gap-2 border-b border-slate-800 px-3 py-2 sm:px-3.5 sm:py-2.5">
@@ -373,7 +390,7 @@ export function CommandPaletteModal({
             aria-label="Tìm lệnh điều hành nhanh"
             className="min-h-9 min-w-0 flex-1 bg-transparent text-base text-slate-100 placeholder:text-slate-500 focus:outline-none sm:min-h-0 sm:text-sm"
           />
-          <kbd className="hidden rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 sm:inline-block">
+          <kbd className="hidden rounded border border-slate-800 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 sm:inline-block">
             ESC
           </kbd>
           <button
@@ -398,20 +415,21 @@ export function CommandPaletteModal({
               return (
                 <button
                   key={act.id}
+                  ref={selected ? activeOptionRef : undefined}
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => executeItem(act)}
                   className={`flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition ${
-                    selected ? 'bg-cyan-500/15 text-cyan-100' : 'text-slate-200 hover:bg-slate-900/80'
+                    selected ? 'bg-cyan-500/15 text-cyan-200' : 'text-slate-200 hover:bg-slate-900/70'
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                    <div className="text-[11px] font-medium text-slate-400">
                       {act.group}
                     </div>
                     <div className="truncate text-xs font-medium">{act.label}</div>
                   </div>
-                  <span className="shrink-0 rounded border border-slate-700/80 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-cyan-300">
+                  <span className="shrink-0 rounded border border-slate-800 bg-slate-900/80 px-2 py-0.5 font-mono text-[10px] text-cyan-300">
                     {act.hint}
                   </span>
                 </button>
@@ -420,7 +438,7 @@ export function CommandPaletteModal({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-[#070b12] px-3.5 py-1.5 font-mono text-[10px] text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/70 px-3.5 py-1.5 font-mono text-[10px] text-slate-400">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <Command size={11} className="text-cyan-400" /> ↑↓ Di chuyển · Enter Thực thi

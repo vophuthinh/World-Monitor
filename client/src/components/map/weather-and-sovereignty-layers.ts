@@ -323,6 +323,12 @@ export function syncWeatherAndCycloneMapLayers(params: {
       maxzoom: 7,
       attribution: 'RainViewer',
     });
+    const radarBeforeId = [
+      'cyclone-cone-fill',
+      'weather-stations-halo',
+      'spot-weather-pin-ring',
+      'vn-zones-fill',
+    ].find((id) => Boolean(map.getLayer(id)));
     map.addLayer(
       {
         id: 'radar-layer',
@@ -337,7 +343,7 @@ export function syncWeatherAndCycloneMapLayers(params: {
           'raster-resampling': 'linear',
         },
       },
-      map.getLayer('vn-zones-fill') ? 'vn-zones-fill' : undefined,
+      radarBeforeId,
     );
     appliedRadarPathRef.current = desiredTile;
   } else if (map.getLayer('radar-layer')) {
@@ -362,6 +368,13 @@ export function syncWeatherAndCycloneMapLayers(params: {
       maxzoom: weatherSatellite?.maxZoom ?? 5,
       attribution: weatherSatellite?.attribution ?? 'JMA',
     });
+    const satBeforeId = [
+      'radar-layer',
+      'cyclone-cone-fill',
+      'weather-stations-halo',
+      'spot-weather-pin-ring',
+      'vn-zones-fill',
+    ].find((id) => Boolean(map.getLayer(id)));
     map.addLayer(
       {
         id: 'satellite-layer',
@@ -370,7 +383,7 @@ export function syncWeatherAndCycloneMapLayers(params: {
         layout: { visibility: activeLayers.satellite ? 'visible' : 'none' },
         paint: { 'raster-opacity': 0.5, 'raster-fade-duration': 180, 'raster-resampling': 'linear' },
       },
-      map.getLayer('radar-layer') ? 'radar-layer' : map.getLayer('vn-zones-fill') ? 'vn-zones-fill' : undefined,
+      satBeforeId,
     );
     appliedSatelliteRef.current = desiredSatellite;
   } else if (map.getLayer('satellite-layer')) {

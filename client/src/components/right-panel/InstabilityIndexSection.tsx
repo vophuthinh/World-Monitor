@@ -6,16 +6,16 @@ export function InstabilityIndexSection({ ciiScores, onFlyToLocation }: {
   onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
 }) {
   return (
-    <section>
+    <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex items-center justify-between">
-        <h2 className="font-mono text-xs font-semibold tracking-wider text-slate-300">
-          COUNTRY INSTABILITY INDEX (CII REALTIME)
+        <h2 className="text-[13px] font-semibold text-slate-100">
+          Chỉ số bất ổn quốc gia (CII)
         </h2>
-        <span className="font-mono text-xs text-slate-500">
+        <span className="font-mono text-[11px] text-slate-400">
           0 = Ổn định · 100 = Xung đột
         </span>
       </div>
-      <div className="mt-1.5 divide-y divide-slate-800/80 rounded border border-slate-800/95 bg-[#0d1524]">
+      <div className="mt-2 divide-y divide-slate-800/80 rounded-md border border-slate-800/80 bg-slate-900/70">
         {ciiScores.map((row) => {
           const style = CII_BAND_STYLE[row.band];
           return (
@@ -23,7 +23,7 @@ export function InstabilityIndexSection({ ciiScores, onFlyToLocation }: {
               key={row.code}
               type="button"
               onClick={() => onFlyToLocation(row.lat, row.lon, 5.2)}
-              className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left transition hover:bg-slate-900/75 ${
+              className={`flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-slate-900 ${
                 row.isVietnam ? 'bg-emerald-500/8' : ''
               }`}
             >

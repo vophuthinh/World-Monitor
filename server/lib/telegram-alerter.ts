@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { HptCompanyIntelSnapshot, HptCompanyItem } from '@shared/types';
 import type { SnapshotStore } from '../cache/snapshot-store';
@@ -77,10 +78,13 @@ export class TelegramAlertEngine {
     }
   }
 
-  private saveToDisk(): void {
+  private async saveToDisk(): Promise<void> {
+    const payload = JSON.stringify(this.state, null, 2);
+    const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
     try {
-      mkdirSync(dirname(this.filePath), { recursive: true });
-      writeFileSync(this.filePath, JSON.stringify(this.state, null, 2), 'utf8');
+      await mkdir(dirname(this.filePath), { recursive: true });
+      await writeFile(tmpPath, payload, 'utf8');
+      await rename(tmpPath, this.filePath);
     } catch {
       // Non-fatal
     }
@@ -149,7 +153,7 @@ export class TelegramAlertEngine {
       const json = (await resp.json()) as { ok?: boolean; description?: string; error_code?: number };
       if (!resp.ok || !json.ok) {
         this.state.lastError = json.description || `HTTP ${resp.status}`;
-        this.saveToDisk();
+        await this.saveToDisk();
         const status = json.error_code ?? resp.status;
         const invalidMessage = status === 400 && /can't parse entities|message is too long|message text is empty/i.test(json.description ?? '');
         return invalidMessage
@@ -160,11 +164,11 @@ export class TelegramAlertEngine {
       this.state.sentCount += 1;
       this.state.lastSentAt = now;
       this.state.lastError = undefined;
-      this.saveToDisk();
+      await this.saveToDisk();
       return 'sent';
     } catch (err) {
       this.state.lastError = err instanceof Error ? err.message : 'Lỗi kết nối Telegram API';
-      this.saveToDisk();
+      await this.saveToDisk();
       return 'retryable_failure';
     }
   }
@@ -208,7 +212,7 @@ export class TelegramAlertEngine {
         }
       }
       this.state.baselineDone = true;
-      this.saveToDisk();
+      await this.saveToDisk();
       return;
     }
 

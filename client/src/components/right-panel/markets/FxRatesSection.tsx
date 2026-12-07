@@ -5,31 +5,31 @@ export function FxRatesSection({ fxQuotes }: {
 }) {
   return (
     <section>
-      <h2 className="font-mono text-xs font-semibold tracking-wider text-slate-300">
-        TỶ GIÁ NGOẠI HỐI
+      <h2 className="text-[13px] font-semibold text-slate-100">
+        Tỷ giá ngoại hối
       </h2>
-      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+      <div className="mt-2 grid grid-cols-2 gap-2">
         {fxQuotes.map((fx) => {
           const isVnd = fx.symbol === 'USD/VND';
           return (
             <div
               key={fx.symbol}
-              className={`rounded border px-2.5 py-2 ${
+              className={`min-w-0 rounded-md border px-2.5 py-2 ${
                 isVnd
-                  ? 'border-emerald-500/40 bg-emerald-500/10'
-                  : 'border-slate-800/90 bg-[#0d1524]'
+                  ? 'border-cyan-500/40 bg-cyan-500/10'
+                  : 'border-slate-800 bg-slate-900/70'
               }`}
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-1">
                 <span
                   className={`font-mono text-xs font-semibold ${
-                    isVnd ? 'text-emerald-300' : 'text-slate-300'
+                    isVnd ? 'text-cyan-200' : 'text-slate-200'
                   }`}
                 >
                   {fx.symbol}
                 </span>
                 {isVnd && (
-                  <span className="rounded bg-emerald-500/20 px-1 py-0.2 font-mono text-xs text-emerald-300">
+                  <span className="rounded bg-cyan-500/20 px-1 py-0.2 font-mono text-[10px] font-bold text-cyan-200">
                     VN
                   </span>
                 )}
@@ -40,12 +40,12 @@ export function FxRatesSection({ fxQuotes }: {
                 })}
               </div>
               {fx.changePercent24h != null && (
-                <div className={`font-mono text-xs ${fx.changePercent24h >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                <div className={`font-mono text-xs tabular-nums ${fx.changePercent24h >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                   {fx.changePercent24h >= 0 ? '+' : ''}{fx.changePercent24h.toFixed(2)}% trong phiên
                 </div>
               )}
-              <div className="truncate text-xs text-slate-400">{fx.name}{fx.retained ? ' · dữ liệu cũ' : ''}</div>
-              <div className="text-xs text-slate-400">
+              <div className="mt-0.5 truncate text-[11px] text-slate-400">{fx.name}{fx.retained ? ' · dữ liệu cũ' : ''}</div>
+              <div className="truncate text-[11px] text-slate-400">
                 Giá lúc: {fx.observedAt ? new Date(fx.observedAt).toLocaleString('vi-VN') : 'không rõ'}
               </div>
             </div>

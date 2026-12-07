@@ -1,6 +1,38 @@
 import type { IocLookupResult, SeverityLevel } from '@shared/types';
+import { setBounded } from './bounded-map';
 import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout } from './http';
 import { globalViTranslator } from './translator';
+
+const IOC_RESULT_TTL_MS = 15 * 60_000;
+const iocResultCache = new Map<string, { expiresAt: number; result: IocLookupResult }>();
+
+/**
+ * Validates that a dotted-quad IPv4 string is syntactically valid (0..255 octets) and
+ * globally routable (rejects RFC1918 private, loopback, link-local, CGNAT, multicast, reserved).
+ */
+export function isPublicIpv4(raw: string): boolean {
+  const parts = raw.trim().split('.');
+  if (parts.length !== 4) return false;
+  const octets: number[] = [];
+  for (const p of parts) {
+    if (!/^(?:0|[1-9]\d{0,2})$/.test(p)) return false;
+    const n = Number(p);
+    if (!Number.isInteger(n) || n < 0 || n > 255) return false;
+    octets.push(n);
+  }
+  const [a, b, c] = octets;
+  if (a === 0 || a === 10 || a === 127) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false; // RFC 6598 CGNAT
+  if (a === 169 && b === 254) return false; // Link-local
+  if (a === 172 && b >= 16 && b <= 31) return false; // RFC 1918
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return false; // IETF / TEST-NET-1
+  if (a === 192 && b === 168) return false; // RFC 1918
+  if (a === 198 && (b === 18 || b === 19)) return false; // Benchmarking
+  if (a === 198 && b === 51 && c === 100) return false; // TEST-NET-2
+  if (a === 203 && b === 0 && c === 113) return false; // TEST-NET-3
+  if (a >= 224) return false; // Multicast & Reserved/Broadcast
+  return true;
+}
 
 interface RawShodanInternetDb {
   ip?: string;
@@ -186,10 +218,19 @@ export async function fetchFirstOrgEpssBatch(
 
 export async function lookupLiveIocOrCve(rawQuery: string): Promise<IocLookupResult> {
   const q = rawQuery.trim();
-  const ipv4Re = /^(\d{1,3}\.){3}\d{1,3}$/;
+  const ipv4CandidateRe = /^\d{1,3}(?:\.\d{1,3}){3}$/;
   const cveRe = /^CVE-\d{4}-\d{4,}$/i;
+  const now = Date.now();
 
-  if (ipv4Re.test(q)) {
+  if (ipv4CandidateRe.test(q)) {
+    if (!isPublicIpv4(q)) {
+      throw new Error('Chỉ hỗ trợ tra cứu địa chỉ IPv4 công cộng hợp lệ (không nhận IP nội bộ / loopback / dải dự trữ)');
+    }
+    const cachedIp = iocResultCache.get(`ip:${q}`);
+    if (cachedIp && cachedIp.expiresAt > now) {
+      return cachedIp.result;
+    }
+
     const fetchGreyNoise = async (): Promise<RawGreyNoiseCommunity | null> => {
       try {
         const resp = await fetch(
@@ -211,8 +252,15 @@ export async function lookupLiveIocOrCve(rawQuery: string): Promise<IocLookupRes
         `https://internetdb.shodan.io/${encodeURIComponent(q)}`,
         { timeoutMs: 6_500, retries: 0, userAgent: NAMED_APP_UA },
       ),
-      fetchJsonWithTimeout<{ country?: string; city?: string; org?: string; isp?: string }>(
-        `http://ip-api.com/json/${encodeURIComponent(q)}?fields=status,country,city,org,isp`,
+      fetchJsonWithTimeout<{
+        success?: boolean;
+        country?: string;
+        city?: string;
+        org?: string;
+        isp?: string;
+        connection?: { org?: string; isp?: string };
+      }>(
+        `https://ipwho.is/${encodeURIComponent(q)}`,
         { timeoutMs: 4_500, retries: 0, userAgent: NAMED_APP_UA },
       ),
       fetchGreyNoise(),
@@ -220,20 +268,30 @@ export async function lookupLiveIocOrCve(rawQuery: string): Promise<IocLookupRes
 
     const shodanData = shodanRes.status === 'fulfilled' ? shodanRes.value : null;
     const geoData =
-      geoRes.status === 'fulfilled'
+      geoRes.status === 'fulfilled' && geoRes.value.success !== false
         ? {
             country: geoRes.value.country,
             city: geoRes.value.city,
-            org: geoRes.value.org || geoRes.value.isp,
+            org:
+              geoRes.value.connection?.org ||
+              geoRes.value.connection?.isp ||
+              geoRes.value.org ||
+              geoRes.value.isp,
           }
         : null;
     const gnData = gnRes.status === 'fulfilled' ? gnRes.value : null;
 
-    return normalizeShodanInternetDb(q, shodanData, geoData, gnData);
+    const result = normalizeShodanInternetDb(q, shodanData, geoData, gnData);
+    setBounded(iocResultCache, `ip:${q}`, { expiresAt: now + IOC_RESULT_TTL_MS, result }, 400);
+    return result;
   }
 
   if (cveRe.test(q)) {
     const upperCve = q.toUpperCase();
+    const cachedCve = iocResultCache.get(`cve:${upperCve}`);
+    if (cachedCve && cachedCve.expiresAt > now) {
+      return cachedCve.result;
+    }
     const [nvdPayload, epssMap] = await Promise.all([
       fetchJsonWithTimeout<unknown>(
         `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=${encodeURIComponent(upperCve)}`,
@@ -257,6 +315,7 @@ export async function lookupLiveIocOrCve(rawQuery: string): Promise<IocLookupRes
       const [vi] = await globalViTranslator.translateBatch([normalized.description]);
       normalized.descriptionVi = vi || normalized.description;
     }
+    setBounded(iocResultCache, `cve:${upperCve}`, { expiresAt: now + IOC_RESULT_TTL_MS, result: normalized }, 400);
     return normalized;
   }
 

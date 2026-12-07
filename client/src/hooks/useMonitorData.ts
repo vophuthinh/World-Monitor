@@ -189,6 +189,8 @@ export function useMonitorData() {
   const flashResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const predFlashResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bootstrapDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const transientTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const missedHiddenBootstrapRef = useRef(false);
   const bootstrapInFlightRef = useRef(false);
   const bootstrapPendingRef = useRef(false);
   const realtimeBuffersRef = useRef(new Set<RealtimeServerEvent[]>());
@@ -282,7 +284,11 @@ export function useMonitorData() {
     if (bootstrapDebounceRef.current) return;
     bootstrapDebounceRef.current = setTimeout(() => {
       bootstrapDebounceRef.current = null;
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        missedHiddenBootstrapRef.current = true;
+        return;
+      }
+      missedHiddenBootstrapRef.current = false;
       void loadBootstrap(true);
     }, 1_200);
   }, [loadBootstrap]);
@@ -482,10 +488,12 @@ export function useMonitorData() {
           } else if (ev.type === 'breaking_alert' && !alertsMutedRef.current) {
             const alertId = ev.alert.id;
             setBreakingAlerts((prev) => [ev.alert, ...prev.filter((a) => a.id !== alertId)].slice(0, 2));
-            setTimeout(() => {
+            const t = setTimeout(() => {
+              transientTimersRef.current.delete(t);
               if (!mountedRef.current) return;
               setBreakingAlerts((prev) => prev.filter((a) => a.id !== alertId));
             }, 12_000);
+            transientTimersRef.current.add(t);
           } else if (ev.type === 'news_prepend') {
             const addedIds = ev.items.map((i) => i.id);
             setFreshNewsIds((prev) => {
@@ -493,7 +501,8 @@ export function useMonitorData() {
               for (const id of addedIds) next.add(id);
               return next;
             });
-            setTimeout(() => {
+            const t = setTimeout(() => {
+              transientTimersRef.current.delete(t);
               if (!mountedRef.current) return;
               setFreshNewsIds((prev) => {
                 const next = new Set(prev);
@@ -501,6 +510,7 @@ export function useMonitorData() {
                 return next;
               });
             }, 6_000);
+            transientTimersRef.current.add(t);
 
             setData((prev) => {
               if (!prev) return prev;
@@ -525,8 +535,19 @@ export function useMonitorData() {
       };
     }
 
-    // Safety fallback poll every 60s in case SSE reconnects
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden && missedHiddenBootstrapRef.current) {
+        missedHiddenBootstrapRef.current = false;
+        void loadBootstrap(true);
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    // Safety fallback poll every 60s in case SSE reconnects (paused while tab is hidden)
     const safetyTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       void loadLiveFast();
     }, 60_000);
 
@@ -535,9 +556,14 @@ export function useMonitorData() {
       bootstrapPendingRef.current = false;
       es?.close();
       clearInterval(safetyTimer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       if (flashResetTimerRef.current) clearTimeout(flashResetTimerRef.current);
       if (predFlashResetTimerRef.current) clearTimeout(predFlashResetTimerRef.current);
       if (bootstrapDebounceRef.current) clearTimeout(bootstrapDebounceRef.current);
+      for (const t of transientTimersRef.current) clearTimeout(t);
+      transientTimersRef.current.clear();
     };
   }, [applyPriceTicks, loadBootstrap, loadLiveFast, scheduleCoalescedBootstrap]);
 
@@ -761,20 +787,28 @@ export function useMonitorData() {
     };
   }, [deferredSearchQuery, data?.orbitalSatellites, orbitalModReady]);
 
+  const orbitalSatellitesRef = data?.orbitalSatellites;
+  const vietnamEnvRef = data?.vietnamEnv;
+  const techCyberRef = data?.techCyber;
+  const policyLegalRef = data?.policyLegal;
+  const hptIntelRef = data?.hptIntel;
+  const googleTrendsRef = data?.googleTrends;
+  const hasBootstrapped = data !== null;
+
   const searchResults = useMemo<SearchHit[]>(() => {
     const q = deferredSearchQuery.trim();
-    if (!q || !data) return [];
+    if (!q || !hasBootstrapped) return [];
 
     const matches = createSearchMatcher(q);
     const hits: SearchHit[] = [];
 
     const cachedOrbital = getCachedOrbitalModule();
     const liveOrbitPoints =
-      data.orbitalSatellites && cachedOrbital
-        ? cachedOrbital.propagateConstellation(data.orbitalSatellites, Date.now(), false).points
+      orbitalSatellitesRef && cachedOrbital
+        ? cachedOrbital.propagateConstellation(orbitalSatellitesRef, Date.now(), false).points
         : EMPTY_POINTS;
-    const liveWeatherPoints = data.vietnamEnv?.locations
-      ? vietnamWeatherStationsToFeatures(data.vietnamEnv.locations, data.vietnamEnv.updatedAt)
+    const liveWeatherPoints = vietnamEnvRef?.locations
+      ? vietnamWeatherStationsToFeatures(vietnamEnvRef.locations, vietnamEnvRef.updatedAt)
       : EMPTY_POINTS;
 
     const allPoints: Array<{ badge: string; list: GeoPointFeature[] }> = [
@@ -862,7 +896,7 @@ export function useMonitorData() {
       }
     }
 
-    for (const item of data.techCyber?.items ?? []) {
+    for (const item of techCyberRef?.items ?? []) {
       if (
         matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${item.cveId ?? ''} ${item.matchedLocation ?? ''}`)
       ) {
@@ -880,7 +914,7 @@ export function useMonitorData() {
       }
     }
 
-    for (const doc of data.policyLegal?.items ?? []) {
+    for (const doc of policyLegalRef?.items ?? []) {
       if (
         matches(`${doc.title} ${doc.docCode ?? ''} ${doc.typeBadge} ${doc.sector} ${doc.source}`)
       ) {
@@ -896,7 +930,7 @@ export function useMonitorData() {
       }
     }
 
-    for (const hpt of data.hptIntel?.items ?? []) {
+    for (const hpt of hptIntelRef?.items ?? []) {
       if (matches(`hpt ${hpt.title} ${hpt.badge} ${hpt.source}`)) {
         hits.push({
           id: `hpt:${hpt.id}`,
@@ -911,8 +945,8 @@ export function useMonitorData() {
     }
 
     for (const trend of [
-      ...(data.googleTrends?.vn ?? []),
-      ...(data.googleTrends?.global ?? []),
+      ...(googleTrendsRef?.vn ?? []),
+      ...(googleTrendsRef?.global ?? []),
     ]) {
       if (
         matches(`${trend.query} ${trend.topNewsTitle ?? ''} ${trend.topNewsTitleVi ?? ''}`)
@@ -932,7 +966,20 @@ export function useMonitorData() {
     }
 
     return hits.slice(0, 24);
-  }, [deferredSearchQuery, data, filteredData, orbitalModReady]);
+  }, [
+    deferredSearchQuery,
+    hasBootstrapped,
+    filteredData,
+    orbitalSatellitesRef,
+    vietnamEnvRef,
+    techCyberRef,
+    policyLegalRef,
+    hptIntelRef,
+    googleTrendsRef,
+    orbitalModReady,
+  ]);
+
+  const reloadBootstrap = useCallback(() => loadBootstrap(false), [loadBootstrap]);
 
   return {
     data,
@@ -973,6 +1020,6 @@ export function useMonitorData() {
     cameraTarget,
     flyTo,
     forceRefresh,
-    reloadBootstrap: () => loadBootstrap(false),
+    reloadBootstrap,
   };
 }

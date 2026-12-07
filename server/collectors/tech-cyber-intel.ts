@@ -18,12 +18,13 @@ import { fetchFirstOrgEpssBatch } from '../lib/ioc-scanner';
 import { globalViTranslator } from '../lib/translator';
 import { fetchHackerNewsTop } from '../realtime/news-stream';
 import {
-  areSameNewsStory,
+  arePreparedHeadlinesSameStory,
   canonicalizeNewsUrl,
   decodeHtmlEntities,
-  normalizeNewsHeadlineKey,
+  prepareHeadlineForDedup,
   truncateLargeRssOrAtomXml,
   clusterSameEvent,
+  type PreparedHeadlineDedup,
 } from './news/dedup';
 import { matchGeoLocation } from './news/feeds';
 import {
@@ -340,23 +341,27 @@ export function mergeBalancedTechItems(
   const seenTitles = new Set<string>();
   const seenStructuredCves = new Set<string>();
   const out: TechCyberItem[] = [];
+  const outPrep: PreparedHeadlineDedup[] = [];
 
   for (const item of sorted) {
     const cleanUrl = canonicalizeNewsUrl(item.url);
-    const titleKey = normalizeNewsHeadlineKey(item.title);
+    const prep = prepareHeadlineForDedup(item.title);
+    const titleKey = prep.key;
     const cveKey =
       item.cveId && STRUCTURED_CVE_SOURCES.has(item.source) ? item.cveId.toUpperCase() : '';
 
     if (cleanUrl && seenUrls.has(cleanUrl)) continue;
     if (titleKey.length >= 20 && seenTitles.has(titleKey)) continue;
     if (cveKey && seenStructuredCves.has(cveKey)) continue;
-    if (
-      titleKey.length >= 24 &&
-      out.some((existing) =>
-        areSameNewsStory(existing.title, existing.publishedAt, item.title, item.publishedAt),
-      )
-    ) {
-      continue;
+    if (titleKey.length >= 24) {
+      let duplicate = false;
+      for (let i = 0; i < out.length; i += 1) {
+        if (arePreparedHeadlinesSameStory(outPrep[i], out[i].publishedAt, prep, item.publishedAt)) {
+          duplicate = true;
+          break;
+        }
+      }
+      if (duplicate) continue;
     }
 
     const sourceBucket = item.source.startsWith('HF Daily Papers') ? 'HF Daily Papers' : item.source;
@@ -368,6 +373,7 @@ export function mergeBalancedTechItems(
     if (cveKey) seenStructuredCves.add(cveKey);
     perSourceCounts.set(sourceBucket, used + 1);
     out.push(item);
+    outPrep.push(prep);
   }
 
   if (out.length <= maxTotal) return out;

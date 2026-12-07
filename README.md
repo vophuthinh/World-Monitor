@@ -22,7 +22,7 @@ npm run dev
 
 | Địa chỉ | Thành phần |
 | :--- | :--- |
-| `http://localhost:5173` | Giao diện web (React 19, Vite 6, Tailwind CSS v4, MapLibre GL v5) |
+| `http://localhost:5174` | Giao diện web (React 19, Vite 6, Tailwind CSS v4, MapLibre GL v5) |
 | `http://127.0.0.1:8787` | Backend API và bộ lập lịch thu thập dữ liệu (Hono) |
 
 Muốn mở thêm luồng tàu AIS trực tiếp, tóm tắt bằng AI hoặc cảnh báo Telegram, tạo file cấu hình từ bản mẫu rồi điền khóa cần dùng:
@@ -62,7 +62,8 @@ Chỉ tab đầu được tải khi mở trang; 5 tab còn lại nạp khi bạn
 
 - **22 bộ thu thập** chạy theo chu kỳ từ 30 giây đến 6 giờ (xem `server/index.ts`). Nếu một lượt quét chưa xong thì lượt sau không chạy chồng.
 - **Cache hai tầng:** đọc ghi trên RAM, ghi nguyên tử xuống `.cache/*.json`. Khi nguồn lỗi, hệ thống giữ lại bản trước đó và đánh dấu là cũ.
-- **Thiếu hoặc quá cũ thì không bịa:** chỉ tiêu vĩ mô thiếu dữ liệu bị bỏ khỏi điểm số. Dữ liệu giữ lại quá 7 ngày không được dùng để chấm điểm. Kỳ quan sát cũ (FRED theo ngày, tuần, tháng, quý lần lượt 14, 30, 120, 240 ngày; World Bank hơn 3 năm) được cảnh báo rõ trên giao diện.
+- **Thiếu hoặc quá cũ thì không bịa:** tính toán vĩ mô loại dữ liệu giữ lại quá 7 ngày và kỳ quan sát không rõ hoặc quá hạn. World Bank chỉ dùng năm hiện tại hoặc năm trước; chỉ tiêu tháng/quý của FRED và Việt Nam chỉ dùng kỳ hiện tại hoặc liền trước; chỉ tiêu ngày/tuần có ngưỡng riêng. Bảng World Bank và FRED cũng ẩn các kỳ quá hạn. Đây là bộ lọc thận trọng, không xác nhận dữ liệu đã là bản mới nhất do nguồn công bố.
+- **Dự báo và rủi ro:** dự báo Việt Nam tự kiểm tra lại kỳ và tải lại định kỳ; dữ liệu quá hạn không được hiển thị như hiện tại. Rủi ro định lượng loại chuỗi không rõ thời điểm hoặc quá 7 ngày (Bitcoin 2 ngày), còn biểu đồ lịch sử vẫn được giữ. Tỷ giá Vietcombank dùng ngày trong XML nguồn, không thay bằng ngày tải.
 - **Giá và thời điểm nguồn:** tỷ giá ER-API giữ riêng thời điểm quan sát và thời điểm tải; thiếu thời điểm hoặc quá 48 giờ được đánh dấu cũ. Giá phiên Yahoo và VN-Index không rõ thời điểm hoặc quá 7 ngày được đánh dấu cũ. Thiếu giá đóng cửa phiên trước thì biến động VN-Index và VN30 hiển thị không rõ. Giá vàng Mi Hồng không rõ hoặc quá 6 giờ được đánh dấu tham khảo cũ và không tạo cảnh báo chênh lệch; Fear & Greed thiếu thời điểm hoặc quá 7 ngày không được coi là mới.
 - **Vị trí AIS:** vị trí Digitraffic quá 30 phút hoặc không rõ thời điểm không được hiển thị; AISStream yêu cầu thời gian gửi hợp lệ trong 25 phút. Thời gian gửi không đảm bảo là thời gian đo vị trí. Tin AIS tĩnh không làm mới vị trí; nội suy tàu chỉ dùng hướng chuyển động và tốc độ khả dụng. Nguồn Digitraffic lỗi được phản ánh trong trạng thái collector, kể cả khi còn dữ liệu lưu tạm.
 - **MapLibre:** `npm audit` có thể vẫn báo GHSA-jrc7-96c5-q579 cho v5.24.1 dù [ghi chú phát hành v5.24.1](https://github.com/maplibre/maplibre-gl-js/releases/tag/v5.24.1) xác nhận đã đưa bản sửa #8189 vào v5. Kiểm thử attribution bao gồm trường hợp các thuộc tính nguy hiểm liền nhau; cảnh báo phụ thuộc vẫn cần được theo dõi.
@@ -164,7 +165,7 @@ Quy ước làm việc và nợ kỹ thuật hiện tại nằm trong [AGENTS.md
 
 ## Giới hạn đã biết
 
-- **Không phải mô hình dự báo.** Các bảng vĩ mô phản ánh sức khỏe và tín hiệu rủi ro từ số liệu đã công bố; không phải dự báo GDP, CPI hay tỷ giá. Web không hiển thị tỷ trọng danh mục: kiểm định 11/2026 trên dữ liệu 2019–2026 (thiếu số vĩ mô Việt Nam, Polymarket, độ rộng VN30; chênh lệch HY chỉ có từ 11/2023) cho thấy tỷ trọng cổ phiếu theo điểm tổng hợp có Sharpe thấp hơn giữ cố định cùng mức trung bình trên cả VN-Index và S&P 500, và điểm tương quan âm với lợi nhuận 3–6 tháng sau đó.
+- **Dự báo Việt Nam mang tính thử nghiệm.** Mục Vĩ mô & Rủi ro dùng GDP thực quý đã điều chỉnh mùa vụ và CPI tháng so với cùng kỳ từ World Bank GEM. Mô hình chọn giữa giá trị kỳ trước và trung bình 4 kỳ bằng một giai đoạn lịch sử, sau đó đối chiếu MAE trên 12 quý hoặc 24 tháng tiếp theo. Chỉ hiển thị dự báo kỳ kế tiếp nếu dữ liệu chưa quá kỳ hiện tại và mô hình không kém chuẩn kỳ trước. Kiểm thử dùng chuỗi đã điều chỉnh, không có phiên bản tại ngày công bố; không phải kiểm thử thời gian thực, không có khoảng tin cậy, và không phải lời khuyên đầu tư. Nguồn có thể trễ nhiều kỳ. Các bảng sức khỏe vĩ mô khác vẫn là tín hiệu từ số liệu đã công bố, không phải dự báo. Web không hiển thị tỷ trọng danh mục: kiểm định 11/2026 trên dữ liệu 2019–2026 (thiếu số vĩ mô Việt Nam, Polymarket, độ rộng VN30; chênh lệch HY chỉ có từ 11/2023) cho thấy tỷ trọng cổ phiếu theo điểm tổng hợp có Sharpe thấp hơn giữ cố định cùng mức trung bình trên cả VN-Index và S&P 500, và điểm tương quan âm với lợi nhuận 3–6 tháng sau đó.
 - **Tham số hiệu chỉnh cố định.** Một số mốc đối chiếu của Việt Nam (vùng cân bằng USD/VND, CPI, lãi suất liên ngân hàng) là hằng số trong mã và trôi dần theo thời gian. Cần rà soát định kỳ, có nguồn và có kiểm thử.
 - **Nguồn không chính thức.** Yahoo Finance v8, RSSHub, Reddit JSON, trang cảnh báo NCHMF có thể đổi cấu trúc hoặc chặn truy cập bất cứ lúc nào. Xem trạng thái từng nguồn trên thanh công cụ hoặc tại `/api/health`.
 - **Dữ liệu bão lấy từ GDACS, chưa trực tiếp từ JMA/JTWC.** GDACS đăng lại cảnh báo JTWC (đường đi, vùng dự báo) và cấu trúc đã được kiểm chứng bằng cả bão đang hoạt động lẫn bão đã qua. Bản tin trực tiếp của JMA (`targetTc.json`) và JTWC chưa được dùng vì chưa có bão để xác minh cấu trúc dữ liệu.

@@ -90,7 +90,7 @@ describe('US macro health with missing FRED series', () => {
 
   it('does not invent growth/inflation data: regime must not be soft_landing without any growth or inflation series', async () => {
     const { evaluateMacroHealth } = await import('../shared/macro-health');
-    const us = evaluateMacroHealth(snapshotWith([metric('FEDFUNDS', 4.0), metric('T10Y2Y', 0.3)])).us;
+    const us = evaluateMacroHealth(snapshotWith([metric('FEDFUNDS', 4.0), metric('T10Y2Y', 0.3)]), [], Date.UTC(2026, 9, 15)).us;
     expect(us).not.toBeNull();
     expect(us?.regime).not.toBe('soft_landing');
   });
@@ -98,7 +98,7 @@ describe('US macro health with missing FRED series', () => {
   it('only scores series that are present (no UNRATE series means unemployment is not scored)', async () => {
     const { evaluateMacroHealth } = await import('../shared/macro-health');
     const base = [metric('FEDFUNDS', 4.2), metric('T10Y2Y', 0)];
-    const withDefaultFriendly = evaluateMacroHealth(snapshotWith(base)).us;
+    const withDefaultFriendly = evaluateMacroHealth(snapshotWith(base), [], Date.UTC(2026, 9, 15)).us;
     // Fed 4.2 and curve 0.0 are exactly at their scoring centers => monetary pillar must be neutral (52),
     // not pulled up by an invented 4.1% unemployment rate.
     const monetary = withDefaultFriendly?.pillars.find((p) => p.id === 'monetary');
@@ -110,7 +110,7 @@ describe('US macro warning flags', () => {
   it('does not print a yield-curve statement when T10Y2Y is missing', async () => {
     const { evaluateMacroHealth } = await import('../shared/macro-health');
     const m = (id: string, value: number) => ({ id, label: id, subtitle: id, value, change: 0, unit: '%', date: '2026-10-01', sparkline: [value] });
-    const us = evaluateMacroHealth({ quotes: [], crypto: [], fearGreed: null, macro: [], fred: [m('FEDFUNDS', 4.0)], updatedAt: 1 } as never).us;
+    const us = evaluateMacroHealth({ quotes: [], crypto: [], fearGreed: null, macro: [], fred: [m('FEDFUNDS', 4.0)], updatedAt: 1 } as never, [], Date.UTC(2026, 9, 15)).us;
     expect(us?.warningFlags.some((f) => f.text.includes('Đường cong lợi suất'))).toBe(false);
   });
 });
@@ -401,7 +401,7 @@ describe('US growth/inflation z-scores with missing series', () => {
   it('contribute exactly 0 (neutral) when no growth or inflation series exist', async () => {
     const { evaluateMacroHealth } = await import('../shared/macro-health');
     const m = (id: string, value: number) => ({ id, label: id, subtitle: id, value, change: 0, unit: '%', date: '2026-10-01', sparkline: [value] });
-    const us = evaluateMacroHealth({ quotes: [], crypto: [], fearGreed: null, macro: [], fred: [m('FEDFUNDS', 4.0), m('T10Y2Y', 0.3)], updatedAt: 1 } as never).us;
+    const us = evaluateMacroHealth({ quotes: [], crypto: [], fearGreed: null, macro: [], fred: [m('FEDFUNDS', 4.0), m('T10Y2Y', 0.3)], updatedAt: 1 } as never, [], Date.UTC(2026, 9, 15)).us;
     expect(us?.growthZ).toBe(0);
     expect(us?.inflationZ).toBe(0);
   });
@@ -411,7 +411,7 @@ describe('review follow-up coverage', () => {
   const fred = (id: string, value: number) => ({ id, label: id, subtitle: id, value, change: 0, unit: '%', date: '2026-10-01', sparkline: [value] });
   const usOf = async (series: ReturnType<typeof fred>[]) => {
     const { evaluateMacroHealth } = await import('../shared/macro-health');
-    return evaluateMacroHealth({ quotes: [], crypto: [], fearGreed: null, macro: [], fred: series, updatedAt: 1 } as never).us;
+    return evaluateMacroHealth({ quotes: [], crypto: [], fearGreed: null, macro: [], fred: series, updatedAt: 1 } as never, [], Date.UTC(2026, 9, 15)).us;
   };
 
   it('AISStream keeps a known heading when a later report has neither TrueHeading nor Cog, and keeps unknown as unknown', async () => {
@@ -655,7 +655,7 @@ describe('US quadrant and PCE double counting', () => {
   const m = (id: string, value: number) => ({ id, label: id, subtitle: id, value, change: 0, unit: '%', date: '2026-10-01', sparkline: [value] });
   const usOf = async (series: ReturnType<typeof m>[]) => {
     const { evaluateMacroHealth } = await import('../shared/macro-health');
-    return evaluateMacroHealth({ quotes: [], crypto: [], fearGreed: null, macro: [], fred: series, updatedAt: 1 } as never).us;
+    return evaluateMacroHealth({ quotes: [], crypto: [], fearGreed: null, macro: [], fred: series, updatedAt: 1 } as never, [], Date.UTC(2026, 9, 15)).us;
   };
 
   it('reports no quadrant when growth or inflation data is entirely missing', async () => {
@@ -704,8 +704,11 @@ describe('US quadrant and PCE double counting', () => {
       quotes: [{ symbol: 'VN-Index', name: 'VN-Index', group: 'index', price: 1600, changePercent24h: 0, peRatio: 10, updatedAt: now, source: 'test' }],
       crypto: [],
       fearGreed: null,
-      macro: [{ countryCode: 'VNM', isVietnam: true, gdpGrowthPct: 8, gdpGrowthYear: 2025, unemploymentPct: 1.5, unemploymentYear: 2025, creditPctGdp: 125, creditYear: 2022, currentAccountPctGdp: 6, currentAccountYear: 2025 }],
-      vnMacroPulse: { vn10yYieldPct: 4.5, sp500PeRatio: 25, updatedAt: now },
+      macro: [{ countryCode: 'VNM', isVietnam: true, gdpGrowthPct: 8, gdpGrowthYear: 2025, unemploymentPct: 1.5, unemploymentYear: 2025, creditPctGdp: 125, creditYear: 2025, currentAccountPctGdp: 6, currentAccountYear: 2025 }],
+      vnMacroPulse: { vn10yYieldPct: 4.5, sp500PeRatio: 25, updatedAt: now, fieldMeta: {
+        vn10yYieldPct: { source: 'test', period: '24/11/2026', fetchedAt: now },
+        sp500PeRatio: { source: 'test', period: '24/11/2026', fetchedAt: now },
+      } },
       fred: [
         { id: 'FEDFUNDS', label: 'FF', subtitle: 'FF', value: 3.9, change: 0, unit: '%', date: '2026-10-01', sparkline: [] },
         { id: 'DGS10', label: '10Y', subtitle: '10Y', value: 4.9, change: 0, unit: '%', date: '2026-11-24', sparkline: [] },
@@ -753,7 +756,11 @@ describe('threshold cliffs', () => {
     const label = (cpi: number) => evaluateMacroHealth({
       quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now,
       vnMacroPulse: { quarterlyGdpPct: 9, manufacturingPmi: 52, ytdAvgCpiPct: cpi, updatedAt: now,
-        fieldMeta: { ytdAvgCpiPct: { source: 'test', period: '10T/2026', fetchedAt: now, retained: false } } },
+        fieldMeta: {
+          quarterlyGdpPct: { source: 'test', period: 'Q3/2026', fetchedAt: now },
+          manufacturingPmi: { source: 'test', period: 'T10/2026', fetchedAt: now },
+          ytdAvgCpiPct: { source: 'test', period: '10T/2026', fetchedAt: now, retained: false },
+        } },
     } as never, undefined, now).vn!.regimeLabel;
     expect(label(4.57)).toContain('VƯỢT NHẸ');
     expect(label(5.2)).toContain('TĂNG TRƯỞNG NÓNG');
@@ -819,7 +826,9 @@ describe('US ERP, per-market confirmation and smooth macro threshold', () => {
     const { evaluateMacroHealth } = await import('../shared/macro-health');
     const monetary = (pe: number) => evaluateMacroHealth({
       quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now,
-      vnMacroPulse: { sp500PeRatio: pe, updatedAt: now },
+      vnMacroPulse: { sp500PeRatio: pe, updatedAt: now, fieldMeta: {
+        sp500PeRatio: { source: 'test', period: '24/11/2026', fetchedAt: now },
+      } },
       fred: [
         { id: 'FEDFUNDS', label: 'FF', subtitle: 'FF', value: 3.9, change: 0, unit: '%', date: '2026-10-01', sparkline: [] },
         { id: 'DGS10', label: '10Y', subtitle: '10Y', value: 4.9, change: 0, unit: '%', date: '2026-11-24', sparkline: [] },

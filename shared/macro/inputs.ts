@@ -2,6 +2,7 @@ import type { EconomyHealthReport, ExpiredMacroMetricNotice, MarketQuote, Market
 import { isFreshVietnamMonthlyPeriod } from './core';
 import { buildVietnamMacroHealth } from './vietnam';
 import { buildUsGlobalMacroHealth } from './us';
+import { isFreshVietnamObservation, isUsableFredObservation, usableWorldBankIndicators } from './observation-freshness';
 
 const RETAINED_MAX_AGE_MS = 7 * 86_400_000;
 
@@ -36,12 +37,33 @@ const VN_PULSE_LABELS: Partial<Record<VietnamMacroPulseFieldKey, { label: string
   vcbSellUsdVnd: { label: 'Tỷ giá bán Vietcombank', defaultSource: 'Vietcombank', unit: '₫' },
 };
 
+export interface MacroHealthEvaluationPair {
+  vn: EconomyHealthReport | null;
+  us: EconomyHealthReport | null;
+}
+
 export function collectExpiredMacroNotices(
   markets: MarketSnapshot,
   now = Date.now(),
 ): { vn: ExpiredMacroMetricNotice[]; us: ExpiredMacroMetricNotice[] } {
-  const vn: ExpiredMacroMetricNotice[] = [...(markets.expiredMacroNotices?.vn ?? [])];
-  const us: ExpiredMacroMetricNotice[] = [...(markets.expiredMacroNotices?.us ?? [])];
+  const vn: ExpiredMacroMetricNotice[] = [];
+  const us: ExpiredMacroMetricNotice[] = [];
+  const seenVn = new Set<string>();
+  const seenUs = new Set<string>();
+  const pushVn = (notice: ExpiredMacroMetricNotice) => {
+    if (seenVn.has(notice.id)) return;
+    seenVn.add(notice.id);
+    vn.push(notice);
+  };
+  const pushUs = (notice: ExpiredMacroMetricNotice) => {
+    if (seenUs.has(notice.id)) return;
+    seenUs.add(notice.id);
+    us.push(notice);
+  };
+
+  for (const n of markets.expiredMacroNotices?.vn ?? []) pushVn(n);
+  for (const n of markets.expiredMacroNotices?.us ?? []) pushUs(n);
+
   const pulse = markets.vnMacroPulse;
 
   if (pulse?.fieldMeta) {
@@ -50,7 +72,7 @@ export function collectExpiredMacroNotices(
       const val = pulse[key];
       const meta = pulse.fieldMeta[key];
       if (val !== undefined && info && meta && expiredRetained(meta.retained, meta.fetchedAt, now)) {
-        vn.push({
+        pushVn({
           id: key,
           label: info.label,
           sourceLabel: meta.source || info.defaultSource,
@@ -65,7 +87,7 @@ export function collectExpiredMacroNotices(
     const spVal = pulse.sp500PeRatio;
     const spMeta = pulse.fieldMeta.sp500PeRatio;
     if (spVal !== undefined && spMeta && expiredRetained(spMeta.retained, spMeta.fetchedAt, now)) {
-      us.push({
+      pushUs({
         id: 'sp500PeRatio',
         label: 'Định giá P/E S&P 500',
         sourceLabel: spMeta.source || 'State Street SPY',
@@ -77,12 +99,8 @@ export function collectExpiredMacroNotices(
 
   const monthlyCpi = pulse?.monthlyCpiPct;
   const monthlyMeta = pulse?.fieldMeta?.monthlyCpiPct;
-  if (
-    monthlyCpi !== undefined &&
-    !isFreshVietnamMonthlyPeriod(monthlyMeta?.period, now) &&
-    !vn.some((notice) => notice.id === 'monthlyCpiPct')
-  ) {
-    vn.push({
+  if (monthlyCpi !== undefined && !isFreshVietnamObservation('monthlyCpiPct', monthlyMeta?.period, now)) {
+    pushVn({
       id: 'monthlyCpiPct',
       label: 'CPI Tháng VN (YoY)',
       sourceLabel: monthlyMeta?.source ?? 'GSO / TradingEconomics',
@@ -96,7 +114,7 @@ export function collectExpiredMacroNotices(
   if (fxQuote && expiredPrice(fxQuote, now)) {
     const observedAt = fxQuote.observedAt ??
       (fxQuote.source === 'ExchangeRate-API (open.er-api)' ? undefined : fxQuote.updatedAt);
-    vn.push({
+    pushVn({
       id: 'vn-fx',
       label: 'Tỷ giá USD/VND',
       sourceLabel: fxQuote.source || 'ER-API',
@@ -108,7 +126,7 @@ export function collectExpiredMacroNotices(
   const vniQuote = markets.quotes.find((q) => q.symbol === 'VN-Index');
   if (vniQuote) {
     if (expiredPrice(vniQuote, now)) {
-      vn.push({
+      pushVn({
         id: 'vn-index',
         label: 'Chỉ số VN-Index',
         sourceLabel: vniQuote.source || 'HOSE',
@@ -119,7 +137,7 @@ export function collectExpiredMacroNotices(
       vniQuote.peRatio !== undefined &&
       expiredRetained(vniQuote.valuationRetained, vniQuote.valuationFetchedAt, now)
     ) {
-      vn.push({
+      pushVn({
         id: 'vn-pe',
         label: 'Định giá P/E VN-Index',
         sourceLabel: vniQuote.valuationSource || 'Simplize',
@@ -133,7 +151,7 @@ export function collectExpiredMacroNotices(
 
   for (const m of markets.fred ?? []) {
     if (expiredRetained(m.retained, m.fetchedAt, now)) {
-      us.push({
+      pushUs({
         id: m.id,
         label: m.subtitle || m.label,
         sourceLabel: m.source || 'FRED',
@@ -153,6 +171,16 @@ export function usableMacroInputs(markets: MarketSnapshot, now: number): MarketS
   const pulse = markets.vnMacroPulse ? { ...markets.vnMacroPulse } : undefined;
   if (pulse) {
     const fm = pulse.fieldMeta;
+    const periodKeys: VietnamMacroPulseFieldKey[] = [
+      'quarterlyGdpPct', 'manufacturingPmi', 'monthlyCpiPct', 'ytdAvgCpiPct', 'ytdCoreCpiPct',
+      'tradeBalanceBillionUsd', 'ytdTradeBalanceBillionUsd', 'interbankRatePct', 'interbankTermRatePct',
+      'sp500PeRatio', 'vn10yYieldPct', 'vcbSellUsdVnd',
+    ];
+    for (const key of periodKeys) {
+      if (pulse[key] !== undefined && !isFreshVietnamObservation(key, fm?.[key]?.period, now)) {
+        delete pulse[key];
+      }
+    }
     if (fm) {
       for (const [key, meta] of Object.entries(fm)) {
         if (meta && expiredRetained(meta.retained, meta.fetchedAt, now)) {
@@ -160,6 +188,10 @@ export function usableMacroInputs(markets: MarketSnapshot, now: number): MarketS
         }
       }
     }
+    if (pulse.quarterlyGdpPct === undefined) delete pulse.quarterlyGdpPrevPct;
+    if (pulse.manufacturingPmi === undefined) delete pulse.manufacturingPmiPrev;
+    if (pulse.monthlyCpiPct === undefined) delete pulse.monthlyCpiPrevPct;
+    if (pulse.ytdAvgCpiPct === undefined) delete pulse.ytdCpiMonths;
 
     // Require verified current-year period metadata on all cumulative YTD figures (rejects prior-year AND undated legacy CPI/trade)
     const cpiPeriod = fm?.ytdAvgCpiPct?.period;
@@ -179,7 +211,7 @@ export function usableMacroInputs(markets: MarketSnapshot, now: number): MarketS
       delete pulse.ytdTradeBalanceBillionUsd;
     }
 
-    // Reject monthly CPI without fieldMeta (legacy cache) or with a stale period > 3 months old
+    // Reject monthly CPI without verified recent period metadata.
     const monthlyMeta = fm?.monthlyCpiPct;
     if (
       !monthlyMeta ||
@@ -200,8 +232,9 @@ export function usableMacroInputs(markets: MarketSnapshot, now: number): MarketS
 
   return {
     ...markets,
+    macro: usableWorldBankIndicators(markets.macro, now),
     quotes,
-    fred: markets.fred?.filter((metric) => !expiredRetained(metric.retained, metric.fetchedAt, now)),
+    fred: markets.fred?.filter((metric) => isUsableFredObservation(metric, now)),
     vn30: markets.vn30?.filter((quote) => !expiredRetained(true, quote.updatedAt, now) &&
       !expiredRetained(true, quote.observedAt, now)),
     vnGold: markets.vnGold?.filter((quote) => !expiredRetained(true, quote.updatedAt, now)),

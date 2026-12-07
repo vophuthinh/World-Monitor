@@ -18,12 +18,19 @@ export function advanceDeadReckoning(
     const speedKt = typeof f.meta.speedKt === 'number' ? f.meta.speedKt : NaN;
     const headingDeg = f.layer === 'vessels'
       ? (typeof f.meta.courseDeg === 'number' ? f.meta.courseDeg : NaN)
-      : Number(f.heading ?? 0);
+      : (typeof f.heading === 'number' ? f.heading : NaN);
 
     // Collectors default a missing heading to 0; do not extrapolate those towards north.
     if (f.meta.headingKnown === false) return f;
 
-    if (onGround || !Number.isFinite(speedKt) || speedKt < 1.5 || !Number.isFinite(headingDeg)) {
+    if (
+      onGround ||
+      !Number.isFinite(f.lat) ||
+      !Number.isFinite(f.lon) ||
+      !Number.isFinite(speedKt) ||
+      speedKt < 1.5 ||
+      !Number.isFinite(headingDeg)
+    ) {
       return f;
     }
 

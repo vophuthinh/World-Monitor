@@ -243,17 +243,19 @@ export function syncOrbitalMapLayers(params: {
     });
   }
 
+  const trackSrc = map.getSource('orbits-track-src') as GeoJSONSource | undefined;
+  const trackKey = enabled && orbitalSatellites ? `${orbitalSatellites.updatedAt}:${Math.floor(nowMs / 180_000)}` : 'off';
+  const needTracks = enabled && (!trackSrc || appliedData['orbits-track-src'] !== trackKey);
+
   const { points, tracks } =
     enabled && cachedOrbital
-      ? cachedOrbital.propagateConstellation(orbitalSatellites, nowMs, true)
+      ? cachedOrbital.propagateConstellation(orbitalSatellites, nowMs, needTracks)
       : { points: [] as GeoPointFeature[], tracks: [] as OrbitalGroundTrack[] };
 
   for (const pt of points) {
     pointLookup.set(pt.id, pt);
   }
 
-  const trackSrc = map.getSource('orbits-track-src') as GeoJSONSource | undefined;
-  const trackKey = enabled && orbitalSatellites ? `${orbitalSatellites.updatedAt}:${Math.floor(nowMs / 180_000)}` : 'off';
   if (!trackSrc) {
     map.addSource('orbits-track-src', {
       type: 'geojson',

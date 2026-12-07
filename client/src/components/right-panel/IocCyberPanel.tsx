@@ -14,13 +14,16 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
   translateVi: boolean;
 }) {
   return (
-    <div className="bg-[#0b1220] p-2.5">
-      <div className="rounded border border-fuchsia-500/30 bg-[#0d1524] p-2">
-        <div className="flex items-center justify-between gap-1.5">
-          <h2 className="flex items-center gap-1 font-mono text-xs font-semibold tracking-wider text-fuchsia-200">
-            <ShieldWarning size={12} className="text-fuchsia-400" weight="fill" />
-            <span>QUÉT IOC / IP / CVE TRỰC TIẾP (SHODAN + GREYNOISE + NVD + EPSS)</span>
-          </h2>
+    <div className="bg-slate-900/55 p-3">
+      <div className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div>
+            <h2 className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
+              <ShieldWarning size={13} className="text-cyan-400" weight="fill" />
+              <span>Quét IOC / IP / CVE trực tiếp</span>
+            </h2>
+            <p className="mt-0.5 font-mono text-[11px] text-slate-400">Shodan · GreyNoise · NVD · EPSS</p>
+          </div>
           <div className="flex items-center gap-1 font-mono text-xs">
             <button
               type="button"
@@ -31,14 +34,14 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                 );
                 void runIocScan(sampleIp);
               }}
-              className="rounded border border-fuchsia-500/35 bg-fuchsia-500/12 px-1.5 py-0.2 text-fuchsia-200 hover:bg-fuchsia-500/25"
+              className="rounded border border-slate-800 bg-slate-900/80 px-2 py-0.5 text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
             >
               Thử IP C2
             </button>
             <button
               type="button"
               onClick={() => void runIocScan('CVE-2024-38477')}
-              className="rounded border border-rose-500/35 bg-rose-500/12 px-1.5 py-0.2 text-rose-200 hover:bg-rose-500/25"
+              className="rounded border border-slate-800 bg-slate-900/80 px-2 py-0.5 text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
             >
               Thử CVE
             </button>
@@ -50,7 +53,7 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
             e.preventDefault();
             void runIocScan();
           }}
-          className="mt-1.5 flex items-center gap-1.5"
+          className="mt-2 flex items-center gap-1.5"
         >
           <input
             id="ioc-live-scan-input"
@@ -60,25 +63,25 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
             value={iocQuery}
             onChange={(e) => setIocQuery(e.target.value)}
             placeholder="Nhập IP (45.148.10.240) hoặc CVE-2024-38477..."
-            className="min-h-9 min-w-0 flex-1 rounded border border-slate-700/95 bg-[#070b12] px-2.5 py-1 font-mono text-base text-slate-100 placeholder:text-slate-500 focus:border-fuchsia-400 focus:outline-none sm:min-h-0 sm:px-2 sm:text-xs"
+            className="min-h-9 min-w-0 flex-1 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 font-mono text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
           <button
             type="submit"
             disabled={iocLoading}
-            className="min-h-9 shrink-0 rounded border border-fuchsia-500/50 bg-fuchsia-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-fuchsia-100 transition hover:bg-fuchsia-500/30 disabled:opacity-50 sm:min-h-0"
+            className="min-h-9 shrink-0 rounded-md border border-cyan-500/50 bg-cyan-500/18 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50 sm:min-h-0"
           >
             {iocLoading ? 'Đang quét...' : 'Quét Live'}
           </button>
         </form>
 
         {iocError && (
-          <div className="mt-1.5 rounded border border-rose-500/40 bg-rose-950/40 px-2 py-1 text-xs text-rose-200">
+          <div className="mt-2 rounded-md border border-rose-500/40 bg-rose-950/40 px-2.5 py-1.5 text-xs text-rose-200">
             {iocError}
           </div>
         )}
 
         {iocResult && (
-          <div className="mt-2 space-y-1.5 rounded border border-slate-800 bg-[#080d17] p-2 font-mono text-xs">
+          <div className="mt-2 space-y-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 p-2.5 font-mono text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="font-bold text-slate-100">{iocResult.query}</span>
               <div className="flex items-center gap-1.5">
@@ -208,7 +211,7 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                 href={safeHref(iocResult.referenceUrl)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-0.5 text-xs text-fuchsia-300 hover:underline"
+                className="inline-flex items-center gap-0.5 text-xs text-cyan-300 hover:underline"
               >
                 Mở hồ sơ gốc <ArrowSquareOut size={10} />
               </a>

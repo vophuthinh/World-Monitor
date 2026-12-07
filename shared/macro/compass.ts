@@ -16,16 +16,17 @@ import {
   shrunkPillarScore,
 } from './core';
 import { collectCompassFactorSignals } from './compass-signals';
-import { evaluateMacroHealth, usableMacroInputs } from './inputs';
+import { evaluateMacroHealth, usableMacroInputs, type MacroHealthEvaluationPair } from './inputs';
 import { computeDynamicPortfolioAllocation } from './allocation';
 
 export { computeDynamicPortfolioAllocation } from './allocation';
-export { collectExpiredMacroNotices, evaluateMacroHealth } from './inputs';
+export { collectExpiredMacroNotices, evaluateMacroHealth, type MacroHealthEvaluationPair } from './inputs';
 
 export function evaluateInvestmentCompass(
   markets: MarketSnapshot,
   predictions?: readonly PredictionItem[],
   now = Date.now(),
+  precomputedHealth?: MacroHealthEvaluationPair,
 ): InvestmentCompassReport | null {
   markets = usableMacroInputs(markets, now);
   const pulse = markets.vnMacroPulse;
@@ -137,7 +138,7 @@ export function evaluateInvestmentCompass(
 
   // The blended state below drives the single simulated allocation; each market is also reported on
   // its own macro health and its own index, so US data never speaks for Vietnam.
-  const health = evaluateMacroHealth(markets, predictions, now);
+  const health = precomputedHealth ?? evaluateMacroHealth(markets, predictions, now);
   const marketConfirmations: NonNullable<InvestmentCompassReport['marketConfirmations']> = [];
   for (const [market, report, trend, index] of [
     ['VN', health.vn, vniTrend, 'VN-Index'],

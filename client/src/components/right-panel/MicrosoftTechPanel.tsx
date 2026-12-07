@@ -138,11 +138,11 @@ export function MicrosoftTechPanel({
   ];
 
   return (
-    <div className="bg-[#08101d] px-3 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+    <div className="bg-slate-900/55 px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-1.5">
           <MicrosoftLogoIcon size={13} />
-          <span className="font-bold text-sky-300">HỆ SINH THÁI MICROSOFT &amp; MVP</span>
+          <span className="font-semibold text-slate-100">Hệ sinh thái Microsoft &amp; MVP</span>
         </div>
         <div className="flex items-center gap-1.5">
           {onForceRefresh && (
@@ -152,12 +152,12 @@ export function MicrosoftTechPanel({
               disabled={refreshingIds?.has('tech-cyber')}
               aria-label="Làm mới nguồn Microsoft & MS Learn"
               title="Làm mới nguồn Microsoft & MS Learn"
-              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-300 transition hover:border-sky-400/50 hover:text-sky-200 disabled:opacity-60 sm:min-h-0 sm:min-w-0"
+              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded border border-slate-800 bg-[#0a1220] px-2 py-0.5 text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 disabled:opacity-60 sm:min-h-0 sm:min-w-0"
             >
               <ArrowsClockwise
                 size={11}
                 aria-hidden="true"
-                className={refreshingIds?.has('tech-cyber') ? 'animate-spin text-sky-300' : ''}
+                className={refreshingIds?.has('tech-cyber') ? 'animate-spin text-cyan-300' : ''}
               />
             </button>
           )}
@@ -170,11 +170,11 @@ export function MicrosoftTechPanel({
                 ? `Tìm "${trimmedQuery}" trực tiếp trên Microsoft Learn`
                 : 'Mở cổng tài liệu chính thức Microsoft Learn'
             }
-            className="inline-flex min-h-9 items-center gap-1 rounded border border-sky-500/40 bg-sky-500/12 px-2 py-0.5 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/25 sm:min-h-0"
+            className="inline-flex min-h-9 items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 sm:min-h-0"
           >
             <span>
               {trimmedQuery
-                ? `Tra cứu MS Learn: "${Array.from(trimmedQuery).slice(0, 18).join('')}${Array.from(trimmedQuery).length > 18 ? '…' : ''}"`
+                ? `Tra cứu MS Learn: "${Array.from(trimmedQuery).slice(0, 18).join('')}${Array.from(trimmedQuery).length > 18 ? '...' : ''}"`
                 : 'Tra cứu MS Learn'}
             </span>
             <ArrowSquareOut size={11} aria-hidden="true" />
@@ -189,10 +189,10 @@ export function MicrosoftTechPanel({
             type="button"
             aria-pressed={msOriginFilter === origin.id}
             onClick={() => setMsOriginFilter(origin.id)}
-            className={`inline-flex min-h-8 items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold transition sm:min-h-0 ${
+            className={`inline-flex min-h-8 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition sm:min-h-0 ${
               msOriginFilter === origin.id
-                ? 'border border-amber-400/55 bg-amber-500/20 text-amber-100'
-                : 'border border-slate-800/90 bg-slate-950/90 text-slate-400 hover:text-slate-200'
+                ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
             }`}
           >
             {origin.icon}
@@ -208,10 +208,10 @@ export function MicrosoftTechPanel({
             type="button"
             aria-pressed={msTopicFilter === tab.id}
             onClick={() => setMsTopicFilter(tab.id)}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition sm:min-h-0 ${
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition sm:min-h-0 ${
               msTopicFilter === tab.id
-                ? 'border border-sky-400/55 bg-sky-500/20 text-sky-100'
-                : 'border border-slate-800 bg-slate-900/90 text-slate-400 hover:text-slate-200'
+                ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
             }`}
           >
             {tab.icon}
@@ -227,10 +227,10 @@ export function MicrosoftTechPanel({
             type="button"
             aria-pressed={msPillarFilter === pillar.id}
             onClick={() => setMsPillarFilter(pillar.id)}
-            className={`inline-flex min-h-8 items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition sm:min-h-0 ${
+            className={`inline-flex min-h-8 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition sm:min-h-0 ${
               msPillarFilter === pillar.id
-                ? 'border border-cyan-400/55 bg-cyan-500/20 text-cyan-100'
-                : 'border border-slate-800/90 bg-slate-950/80 text-slate-400 hover:text-slate-200'
+                ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
             }`}
           >
             {pillar.icon}

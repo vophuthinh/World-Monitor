@@ -1,4 +1,4 @@
-import type { MarketSnapshot, VietnamMacroPulseFieldKey } from '../types';
+import type { FredMacroMetric, MacroCountryIndicator, MarketSnapshot, VietnamMacroPulseFieldKey } from '../types';
 
 const DAY = 86_400_000;
 const FRED_DAILY = new Set(['DGS10', 'DGS2', 'T10Y2Y', 'VIXCLS', 'DTWEXBGS', 'T5YIFR', 'T10YIE', 'RRPONTSYD', 'BAMLH0A0HYM2', 'DFII10']);
@@ -18,7 +18,30 @@ const VN_FIELDS: Partial<Record<VietnamMacroPulseFieldKey, { label: string; days
   interbankTermRatePct: { label: 'Lãi suất liên ngân hàng kỳ hạn dài', days: 45 },
   sp500PeRatio: { label: 'P/E S&P 500', days: 14 },
   vn10yYieldPct: { label: 'Lợi suất TPCP 10 năm', days: 30 },
+  vcbSellUsdVnd: { label: 'Tỷ giá bán Vietcombank', days: 2 },
 };
+
+export function isCurrentAnnualPeriod(period: number | null | undefined, now: number): boolean {
+  const year = new Date(now + 7 * 3_600_000).getUTCFullYear();
+  return Number.isInteger(period) && period !== null && period !== undefined &&
+    period >= year - 1 && period <= year;
+}
+
+export function usableWorldBankIndicators(rows: readonly MacroCountryIndicator[], now: number): MacroCountryIndicator[] {
+  return rows.map((row) => ({
+    ...row,
+    ...(!isCurrentAnnualPeriod(row.gdpGrowthYear, now) && { gdpGrowthPct: null, gdpPrevPct: null, gdpGrowthYear: null }),
+    ...(!isCurrentAnnualPeriod(row.gdpCurrentYear, now) && { gdpCurrentUsd: null, gdpCurrentYear: null }),
+    ...(!isCurrentAnnualPeriod(row.cpiYear, now) && { cpiInflationPct: null, cpiPrevPct: null, cpiYear: null }),
+    ...(!isCurrentAnnualPeriod(row.manufacturingYear, now) && { manufacturingGrowthPct: null, manufacturingYear: null }),
+    ...(!isCurrentAnnualPeriod(row.exportsYear, now) && { exportsPctGdp: null, exportsYear: null }),
+    ...(!isCurrentAnnualPeriod(row.fdiYear, now) && { fdiPctGdp: null, fdiYear: null }),
+    ...(!isCurrentAnnualPeriod(row.unemploymentYear, now) && { unemploymentPct: null, unemploymentYear: null }),
+    ...(!isCurrentAnnualPeriod(row.currentAccountYear, now) && { currentAccountPctGdp: null, currentAccountYear: null }),
+    ...(!isCurrentAnnualPeriod(row.creditYear, now) && { creditPctGdp: null, creditYear: null }),
+    ...(!isCurrentAnnualPeriod(row.realInterestYear, now) && { realInterestRatePct: null, realInterestYear: null }),
+  }));
+}
 
 function vietnamPeriod(period: string | undefined): { start: number; end: number } | undefined {
   const date = period?.match(/^(\d{1,2})\/(\d{1,2})\/(20\d{2})$/);
@@ -44,6 +67,54 @@ function vietnamPeriod(period: string | undefined): { start: number; end: number
     : undefined;
 }
 
+export function isFreshVietnamObservation(key: VietnamMacroPulseFieldKey, period: string | undefined, now: number): boolean {
+  const info = VN_FIELDS[key];
+  if (!info) return false;
+  if (key === 'vcbSellUsdVnd' && !/^\d{1,2}\/\d{1,2}\/20\d{2}$/.test(period ?? '')) return false;
+  const bounds = vietnamPeriod(period);
+  const vnNow = new Date(now + 7 * 3_600_000);
+  if (!bounds || bounds.start > Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate())) return false;
+  const date = new Date(bounds.start);
+  if (key === 'quarterlyGdpPct') {
+    if (!period?.startsWith('Q') && !/^T(?:3|6|9|12)\/20\d{2}$/.test(period ?? '')) return false;
+    const age = (vnNow.getUTCFullYear() - date.getUTCFullYear()) * 4 +
+      Math.floor(vnNow.getUTCMonth() / 3) - Math.floor(date.getUTCMonth() / 3);
+    return age >= 0 && age <= 1;
+  }
+  if (info.days === 120) {
+    if (!/^(?:(?:T\d{1,2}|\d{1,2}T)|\d{1,2}\/\d{1,2})\/20\d{2}$/.test(period ?? '')) return false;
+    const age = (vnNow.getUTCFullYear() - date.getUTCFullYear()) * 12 +
+      vnNow.getUTCMonth() - date.getUTCMonth();
+    return age >= 0 && age <= 1;
+  }
+  return now - bounds.end <= info.days * DAY;
+}
+
+export function isFreshFredObservation(metric: FredMacroMetric, now: number): boolean {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(metric.date) ? Date.parse(`${metric.date}T00:00:00Z`) : NaN;
+  if (!Number.isFinite(date) || new Date(date).toISOString().slice(0, 10) !== metric.date || date > now) return false;
+  const current = new Date(now);
+  const observed = new Date(date);
+  if (metric.frequency === 'monthly' || FRED_MONTHLY.has(metric.id)) {
+    const age = (current.getUTCFullYear() - observed.getUTCFullYear()) * 12 +
+      current.getUTCMonth() - observed.getUTCMonth();
+    return age >= 0 && age <= 1;
+  }
+  if (FRED_QUARTERLY.has(metric.id)) {
+    const age = (current.getUTCFullYear() - observed.getUTCFullYear()) * 4 +
+      Math.floor(current.getUTCMonth() / 3) - Math.floor(observed.getUTCMonth() / 3);
+    return age >= 0 && age <= 1;
+  }
+  const days = FRED_DAILY.has(metric.id) ? 14 : FRED_WEEKLY.has(metric.id) ? 30 : undefined;
+  return days !== undefined && now - date <= days * DAY;
+}
+
+export function isUsableFredObservation(metric: FredMacroMetric, now: number): boolean {
+  return isFreshFredObservation(metric, now) && (metric.retained !== true ||
+    (metric.fetchedAt !== undefined && Number.isFinite(metric.fetchedAt) && metric.fetchedAt > 0 &&
+      metric.fetchedAt <= now && now - metric.fetchedAt <= 7 * DAY));
+}
+
 export function collectObservationWarnings(markets: MarketSnapshot, now = Date.now()): { vn: string[]; us: string[] } {
   const vn: string[] = [];
   const us: string[] = [];
@@ -53,8 +124,7 @@ export function collectObservationWarnings(markets: MarketSnapshot, now = Date.n
       const key = rawKey as VietnamMacroPulseFieldKey;
       if (!info || pulse[key] === undefined) continue;
       const period = pulse.fieldMeta?.[key]?.period;
-      const bounds = vietnamPeriod(period);
-      if (!bounds || bounds.start > now + DAY || now - bounds.end > info.days * DAY) {
+      if (!isFreshVietnamObservation(key, period, now)) {
         vn.push(`${info.label}: ${period ?? 'không rõ kỳ'}`);
       }
     }
@@ -71,20 +141,14 @@ export function collectObservationWarnings(markets: MarketSnapshot, now = Date.n
       ['Cán cân vãng lai World Bank', vnRow.currentAccountPctGdp, vnRow.currentAccountYear],
       ['Sản xuất World Bank', vnRow.manufacturingGrowthPct, vnRow.manufacturingYear],
     ];
-    const year = new Date(now + 7 * 3_600_000).getUTCFullYear();
     for (const [label, value, period] of annual) {
-      if (value != null && (period == null || period > year || year - period > 3)) {
+      if (value != null && !isCurrentAnnualPeriod(period, now)) {
         vn.push(`${label}: ${period ?? 'không rõ kỳ'}`);
       }
     }
   }
   for (const metric of markets.fred ?? []) {
-    const days = metric.frequency === 'monthly' || FRED_MONTHLY.has(metric.id) ? 120
-      : FRED_DAILY.has(metric.id) ? 14
-        : FRED_WEEKLY.has(metric.id) ? 30
-          : FRED_QUARTERLY.has(metric.id) ? 240 : undefined;
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(metric.date) ? Date.parse(`${metric.date}T00:00:00Z`) : NaN;
-    if (days === undefined || !Number.isFinite(date) || new Date(date).toISOString().slice(0, 10) !== metric.date || date > now + DAY || now - date > days * DAY) {
+    if (!isFreshFredObservation(metric, now)) {
       us.push(`${metric.subtitle || metric.label}: ${metric.date || 'không rõ kỳ'}`);
     }
   }

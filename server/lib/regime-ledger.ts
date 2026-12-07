@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { evaluateInvestmentCompass, evaluateMacroHealth } from '@shared/macro-health';
 import type {
@@ -53,7 +53,9 @@ export class RegimeHistoryLedger {
   private persistToDisk(): void {
     try {
       mkdirSync(dirname(this.filePath), { recursive: true });
-      writeFileSync(this.filePath, JSON.stringify(this.entries, null, 2), 'utf8');
+      const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
+      writeFileSync(tmpPath, JSON.stringify(this.entries, null, 2), 'utf8');
+      renameSync(tmpPath, this.filePath);
     } catch {
       // Non-fatal disk write error
     }
@@ -71,7 +73,7 @@ export class RegimeHistoryLedger {
 
     const fullSnap: MarketSnapshot = { ...markets, macro };
     const health = evaluateMacroHealth(fullSnap, predictions, nowMs);
-    const compass = evaluateInvestmentCompass(fullSnap, predictions, nowMs);
+    const compass = evaluateInvestmentCompass(fullSnap, predictions, nowMs, health);
     if (!compass) return this.getHistory();
 
     const todayStr = formatVnDate(nowMs);

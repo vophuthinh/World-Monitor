@@ -108,7 +108,10 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
       });
     }
 
-    if (id === 'markets-crypto' || id === 'macro-worldbank' || id === 'polymarket') {
+    if (
+      (id === 'markets-crypto' || id === 'macro-worldbank' || id === 'polymarket') &&
+      store.getHealth('markets-crypto', now)?.status === 'ok'
+    ) {
       const rawMarkets = getRetainedMarketSnapshot(store, now);
       const macro =
         store.get<MacroCountryIndicator[]>('macro-worldbank', now) ?? rawMarkets?.macro ?? [];
@@ -403,7 +406,7 @@ async function main(): Promise<void> {
     },
     (info) => {
       console.log(
-        `[worldmonitor-api] Realtime Server on http://${HOST}:${info.port} (SSE /api/stream + Binance WS + 10s ADS-B + Open AIS)`,
+        `[worldmonitor-api] Realtime Server on http://${HOST}:${info.port} (SSE /api/stream + Binance WS + Polymarket WS + VN Live + Open AIS)`,
       );
     },
   );
