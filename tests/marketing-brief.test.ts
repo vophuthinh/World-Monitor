@@ -20,7 +20,7 @@ const tech = (id: string, extra: object = {}) => ({
 const snap = (items: object[]) => ({ items, infraStatus: [], activeSourceCount: 1, updatedAt: 1 }) as never;
 
 describe('buildMarketingBrief', () => {
-  it('tách riêng cyber, ai, microsoft và gom vn_tech/tech_infra/github_release + tin công nghệ sang nhóm tech', () => {
+  it('tách riêng cyber, ai, microsoft và gom vn_tech/tech_infra + tin công nghệ sang nhóm tech, bỏ github_release', () => {
     const news: NewsItem[] = [
       {
         id: 'n-tech-1',
@@ -62,10 +62,10 @@ describe('buildMarketingBrief', () => {
     );
 
     expect(out.filter((i) => i.bucket === 'cyber').map((i) => i.id)).toEqual(['c1']);
-    expect(out.filter((i) => i.bucket === 'ai').map((i) => i.id).sort()).toEqual(['a1', 'inf1', 'vn1']);
+    expect(out.filter((i) => i.bucket === 'ai').map((i) => i.id)).toEqual(['a1']);
     expect(out.filter((i) => i.bucket === 'microsoft').map((i) => i.id)).toEqual(['m1']);
     expect(out.find((i) => i.id === 'm1')?.summaryFacts).toEqual(['ai_copilot', 'product_news']);
-    expect(out.filter((i) => i.bucket === 'tech').map((i) => i.id)).toEqual(['n-tech-1', 'gh1']);
+    expect(out.filter((i) => i.bucket === 'tech').map((i) => i.id)).toEqual(['n-tech-1', 'vn1', 'inf1']);
     expect(out.find((i) => i.id === 'n-tech-1')?.title).toBe('Tin công nghệ mới VI');
   });
 

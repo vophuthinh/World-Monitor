@@ -20,7 +20,6 @@ export type BriefItem = {
 const TECH_SUB_LABEL: Partial<Record<TechCyberItem['subCategory'], string>> = {
   vn_tech: 'Công nghệ VN',
   tech_infra: 'Chip & Hạ tầng',
-  github_release: 'Mã nguồn mở',
 };
 
 function cleanHttpUrl(raw: unknown): string | null {
@@ -94,7 +93,7 @@ export function buildMarketingBrief(
 
   const ai = sortRecent(
     techItems
-      .filter((i) => i.subCategory === 'ai' || i.subCategory === 'vn_tech' || i.subCategory === 'tech_infra')
+      .filter((i) => i.subCategory === 'ai')
       .map((i) => mapTechItem(i, 'ai'))
       .filter((i): i is BriefItem => i !== null),
   );
@@ -107,7 +106,7 @@ export function buildMarketingBrief(
   );
 
   const techFromCollector = techItems
-    .filter((i) => i.subCategory === 'github_release')
+    .filter((i) => i.subCategory === 'vn_tech' || i.subCategory === 'tech_infra')
     .map((i) => mapTechItem(i, 'tech'))
     .filter((i): i is BriefItem => i !== null);
 
