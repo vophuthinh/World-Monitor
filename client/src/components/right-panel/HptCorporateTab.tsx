@@ -11,6 +11,8 @@ import {
   Handshake,
   MagnifyingGlass,
   Scroll,
+  ShieldCheck,
+  ShieldWarning,
   Sparkle,
   SquaresFour,
   WarningOctagon,
@@ -248,6 +250,78 @@ const HptCorporateTab = memo(function HptCorporateTab({
               </div>
             </details>
           )}
+
+          {hptIntel?.brandRadar &&
+            (hptIntel.brandRadar.verifiedAssets.length > 0 ||
+              hptIntel.brandRadar.suspiciousLookalikes.length > 0) && (
+              <details className="border-t border-slate-800/85 pt-1.5 text-xs">
+                <summary className="flex cursor-pointer items-center justify-between gap-2 font-semibold text-slate-300">
+                  <span className="inline-flex items-center gap-1">
+                    {hptIntel.brandRadar.suspiciousLookalikes.length > 0 ? (
+                      <ShieldWarning size={13} weight="fill" className="text-amber-300" />
+                    ) : (
+                      <ShieldCheck size={13} weight="duotone" className="text-emerald-300" />
+                    )}
+                    <span>
+                      Bảo vệ thương hiệu &amp; SSL CT Logs (hpt.vn)
+                      {hptIntel.brandRadar.retained && <span className="text-amber-300"> · dữ liệu lưu từ lần quét trước</span>}
+                    </span>
+                  </span>
+                  <span
+                    className={`rounded border px-1.5 py-0.5 text-[10px] tabular-nums ${
+                      hptIntel.brandRadar.suspiciousLookalikes.length > 0
+                        ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
+                        : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
+                    }`}
+                  >
+                    {hptIntel.brandRadar.suspiciousLookalikes.length > 0
+                      ? `${hptIntel.brandRadar.suspiciousLookalikes.length} nghi vấn`
+                      : `${hptIntel.brandRadar.verifiedAssets.length} miền hợp lệ`}
+                  </span>
+                </summary>
+
+                <div className="mt-1.5 space-y-2 text-[11px]">
+                  {hptIntel.brandRadar.suspiciousLookalikes.length > 0 ? (
+                    <div className="space-y-1 rounded border border-amber-500/40 bg-amber-950/30 p-2">
+                      <div className="font-semibold text-amber-200">
+                        Cảnh báo tên miền giống hpt.vn trên sổ cái Certificate Transparency:
+                      </div>
+                      {hptIntel.brandRadar.suspiciousLookalikes.slice(0, 5).map((entry) => (
+                        <div key={entry.domain} className="flex flex-wrap items-center justify-between gap-1 text-slate-200">
+                          <span className="font-semibold text-amber-300">{entry.domain}</span>
+                          <span className="text-[10px] text-amber-200/90">
+                            Rủi ro {entry.riskScore}/100 · {entry.reasons[0]}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-emerald-300">
+                      Không phát hiện chứng chỉ TLS giả mạo thương hiệu hpt.vn trong đợt quét ({hptIntel.brandRadar.scannedCertCount} bản ghi CT).
+                    </p>
+                  )}
+
+                  {hptIntel.brandRadar.verifiedAssets.length > 0 && (
+                    <div>
+                      <div className="text-slate-400">
+                        Bề mặt subdomain chính thức đã cấp chứng chỉ ({hptIntel.brandRadar.verifiedAssets.length}):
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {hptIntel.brandRadar.verifiedAssets.slice(0, 10).map((asset) => (
+                          <span
+                            key={asset.domain}
+                            title={asset.issuer ? `CA: ${asset.issuer}${asset.loggedAt ? ` · ${asset.loggedAt}` : ''}` : asset.domain}
+                            className="rounded border border-slate-700/80 bg-slate-800/75 px-1.5 py-0.5 text-[10px] text-cyan-200"
+                          >
+                            {asset.domain}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </details>
+            )}
 
           <details className="border-t border-slate-800/80 pt-1.5 text-xs">
             <summary className="cursor-pointer font-semibold text-slate-300">Nguồn tra cứu gốc</summary>

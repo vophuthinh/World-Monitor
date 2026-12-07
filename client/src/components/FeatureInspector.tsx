@@ -3,9 +3,11 @@ import {
   Crosshair,
   GlobeHemisphereEast,
   ShareNetwork,
+  ShieldWarning,
   WarningDiamond,
   X,
 } from '@phosphor-icons/react';
+import { matchThreatActorProfile } from '@shared/registries/misp-galaxy-profiles';
 import { sanitizeSeaSovereigntyText } from '@shared/sea-sovereignty-text';
 import type { InspectableFeature, SeverityLevel } from '@shared/types';
 import { safeHref } from '../lib/safe-href';
@@ -180,6 +182,10 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
   const entries = Object.entries(pt.meta).filter(
     ([k, v]) => !HIDDEN_META_KEYS.has(k) && v !== null && v !== undefined && v !== '',
   );
+  const mispProfile =
+    pt.layer === 'cyberThreats' || pt.layer === 'geopolitics'
+      ? matchThreatActorProfile(`${pt.title} ${pt.subtitle ?? ''} ${String(pt.meta.actor ?? '')} ${String(pt.meta.malware ?? '')}`)
+      : null;
 
   return (
     <aside className="pointer-events-auto max-h-[calc(100dvh-11.5rem)] w-full overflow-y-auto overscroll-contain rounded-lg border border-slate-800 bg-[#0a1220]/96 p-3.5 shadow-xl backdrop-blur-md sm:max-h-none sm:w-[350px] sm:max-w-[calc(100vw-24px)]">
@@ -231,6 +237,40 @@ export function FeatureInspector({ selected, onClose, onFlyTo }: FeatureInspecto
           </span>
         )}
       </div>
+
+      {mispProfile && (
+        <div className="mt-2.5 space-y-1.5 rounded-md border border-fuchsia-500/35 bg-fuchsia-950/20 p-2.5 text-xs">
+          <div className="flex items-center justify-between gap-1.5 font-mono text-[11px]">
+            <span className="inline-flex items-center gap-1 font-bold text-fuchsia-200">
+              <ShieldWarning size={12} weight="fill" className="text-fuchsia-300" />
+              HỒ SƠ MISP GALAXY
+            </span>
+            <span className="rounded border border-fuchsia-500/40 bg-fuchsia-500/15 px-1.5 py-0.2 text-[10px] font-semibold text-fuchsia-200">
+              {mispProfile.originCountry}
+            </span>
+          </div>
+          <div className="text-xs font-semibold text-slate-100">{mispProfile.primaryName}</div>
+          <p className="text-[11px] leading-relaxed text-slate-300">{mispProfile.summaryVi}</p>
+          <div className="text-[10.5px] text-slate-400">
+            <span className="font-mono text-slate-400">Bí danh: </span>
+            <span className="text-slate-200">{mispProfile.aliases.slice(0, 5).join(' · ')}</span>
+          </div>
+          <div className="text-[10.5px] text-slate-400">
+            <span className="font-mono text-slate-400">Mục tiêu: </span>
+            <span className="text-amber-200">{mispProfile.targetSectorsVi.join(', ')}</span>
+          </div>
+          <div className="flex flex-wrap gap-1 pt-0.5 font-mono text-[10px]">
+            {mispProfile.signatureMitreTtps.map((ttp) => (
+              <span
+                key={ttp.id}
+                className="rounded border border-rose-500/35 bg-rose-950/50 px-1.5 py-0.2 font-semibold text-rose-200"
+              >
+                {ttp.id} · {ttp.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {entries.length > 0 && (
         <dl className="mt-2.5 grid max-h-48 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5">

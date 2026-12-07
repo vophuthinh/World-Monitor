@@ -287,6 +287,7 @@ export function syncWeatherAndCycloneMapLayers(params: {
   tropicalCyclones: TropicalCycloneSnapshot | null;
   weatherStationFeatures?: GeoPointFeature[];
   showWeatherStations?: boolean;
+  showNightLights?: boolean;
   spotWeatherPin?: { lat: number; lon: number; label?: string } | null;
   appliedRadarPathRef: { current: string | null };
   appliedSatelliteRef: { current: string | null };
@@ -302,11 +303,56 @@ export function syncWeatherAndCycloneMapLayers(params: {
     tropicalCyclones,
     weatherStationFeatures = [],
     showWeatherStations = true,
+    showNightLights = false,
     spotWeatherPin = null,
     appliedRadarPathRef,
     appliedSatelliteRef,
     appliedData,
   } = params;
+
+  // 0. NASA GIBS Suomi-NPP VIIRS Nighttime Lights (Black Marble, keyless WMTS up to zoom 8)
+  const NASA_VIIRS_NIGHT_TILE_URL =
+    'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg';
+  if (showNightLights && !map.getSource('nasa-nightlights-src')) {
+    map.addSource('nasa-nightlights-src', {
+      type: 'raster',
+      tiles: [NASA_VIIRS_NIGHT_TILE_URL],
+      tileSize: 256,
+      minzoom: 1, // the z0 tile is solid black
+      maxzoom: 8,
+      attribution: 'NASA Earthdata GIBS · VIIRS',
+    });
+    const nightBeforeId = [
+      'satellite-layer',
+      'radar-layer',
+      'cyclone-cone-fill',
+      'weather-stations-halo',
+      'spot-weather-pin-ring',
+      'vn-zones-fill',
+    ].find((id) => Boolean(map.getLayer(id)));
+    map.addLayer(
+      {
+        id: 'nasa-nightlights-layer',
+        type: 'raster',
+        source: 'nasa-nightlights-src',
+        layout: { visibility: 'visible' },
+        paint: {
+          'raster-opacity': isLight ? 0.42 : 0.68,
+          'raster-contrast': 0.18,
+          'raster-fade-duration': 200,
+          'raster-resampling': 'linear',
+        },
+      },
+      nightBeforeId,
+    );
+  } else if (map.getLayer('nasa-nightlights-layer')) {
+    map.setLayoutProperty(
+      'nasa-nightlights-layer',
+      'visibility',
+      showNightLights ? 'visible' : 'none',
+    );
+    map.setPaintProperty('nasa-nightlights-layer', 'raster-opacity', isLight ? 0.42 : 0.68);
+  }
 
   // 1. Weather Radar Raster Overlay — HiDPI 512px tiles + maxzoom: 7 + zoom-adaptive opacity to prevent blurry pixel blocks
   const desiredTile = weatherRadar?.tileUrlTemplate ?? null;

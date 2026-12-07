@@ -1,5 +1,6 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createSearchMatcher } from '@shared/search';
+import { matchThreatActorProfile } from '@shared/registries/misp-galaxy-profiles';
 import {
   ArrowSquareOut,
   Brain,
@@ -510,6 +511,10 @@ const TechCyberTab = memo(function TechCyberTab({
               const isTranslated =
                 Boolean(item.titleVi) && item.titleVi !== item.title && item.subCategory !== 'vn_tech';
               const headline = translateVi ? item.titleVi || item.title : item.title;
+              const actorProfile =
+                item.subCategory === 'cyber'
+                  ? matchThreatActorProfile(`${item.title} ${item.titleVi ?? ''}`)
+                  : null;
 
               return (
                 <article
@@ -544,6 +549,14 @@ const TechCyberTab = memo(function TechCyberTab({
                           {item.cvssScore !== undefined ? ` · CVSS ${item.cvssScore}` : ''}
                           {item.epssPercent !== undefined ? ` · EPSS ${item.epssPercent}%` : ''}
                         </button>
+                      )}
+                      {actorProfile && (
+                        <span
+                          title={`${actorProfile.primaryName} (${actorProfile.originLabelVi}): ${actorProfile.summaryVi}`}
+                          className="shrink-0 rounded border border-fuchsia-500/45 bg-fuchsia-500/15 px-1.5 py-0.2 text-[10px] font-bold text-fuchsia-200"
+                        >
+                          MISP · {actorProfile.aliases[0]}
+                        </span>
                       )}
                       {translateVi && isTranslated && (
                         <span className="shrink-0 rounded bg-emerald-500/15 px-1 py-0.2 text-xs text-emerald-300">

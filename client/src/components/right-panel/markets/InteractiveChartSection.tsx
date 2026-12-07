@@ -21,10 +21,13 @@ import {
 import { computeAssetQuantRisk } from '@shared/macro-health';
 import {
   analyzeChartTechnicals,
+  computeAnchoredVwap,
+  computeVolumeProfile,
   runVnT25SignalBacktest,
   type VnBacktestPreset,
 } from '@shared/vn-stock-quant';
 import type { MarketChartSeries, MarketOhlcBar } from '@shared/types';
+import { VolumeProfilePrimitive } from './chart-primitives';
 
 type TimeframeKey = '3M' | '6M' | '1Y';
 type ChartViewMode = 'price_ma' | 'macd' | 'drawdown';
@@ -128,6 +131,8 @@ export function InteractiveChartSection({
   const [timeframe, setTimeframe] = useState<TimeframeKey>('6M');
   const [viewMode, setViewMode] = useState<ChartViewMode>('price_ma');
   const [showBollinger, setShowBollinger] = useState(true);
+  const [showVolumeProfile, setShowVolumeProfile] = useState(true);
+  const [showAnchoredVwap, setShowAnchoredVwap] = useState(true);
   const [backtestPreset, setBacktestPreset] = useState<VnBacktestPreset>('breakout_20d');
   const [watchlist, setWatchlist] = useState<string[]>(() => readStockWatchlist());
   const [customSeriesMap, setCustomSeriesMap] = useState<Record<string, MarketChartSeries>>({});
@@ -273,6 +278,16 @@ export function InteractiveChartSection({
     return activeSeries.bars.slice(-TIMEFRAME_BARS[timeframe]);
   }, [activeSeries, timeframe]);
 
+  const volumeProfile = useMemo(
+    () => (visibleBars.length >= 5 ? computeVolumeProfile(visibleBars, 18, 0.7) : null),
+    [visibleBars],
+  );
+
+  const anchoredVwapSlice = useMemo(
+    () => (visibleBars.length >= 4 ? computeAnchoredVwap(visibleBars, 'swing_low') : []),
+    [visibleBars],
+  );
+
   const ma50Full = useMemo(
     () => (activeSeries ? computeRollingSma(activeSeries.bars, 50) : []),
     [activeSeries],
@@ -355,6 +370,23 @@ export function InteractiveChartSection({
             close: b.close,
           })),
         );
+
+        if (showVolumeProfile && volumeProfile) {
+          candleSeries.attachPrimitive(
+            new VolumeProfilePrimitive(volumeProfile, { isLightTheme }),
+          );
+        }
+
+        if (showAnchoredVwap && anchoredVwapSlice.length >= 2) {
+          const vwapLine = chart.addSeries(LineSeries, {
+            color: isLightTheme ? '#9333ea' : '#e879f9',
+            lineWidth: 2,
+            lineStyle: LineStyle.Dashed,
+            priceLineVisible: false,
+            lastValueVisible: false,
+          });
+          vwapLine.setData(anchoredVwapSlice.map((p) => ({ time: p.time, value: p.value })));
+        }
 
         // Pick at most 1 nearest Support below close and 1 nearest Resistance above close
         // with >= 2% clearance from current price so right-axis labels never collide.
@@ -535,7 +567,21 @@ export function InteractiveChartSection({
         // Ignore cleanup errors
       }
     };
-  }, [activeSeries, visibleBars, ma50Full, ma200Full, viewMode, showBollinger, technicals, riskMetrics, isLightTheme]);
+  }, [
+    activeSeries,
+    visibleBars,
+    ma50Full,
+    ma200Full,
+    viewMode,
+    showBollinger,
+    showVolumeProfile,
+    showAnchoredVwap,
+    volumeProfile,
+    anchoredVwapSlice,
+    technicals,
+    riskMetrics,
+    isLightTheme,
+  ]);
 
   if (!activeSeries || visibleBars.length < 2) return null;
 
@@ -725,19 +771,51 @@ export function InteractiveChartSection({
             Drawdown %
           </button>
           {viewMode === 'price_ma' && (
-            <button
-              type="button"
-              aria-pressed={showBollinger}
-              onClick={() => setShowBollinger((v) => !v)}
-              title="Bật/tắt dải Bollinger Bands (20, 2)"
-              className={`rounded border px-1.5 py-0.5 transition ${
-                showBollinger
-                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
-                  : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              BB
-            </button>
+            <>
+              <button
+                type="button"
+                aria-pressed={showBollinger}
+                onClick={() => setShowBollinger((v) => !v)}
+                title="Bật/tắt dải Bollinger Bands (20, 2)"
+                className={`rounded border px-1.5 py-0.5 transition ${
+                  showBollinger
+                    ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                    : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                BB
+              </button>
+              {volumeProfile && (
+                <button
+                  type="button"
+                  aria-pressed={showVolumeProfile}
+                  onClick={() => setShowVolumeProfile((v) => !v)}
+                  title="Bật/tắt Volume Profile (VPVR) · Vùng tích lũy POC & Value Area 70%"
+                  className={`rounded border px-1.5 py-0.5 transition ${
+                    showVolumeProfile
+                      ? 'border-amber-400/55 bg-amber-500/15 font-semibold text-amber-200'
+                      : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  VPVR
+                </button>
+              )}
+              {anchoredVwapSlice.length >= 2 && (
+                <button
+                  type="button"
+                  aria-pressed={showAnchoredVwap}
+                  onClick={() => setShowAnchoredVwap((v) => !v)}
+                  title="Bật/tắt đường Anchored VWAP neo từ đáy nhịp"
+                  className={`rounded border px-1.5 py-0.5 transition ${
+                    showAnchoredVwap
+                      ? 'border-fuchsia-400/55 bg-fuchsia-500/15 font-semibold text-fuchsia-200'
+                      : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  VWAP
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -800,6 +878,22 @@ export function InteractiveChartSection({
               }`}
             >
               Mẫu nến: {CANDLE_PATTERN_VI[technicals.latestCandlePattern.pattern] ?? technicals.latestCandlePattern.pattern}
+            </span>
+          )}
+          {viewMode === 'price_ma' && showVolumeProfile && volumeProfile && (
+            <span
+              title={`Vùng giá trị 70% khối lượng (VAL - VAH): ${volumeProfile.valPrice} - ${volumeProfile.vahPrice}`}
+              className="rounded border border-amber-500/45 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200"
+            >
+              POC {volumeProfile.pocPrice} · VA {volumeProfile.valPrice}-{volumeProfile.vahPrice}
+            </span>
+          )}
+          {viewMode === 'price_ma' && showAnchoredVwap && anchoredVwapSlice.length >= 2 && (
+            <span
+              title={`Anchored VWAP neo từ đáy phiên ${anchoredVwapSlice[0].anchorTime}`}
+              className="rounded border border-fuchsia-500/40 bg-fuchsia-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-fuchsia-200"
+            >
+              AVWAP {anchoredVwapSlice[anchoredVwapSlice.length - 1].value}
             </span>
           )}
         </div>

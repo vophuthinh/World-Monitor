@@ -359,3 +359,331 @@ export function runVnT25SignalBacktest(
     worstNetPct: Number(Math.min(...netList).toFixed(2)),
   };
 }
+
+export interface VolumeProfileBin {
+  lowPrice: number;
+  highPrice: number;
+  midPrice: number;
+  volume: number;
+  buyVolume: number;
+  sellVolume: number;
+  /** Normalized 0..1 relative to the Point of Control (max bin volume). */
+  ratioToMax: number;
+  isPoc: boolean;
+  inValueArea: boolean;
+}
+
+export interface VolumeProfileResult {
+  bins: VolumeProfileBin[];
+  pocPrice: number;
+  valPrice: number;
+  vahPrice: number;
+  totalVolume: number;
+  maxBinVolume: number;
+}
+
+/**
+ * Computes Visible-Range Volume Profile (VPVR) with Point of Control (POC)
+ * and 70% Value Area (VAL..VAH, grown one bin at a time toward the heavier side) across OHLCV bars.
+ */
+export function computeVolumeProfile(
+  rawBars: readonly MarketOhlcBar[],
+  numBins = 20,
+  valueAreaFraction = 0.7,
+): VolumeProfileResult | null {
+  const cleanBars = sanitizeOhlcBars(rawBars);
+  if (cleanBars.length < 5 || numBins < 4) return null;
+
+  let minLow = Number.POSITIVE_INFINITY;
+  let maxHigh = Number.NEGATIVE_INFINITY;
+  let totalVolume = 0;
+
+  for (const b of cleanBars) {
+    const vol = typeof b.volume === 'number' && Number.isFinite(b.volume) && b.volume > 0 ? b.volume : 0;
+    if (vol <= 0) continue;
+    if (b.low < minLow) minLow = b.low;
+    if (b.high > maxHigh) maxHigh = b.high;
+    totalVolume += vol;
+  }
+
+  if (totalVolume <= 0 || !Number.isFinite(minLow) || !Number.isFinite(maxHigh)) return null;
+
+  const span = Math.max(maxHigh - minLow, minLow * 0.005, 1e-4);
+  const step = span / numBins;
+  const decimals = maxHigh >= 100 ? 2 : 3;
+
+  const buyArr = new Float64Array(numBins);
+  const sellArr = new Float64Array(numBins);
+
+  for (const b of cleanBars) {
+    const vol = typeof b.volume === 'number' && Number.isFinite(b.volume) && b.volume > 0 ? b.volume : 0;
+    if (vol <= 0) continue;
+    const isBull = b.close >= b.open;
+    const barRange = b.high - b.low;
+
+    if (barRange <= 1e-9) {
+      const idx = Math.min(numBins - 1, Math.max(0, Math.floor((b.close - minLow) / step)));
+      if (isBull) buyArr[idx] += vol;
+      else sellArr[idx] += vol;
+      continue;
+    }
+
+    const startIdx = Math.max(0, Math.floor((b.low - minLow) / step));
+    const endIdx = Math.min(numBins - 1, Math.floor((b.high - minLow) / step));
+    for (let idx = startIdx; idx <= endIdx; idx += 1) {
+      const binLow = minLow + idx * step;
+      const binHigh = binLow + step;
+      const overlap = Math.max(0, Math.min(b.high, binHigh) - Math.max(b.low, binLow));
+      if (overlap <= 0) continue;
+      const alloc = vol * (overlap / barRange);
+      if (isBull) buyArr[idx] += alloc;
+      else sellArr[idx] += alloc;
+    }
+  }
+
+  let pocIdx = 0;
+  let maxBinVolume = 0;
+  let allocatedTotal = 0;
+  for (let i = 0; i < numBins; i += 1) {
+    const v = buyArr[i] + sellArr[i];
+    allocatedTotal += v;
+    if (v > maxBinVolume) {
+      maxBinVolume = v;
+      pocIdx = i;
+    }
+  }
+  if (maxBinVolume <= 0 || allocatedTotal <= 0) return null;
+
+  // Expand outward from POC greedily to accumulate 70% Value Area
+  const clampedFraction = Math.min(0.95, Math.max(0.2, valueAreaFraction));
+  const targetVolume = allocatedTotal * clampedFraction;
+  let accumulated = buyArr[pocIdx] + sellArr[pocIdx];
+  let lowIdx = pocIdx;
+  let highIdx = pocIdx;
+
+  while (accumulated < targetVolume && (lowIdx > 0 || highIdx < numBins - 1)) {
+    const downVol = lowIdx > 0 ? buyArr[lowIdx - 1] + sellArr[lowIdx - 1] : -1;
+    const upVol = highIdx < numBins - 1 ? buyArr[highIdx + 1] + sellArr[highIdx + 1] : -1;
+    if (upVol >= downVol && highIdx < numBins - 1) {
+      highIdx += 1;
+      accumulated += upVol;
+    } else if (lowIdx > 0) {
+      lowIdx -= 1;
+      accumulated += downVol;
+    } else {
+      break;
+    }
+  }
+
+  const bins: VolumeProfileBin[] = [];
+  for (let i = 0; i < numBins; i += 1) {
+    const lowPrice = minLow + i * step;
+    const highPrice = lowPrice + step;
+    const midPrice = Number(((lowPrice + highPrice) / 2).toFixed(decimals));
+    const volume = buyArr[i] + sellArr[i];
+    bins.push({
+      lowPrice: Number(lowPrice.toFixed(decimals)),
+      highPrice: Number(highPrice.toFixed(decimals)),
+      midPrice,
+      volume,
+      buyVolume: buyArr[i],
+      sellVolume: sellArr[i],
+      ratioToMax: maxBinVolume > 0 ? volume / maxBinVolume : 0,
+      isPoc: i === pocIdx,
+      inValueArea: i >= lowIdx && i <= highIdx,
+    });
+  }
+
+  return {
+    bins,
+    pocPrice: bins[pocIdx].midPrice,
+    valPrice: bins[lowIdx].lowPrice,
+    vahPrice: bins[highIdx].highPrice,
+    totalVolume: allocatedTotal,
+    maxBinVolume,
+  };
+}
+
+export interface AnchoredVwapPoint {
+  time: string;
+  value: number;
+  anchorTime: string;
+}
+
+/**
+ * Computes cumulative Anchored VWAP from either the period's major swing low
+ * (if at least 4 bars remain after it) or the start of the visible window.
+ */
+export function computeAnchoredVwap(
+  rawBars: readonly MarketOhlcBar[],
+  anchorMode: 'swing_low' | 'period_start' = 'swing_low',
+): AnchoredVwapPoint[] {
+  const cleanBars = sanitizeOhlcBars(rawBars);
+  if (cleanBars.length < 3) return [];
+
+  let anchorIdx = 0;
+  if (anchorMode === 'swing_low') {
+    let minLow = Number.POSITIVE_INFINITY;
+    const searchLimit = Math.max(1, cleanBars.length - 4);
+    for (let i = 0; i < searchLimit; i += 1) {
+      const vol = cleanBars[i].volume ?? 0;
+      if (vol > 0 && cleanBars[i].low < minLow) {
+        minLow = cleanBars[i].low;
+        anchorIdx = i;
+      }
+    }
+  }
+
+  const decimals = cleanBars[cleanBars.length - 1].close >= 100 ? 2 : 3;
+  const anchorTime = cleanBars[anchorIdx].time;
+  const out: AnchoredVwapPoint[] = [];
+  let cumPv = 0;
+  let cumVol = 0;
+
+  for (let i = anchorIdx; i < cleanBars.length; i += 1) {
+    const b = cleanBars[i];
+    const vol = typeof b.volume === 'number' && Number.isFinite(b.volume) && b.volume > 0 ? b.volume : 0;
+    if (vol > 0) {
+      const typical = (b.high + b.low + b.close) / 3;
+      cumPv += typical * vol;
+      cumVol += vol;
+    }
+    if (cumVol > 0) {
+      out.push({
+        time: b.time,
+        value: Number((cumPv / cumVol).toFixed(decimals)),
+        anchorTime,
+      });
+    }
+  }
+
+  return out.length >= 2 ? out : [];
+}
+
+export interface TreemapInputItem<T> {
+  id: string;
+  weight: number;
+  data: T;
+}
+
+export interface TreemapRect<T> {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  data: T;
+}
+
+function worstAspectRatio(rowAreas: readonly number[], shortSide: number): number {
+  if (rowAreas.length === 0 || shortSide <= 0) return Number.POSITIVE_INFINITY;
+  let sum = 0;
+  let minA = Number.POSITIVE_INFINITY;
+  let maxA = 0;
+  for (const a of rowAreas) {
+    sum += a;
+    if (a < minA) minA = a;
+    if (a > maxA) maxA = a;
+  }
+  if (sum <= 0 || minA <= 0) return Number.POSITIVE_INFINITY;
+  const s2 = sum * sum;
+  const w2 = shortSide * shortSide;
+  return Math.max((w2 * maxA) / s2, s2 / (w2 * minA));
+}
+
+/**
+ * Bruls-Huizing-van Wijk Squarified Treemap layout algorithm.
+ * Produces low-aspect-ratio rectangles filling `[0..width] x [0..height]`.
+ */
+export function computeSquarifiedTreemap<T>(
+  items: readonly TreemapInputItem<T>[],
+  width: number,
+  height: number,
+): TreemapRect<T>[] {
+  if (width <= 0 || height <= 0 || items.length === 0) return [];
+
+  const valid = items
+    .filter((it) => Number.isFinite(it.weight) && it.weight > 0)
+    .toSorted((a, b) => b.weight - a.weight);
+  if (valid.length === 0) return [];
+
+  const totalWeight = valid.reduce((acc, it) => acc + it.weight, 0);
+  if (totalWeight <= 0) return [];
+
+  const totalArea = width * height;
+  const scaled = valid.map((it) => ({
+    ...it,
+    area: (it.weight / totalWeight) * totalArea,
+  }));
+
+  const rects: TreemapRect<T>[] = [];
+  let rx = 0;
+  let ry = 0;
+  let rw = width;
+  let rh = height;
+  let idx = 0;
+
+  while (idx < scaled.length) {
+    const shortSide = Math.min(rw, rh);
+    const row: typeof scaled = [scaled[idx]];
+    const rowAreas: number[] = [scaled[idx].area];
+    idx += 1;
+
+    while (idx < scaled.length) {
+      const next = scaled[idx];
+      const currentWorst = worstAspectRatio(rowAreas, shortSide);
+      const candidateAreas = [...rowAreas, next.area];
+      const nextWorst = worstAspectRatio(candidateAreas, shortSide);
+      if (nextWorst <= currentWorst) {
+        row.push(next);
+        rowAreas.push(next.area);
+        idx += 1;
+      } else {
+        break;
+      }
+    }
+
+    const rowAreaSum = rowAreas.reduce((a, b) => a + b, 0);
+    const horizontalStrip = rw < rh;
+
+    if (horizontalStrip) {
+      // Lay row horizontally across width `rw`
+      const stripHeight = rw > 0 ? rowAreaSum / rw : 0;
+      let cx = rx;
+      for (const item of row) {
+        const cw = stripHeight > 0 ? item.area / stripHeight : 0;
+        rects.push({
+          id: item.id,
+          x: cx,
+          y: ry,
+          w: Math.max(0, cw),
+          h: Math.max(0, stripHeight),
+          data: item.data,
+        });
+        cx += cw;
+      }
+      ry += stripHeight;
+      rh = Math.max(0, rh - stripHeight);
+    } else {
+      // Lay row vertically along height `rh`
+      const stripWidth = rh > 0 ? rowAreaSum / rh : 0;
+      let cy = ry;
+      for (const item of row) {
+        const ch = stripWidth > 0 ? item.area / stripWidth : 0;
+        rects.push({
+          id: item.id,
+          x: rx,
+          y: cy,
+          w: Math.max(0, stripWidth),
+          h: Math.max(0, ch),
+          data: item.data,
+        });
+        cy += ch;
+      }
+      rx += stripWidth;
+      rw = Math.max(0, rw - stripWidth);
+    }
+  }
+
+  return rects;
+}

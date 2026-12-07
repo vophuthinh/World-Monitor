@@ -780,14 +780,22 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
           .replace('Ignite', 'Đốt cháy')
           .replace('Fabric', 'Vải')
           .replace('Sentinel', 'Lính gác')
-          .replace('Defender', 'Hậu vệ')
-          .replace('Playwright', 'Nhà viết kịch'),
+            .replace('Defender', 'Hậu vệ')
+          .replace('Playwright', 'Nhà viết kịch')
+          .replace('Power Apps', 'Ứng dụng điện')
+          .replace('Power Automate', 'Tự động hóa điện')
+          .replace('Copilot Studio', 'Phòng thu cơ phó'),
       ),
     );
-    const [viLine] = await translator.translateBatch([
+    const [viLine, viPowerLine] = await translator.translateBatch([
       'Ignite 2026: Upgrade Fabric and Sentinel with Defender and Playwright',
+      'Upgrade Power Apps, Power Automate and Copilot Studio workflows',
     ]);
     expect(viLine).toContain('Ignite');
+    expect(viPowerLine).toContain('Power Apps');
+    expect(viPowerLine).toContain('Power Automate');
+    expect(viPowerLine).toContain('Copilot Studio');
+    expect(viPowerLine).not.toContain('Ứng dụng điện');
     expect(viLine).toContain('Fabric');
     expect(viLine).toContain('Sentinel');
     expect(viLine).toContain('Defender');
@@ -798,9 +806,13 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
     expect(viLine).not.toContain('Nhà viết kịch');
   });
 
-  it('registers all 13 MVP/analyst/video Microsoft feeds with msOrigin, strips emojis/hashtags, and filters Xbox gaming & course promos', () => {
+  it('registers all 75 official & MVP/analyst/video Microsoft feeds with msOrigin, strips emojis/hashtags, and filters Xbox gaming & off-topic CRM promos', () => {
     const msFeeds = TECH_CYBER_FEEDS.filter((f) => f.subCategory === 'microsoft');
-    expect(msFeeds.length).toBeGreaterThanOrEqual(52);
+    expect(msFeeds.length).toBeGreaterThanOrEqual(75);
+
+    // Every single Microsoft feed URL must be unique
+    const msUrls = msFeeds.map((f) => f.url);
+    expect(new Set(msUrls).size).toBe(msUrls.length);
 
     for (const feed of msFeeds) {
       expect(feed.msOrigin).toMatch(/^(official|community)$/);
@@ -811,11 +823,34 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
       'Office 365 for IT Pros',
       'Entra.News (Merill Fernando)',
       'Practical 365',
+      'Petri IT Knowledgebase (M365 & Entra)',
+      'TechCommunity · M365 Copilot',
+      'AKS Engineering Blog',
+      'TechCommunity · Windows IT Pro',
+      'Microsoft Power Platform Blog',
+      'Microsoft Dynamics 365 Blog',
+      'DevBlogs · Azure Cosmos DB',
+      'GitHub Blog (Copilot & AI Dev)',
+      'DevBlogs · PowerShell',
       'Call4Cloud (Intune & Defender)',
       'Build5Nines (Azure MVP)',
       'Directions on Microsoft',
       'Crossjoin (Chris Webb · Fabric)',
       'SQLBI (DAX & Fabric)',
+      'Matthew Devaney (Power Platform & Copilot)',
+      'Jukka Niiranen (Perspectives Plus)',
+      'Carl de Souza (Copilot & Dynamics 365)',
+      'Reza Dorrani (Power Platform & Copilot)',
+      'Lisa Crosbie (Copilot Studio & BizApps)',
+      'Shane Young (PowerApps911)',
+      'Megan V. Walker (Dynamics 365 & Power Platform)',
+      'M365 & Power Platform Community (PnP)',
+      'Andrew Connell (M365 Copilot Dev)',
+      'Jeffrey Appel (Defender & Sentinel MVP)',
+      'Sentinel.blog (Sentinel-as-Code)',
+      'KQL Query (Defender & Hunting)',
+      'Rod Trent (MS Security & AI)',
+      'Thomas Maurer (Azure Cloud & Arc)',
       'John Savill Technical Training',
       'Microsoft Mechanics',
       'Guy in a Cube (Fabric & Power BI)',
@@ -857,6 +892,72 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
     expect(ytItems).toHaveLength(1);
     expect(ytItems[0].title).toBe('Direct Lake calculated columns are powerful, but not free.');
     expect(ytItems[0].url).toBe('https://www.youtube.com/watch?v=JnXxW4nGzz8');
+
+    // 2b. Matthew Devaney feed deduplicates companion "Video: <Title>" posts and routes Copilot Studio to ai_copilot vs Power Apps to data_bizapps
+    const mdFeed = msFeeds.find((f) => f.name === 'Matthew Devaney (Power Platform & Copilot)')!;
+    const mdItems = parseTechFeedXml(
+      `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+        <item>
+          <title>Copilot Studio: Connect An MCP Server To Your Bot</title>
+          <link>https://www.matthewdevaney.com/m365-agents-toolkit-connect-mcp-server/</link>
+          <pubDate>Sun, 22 Nov 2026 21:19:47 +0000</pubDate>
+        </item>
+        <item>
+          <title>Video: Copilot Studio: Connect An MCP Server To Your Bot</title>
+          <link>https://www.matthewdevaney.com/video-m365-agents-toolkit-connect-mcp-server/</link>
+          <pubDate>Sun, 15 Nov 2026 18:46:21 +0000</pubDate>
+        </item>
+        <item>
+          <title>Power Apps Modern Table Control Deep Dive With Dataverse</title>
+          <link>https://www.matthewdevaney.com/power-apps-modern-table-control/</link>
+          <pubDate>Sun, 08 Nov 2026 17:00:00 +0000</pubDate>
+        </item>
+      </channel></rss>`,
+      mdFeed,
+    );
+    expect(mdItems).toHaveLength(2);
+    expect(mdItems[0].msOrigin).toBe('community');
+    expect(mdItems[0].msPillar).toBe('ai_copilot');
+    expect(mdItems[1].msPillar).toBe('data_bizapps');
+
+    // 2c. Filter PnP boilerplate "Weekly Agenda - ..." and pure non-MS HubSpot CRM posts while keeping D365/PnP technical posts
+    const pnpFeed = msFeeds.find((f) => f.name === 'M365 & Power Platform Community (PnP)')!;
+    const pnpItems = parseTechFeedXml(
+      `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+        <item>
+          <title>Weekly Agenda - 7th of December week</title>
+          <link>https://pnp.github.io/blog/post/weekly-agenda-07-dec/</link>
+          <pubDate>Fri, 04 Dec 2026 02:00:00 +0000</pubDate>
+        </item>
+        <item>
+          <title>Build Custom MCP Connectors for Microsoft 365 Copilot with SPFx</title>
+          <link>https://pnp.github.io/blog/post/spfx-mcp-copilot/</link>
+          <pubDate>Wed, 02 Dec 2026 10:00:00 +0000</pubDate>
+        </item>
+      </channel></rss>`,
+      pnpFeed,
+    );
+    expect(pnpItems).toHaveLength(1);
+    expect(pnpItems[0].title).toContain('Build Custom MCP Connectors');
+
+    const meganFeed = msFeeds.find((f) => f.name === 'Megan V. Walker (Dynamics 365 & Power Platform)')!;
+    const meganItems = parseTechFeedXml(
+      `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+        <item>
+          <title>Sharing HubSpot Records Across Teams Without Changing Ownership</title>
+          <link>https://meganvwalker.com/hubspot-only/</link>
+          <pubDate>Wed, 02 Dec 2026 00:00:00 +0000</pubDate>
+        </item>
+        <item>
+          <title>Syncing HubSpot Leads into Dataverse with Power Automate</title>
+          <link>https://meganvwalker.com/hubspot-dataverse/</link>
+          <pubDate>Mon, 30 Nov 2026 00:00:00 +0000</pubDate>
+        </item>
+      </channel></rss>`,
+      meganFeed,
+    );
+    expect(meganItems).toHaveLength(1);
+    expect(meganItems[0].title).toContain('Dataverse');
 
     // 3. Filter Xbox/Halo gaming noise from The Verge · Microsoft while keeping enterprise AI/Cloud news
     const vergeMsFeed = msFeeds.find((f) => f.name === 'The Verge · Microsoft')!;

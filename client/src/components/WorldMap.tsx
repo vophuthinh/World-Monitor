@@ -46,6 +46,7 @@ import {
   syncWeatherAndCycloneMapLayers,
   vietnamWeatherStationsToFeatures,
 } from './map/weather-and-sovereignty-layers';
+import { WindParticleOverlayController } from './map/wind-particle-overlay';
 
 type TacticalRulerModule = typeof import('./map/tactical-ruler-layers');
 let cachedRulerLayersMod: TacticalRulerModule | null = null;
@@ -86,6 +87,8 @@ export interface WorldMapProps {
   vietnamSeaLabels: VietnamSeaLabel[];
   vietnamEnv?: VietnamEnvSnapshot | null;
   showWeatherStations?: boolean;
+  showWindParticles?: boolean;
+  showNightLights?: boolean;
   spotProbeEnabled?: boolean;
   spotWeatherPin?: { lat: number; lon: number; label?: string } | null;
   rulerActive?: boolean;
@@ -147,6 +150,8 @@ export const WorldMap = memo(function WorldMap({
   vietnamSeaLabels,
   vietnamEnv = null,
   showWeatherStations = true,
+  showWindParticles = false,
+  showNightLights = false,
   spotProbeEnabled = true,
   spotWeatherPin = null,
   rulerActive = false,
@@ -160,6 +165,7 @@ export const WorldMap = memo(function WorldMap({
 }: WorldMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const windOverlayRef = useRef<WindParticleOverlayController | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
   const appliedRadarPathRef = useRef<string | null>(null);
   const appliedSatelliteRef = useRef<string | null>(null);
@@ -210,6 +216,7 @@ export const WorldMap = memo(function WorldMap({
     vietnamSeaLabels,
     weatherStationFeatures,
     showWeatherStations,
+    showNightLights,
     spotProbeEnabled,
     spotWeatherPin,
     rulerActive,
@@ -250,6 +257,7 @@ export const WorldMap = memo(function WorldMap({
     vietnamSeaLabels,
     weatherStationFeatures,
     showWeatherStations,
+    showNightLights,
     spotProbeEnabled,
     spotWeatherPin,
     rulerActive,
@@ -363,6 +371,7 @@ export const WorldMap = memo(function WorldMap({
       tropicalCyclones: state.tropicalCyclones,
       weatherStationFeatures: state.weatherStationFeatures,
       showWeatherStations: state.showWeatherStations,
+      showNightLights: state.showNightLights,
       spotWeatherPin: state.spotWeatherPin,
       appliedRadarPathRef,
       appliedSatelliteRef,
@@ -614,6 +623,8 @@ export const WorldMap = memo(function WorldMap({
     return () => {
       if (hoverRafId !== null) cancelAnimationFrame(hoverRafId);
       if (resizeRaf !== null) cancelAnimationFrame(resizeRaf);
+      windOverlayRef.current?.destroy();
+      windOverlayRef.current = null;
       map.off('movestart', clearHoverPopup);
       canvas?.removeEventListener?.('mouseleave', clearHoverPopup);
       resizeObserver?.disconnect();
@@ -641,6 +652,21 @@ export const WorldMap = memo(function WorldMap({
       map.off('moveend', handleMoveEnd);
     };
   }, [onViewportMoveEnd]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !container) return;
+    if (!showWindParticles) {
+      windOverlayRef.current?.setEnabled(false);
+      return;
+    }
+    if (!windOverlayRef.current) {
+      windOverlayRef.current = new WindParticleOverlayController(container, map);
+    }
+    windOverlayRef.current.setData(vietnamEnv, tropicalCyclones, basemap !== 'dark-matter');
+    windOverlayRef.current.setEnabled(true);
+  }, [showWindParticles, vietnamEnv, tropicalCyclones, basemap]);
 
   const hasAnimatedLayer = activeLayers.vessels || activeLayers.cyberArcs || activeLayers.orbits;
 
@@ -741,6 +767,7 @@ export const WorldMap = memo(function WorldMap({
     vietnamSeaLabels,
     weatherStationFeatures,
     showWeatherStations,
+    showNightLights,
     spotWeatherPin,
     rulerWaypoints,
     rangeAnchor,
@@ -766,7 +793,7 @@ export const WorldMap = memo(function WorldMap({
       ref={containerRef}
       role="region"
       aria-label="Bản đồ chiến thuật tương tác World Monitor"
-      className="h-full w-full bg-[#070b12]"
+      className="relative h-full w-full bg-[#070b12]"
     />
   );
 });

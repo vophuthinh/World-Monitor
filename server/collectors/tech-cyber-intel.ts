@@ -169,10 +169,20 @@ function isMicrosoftFeedNoise(title: string, url: string, feed: TechFeedDefiniti
   if (feed.subCategory !== 'microsoft') return false;
   if (AD_TITLE_RE.test(title)) return true;
   if (MS_GAMING_NOISE_RE.test(title) || /\/games\//i.test(url)) return true;
+  if (/^weekly agenda\s*[-–—:]/i.test(title)) return true;
+  if (
+    feed.msOrigin === 'community' &&
+    /\b(hubspot|salesforce|wordpress)\b/i.test(title) &&
+    !/\b(microsoft|azure|dynamics|dataverse|power\s*(?:apps|automate|bi|pages|platform|fx)|copilot|entra|defender|sentinel|sharepoint|m365|microsoft\s+teams|\.net)\b/i.test(
+      title,
+    )
+  ) {
+    return true;
+  }
   if (
     feed.msOrigin === 'community' &&
     /\b(macos|iphone|ipad|watchos|visionos)\b/i.test(title) &&
-    !/\b(microsoft|azure|windows|intune|entra|defender|teams|copilot|office|m365|\.net|c#)\b/i.test(
+    !/\b(microsoft|azure|windows|intune|entra|defender|sentinel|teams|copilot|office|m365|\.net|c#)\b/i.test(
       title,
     )
   ) {
@@ -198,6 +208,7 @@ export function parseTechFeedXml(
   const scanPool = entries.slice(0, scanCap);
 
   const out: TechCyberItem[] = [];
+  const seenWithinFeedKeys = new Set<string>();
   for (const entry of scanPool) {
     let title = cleanNodeText(entry?.title);
     if (isGoogleSiteFeed) {
@@ -218,6 +229,17 @@ export function parseTechFeedXml(
     const rawDate = cleanNodeText(entry?.pubDate ?? entry?.published ?? entry?.updated);
     const parsedTs = rawDate ? parseFeedDate(rawDate) : Number.NaN;
     if (isMsLearnSearchRss && !Number.isFinite(parsedTs)) continue;
+    // Deduplicate companion "Video: <Same Title>" posts within MVP blogs so every slot holds a distinct topic
+    const baseStoryKey = title
+      .replace(/^(?:video|podcast|watch)\s*:\s*/i, '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+    if (baseStoryKey.length >= 16) {
+      if (seenWithinFeedKeys.has(baseStoryKey)) continue;
+      seenWithinFeedKeys.add(baseStoryKey);
+    }
+
     const publishedAt = Number.isFinite(parsedTs) ? Math.min(parsedTs, fallbackNow) : fallbackNow;
 
     const cveMatch = /\b(CVE-\d{4}-\d{4,7})\b/i.exec(title);
@@ -229,6 +251,13 @@ export function parseTechFeedXml(
         ? `${releaseLabel} phát hành phiên bản ${title}`
         : title;
 
+    const resolvedMsPillar =
+      feed.msOrigin === 'community' &&
+      feed.msPillar === 'data_bizapps' &&
+      /\b(copilot studio|m365 agents|declarative agents?|agent 365|agent hooks|ai agents?)\b/i.test(displayTitle)
+        ? 'ai_copilot'
+        : feed.msPillar;
+
     out.push({
       id: `tech:${feed.name}:${url}`,
       title: displayTitle,
@@ -236,7 +265,7 @@ export function parseTechFeedXml(
       source: feed.name,
       subCategory: feed.subCategory,
       ...(feed.msTopic ? { msTopic: feed.msTopic } : {}),
-      ...(feed.msPillar ? { msPillar: feed.msPillar } : {}),
+      ...(resolvedMsPillar ? { msPillar: resolvedMsPillar } : {}),
       ...(feed.msOrigin ? { msOrigin: feed.msOrigin } : {}),
       severity: inferTechSeverity(displayTitle, feed.subCategory),
       cveId: cveMatch ? cveMatch[1].toUpperCase() : undefined,
@@ -325,7 +354,7 @@ const STRUCTURED_CVE_SOURCES = new Set([
 export function mergeBalancedTechItems(
   items: readonly TechCyberItem[],
   maxPerSource = 4,
-  maxTotal = 420,
+  maxTotal = 480,
 ): TechCyberItem[] {
   // Sort CISA KEV & NIST NVD slightly ahead on ties so CVSS/active-ransomware metadata wins CVE dedup
   const sorted = items.toSorted((a, b) => {
@@ -380,12 +409,12 @@ export function mergeBalancedTechItems(
   const head = out.slice(0, maxTotal);
   const headIds = new Set(head.map((x) => x.id));
   const candidateExtras = [
-    ...out.filter((x) => x.msTopic === 'use_cases').slice(0, 12),
-    ...out.filter((x) => x.msTopic === 'ms_learn').slice(0, 12),
-    ...out.filter((x) => x.msOrigin === 'community').slice(0, 12),
-    ...out.filter((x) => x.msPillar === 'security_it').slice(0, 4),
-    ...out.filter((x) => x.msPillar === 'data_bizapps').slice(0, 4),
-    ...out.filter((x) => x.msPillar === 'dev_oss').slice(0, 4),
+    ...out.filter((x) => x.msTopic === 'use_cases').slice(0, 24),
+    ...out.filter((x) => x.msTopic === 'ms_learn').slice(0, 14),
+    ...out.filter((x) => x.msOrigin === 'community').slice(0, 24),
+    ...out.filter((x) => x.msPillar === 'security_it').slice(0, 8),
+    ...out.filter((x) => x.msPillar === 'data_bizapps').slice(0, 8),
+    ...out.filter((x) => x.msPillar === 'dev_oss').slice(0, 8),
   ];
   const seenExtraIds = new Set<string>();
   const protectedExtras = candidateExtras.filter((x) => {
@@ -655,7 +684,7 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
   const candidates = mergeBalancedTechItems(
     rawItems.filter((item) => !AD_TITLE_RE.test(item.title)),
     8,
-    780,
+    920,
   );
   await judgeTitles('tech', candidates.filter(needsRelevanceJudging).map((item) => item.title));
   const relevant = candidates.filter(isTechArticle);
@@ -664,7 +693,7 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
   const balanced = mergeBalancedTechItems(
     [...relevant.filter((item) => !canClusterTechStory(item)), ...stories],
     4,
-    420,
+    480,
   );
 
   // Batch-enrich all visible CVEs with FIRST.org EPSS 30-day exploitation probability in 1 single call
