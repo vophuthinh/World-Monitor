@@ -11,6 +11,7 @@ const CT_QUERIES = [
   { url: crtShUrl('%hpt-vn%'), maxRows: 150 },
   { url: crtShUrl('%hptvietnam%'), maxRows: 150 },
   { url: crtShUrl('%hptcyber%'), maxRows: 150 },
+  { url: crtShUrl('%hptgroup%'), maxRows: 150 },
 ];
 
 let cachedRadar: HptBrandRadarSummary | null = null;

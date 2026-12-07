@@ -247,7 +247,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
         <svg
           viewBox={`0 0 400 ${layout.svgHeight}`}
           role="group"
-          aria-label="Đồ thị quan hệ sửa đổi, thay thế, bãi bỏ và hướng dẫn văn bản pháp luật Việt Nam"
+          aria-label="Đồ thị quan hệ sửa đổi, thay thế, bãi bỏ, hướng dẫn và hợp nhất văn bản pháp luật Việt Nam"
           className="w-full select-none"
         >
           <defs>
