@@ -27,8 +27,9 @@ function tileTone(metric: HeatmapColorMetric, changePct: number, foreignNet = 0)
 
   if (Math.abs(signal) < (metric === 'foreign' ? 3 : 0.08)) {
     return {
-      bg: 'rgba(30, 41, 59, 0.78)',
-      border: 'rgba(100, 116, 139, 0.35)',
+      // palette vars flip with the theme, like the text classes below
+      bg: 'color-mix(in srgb, var(--color-slate-600) 25%, transparent)',
+      border: 'color-mix(in srgb, var(--color-slate-600) 45%, transparent)',
       text: 'text-slate-100',
       sub: 'text-slate-300',
     };

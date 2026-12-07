@@ -268,10 +268,10 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
           </defs>
 
           {/* Column Headers */}
-          <text x="16" y="18" fill="#94a3b8" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
+          <text x="16" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
             VĂN BẢN MỚI / DẪN CHIẾU
           </text>
-          <text x="244" y="18" fill="#94a3b8" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
+          <text x="244" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
             LUẬT · NQ · VĂN BẢN GỐC
           </text>
 
@@ -320,15 +320,15 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
               connectedEdges.some((e) => e.sourceId === node.id || e.targetId === node.id);
 
             const borderStroke = isSelected
-              ? '#22d3ee'
+              ? '#0891b2'
               : node.role === 'hub'
                 ? '#f59e0b'
-                : '#334155';
+                : 'var(--color-slate-700)';
             const fillBg = isSelected
               ? 'rgba(8, 145, 178, 0.26)'
               : node.role === 'hub'
                 ? 'rgba(217, 119, 6, 0.14)'
-                : 'rgba(15, 23, 42, 0.92)';
+                : 'var(--bg-elevated)';
 
             const shortCode = node.code.length > 18 ? `${node.code.slice(0, 17)}…` : node.code;
             const shortTitle = node.title.length > 22 ? `${node.title.slice(0, 21)}…` : node.title;
@@ -337,7 +337,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
               <g
                 key={node.id}
                 transform={`translate(${pos.x}, ${pos.y})`}
-                opacity={isNeighbor ? 1 : 0.42}
+                opacity={isNeighbor ? 1 : 0.7}
                 role="button"
                 tabIndex={0}
                 aria-label={`${node.code}: ${node.title}`}
@@ -354,14 +354,13 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                   width={layout.nodeW}
                   height={layout.nodeH}
                   rx={5}
-                  fill={fillBg}
-                  stroke={borderStroke}
+                  style={{ fill: fillBg, stroke: borderStroke }}
                   strokeWidth={isSelected ? 1.8 : 1.1}
                 />
                 <text
                   x={7}
                   y={13.5}
-                  fill={isSelected ? '#a5f3fc' : node.role === 'hub' ? '#fde68a' : '#e2e8f0'}
+                  style={{ fill: `var(--color-${isSelected ? 'cyan' : node.role === 'hub' ? 'amber' : 'slate'}-200)` }}
                   fontSize="9.5"
                   fontFamily="JetBrains Mono, monospace"
                   fontWeight="700"
@@ -373,7 +372,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                     x={layout.nodeW - 7}
                     y={13.5}
                     textAnchor="end"
-                    fill="#38bdf8"
+                    style={{ fill: 'var(--color-sky-300)' }}
                     fontSize="8.5"
                     fontFamily="JetBrains Mono, monospace"
                   >
@@ -383,7 +382,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                 <text
                   x={7}
                   y={26.5}
-                  fill="#94a3b8"
+                  style={{ fill: 'var(--color-slate-400)' }}
                   fontSize="8.5"
                   fontFamily="IBM Plex Sans, sans-serif"
                 >

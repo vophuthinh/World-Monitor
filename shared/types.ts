@@ -993,7 +993,10 @@ export interface HptBrandRadarSummary {
   suspiciousLookalikes: HptCtDomainEntry[];
   scannedCertCount: number;
   updatedAt: number;
+  /** Every query failed; these are earlier findings. */
   retained?: boolean;
+  /** Some queries failed, so absence of a finding proves nothing. */
+  partial?: boolean;
 }
 
 export interface HptCompanyIntelSnapshot {

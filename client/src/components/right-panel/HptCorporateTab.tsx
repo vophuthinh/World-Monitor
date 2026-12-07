@@ -265,6 +265,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     <span>
                       Bảo vệ thương hiệu &amp; SSL CT Logs (hpt.vn)
                       {hptIntel.brandRadar.retained && <span className="text-amber-300"> · dữ liệu lưu từ lần quét trước</span>}
+                      {!hptIntel.brandRadar.retained && hptIntel.brandRadar.partial && <span className="text-amber-300"> · quét chưa đủ</span>}
                     </span>
                   </span>
                   <span
@@ -295,6 +296,10 @@ const HptCorporateTab = memo(function HptCorporateTab({
                         </div>
                       ))}
                     </div>
+                  ) : hptIntel.brandRadar.partial ? (
+                    <p className="text-amber-300">
+                      Chưa đủ dữ liệu để kết luận: một số truy vấn crt.sh lỗi hoặc quá hạn ({hptIntel.brandRadar.scannedCertCount} bản ghi CT đã đọc).
+                    </p>
                   ) : (
                     <p className="text-emerald-300">
                       Không phát hiện chứng chỉ TLS giả mạo thương hiệu hpt.vn trong đợt quét ({hptIntel.brandRadar.scannedCertCount} bản ghi CT).
