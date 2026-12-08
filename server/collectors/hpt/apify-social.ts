@@ -52,7 +52,7 @@ const APIFY_SLOTS: readonly ApifySlotDefinition[] = [
     actorId: 'harvestapi~linkedin-post-search',
     buildBody: () => ({
       searchQueries: ['"Công nghệ Tin học HPT"', '"HPT Cyber Security"'],
-      maxPosts: 5,
+      maxPosts: Math.floor(APIFY_MAX_RESULTS_PER_RUN / 2),
       postedLimit: 'month',
       sortBy: 'date',
     }),
@@ -74,6 +74,11 @@ export function resetApifySocialCacheForTest(): void {
   inFlightPromise = null;
 }
 
+function sanitizeSlotCursor(raw: unknown): number {
+  const n = Math.trunc(Number(raw) || 0);
+  return n >= 0 ? n : 0;
+}
+
 function loadApifyCacheState(): ApifyDiskCacheState {
   const cachePath = resolveApifyCachePath();
   if (apifyCacheState && apifyCachePathLoaded === cachePath) {
@@ -84,8 +89,8 @@ function loadApifyCacheState(): ApifyDiskCacheState {
       const parsed = JSON.parse(readFileSync(cachePath, 'utf8')) as Partial<ApifyDiskCacheState>;
       if (parsed && typeof parsed === 'object') {
         apifyCacheState = {
-          lastAttemptAt: Number(parsed.lastAttemptAt) || 0,
-          nextSlot: Number(parsed.nextSlot) || 0,
+          lastAttemptAt: Math.max(0, Number(parsed.lastAttemptAt) || 0),
+          nextSlot: sanitizeSlotCursor(parsed.nextSlot),
           slots: parsed.slots && typeof parsed.slots === 'object' ? parsed.slots : {},
           slotFetchedAt:
             parsed.slotFetchedAt && typeof parsed.slotFetchedAt === 'object' ? parsed.slotFetchedAt : {},
@@ -121,20 +126,31 @@ function flattenApifySlots(state: ApifyDiskCacheState, now: number, freshOnly = 
   const out: HptCompanyItem[] = [];
   for (const [slot, list] of Object.entries(state.slots)) {
     const fetchedAt = state.slotFetchedAt[slot] ?? 0;
-    if (freshOnly && (fetchedAt <= 0 || now - fetchedAt > APIFY_FRESH_WINDOW_MS)) {
+    if (fetchedAt <= 0 || now - fetchedAt > APIFY_RETENTION_WINDOW_MS) {
+      continue;
+    }
+    if (freshOnly && now - fetchedAt > APIFY_FRESH_WINDOW_MS) {
       continue;
     }
     if (!Array.isArray(list)) continue;
     for (const item of list) {
       if (
-        item &&
-        typeof item.url === 'string' &&
-        !item.url.toLowerCase().includes('hpt.vn') &&
-        !HPT_FALSE_POSITIVE_NOISE_RE.test(`${item.title} ${item.url}`) &&
-        !isHptSelfSocialPost(item.url, item.title, '', item.source)
+        !item ||
+        typeof item.url !== 'string' ||
+        item.url.toLowerCase().includes('hpt.vn') ||
+        HPT_FALSE_POSITIVE_NOISE_RE.test(`${item.title} ${item.url}`) ||
+        isHptSelfSocialPost(item.url, item.title, '', item.source)
       ) {
-        out.push(item);
+        continue;
       }
+      const isUndated = item.dateLabel === 'Không rõ ngày';
+      const publishedAt = isUndated
+        ? Math.max(item.publishedAt, now - APIFY_RETENTION_WINDOW_MS)
+        : item.publishedAt;
+      if (!isUndated && now - publishedAt > APIFY_RETENTION_WINDOW_MS) {
+        continue;
+      }
+      out.push(publishedAt === item.publishedAt ? item : { ...item, publishedAt });
     }
   }
   return out;
@@ -157,10 +173,11 @@ export async function refreshApifySocialMentions(now = Date.now()): Promise<Apif
     return buildResult(state, now);
   }
 
-  const slotIdx = state.nextSlot % APIFY_SLOTS.length;
+  const len = APIFY_SLOTS.length;
+  const slotIdx = ((sanitizeSlotCursor(state.nextSlot) % len) + len) % len;
   const slotDef = APIFY_SLOTS[slotIdx];
   state.lastAttemptAt = now;
-  state.nextSlot = (slotIdx + 1) % APIFY_SLOTS.length;
+  state.nextSlot = (slotIdx + 1) % len;
   saveApifyCacheState(state);
 
   const url = `https://api.apify.com/v2/acts/${slotDef.actorId}/run-sync-get-dataset-items?timeout=${APIFY_SYNC_TIMEOUT_SEC}&maxTotalChargeUsd=${APIFY_MAX_CHARGE_USD}&format=json&clean=true`;
@@ -178,6 +195,9 @@ export async function refreshApifySocialMentions(now = Date.now()): Promise<Apif
           'Content-Type': 'application/json',
         },
       });
+      if (!Array.isArray(payload)) {
+        throw new Error('Apify returned non-array dataset payload');
+      }
       const doneAt = Date.now();
       const parsed = slotDef.parse(payload, doneAt);
       state.slots[String(slotIdx)] = parsed;
@@ -210,7 +230,7 @@ export function getOptionalApifySocialMentions(now = Date.now()): ApifyOptionalS
   const snapshot = buildResult(state, now);
 
   if (!inFlightPromise && (state.lastAttemptAt <= 0 || now - state.lastAttemptAt >= APIFY_MIN_INTERVAL_MS)) {
-    void refreshApifySocialMentions(now);
+    void refreshApifySocialMentions(now).catch(() => {});
   }
 
   return snapshot;

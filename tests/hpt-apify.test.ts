@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -298,6 +298,12 @@ describe('Apify non-blocking disk-throttled HPT social fetcher', () => {
       expect(seenCalls).toHaveLength(2);
       expect(seenCalls[1].url).toContain('harvestapi~linkedin-post-search/run-sync-get-dataset-items');
       expect(seenCalls[1].url).not.toContain('test-apify-secret');
+      expect(JSON.parse(seenCalls[1].body)).toMatchObject({
+        searchQueries: ['"Công nghệ Tin học HPT"', '"HPT Cyber Security"'],
+        maxPosts: 4,
+        postedLimit: 'month',
+        sortBy: 'date',
+      });
 
       const bothSlots = reloaded.mod.getOptionalApifySocialMentions(Date.now() + 60_000);
       expect(bothSlots.items).toHaveLength(2);
@@ -384,6 +390,178 @@ describe('Apify non-blocking disk-throttled HPT social fetcher', () => {
     } finally {
       cwd.mockRestore();
       vi.useRealTimers();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('blocks flat snake_case attached_post reshares, external_url hpt.vn cards, bare HSOC author, and pageName self-posts', () => {
+    const fb = parseApifyFacebookPostsJson(
+      [
+        {
+          url: 'https://www.facebook.com/user.one/posts/101',
+          post_id: '101',
+          timestamp: NOW - 60_000,
+          message: 'Chia sẻ góc nhìn chuyển đổi số cùng Công nghệ Tin học HPT.',
+          author: { name: 'Nguyễn Minh', url: 'https://www.facebook.com/user.one' },
+          attached_post: {
+            url: 'https://www.facebook.com/10006481234/posts/pfbid0xyz',
+            author_name: 'HPT Vietnam Corporation',
+            author_url: 'https://www.facebook.com/HPTVietnamCorp',
+            text: 'Thông cáo chính thức từ HPT.',
+          },
+        },
+        {
+          url: 'https://www.facebook.com/user.two/posts/102',
+          post_id: '102',
+          timestamp: NOW - 60_000,
+          message: 'Bài phân tích an toàn thông tin của Công nghệ Tin học HPT.',
+          author: { name: 'Trần Hải', url: 'https://www.facebook.com/user.two' },
+          external_url: 'https://hpt.vn/tin-tuc/bao-mat-2026',
+        },
+        {
+          url: 'https://www.facebook.com/1000999888/posts/103',
+          postId: '103',
+          timestamp: NOW - 60_000,
+          postText: 'Trung tâm giám sát an toàn thông tin HSOC của Công nghệ Tin học HPT cảnh báo lỗ hổng mới.',
+          pageName: 'HSOC',
+        },
+      ],
+      NOW,
+    );
+    expect(fb).toEqual([]);
+  });
+
+  it('retains undated background Apify posts across 5m collector ticks while rejecting >30d dated posts from masking outages', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wm-apify-retention-'));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-08T12:00:00Z'));
+    vi.stubEnv('APIFY_API_TOKEN', 'test-apify-secret');
+    vi.stubEnv('SERPER_API_KEY', '');
+    vi.stubEnv('GOOGLE_CSE_API_KEY', '');
+    vi.stubEnv('GOOGLE_CSE_CX', '');
+    vi.stubEnv('META_PAGE_ID', '');
+    vi.stubEnv('META_PAGE_ACCESS_TOKEN', '');
+    vi.stubEnv('SEARXNG_BASE_URL', 'off');
+    vi.stubEnv('GROQ_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
+
+    let phase: 'undated' | 'stale45d' = 'undated';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request) => {
+        const address = String(url);
+        if (address.includes('api.apify.com')) {
+          if (phase === 'undated') {
+            return new Response(
+              JSON.stringify([
+                {
+                  url: 'https://www.facebook.com/baodautu/posts/556677',
+                  postId: '556677',
+                  postText: 'Liên danh Viettel và Công nghệ Tin học HPT trúng gói thầu CNTT 119 tỷ đồng.',
+                  author: { name: 'Báo Đầu Tư' },
+                },
+              ]),
+              { status: 200 },
+            );
+          }
+          return new Response(
+            JSON.stringify([
+              {
+                id: 'old-li-1',
+                linkedinUrl: 'https://www.linkedin.com/posts/vnisa-official_activity-999',
+                content: 'Hiệp hội VNISA vinh danh Công nghệ Tin học HPT tại sự kiện thường niên.',
+                author: { name: 'VNISA', universalName: 'vnisa-official' },
+                postedAt: { timestamp: Date.now() - 45 * 86_400_000 },
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (address.includes('dchart-api.vndirect.com.vn')) {
+          return new Response(JSON.stringify({ c: [] }), { status: 200 });
+        }
+        return new Response('unavailable', { status: 503 });
+      }),
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    vi.resetModules();
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    try {
+      const apifyMod = await import('../server/collectors/hpt/apify-social');
+      const collector = await import('../server/collectors/hpt-company-intel');
+
+      // T0: background scrape saves an undated valid post
+      await apifyMod.refreshApifySocialMentions(Date.now());
+      // T0 + 5m: collector tick must still retain the undated post rather than dropping it at 30d + 5m
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      const snap = await collector.fetchHptCompanyIntelligence();
+      expect(snap.items).toHaveLength(1);
+      expect(snap.items[0].id).toBe('hpt-apify-fb:556677');
+      expect(snap.items[0].dateLabel).toBe('Không rõ ngày');
+
+      // T0 + 12h + 20m: Slot 0 fresh window expired; Slot 1 returns ONLY a 45-day-old dated post during total outage
+      phase = 'stale45d';
+      vi.setSystemTime(Date.now() + APIFY_MIN_INTERVAL_MS + 20 * 60_000);
+      await apifyMod.refreshApifySocialMentions(Date.now());
+      vi.setSystemTime(Date.now() + 60_000);
+      await expect(collector.fetchHptCompanyIntelligence(snap)).rejects.toThrow('sources failed');
+    } finally {
+      cwd.mockRestore();
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('recovers from negative corrupted nextSlot and preserves cached slot items on non-array HTTP 200 payloads', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wm-apify-corrupt-'));
+    mkdirSync(join(dir, '.cache'), { recursive: true });
+    writeFileSync(
+      join(dir, '.cache', 'apify-hpt.json'),
+      JSON.stringify({
+        lastAttemptAt: 1_000,
+        nextSlot: -3.7,
+        slots: {
+          '0': [
+            {
+              id: 'hpt-apify-fb:keep1',
+              title: 'Báo Đầu Tư đưa tin Công nghệ Tin học HPT trúng thầu.',
+              category: 'bidding_project',
+              badge: 'ĐẤU THẦU · DỰ ÁN',
+              source: 'Facebook · Báo Đầu Tư',
+              publishedAt: NOW - 3_600_000,
+              url: 'https://www.facebook.com/baodautu/posts/keep1',
+              sentiment: 'positive',
+            },
+          ],
+        },
+        slotFetchedAt: { '0': NOW - 3_600_000 },
+      }),
+      'utf8',
+    );
+
+    vi.stubEnv('APIFY_API_TOKEN', 'test-apify-secret');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: 'temporary gateway wrapper' }), { status: 200 })),
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    vi.resetModules();
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    try {
+      const apifyMod = await import('../server/collectors/hpt/apify-social');
+      const res = await apifyMod.refreshApifySocialMentions(NOW);
+      expect(res.items).toHaveLength(1);
+      expect(res.items[0].id).toBe('hpt-apify-fb:keep1');
+    } finally {
+      cwd.mockRestore();
       vi.unstubAllEnvs();
       vi.unstubAllGlobals();
       vi.restoreAllMocks();

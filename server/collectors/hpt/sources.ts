@@ -792,7 +792,7 @@ export function parseMetaPageMentionsJson(
 const APIFY_HPT_DOMAIN_RE = /(?:^|\/\/|\.)hpt\.vn(?:[/?#:]|$)/i;
 const APIFY_HPT_HANDLE_RE =
   /^(?:hpt(?:[-_.]?(?:vietnam(?:[-_.]?corp(?:oration)?)?|vn|corp|cyber(?:[-_.]?security)?|careers?|group|jsc|it|tech|rpa[-_.]?solution))?|life[-_.]?at[-_.]?hpt|tuyen[-_.]?dung[-_.]?hpt|hsoc(?:[-_.]?vietnam)?|cong[-_.]?nghe[-_.]?tin[-_.]?hoc[-_.]?hpt)$/i;
-const APIFY_HPT_EXACT_SHORT_NAME_RE = /^(?:hpt|hpt\s+(?:corp(?:oration)?|jsc|group|vn))$/i;
+const APIFY_HPT_EXACT_SHORT_NAME_RE = /^(?:hpt|hsoc|hpt\s+(?:corp(?:oration)?|jsc|group|vn))$/i;
 const APIFY_HPT_OFFICIAL_NAME_RE =
   /\b(?:hpt\s+vietnam(?:\s+corporation)?|công\s+ty\s+(?:cổ\s+phần\s+|cp\s+)?(?:dịch\s+vụ\s+)?công\s+nghệ\s+tin\s+học\s+hpt|công\s+nghệ\s+tin\s+học\s+hpt|life\s+at\s+hpt|hpt\s+cyber\s*security|hsoc\s+vietnam|tuyển\s+dụng\s+hpt)\b/i;
 // Require an explicit HPT corporate/stock/cyber phrase so open social posts about e.g. "Tin học đại cương + Hoá phân tích (HPT)" never pass
@@ -808,35 +808,68 @@ function isApifyOfficialHptActor(actor: unknown): boolean {
   if (typeof actor !== 'object') return false;
   const rec = actor as Record<string, unknown>;
 
-  for (const key of ['profileUrl', 'linkedinUrl', 'url', 'website'] as const) {
+  for (const key of [
+    'profileUrl',
+    'linkedinUrl',
+    'url',
+    'website',
+    'author_url',
+    'authorUrl',
+    'page_url',
+    'pageUrl',
+  ] as const) {
     const val = typeof rec[key] === 'string' ? rec[key].trim() : '';
     if (val && (APIFY_HPT_DOMAIN_RE.test(val) || HPT_SELF_SOCIAL_URL_RE.test(val))) {
       return true;
     }
   }
 
-  for (const key of ['publicIdentifier', 'universalName', 'username'] as const) {
+  for (const key of ['publicIdentifier', 'universalName', 'username', 'author_username', 'handle'] as const) {
     const val = typeof rec[key] === 'string' ? rec[key].trim().replace(/^@+/, '') : '';
     if (val && APIFY_HPT_HANDLE_RE.test(val)) {
       return true;
     }
   }
 
-  const name = typeof rec.name === 'string' ? rec.name.trim() : '';
-  if (name && (APIFY_HPT_EXACT_SHORT_NAME_RE.test(name) || APIFY_HPT_OFFICIAL_NAME_RE.test(name))) {
-    return true;
+  for (const key of ['name', 'author_name', 'authorName', 'pageName', 'page_name'] as const) {
+    const name = typeof rec[key] === 'string' ? rec[key].trim() : '';
+    if (name && (APIFY_HPT_EXACT_SHORT_NAME_RE.test(name) || APIFY_HPT_OFFICIAL_NAME_RE.test(name))) {
+      return true;
+    }
   }
 
   return false;
 }
 
 function isApifyHptReshare(entry: Record<string, unknown>): boolean {
-  const attachedUrl = typeof entry.attached_post_url === 'string' ? entry.attached_post_url.trim() : '';
-  if (attachedUrl && (APIFY_HPT_DOMAIN_RE.test(attachedUrl) || HPT_SELF_SOCIAL_URL_RE.test(attachedUrl))) {
-    return true;
+  for (const urlKey of [
+    'attached_post_url',
+    'attachedPostUrl',
+    'external_url',
+    'externalUrl',
+    'resharedPostUrl',
+    'originalPostUrl',
+  ] as const) {
+    const candidateUrl = typeof entry[urlKey] === 'string' ? entry[urlKey].trim() : '';
+    if (candidateUrl && (APIFY_HPT_DOMAIN_RE.test(candidateUrl) || HPT_SELF_SOCIAL_URL_RE.test(candidateUrl))) {
+      return true;
+    }
+  }
+  if (entry.external_link && typeof entry.external_link === 'object') {
+    const extLinkUrl = String((entry.external_link as Record<string, unknown>).url ?? '').trim();
+    if (extLinkUrl && (APIFY_HPT_DOMAIN_RE.test(extLinkUrl) || HPT_SELF_SOCIAL_URL_RE.test(extLinkUrl))) {
+      return true;
+    }
   }
   for (const key of ['sharedPost', 'shared_post', 'attached_post', 'resharedPost', 'repostedPost', 'originalPost'] as const) {
     const sub = entry[key];
+    if (typeof sub === 'string') {
+      const trimmed = sub.trim();
+      if (trimmed && (APIFY_HPT_DOMAIN_RE.test(trimmed) || HPT_SELF_SOCIAL_URL_RE.test(trimmed))) {
+        return true;
+      }
+      continue;
+    }
     if (!sub || typeof sub !== 'object') continue;
     const rec = sub as Record<string, unknown>;
     if (isApifyOfficialHptActor(rec.author) || isApifyOfficialHptActor(rec)) {
@@ -847,14 +880,13 @@ function isApifyHptReshare(entry: Record<string, unknown>): boolean {
       return true;
     }
     const subText = decodeHtmlEntities(
-      String(rec.postText ?? rec.content ?? rec.text ?? '')
+      String(rec.postText ?? rec.content ?? rec.text ?? rec.message ?? '')
         .replace(/\s+/g, ' ')
         .trim(),
     );
     const subAuthorName =
-      rec.author && typeof rec.author === 'object'
-        ? String((rec.author as Record<string, unknown>).name ?? '').trim()
-        : '';
+      extractApifyAuthorName(rec.author) ||
+      String(rec.author_name ?? rec.authorName ?? rec.pageName ?? '').trim();
     if ((subUrl || subText) && isHptSelfSocialPost(subUrl, subText.slice(0, 150), subText, subAuthorName)) {
       return true;
     }
@@ -922,7 +954,20 @@ export function parseApifyFacebookPostsJson(
     if (!rawEntry || typeof rawEntry !== 'object') continue;
     const entry = rawEntry as Record<string, unknown>;
 
-    if (isApifyOfficialHptActor(entry.author) || isApifyHptReshare(entry)) continue;
+    if (
+      isApifyOfficialHptActor(entry.author) ||
+      isApifyOfficialHptActor(entry.user) ||
+      isApifyOfficialHptActor(entry.pageName) ||
+      isApifyOfficialHptActor({
+        author_name: entry.author_name,
+        author_url: entry.author_url,
+        pageName: entry.pageName,
+        page_url: entry.page_url,
+      }) ||
+      isApifyHptReshare(entry)
+    ) {
+      continue;
+    }
 
     const postId = String(entry.postId ?? entry.post_id ?? entry.id ?? '').trim();
     const link = String(entry.url ?? entry.postUrl ?? '').trim();
@@ -935,7 +980,7 @@ export function parseApifyFacebookPostsJson(
     );
     if (rawText.length < 12 || !APIFY_HPT_CORPORATE_ANCHOR_RE.test(rawText)) continue;
 
-    const authorName = extractApifyAuthorName(entry.author ?? entry.pageName);
+    const authorName = extractApifyAuthorName(entry.author ?? entry.user ?? entry.pageName ?? entry.author_name);
     const source = authorName ? `Facebook · ${authorName}` : 'Facebook (Apify)';
     const title = rawText.length > 150 ? `${rawText.slice(0, 147).trim()}...` : rawText;
 
@@ -977,7 +1022,20 @@ export function parseApifyLinkedinPostsJson(
     if (!rawEntry || typeof rawEntry !== 'object') continue;
     const entry = rawEntry as Record<string, unknown>;
 
-    if (isApifyOfficialHptActor(entry.author) || isApifyHptReshare(entry)) continue;
+    if (
+      isApifyOfficialHptActor(entry.author) ||
+      isApifyOfficialHptActor(entry.user) ||
+      isApifyOfficialHptActor(entry.pageName) ||
+      isApifyOfficialHptActor({
+        author_name: entry.author_name,
+        author_url: entry.author_url,
+        pageName: entry.pageName,
+        page_url: entry.page_url,
+      }) ||
+      isApifyHptReshare(entry)
+    ) {
+      continue;
+    }
 
     const postId = String(entry.id ?? entry.urn ?? '').trim();
     const link = String(entry.linkedinUrl ?? entry.url ?? entry.postUrl ?? '').trim();

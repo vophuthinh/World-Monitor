@@ -590,7 +590,9 @@ export async function fetchHptCompanyIntelligence(
   const cleanExternalOnly = rawCollected.filter(isCleanExternalItem);
   let deduped = mergeRetainedHptItems(cleanExternalOnly, previous?.items.filter(isCleanExternalItem) ?? [], now);
   const freshStock = stockRes.status === 'fulfilled' ? stockRes.value : null;
-  const hasFreshItems = freshCollected.some(isCleanExternalItem);
+  const hasFreshItems = freshCollected.some(
+    (it) => isCleanExternalItem(it) && now - it.publishedAt <= HPT_ITEM_RETENTION_MS,
+  );
 
   if (!freshStock && !hasFreshItems) {
     throw new Error('All independent external HPT intelligence & UPCoM quote sources failed');
