@@ -253,7 +253,9 @@ const HptCorporateTab = memo(function HptCorporateTab({
 
           {hptIntel?.brandRadar &&
             (hptIntel.brandRadar.verifiedAssets.length > 0 ||
-              hptIntel.brandRadar.suspiciousLookalikes.length > 0) && (
+              hptIntel.brandRadar.suspiciousLookalikes.length > 0 ||
+              hptIntel.brandRadar.partial ||
+              hptIntel.brandRadar.retained) && (
               <details className="border-t border-slate-800/85 pt-1.5 text-xs">
                 <summary className="flex cursor-pointer items-center justify-between gap-2 font-semibold text-slate-300">
                   <span className="inline-flex items-center gap-1">

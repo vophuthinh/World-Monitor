@@ -792,7 +792,8 @@ export function parseMetaPageMentionsJson(
 const APIFY_HPT_DOMAIN_RE = /(?:^|\/\/|\.)hpt\.vn(?:[/?#:]|$)/i;
 const APIFY_HPT_HANDLE_RE =
   /^(?:hpt(?:[-_.]?(?:vietnam(?:[-_.]?corp(?:oration)?)?|vn|corp|cyber(?:[-_.]?security)?|careers?|group|jsc|it|tech|rpa[-_.]?solution))?|life[-_.]?at[-_.]?hpt|tuyen[-_.]?dung[-_.]?hpt|hsoc(?:[-_.]?vietnam)?|cong[-_.]?nghe[-_.]?tin[-_.]?hoc[-_.]?hpt)$/i;
-const APIFY_HPT_EXACT_SHORT_NAME_RE = /^(?:hpt|hsoc|hpt\s+(?:corp(?:oration)?|jsc|group|vn))$/i;
+// An author named "HPT …" is either the company's own account or a namesake; both are excluded.
+const APIFY_HPT_AUTHOR_PREFIX_RE = /^(?:hpt|hsoc)(?![\p{L}\p{N}])/iu;
 const APIFY_HPT_OFFICIAL_NAME_RE =
   /\b(?:hpt\s+vietnam(?:\s+corporation)?|công\s+ty\s+(?:cổ\s+phần\s+|cp\s+)?(?:dịch\s+vụ\s+)?công\s+nghệ\s+tin\s+học\s+hpt|công\s+nghệ\s+tin\s+học\s+hpt|life\s+at\s+hpt|hpt\s+cyber\s*security|hsoc\s+vietnam|tuyển\s+dụng\s+hpt)\b/i;
 // Require an explicit HPT corporate/stock/cyber phrase so open social posts about e.g. "Tin học đại cương + Hoá phân tích (HPT)" never pass
@@ -803,7 +804,7 @@ function isApifyOfficialHptActor(actor: unknown): boolean {
   if (!actor) return false;
   if (typeof actor === 'string') {
     const trimmed = actor.trim();
-    return APIFY_HPT_EXACT_SHORT_NAME_RE.test(trimmed) || APIFY_HPT_OFFICIAL_NAME_RE.test(trimmed);
+    return APIFY_HPT_AUTHOR_PREFIX_RE.test(trimmed) || APIFY_HPT_OFFICIAL_NAME_RE.test(trimmed);
   }
   if (typeof actor !== 'object') return false;
   const rec = actor as Record<string, unknown>;
@@ -833,7 +834,7 @@ function isApifyOfficialHptActor(actor: unknown): boolean {
 
   for (const key of ['name', 'author_name', 'authorName', 'pageName', 'page_name'] as const) {
     const name = typeof rec[key] === 'string' ? rec[key].trim() : '';
-    if (name && (APIFY_HPT_EXACT_SHORT_NAME_RE.test(name) || APIFY_HPT_OFFICIAL_NAME_RE.test(name))) {
+    if (name && (APIFY_HPT_AUTHOR_PREFIX_RE.test(name) || APIFY_HPT_OFFICIAL_NAME_RE.test(name))) {
       return true;
     }
   }

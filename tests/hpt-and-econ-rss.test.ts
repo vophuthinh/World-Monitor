@@ -27,6 +27,11 @@ import {
 import { CURATED_RSS_FEEDS } from '../server/collectors/polymarket-news';
 import { TelegramAlertEngine } from '../server/lib/telegram-alerter';
 
+// The collector refreshes the CT radar in the background; keep crt.sh off the network in these tests.
+vi.mock('../server/collectors/hpt/ct-radar', () => ({
+  getHptCtBrandRadar: (_now: number, previous?: unknown) => previous,
+}));
+
 describe('Economic RSS Feeds & Independent External HPT (UPCoM · MST 0301447436) Intelligence', () => {
   it('includes Vietnam & International Economic RSS sources (CafeF, VnEconomy, Vietstock, CNBC Finance, Yahoo Finance, MarketWatch)', () => {
     const names = CURATED_RSS_FEEDS.map((f) => f.name).join(' | ');

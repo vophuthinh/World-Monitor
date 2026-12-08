@@ -67,9 +67,12 @@ export async function fetchHptCtBrandRadar(
   const partial = succeeded < CT_QUERIES.length;
   const analyzed = analyzeCtCertificateEntries(rows, 'hpt.vn');
   // On a partial outage keep earlier findings the failed queries would have returned.
+  // Fresh entries go first so a new lookalike is not cut off by the cap.
   const merge = (fresh: HptCtDomainEntry[], old: HptCtDomainEntry[] | undefined, cap: number) =>
     partial && old
-      ? [...new Map([...old, ...fresh].map((e) => [e.domain, e])).values()].slice(0, cap)
+      ? [...new Map([...old, ...fresh].map((e) => [e.domain, e])).values()]
+          .sort((x, y) => Number(!fresh.includes(x)) - Number(!fresh.includes(y)))
+          .slice(0, cap)
       : fresh;
   const next: HptBrandRadarSummary = {
     verifiedAssets: merge(analyzed.verifiedAssets, baseline?.verifiedAssets, 16),

@@ -11,6 +11,11 @@ import {
   APIFY_MIN_INTERVAL_MS,
 } from '../server/collectors/hpt/apify-social';
 
+// The collector refreshes the CT radar in the background; keep crt.sh off the network in these tests.
+vi.mock('../server/collectors/hpt/ct-radar', () => ({
+  getHptCtBrandRadar: (_now: number, previous?: unknown) => previous,
+}));
+
 const NOW = Date.parse('2026-12-08T12:00:00Z');
 
 describe('Apify HPT social parsers', () => {

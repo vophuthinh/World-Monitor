@@ -41,7 +41,7 @@ Project: `/Users/vophuthinh/Code/worldmonitor` — independent World Monitor. Ca
 
 ## Known Debt & Maintenance Notes
 - Macro engines (`shared/macro/{us,vietnam,compass}.ts`): missing series/indicators are omitted from metrics and scores, never replaced by invented defaults; unknown pillar data uses neutral prior `NEUTRAL_SCORE = 52`. All policy targets and scoring centers live in `shared/macro/calibration.ts` (calibrated Dec 2026: `VN_CPI_TARGET_PCT = 4.5`, USD/VND benchmark `25,850` / score center `26,150`, interbank equilibrium `4.5%` / Z-center `5.2%`) — revisit `calibration.ts` periodically as SBV/Fed regimes evolve.
-- Client tests include React interaction tests in jsdom; continue checking real-browser rendering, keyboard/screen-reader navigation, and contrast when changing UI components. Measure server+shared coverage with `npx vitest run --coverage --coverage.include='server/**' --coverage.include='shared/**'`.
+- Client tests include React interaction tests in jsdom; continue checking real-browser rendering, keyboard/screen-reader navigation, and contrast when changing UI components. Measure server+shared coverage with `npx vitest run --coverage --coverage.include='server/**/*.ts' --coverage.include='shared/**/*.ts'`.
 - Several unofficial upstream sources (Yahoo v8 UA, Reddit, public Telegram, NCHMF, domestic fuel tables) can change markup or rate-limit; collector health is exposed at `/api/health` and shown in `TopCommandBar` while 2-tier `.cache/*.json` preserves last known good data with explicit `retained` flags.
 
 ## Reference Library (consult, do not re-fetch)

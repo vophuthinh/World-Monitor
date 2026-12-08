@@ -3,6 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 
+// The collector refreshes the CT radar in the background; keep crt.sh off the network in these tests.
+vi.mock('../server/collectors/hpt/ct-radar', () => ({
+  getHptCtBrandRadar: (_now: number, previous?: unknown) => previous,
+}));
+
 it('throttles Serper after empty results and errors, including across module reloads', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wm-serper-'));
   vi.useFakeTimers();

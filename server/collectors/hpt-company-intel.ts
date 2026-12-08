@@ -434,6 +434,17 @@ export function mergeDuplicateHptItems(existing: HptCompanyItem, incoming: HptCo
 const HPT_ITEM_RETENTION_MS = 30 * 86_400_000;
 const HPT_MAX_ITEMS = 60;
 
+export function isCleanHptItem(it: HptCompanyItem): boolean {
+  return (
+    !it.url.toLowerCase().includes('hpt.vn') &&
+    !HPT_RECRUITMENT_DOMAIN_RE.test(it.url) &&
+    !HPT_STATIC_DIRECTORY_URL_RE.test(it.url) &&
+    !HPT_RECRUITMENT_NOISE_RE.test(it.title) &&
+    !HPT_FALSE_POSITIVE_NOISE_RE.test(`${it.title} ${it.url}`) &&
+    !isHptSelfSocialPost(it.url, it.title, '', it.source)
+  );
+}
+
 /** Search results rotate between runs, so keep previously seen items instead of replacing the list; anything older than 30 days is dropped, fresh or not. */
 export function mergeRetainedHptItems(
   fresh: readonly HptCompanyItem[],
@@ -579,19 +590,11 @@ export async function fetchHptCompanyIntelligence(
   }
 
   // Final safety guard: never allow hpt.vn, HPT self-authored social posts, static directories, or recruitment links into the stream
-  const isCleanExternalItem = (it: HptCompanyItem): boolean =>
-    !it.url.toLowerCase().includes('hpt.vn') &&
-    !HPT_RECRUITMENT_DOMAIN_RE.test(it.url) &&
-    !HPT_STATIC_DIRECTORY_URL_RE.test(it.url) &&
-    !HPT_RECRUITMENT_NOISE_RE.test(it.title) &&
-    !HPT_FALSE_POSITIVE_NOISE_RE.test(`${it.title} ${it.url}`) &&
-    !isHptSelfSocialPost(it.url, it.title, '', it.source);
-
-  const cleanExternalOnly = rawCollected.filter(isCleanExternalItem);
-  let deduped = mergeRetainedHptItems(cleanExternalOnly, previous?.items.filter(isCleanExternalItem) ?? [], now);
+  const cleanExternalOnly = rawCollected.filter(isCleanHptItem);
+  let deduped = mergeRetainedHptItems(cleanExternalOnly, previous?.items.filter(isCleanHptItem) ?? [], now);
   const freshStock = stockRes.status === 'fulfilled' ? stockRes.value : null;
   const hasFreshItems = freshCollected.some(
-    (it) => isCleanExternalItem(it) && now - it.publishedAt <= HPT_ITEM_RETENTION_MS,
+    (it) => isCleanHptItem(it) && now - it.publishedAt <= HPT_ITEM_RETENTION_MS,
   );
 
   if (!freshStock && !hasFreshItems) {

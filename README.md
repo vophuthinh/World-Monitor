@@ -4,6 +4,20 @@ Bảng theo dõi thời gian thực về địa chính trị, hàng hải, hàng
 
 Backend tự gọi thẳng các nguồn dữ liệu mở, không đi qua `worldmonitor.app` hay dịch vụ đám mây trung gian. **Chạy được ngay sau khi cài gói, không cần khóa API nào.** Khóa tùy chọn chỉ mở thêm tính năng.
 
+## Mục lục
+
+- [Điểm nổi bật](#điểm-nổi-bật)
+- [Chạy thử](#chạy-thử)
+- [Trong ứng dụng có gì](#trong-ứng-dụng-có-gì)
+- [Dữ liệu và độ tin cậy](#dữ-liệu-và-độ-tin-cậy)
+- [Kiến trúc](#kiến-trúc)
+- [Cấu hình](#cấu-hình)
+- [API và bảo mật](#api-và-bảo-mật)
+- [Tích hợp với Văn phòng AI](#tích-hợp-với-văn-phòng-ai)
+- [Phát triển](#phát-triển)
+- [Xử lý sự cố](#xử-lý-sự-cố)
+- [Giới hạn đã biết](#giới-hạn-đã-biết)
+
 ## Điểm nổi bật
 
 - **Bản đồ 2D/3D** với 17 lớp dữ liệu bật/tắt độc lập: máy bay quân sự, tàu AIS, động đất, thiên tai, xung đột, radar mưa, cáp quang biển và nhiều lớp nữa.
@@ -102,6 +116,9 @@ Mọi biến đều tùy chọn. **Không đưa file `.env` lên kho mã nguồn
 | `AISSTREAM_API_KEY` | Luồng tàu AIS trực tiếp từ `aisstream.io` |
 | `GROQ_API_KEY` | Bản tin AI, hỏi đáp dữ liệu, tóm tắt văn bản pháp luật |
 | `GEMINI_API_KEY` | AI dự phòng khi không có Groq hoặc Groq quá tải |
+| `GITHUB_TOKEN` | Nâng hạn mức GitHub API từ 60 lên 5.000 lượt mỗi giờ (chỉ cần quyền đọc) |
+| `RESTCOUNTRIES_API_KEY` | Tra cứu thông tin quốc gia, chỉ dùng phía server |
+| `APIFY_API_TOKEN` | Quét bài Facebook và LinkedIn của bên thứ ba nhắc tới HPT, tối đa một lần mỗi 12 giờ, trần 0,04 USD mỗi lần |
 | `FRED_API_KEY` | Chuỗi lãi suất, lợi suất, lạm phát kỳ vọng, thanh khoản Fed |
 | `NASA_FIRMS_API_KEY` | Điểm nóng nhiệt vệ tinh độ phân giải 375 m |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Bot chạy ngầm, báo tin mới về HPT (không có giao diện cấu hình) |
@@ -131,6 +148,7 @@ Các đường dẫn dưới `/api`:
 | `GET /bootstrap`, `GET /live-fast` | Dữ liệu khởi tạo và các lớp cập nhật nhanh |
 | `GET /stream` | Kênh SSE đẩy dữ liệu thời gian thực |
 | `GET /health` | Trạng thái và lỗi của từng collector |
+| `GET /marketing-brief` | Tin đã gom nhóm cho ứng dụng Văn phòng AI |
 | `GET /ioc-lookup` | Tra cứu IP hoặc CVE |
 | `GET /ai-sitrep`, `POST /ai-sitrep/refresh`, `POST /ai-ask`, `POST /policy-summarize` | Tác vụ dùng AI |
 | `POST /refresh/:collectorName` | Ép làm mới một collector |
@@ -146,6 +164,36 @@ Các chốt chặn bật sẵn trong `server/app.ts`:
 
 Ứng dụng **không có xác thực người dùng**. Nếu triển khai công khai, hãy đặt sau reverse proxy có xác thực.
 
+## Tích hợp với Văn phòng AI
+
+Tab **Radar tin tức** của ứng dụng [Văn phòng AI](../AI%20Agent/README.md) đọc `GET http://localhost:8787/api/marketing-brief`. Dự án đó chỉ cần backend:
+
+```bash
+npm run dev:server          # trong thư mục worldmonitor
+# hoặc, trong thư mục Văn phòng AI nằm cạnh:
+npm run dev:all
+```
+
+Kết quả trả về:
+
+```json
+{
+  "items": [
+    {
+      "id": "...",
+      "bucket": "cyber",
+      "title": "...",
+      "source": "...",
+      "publishedAt": 1796700000000,
+      "url": "https://...",
+      "summaryFacts": ["..."]
+    }
+  ]
+}
+```
+
+`bucket` là một trong `cyber`, `ai`, `microsoft`, `tech`, `policy`. Dữ liệu lấy từ kho đệm của các collector, nên ngay sau khi khởi động danh sách có thể trống.
+
 ## Phát triển
 
 ```bash
@@ -158,10 +206,20 @@ npm start         # bản production, web và API cùng cổng 8787
 Đo độ phủ cho server và shared:
 
 ```bash
-npx vitest run --coverage --coverage.include='server/**' --coverage.include='shared/**'
+npx vitest run --coverage --coverage.include='server/**/*.ts' --coverage.include='shared/**/*.ts'
 ```
 
 Quy ước làm việc và nợ kỹ thuật hiện tại nằm trong [AGENTS.md](./AGENTS.md). Tài liệu tham chiếu nguồn dữ liệu nằm trong `docs/reference/`.
+
+## Xử lý sự cố
+
+| Hiện tượng | Cách xử lý |
+| :--- | :--- |
+| `command not found: npm` | Thêm thư mục Node vào PATH, ví dụ `/opt/homebrew/bin` |
+| Cổng 8787 đã bị chiếm | Tắt tiến trình đang giữ cổng, hoặc đổi `PORT` (Văn phòng AI đang gọi cố định cổng 8787) |
+| Một mục trống hoặc báo dữ liệu cũ | Xem lỗi từng nguồn tại `http://127.0.0.1:8787/api/health` |
+| Không thấy tàu AIS quanh Việt Nam | Điền `AISSTREAM_API_KEY` |
+| Tin HPT trên mạng xã hội không có | Bật SearXNG bằng `npm run searxng:up` hoặc điền một trong các khóa tìm kiếm |
 
 ## Giới hạn đã biết
 
