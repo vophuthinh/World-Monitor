@@ -910,7 +910,7 @@ describe('Economic RSS Feeds & Independent External HPT (UPCoM · MST 0301447436
   });
 
   it('reports an outage instead of renewing a wholly retained HPT snapshot', async () => {
-    for (const key of ['SERPER_API_KEY', 'GOOGLE_CSE_API_KEY', 'GOOGLE_CSE_CX', 'META_PAGE_ID', 'META_PAGE_ACCESS_TOKEN', 'GROQ_API_KEY', 'GEMINI_API_KEY']) {
+    for (const key of ['SERPER_API_KEY', 'APIFY_API_TOKEN', 'GOOGLE_CSE_API_KEY', 'GOOGLE_CSE_CX', 'META_PAGE_ID', 'META_PAGE_ACCESS_TOKEN', 'GROQ_API_KEY', 'GEMINI_API_KEY']) {
       vi.stubEnv(key, '');
     }
     vi.stubEnv('SEARXNG_BASE_URL', 'off');

@@ -4,6 +4,7 @@ import type { DataCrossCheckSide, HptCompanyIntelSnapshot, HptCompanyItem, HptFu
 import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
 import { fetchVndRatios } from './markets/cross-check';
 import { maybeEnrichHptWithGroqSentiment } from './hpt/ai';
+import { getOptionalApifySocialMentions } from './hpt/apify-social';
 import { getHptCtBrandRadar } from './hpt/ct-radar';
 import { BAOMOI_HPT_SEARCH_URL, CAFEF_HPT_EVENTS_URL, CAFEF_HPT_NEWS_URL, DEFAULT_HPT_TELEGRAM_CHANNELS, HPT_EXTERNAL_FEEDS, HPT_FALSE_POSITIVE_NOISE_RE, HPT_HQ_LAT, HPT_HQ_LON, HPT_RECRUITMENT_DOMAIN_RE, HPT_RECRUITMENT_NOISE_RE, HPT_STATIC_DIRECTORY_URL_RE, HPT_TAX_CODE, REDDIT_HPT_SEARCH_URL, SIMPLIZE_HPT_SUMMARY_URL, areSameHptStory, isHptSelfSocialPost } from './hpt/config';
 import { GoogleCseSearchPayload, MetaGraphPostsPayload, RedditSearchPayload, SearxngSearchPayload, SerperSearchPayload, SimplizeSummaryPayload, enrichTopDisclosuresWithPdfLinks, normalizeSimplizeHptSummary, parseBaoMoiHptSearchHtml, parseCafeFHptDisclosuresHtml, parseGoogleCseHptSearchJson, parseHptExternalRss, parseMetaPageMentionsJson, parseRedditHptSearchJson, parseSearxngHptSearchJson, parseSerperHptSearchJson, parseTelegramPublicChannelHtml } from './hpt/sources';
@@ -463,6 +464,7 @@ export async function fetchHptCompanyIntelligence(
 ): Promise<HptCompanyIntelSnapshot> {
   const now = Date.now();
   const tgChannels = resolvePublicTelegramChannels();
+  const apifySocial = getOptionalApifySocialMentions(now);
 
   const [stockRes, cfNewsRes, cfEventsRes, baoMoiRes, redditRes, serperRes, searxngRes, cseRes, metaRes, ...restResults] =
     await Promise.allSettled([
@@ -554,6 +556,13 @@ export async function fetchHptCompanyIntelligence(
         sourceCount += 1;
         freshCollected.push(...result.value.freshItems);
       }
+    }
+  }
+  if (apifySocial.items.length > 0) {
+    rawCollected.push(...apifySocial.items);
+    if (apifySocial.freshItems.length > 0) {
+      sourceCount += 1;
+      freshCollected.push(...apifySocial.freshItems);
     }
   }
   if (metaRes.status === 'fulfilled' && metaRes.value.length > 0) {

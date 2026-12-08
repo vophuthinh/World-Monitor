@@ -1,8 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 import {
   parseApifyFacebookPostsJson,
   parseApifyLinkedinPostsJson,
 } from '../server/collectors/hpt/sources';
+import {
+  APIFY_FRESH_WINDOW_MS,
+  APIFY_MIN_INTERVAL_MS,
+} from '../server/collectors/hpt/apify-social';
 
 const NOW = Date.parse('2026-12-08T12:00:00Z');
 
@@ -154,5 +161,219 @@ describe('Apify HPT social parsers', () => {
     expect(undated).toHaveLength(1);
     expect(undated[0].dateLabel).toBe('Không rõ ngày');
     expect(undated[0].publishedAt).toBe(NOW - 30 * 86_400_000);
+  });
+});
+
+describe('Apify non-blocking disk-throttled HPT social fetcher', () => {
+  it('skips Apify completely when APIFY_API_TOKEN is empty', async () => {
+    vi.stubEnv('APIFY_API_TOKEN', '');
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      const mod = await import('../server/collectors/hpt/apify-social');
+      mod.resetApifySocialCacheForTest();
+      expect(mod.getOptionalApifySocialMentions(NOW)).toEqual({ items: [], freshItems: [] });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('runs non-blockingly with Bearer header, maxTotalChargeUsd=0.04, 12h slot rotation, and single-flight concurrency guard', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wm-apify-'));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-08T12:00:00Z'));
+    vi.stubEnv('APIFY_API_TOKEN', 'test-apify-secret');
+
+    const seenCalls: Array<{ url: string; auth: string | undefined; body: string }> = [];
+    let releaseFirstFetch!: () => void;
+    const firstFetchGate = new Promise<void>((resolve) => {
+      releaseFirstFetch = resolve;
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const address = String(url);
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        const body = typeof init?.body === 'string' ? init.body : '';
+        seenCalls.push({ url: address, auth: headers.Authorization, body });
+
+        if (seenCalls.length === 1) {
+          await firstFetchGate;
+          return new Response(
+            JSON.stringify([
+              {
+                url: 'https://www.facebook.com/UIT.Fanpage/posts/1515918327240833',
+                postId: '1515918327240833',
+                timestamp: Date.now() - 60_000,
+                postText:
+                  'Trường ĐH CNTT ký kết hợp tác an toàn thông tin cùng Công nghệ Tin học HPT.',
+                author: { name: 'UIT Fanpage', profileUrl: 'https://www.facebook.com/UIT.Fanpage' },
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+
+        return new Response(
+          JSON.stringify([
+            {
+              id: '7330988768578920448',
+              linkedinUrl:
+                'https://www.linkedin.com/posts/vnisa-official_cybersecurity-activity-7330988768578920448-AbCd',
+              content:
+                'Hiệp hội VNISA vinh danh Công nghệ Tin học HPT và trung tâm HSOC tại lễ trao giải.',
+              author: {
+                universalName: 'vnisa-official',
+                name: 'VNISA',
+                linkedinUrl: 'https://www.linkedin.com/company/vnisa-official',
+              },
+              postedAt: { timestamp: Date.now() - 120_000 },
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }),
+    );
+
+    const load = async () => {
+      vi.resetModules();
+      const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+      return { mod: await import('../server/collectors/hpt/apify-social'), cwd };
+    };
+
+    try {
+      const first = await load();
+      // Non-blocking first read returns empty immediately while background fetch starts
+      const initial = first.mod.getOptionalApifySocialMentions(Date.now());
+      expect(initial).toEqual({ items: [], freshItems: [] });
+      expect(seenCalls).toHaveLength(1);
+      expect(seenCalls[0].url).toContain('scraper_one~facebook-posts-search/run-sync-get-dataset-items');
+      expect(seenCalls[0].url).toContain('maxTotalChargeUsd=0.04');
+      expect(seenCalls[0].url).not.toContain('test-apify-secret');
+      expect(seenCalls[0].auth).toBe('Bearer test-apify-secret');
+
+      // Concurrent tick while first run is still in-flight must NOT spawn a second HTTP request
+      expect(first.mod.getOptionalApifySocialMentions(Date.now() + 10_000)).toEqual({
+        items: [],
+        freshItems: [],
+      });
+      expect(seenCalls).toHaveLength(1);
+
+      // Release background fetch and let microtasks flush
+      releaseFirstFetch();
+      await vi.advanceTimersByTimeAsync(50);
+      first.cwd.mockRestore();
+
+      // Next 5-minute tick (even across module reload!) reads disk cache without calling Apify
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      const reloaded = await load();
+      const after5m = reloaded.mod.getOptionalApifySocialMentions(Date.now());
+      expect(seenCalls).toHaveLength(1);
+      expect(after5m.items).toHaveLength(1);
+      expect(after5m.freshItems).toHaveLength(1);
+      expect(after5m.items[0].id).toBe('hpt-apify-fb:1515918327240833');
+
+      // Advance full 12h interval -> rotates to Slot 1 (LinkedIn)
+      vi.setSystemTime(Date.now() + APIFY_MIN_INTERVAL_MS);
+      const triggerLi = reloaded.mod.getOptionalApifySocialMentions(Date.now());
+      expect(triggerLi.items).toHaveLength(1); // still returns cached FB immediately
+      await vi.advanceTimersByTimeAsync(50);
+      expect(seenCalls).toHaveLength(2);
+      expect(seenCalls[1].url).toContain('harvestapi~linkedin-post-search/run-sync-get-dataset-items');
+      expect(seenCalls[1].url).not.toContain('test-apify-secret');
+
+      const bothSlots = reloaded.mod.getOptionalApifySocialMentions(Date.now() + 60_000);
+      expect(bothSlots.items).toHaveLength(2);
+      reloaded.cwd.mockRestore();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('persists throttle across failures and does not mask a total HPT collector outage once fresh window expires', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wm-apify-outage-'));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-08T12:00:00Z'));
+    vi.stubEnv('APIFY_API_TOKEN', 'test-apify-secret');
+    vi.stubEnv('SERPER_API_KEY', '');
+    vi.stubEnv('GOOGLE_CSE_API_KEY', '');
+    vi.stubEnv('GOOGLE_CSE_CX', '');
+    vi.stubEnv('META_PAGE_ID', '');
+    vi.stubEnv('META_PAGE_ACCESS_TOKEN', '');
+    vi.stubEnv('SEARXNG_BASE_URL', 'off');
+    vi.stubEnv('GROQ_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
+
+    let apifyCalls = 0;
+    let outage = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request) => {
+        const address = String(url);
+        if (address.includes('api.apify.com')) {
+          apifyCalls += 1;
+          if (outage) return new Response('quota exceeded', { status: 402 });
+          return new Response(
+            JSON.stringify([
+              {
+                url: 'https://www.facebook.com/UIT.Fanpage/posts/1515918327240833',
+                postId: '1515918327240833',
+                timestamp: Date.now() - 60_000,
+                postText: 'Trường ĐH CNTT ký kết hợp tác cùng Công nghệ Tin học HPT.',
+                author: { name: 'UIT Fanpage' },
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (address.includes('dchart-api.vndirect.com.vn')) {
+          return new Response(JSON.stringify({ c: [] }), { status: 200 });
+        }
+        return new Response('unavailable', { status: 503 });
+      }),
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    vi.resetModules();
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    try {
+      const apifyMod = await import('../server/collectors/hpt/apify-social');
+      const collector = await import('../server/collectors/hpt-company-intel');
+
+      // Seed slot 0 directly via refreshApifySocialMentions
+      await apifyMod.refreshApifySocialMentions(Date.now());
+      expect(apifyCalls).toBe(1);
+
+      // Within APIFY_FRESH_WINDOW_MS (5m later), HPT collector succeeds from fresh Apify social mention alone
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      const snap = await collector.fetchHptCompanyIntelligence();
+      expect(snap.items).toHaveLength(1);
+      expect(apifyCalls).toBe(1);
+
+      // Move past 12h + APIFY_FRESH_WINDOW_MS into a total outage (Apify returns 402, all other sources 503)
+      outage = true;
+      vi.setSystemTime(Date.now() + APIFY_MIN_INTERVAL_MS + APIFY_FRESH_WINDOW_MS + 60_000);
+      await apifyMod.refreshApifySocialMentions(Date.now());
+      expect(apifyCalls).toBe(2);
+
+      // Reloading 5m after the 402 error must stay throttled (0 extra Apify calls) and report outage
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      await expect(collector.fetchHptCompanyIntelligence(snap)).rejects.toThrow('sources failed');
+      expect(apifyCalls).toBe(2);
+    } finally {
+      cwd.mockRestore();
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
