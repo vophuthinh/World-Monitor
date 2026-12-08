@@ -155,6 +155,14 @@ describe('Apify HPT social parsers', () => {
           postText: 'Tuyển dụng kỹ sư SOC làm việc tại Công nghệ Tin học HPT, lương hấp dẫn, gửi CV ngay.',
           author: { name: 'IT Jobs Vietnam' },
         },
+        {
+          url: 'https://www.facebook.com/groups/282549014150765/permalink/1068522745553384/',
+          postId: '1068522745553384',
+          timestamp: NOW - 60_000,
+          postText:
+            'Em K69 KT Sinh Học học các môn: 5. Tin học đại cương 6. Hoá phân tích (Học lại). HPT em học nhiều lần nhưng vẫn ko qua bài cuối kì ạ.',
+          author: { name: 'CheerfulPoodle7240' },
+        },
       ],
       NOW,
     );
@@ -254,6 +262,12 @@ describe('Apify non-blocking disk-throttled HPT social fetcher', () => {
       expect(seenCalls[0].url).toContain('maxTotalChargeUsd=0.04');
       expect(seenCalls[0].url).not.toContain('test-apify-secret');
       expect(seenCalls[0].auth).toBe('Bearer test-apify-secret');
+      expect(JSON.parse(seenCalls[0].body)).toMatchObject({
+        query: 'Tin học HPT',
+        resultsCount: 8,
+        startDate: '2026-11-08',
+      });
+      expect(JSON.parse(seenCalls[0].body)).not.toHaveProperty('searchType', 'latest');
 
       // Concurrent tick while first run is still in-flight must NOT spawn a second HTTP request
       expect(first.mod.getOptionalApifySocialMentions(Date.now() + 10_000)).toEqual({

@@ -12,9 +12,9 @@ export const APIFY_FRESH_WINDOW_MS = 15 * 60_000;
 
 const APIFY_MAX_RESULTS_PER_RUN = 8;
 const APIFY_MAX_CHARGE_USD = '0.04';
-const APIFY_SYNC_TIMEOUT_SEC = 50;
-const APIFY_HTTP_TIMEOUT_MS = 60_000;
-const APIFY_HPT_EXACT_QUERY = '"Công nghệ Tin học HPT"';
+const APIFY_SYNC_TIMEOUT_SEC = 55;
+const APIFY_HTTP_TIMEOUT_MS = 65_000;
+const APIFY_RETENTION_WINDOW_MS = 30 * 86_400_000;
 
 interface ApifyDiskCacheState {
   lastAttemptAt: number;
@@ -31,7 +31,7 @@ export interface ApifyOptionalSocialResult {
 interface ApifySlotDefinition {
   label: string;
   actorId: string;
-  buildBody: () => Record<string, unknown>;
+  buildBody: (now: number) => Record<string, unknown>;
   parse: (payload: unknown, fallbackNow?: number) => HptCompanyItem[];
 }
 
@@ -39,10 +39,11 @@ const APIFY_SLOTS: readonly ApifySlotDefinition[] = [
   {
     label: 'Facebook',
     actorId: 'scraper_one~facebook-posts-search',
-    buildBody: () => ({
-      query: APIFY_HPT_EXACT_QUERY,
+    // Omit searchType:'latest' (which does broad OR matching on Facebook) so default relevance ('top') matches 'Tin học HPT' within the 30-day window
+    buildBody: (now) => ({
+      query: 'Tin học HPT',
       resultsCount: APIFY_MAX_RESULTS_PER_RUN,
-      searchType: 'latest',
+      startDate: new Date(now - APIFY_RETENTION_WINDOW_MS).toISOString().slice(0, 10),
     }),
     parse: parseApifyFacebookPostsJson,
   },
@@ -50,8 +51,8 @@ const APIFY_SLOTS: readonly ApifySlotDefinition[] = [
     label: 'LinkedIn',
     actorId: 'harvestapi~linkedin-post-search',
     buildBody: () => ({
-      searchQueries: [APIFY_HPT_EXACT_QUERY],
-      maxPosts: APIFY_MAX_RESULTS_PER_RUN,
+      searchQueries: ['"Công nghệ Tin học HPT"', '"HPT Cyber Security"'],
+      maxPosts: 5,
       postedLimit: 'month',
       sortBy: 'date',
     }),
@@ -168,7 +169,7 @@ export async function refreshApifySocialMentions(now = Date.now()): Promise<Apif
     try {
       const payload = await fetchJsonWithTimeout<unknown>(url, {
         method: 'POST',
-        body: JSON.stringify(slotDef.buildBody()),
+        body: JSON.stringify(slotDef.buildBody(now)),
         timeoutMs: APIFY_HTTP_TIMEOUT_MS,
         retries: 0,
         userAgent: DEFAULT_BROWSER_UA,
