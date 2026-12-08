@@ -129,7 +129,7 @@ const VN_SECTOR_BUCKETS: readonly SectorBucketDef[] = [
     id: 'chem_logistics',
     name: 'Hóa chất · Phân bón & Cảng biển',
     symbols: new Set([
-      'DGC', 'DPM', 'DCM', 'BFC', 'CSV', 'GMD', 'HAH', 'VSC', 'PVT', 'VOS', 'VJC', 'HVN',
+      'DGC', 'DPM', 'DCM', 'BFC', 'CSV', 'GMD', 'HAH', 'VSC', 'VOS', 'VJC', 'HVN',
     ]),
   },
 ];
@@ -441,6 +441,7 @@ export async function fetchHoseMicrostructure(
     getVnQuarterlyRatiosMap(now),
   ]);
 
-  if (!indexRes) return null;
+  // Without the stock list the foreign-flow and sector figures would read as a real 0: keep the previous snapshot.
+  if (!indexRes || !Array.isArray(stocksRes?.data) || stocksRes.data.length === 0) return null;
   return normalizeSsiHoseMicrostructure(indexRes, stocksRes, now, ratiosMap);
 }

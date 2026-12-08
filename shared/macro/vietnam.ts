@@ -7,6 +7,7 @@ import type {
   VietnamLiveMacroPulse,
 } from '../types';
 import { VN_CPI_TARGET_PCT, VN_MACRO_CALIBRATION, clampScore, classifyMacroQuadrant, classifyRegime, computeVietnamEquityRiskPremium, isFreshVietnamMonthlyPeriod, smoothFactorScore, weightedMean } from './core';
+import { isUsableVnYtdPeriod } from './observation-freshness';
 export function buildVietnamMacroHealth(
   vn: MacroCountryIndicator | undefined,
   usdVndRate?: number,
@@ -58,11 +59,7 @@ export function buildVietnamMacroHealth(
   const vnNow = new Date(now + 7 * 3_600_000);
   const currentCalendarYear = vnNow.getUTCFullYear();
   const avgPeriod = fm?.ytdAvgCpiPct?.period;
-  const avgPeriodYear = avgPeriod?.match(/\/(20\d{2})$/)?.[1];
-  const hasYtdAvgCpi =
-    pulse?.ytdAvgCpiPct !== undefined &&
-    avgPeriodYear !== undefined &&
-    Number(avgPeriodYear) === currentCalendarYear;
+  const hasYtdAvgCpi = pulse?.ytdAvgCpiPct !== undefined && isUsableVnYtdPeriod(avgPeriod, now);
   const monthlyMeta = fm?.monthlyCpiPct;
   const hasMonthlySpotCpi =
     pulse?.monthlyCpiPct !== undefined && isFreshVietnamMonthlyPeriod(monthlyMeta?.period, now);
@@ -99,11 +96,8 @@ export function buildVietnamMacroHealth(
   const vn10y = pulse?.vn10yYieldPct;
   const interbank = pulse?.interbankRatePct;
   const ytdTradePeriod = fm?.ytdTradeBalanceBillionUsd?.period;
-  const ytdTradeYear = ytdTradePeriod?.match(/\/(20\d{2})$/)?.[1];
   const ytdTradeB =
-    pulse?.ytdTradeBalanceBillionUsd !== undefined &&
-    ytdTradeYear !== undefined &&
-    Number(ytdTradeYear) === currentCalendarYear
+    pulse?.ytdTradeBalanceBillionUsd !== undefined && isUsableVnYtdPeriod(ytdTradePeriod, now)
       ? pulse.ytdTradeBalanceBillionUsd
       : undefined;
   const ytdTradeMonths = ytdTradePeriod?.match(/^(1[0-2]|[2-9])T\//)?.[1];
@@ -124,11 +118,11 @@ export function buildVietnamMacroHealth(
   );
   const fxStressZ =
     usdVndRate && usdVndRate > 15_000
-      ? (usdVndRate - VN_MACRO_CALIBRATION.usdVndZCenter) / VN_MACRO_CALIBRATION.usdVndZScale
+      ? (usdVndRate - VN_MACRO_CALIBRATION.usdVndCenter) / VN_MACRO_CALIBRATION.usdVndScale
       : 0;
   const interbankStressZ =
     interbank !== undefined
-      ? (interbank - VN_MACRO_CALIBRATION.interbankZCenterPct) / VN_MACRO_CALIBRATION.interbankZScalePct
+      ? (interbank - VN_MACRO_CALIBRATION.interbankCenterPct) / VN_MACRO_CALIBRATION.interbankScalePct
       : 0;
   const effectiveCpiForZ =
     cpiValue !== undefined && coreCpi !== undefined
@@ -166,7 +160,7 @@ export function buildVietnamMacroHealth(
       sourceLabel: gdpSource,
       retained: gdpRetained,
       fetchedAt: hasLiveQuarterlyGdp ? gdpMeta?.fetchedAt : undefined,
-      status: gdp >= gdpBenchmark ? 'good' : gdp >= 5.5 ? 'watch' : 'warn',
+      status: gdp >= gdpBenchmark ? 'good' : gdp >= VN_MACRO_CALIBRATION.gdpWarnBelowPct ? 'watch' : 'warn',
     },
     hasLivePmi && pmi !== undefined
       ? {
@@ -310,7 +304,7 @@ export function buildVietnamMacroHealth(
     }];
 
   if (usdVndRate && usdVndRate > 15_000) {
-    const fxBenchmark = VN_MACRO_CALIBRATION.usdVndBenchmark;
+    const fxBenchmark = VN_MACRO_CALIBRATION.usdVndCenter;
     const fxPctDiff = Number((((usdVndRate - fxBenchmark) / fxBenchmark) * 100).toFixed(2));
     const fxQuote = provenance?.fxQuote;
     const vcbMeta = fm?.vcbSellUsdVnd;
@@ -332,16 +326,16 @@ export function buildVietnamMacroHealth(
       retained: Boolean(fxQuote?.retained || (vcbSell !== undefined && vcbMeta?.retained)),
       fetchedAt: fxQuote?.updatedAt,
       status:
-        usdVndRate <= VN_MACRO_CALIBRATION.usdVndGoodMax
+        usdVndRate <= VN_MACRO_CALIBRATION.usdVndCenter
           ? 'good'
-          : usdVndRate <= VN_MACRO_CALIBRATION.usdVndWatchMax
+          : usdVndRate <= VN_MACRO_CALIBRATION.usdVndWarnAbove
             ? 'watch'
             : 'warn',
     });
   }
 
   if (interbank !== undefined) {
-    const ibBench = VN_MACRO_CALIBRATION.interbankEquilibriumPct;
+    const ibBench = VN_MACRO_CALIBRATION.interbankCenterPct;
     inflationMetrics.push({
       id: 'vn-interbank',
       name: 'Lãi suất Liên ngân hàng VND qua đêm',
@@ -355,7 +349,7 @@ export function buildVietnamMacroHealth(
       sourceLabel: fm?.interbankRatePct?.source ?? 'Báo chí · thị trường LNH',
       retained: Boolean(fm?.interbankRatePct?.retained),
       fetchedAt: fm?.interbankRatePct?.fetchedAt,
-      status: interbank <= 5.0 ? 'good' : interbank <= 6.8 ? 'watch' : 'warn',
+      status: interbank <= ibBench ? 'good' : interbank < VN_MACRO_CALIBRATION.interbankWarnAtPct ? 'watch' : 'warn',
     });
   }
 
@@ -504,13 +498,13 @@ export function buildVietnamMacroHealth(
         vniQuote.retained || vniQuote.valuationRetained || (vn10y !== undefined && fm?.vn10yYieldPct?.retained),
       ),
       fetchedAt: vniQuote.updatedAt,
-      status: erp.erpPct >= 2.5 ? 'good' : erp.erpPct >= 1.0 ? 'watch' : 'warn',
+      status: erp.erpPct >= VN_MACRO_CALIBRATION.erpAttractivePct ? 'good' : erp.erpPct >= VN_MACRO_CALIBRATION.erpWarnBelowPct ? 'watch' : 'warn',
     });
   }
 
   // Smooth continuous pillar scoring centered on true pass/fail economic inflection thresholds
   const growthScore = weightedMean([
-    { score: smoothFactorScore(gdp, 5.0, 2.2, false), weight: 0.5 },
+    { score: smoothFactorScore(gdp, VN_MACRO_CALIBRATION.gdpScoreCenterPct, 2.2, false), weight: 0.5 },
     ...(hasLivePmi && pmi !== undefined
       ? [{ score: smoothFactorScore(pmi, 49.5, 2.6, false), weight: 0.3 }]
       : manf !== undefined
@@ -539,8 +533,8 @@ export function buildVietnamMacroHealth(
       ? [{
           score: smoothFactorScore(
             usdVndRate,
-            VN_MACRO_CALIBRATION.usdVndScoreCenter,
-            VN_MACRO_CALIBRATION.usdVndScoreScale,
+            VN_MACRO_CALIBRATION.usdVndCenter,
+            VN_MACRO_CALIBRATION.usdVndScale,
             true,
           ),
           weight: 0.25,
@@ -550,8 +544,8 @@ export function buildVietnamMacroHealth(
       ? [{
           score: smoothFactorScore(
             interbank,
-            VN_MACRO_CALIBRATION.interbankScoreCenterPct,
-            VN_MACRO_CALIBRATION.interbankScoreScalePct,
+            VN_MACRO_CALIBRATION.interbankCenterPct,
+            VN_MACRO_CALIBRATION.interbankScalePct,
             true,
           ),
           weight: 0.2,
@@ -565,7 +559,7 @@ export function buildVietnamMacroHealth(
     ...(!isCabNotCurrentYear && currentAccount !== null && currentAccount !== undefined
       ? [{ score: smoothFactorScore(currentAccount, 0.5, 3.2, false), weight: 0.25 }]
       : []),
-    ...(erp ? [{ score: smoothFactorScore(erp.erpPct, 1.2, 2.2, false), weight: 0.35 }] : []),
+    ...(erp ? [{ score: smoothFactorScore(erp.erpPct, VN_MACRO_CALIBRATION.erpCenterPct, VN_MACRO_CALIBRATION.erpScalePct, false), weight: 0.35 }] : []),
   ]);
 
   const compositeScore = clampScore(
@@ -605,11 +599,15 @@ export function buildVietnamMacroHealth(
   if (gdp >= 7.0 && pmiHealthy) {
     const resolvedTradeMonths = ytdTradeMonths ?? (pulse?.ytdCpiMonths ? String(pulse.ytdCpiMonths) : undefined);
     const tradePeriodLabel = resolvedTradeMonths ? `${resolvedTradeMonths} tháng ` : 'năm ';
+    const monthly = pulse?.tradeBalanceBillionUsd;
+    const monthlyText = monthly === undefined
+      ? ''
+      : `${monthly >= 0 ? 'xuất siêu' : 'nhập siêu'} ${Math.abs(monthly).toFixed(2)}B$`;
     const tradeContext =
-      pulse?.tradeBalanceBillionUsd !== undefined
-        ? ytdTradeB !== undefined && ytdTradeB < 0
-          ? `, tháng gần nhất xuất siêu +$${pulse.tradeBalanceBillionUsd.toFixed(2)}B (nhưng lũy kế ${tradePeriodLabel}nhập siêu ${ytdTradeB.toFixed(2)}B$)`
-          : `, xuất siêu tháng +$${pulse.tradeBalanceBillionUsd.toFixed(2)}B`
+      monthly !== undefined
+        ? ytdTradeB !== undefined && (ytdTradeB < 0) !== (monthly < 0)
+          ? `, tháng gần nhất ${monthlyText} (nhưng lũy kế ${tradePeriodLabel}${ytdTradeB < 0 ? 'nhập siêu' : 'xuất siêu'} ${Math.abs(ytdTradeB).toFixed(2)}B$)`
+          : `, tháng gần nhất ${monthlyText}`
         : '';
     warningFlags.push({
       severity: 'good',
@@ -650,7 +648,7 @@ export function buildVietnamMacroHealth(
     });
   }
 
-  if (interbank !== undefined && interbank >= 6.5) {
+  if (interbank !== undefined && interbank >= VN_MACRO_CALIBRATION.interbankWarnAtPct) {
     warningFlags.push({
       severity: 'warn',
       text: `Lãi suất liên ngân hàng qua đêm cao (${interbank.toFixed(2)}%, theo nguồn dữ liệu gần nhất): chi phí vốn ngắn hạn cao làm thu hẹp dư địa giảm lãi vay margin.`,
@@ -679,7 +677,7 @@ export function buildVietnamMacroHealth(
     }
   }
 
-  if (usdVndRate && usdVndRate >= VN_MACRO_CALIBRATION.usdVndPressureWarn) {
+  if (usdVndRate && usdVndRate > VN_MACRO_CALIBRATION.usdVndWarnAbove) {
     const spreadTxt =
       vn10y !== undefined && us10yYield !== undefined
         ? ` (Chênh lợi suất VN10Y−US10Y: ${Math.round((vn10y - us10yYield) * 100)} bps)`

@@ -31,14 +31,13 @@ function canonicalizeFuelProduct(rawName: string): { code: string; name: string 
   const lower = clean.toLowerCase();
 
   if (!/(?:xăng|dầu)/i.test(clean)) return null;
+  // E10 and plain RON 95 are listed side by side: separate codes so dedup keeps both.
+  const e10 = /\be10\b/i.test(lower);
   if (/ron\s*95/i.test(lower) && /(?:mức\s*5|-v\b|\bv\b)/i.test(lower)) {
-    return { code: 'RON95_V', name: lower.includes('e10') ? 'Xăng E10 RON 95-V' : 'Xăng RON 95-V' };
+    return e10 ? { code: 'E10_RON95_V', name: 'Xăng E10 RON 95-V' } : { code: 'RON95_V', name: 'Xăng RON 95-V' };
   }
   if (/ron\s*95/i.test(lower)) {
-    return {
-      code: 'RON95_III',
-      name: lower.includes('e10') ? 'Xăng E10 RON 95-III' : 'Xăng RON 95-III',
-    };
+    return e10 ? { code: 'E10_RON95_III', name: 'Xăng E10 RON 95-III' } : { code: 'RON95_III', name: 'Xăng RON 95-III' };
   }
   if (/e5.*ron\s*92|ron\s*92/i.test(lower)) {
     return { code: 'E5_RON92', name: 'Xăng E5 RON 92-II' };
@@ -55,7 +54,7 @@ function canonicalizeFuelProduct(rawName: string): { code: string; name: string 
   return null;
 }
 
-const FUEL_DISPLAY_ORDER = ['RON95_V', 'RON95_III', 'E5_RON92', 'DO_005S', 'DO_0001S', 'KEROSENE'];
+const FUEL_DISPLAY_ORDER = ['RON95_V', 'RON95_III', 'E10_RON95_V', 'E10_RON95_III', 'E5_RON92', 'DO_005S', 'DO_0001S', 'KEROSENE'];
 
 function sortAndDedupFuelQuotes(items: readonly VnFuelQuote[]): VnFuelQuote[] {
   const byCode = new Map<string, VnFuelQuote>();

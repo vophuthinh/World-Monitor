@@ -328,9 +328,9 @@ export function parseVietnamOfficialYtdContext(params: {
   const currentYear = vnNow.getUTCFullYear();
   const currentMonth = vnNow.getUTCMonth() + 1;
   const dayOfMonth = vnNow.getUTCDate();
-  // GSO releases cumulative M-month CPI & trade around the 3rd–6th day of month M+1.
-  // Before Feb 5 of a new year, multi-month YTD belongs to the prior year (12M); otherwise cap to published months of currentYear.
-  const isEarlyNewYear = currentMonth === 1 || (currentMonth === 2 && dayOfMonth < 5);
+  // GSO releases cumulative M-month CPI & trade around the 6th of month M+1, and the first multi-month
+  // figure of a year (2T) only in early March: until then the latest YTD figure is last year's 12T.
+  const isEarlyNewYear = currentMonth <= 2 || (currentMonth === 3 && dayOfMonth < 6);
   const targetStatYear = isEarlyNewYear ? currentYear - 1 : currentYear;
   const maxPublishedMonths = isEarlyNewYear
     ? 12
@@ -438,7 +438,8 @@ export function parseVietnamOfficialYtdContext(params: {
             const months = parseVietnameseMonthsPhrase(tm[1]);
             const statYear = tm[2] ? Number(tm[2]) : postYear;
             if (statYear !== undefined && statYear !== targetStatYear) continue;
-            if (months < 2 || months > maxPublishedMonths || months < bestTradeMonths) continue;
+            // Posts come newest first: on a tie keep the newer (possibly revised) figure.
+            if (months < 2 || months > maxPublishedMonths || months <= bestTradeMonths) continue;
 
             const val = Number(tm[4].replace(',', '.'));
             if (!Number.isFinite(val) || val <= 0 || val >= 100) continue;

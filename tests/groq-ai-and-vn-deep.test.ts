@@ -1301,7 +1301,7 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
 
     // Must NEVER emit false-present "Lá chắn ngoại hối vững +6.44% GDP" when 6.44% is lagged 2025 data & 2026 YTD trade is in deficit!
     expect(health.vn?.warningFlags.some((f) => f.text.includes('Lá chắn ngoại hối vững'))).toBe(false);
-    expect(health.vn?.warningFlags.some((f) => f.text.includes('lũy kế 10 tháng nhập siêu -12.07B$'))).toBe(true);
+    expect(health.vn?.warningFlags.some((f) => f.text.includes('lũy kế 10 tháng nhập siêu 12.07B$'))).toBe(true);
     expect(
       health.vn?.warningFlags.some(
         (f) => f.text.includes('Cán cân vãng lai/GDP năm 2025') && f.text.includes('không suy ra'),

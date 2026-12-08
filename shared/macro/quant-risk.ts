@@ -229,6 +229,9 @@ function buildCloseMap(series: MarketChartSeries): Map<string, number> {
   return out;
 }
 
+/** Closes set in the US session (after HOSE closes the same calendar day). BTC uses UTC days, so it is not lagged. */
+const US_SESSION_SYMBOLS = new Set(['S&P 500', 'SOX Semi', 'Gold', 'WTI Crude']);
+
 const TARGET_CORRELATION_PAIRS: ReadonlyArray<[string, string]> = [
   ['VN-Index', 'S&P 500'],
   ['VN-Index', 'SOX Semi'],
@@ -264,21 +267,50 @@ export function evaluateQuantRiskReport(
     const mapB = closeMaps.get(b);
     if (!mapA || !mapB) continue;
 
-    // Synchronize dates first so multi-day holiday/weekend spans (e.g. VN-Index vs 24/7 BTC) match identically
-    const sharedDates = [...mapA.keys()].filter((d) => mapB.has(d)).sort();
-    const recentDates = sharedDates.slice(-(windowDays + 1));
-    if (recentDates.length < 23) continue;
-
     const xs: number[] = [];
     const ys: number[] = [];
-    for (let i = 1; i < recentDates.length; i += 1) {
-      const prevA = mapA.get(recentDates[i - 1])!;
-      const currA = mapA.get(recentDates[i])!;
-      const prevB = mapB.get(recentDates[i - 1])!;
-      const currB = mapB.get(recentDates[i])!;
-      xs.push((currA - prevA) / prevA);
-      ys.push((currB - prevB) / prevB);
+    if (a === 'VN-Index' && US_SESSION_SYMBOLS.has(b)) {
+      // HOSE closes (15:00 ICT) before the US session opens, so day t in Vietnam reacts to the US day
+      // before it: pair each VN-Index return with the US return of the last session that closed earlier.
+      const datesA = [...mapA.keys()].sort();
+      const datesB = [...mapB.keys()].sort();
+      const lastBBefore = (day: string) => {
+        let lo = 0;
+        let hi = datesB.length - 1;
+        let found = -1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (datesB[mid] < day) { found = mid; lo = mid + 1; } else hi = mid - 1;
+        }
+        return found;
+      };
+      let lastPaired = -1;
+      for (let i = 1; i < datesA.length; i += 1) {
+        const j = lastBBefore(datesA[i]);
+        // Each US session is used once; a VN holiday gap would otherwise reuse it.
+        if (j < 1 || j === lastPaired || datesB[j] < datesA[i - 1]) continue;
+        lastPaired = j;
+        const prevA = mapA.get(datesA[i - 1])!;
+        const prevB = mapB.get(datesB[j - 1])!;
+        xs.push((mapA.get(datesA[i])! - prevA) / prevA);
+        ys.push((mapB.get(datesB[j])! - prevB) / prevB);
+      }
+      xs.splice(0, Math.max(0, xs.length - windowDays));
+      ys.splice(0, Math.max(0, ys.length - windowDays));
+    } else {
+      // Synchronize dates first so multi-day holiday/weekend spans (e.g. VN-Index vs 24/7 BTC) match identically
+      const sharedDates = [...mapA.keys()].filter((d) => mapB.has(d)).sort();
+      const recentDates = sharedDates.slice(-(windowDays + 1));
+      for (let i = 1; i < recentDates.length; i += 1) {
+        const prevA = mapA.get(recentDates[i - 1])!;
+        const currA = mapA.get(recentDates[i])!;
+        const prevB = mapB.get(recentDates[i - 1])!;
+        const currB = mapB.get(recentDates[i])!;
+        xs.push((currA - prevA) / prevA);
+        ys.push((currB - prevB) / prevB);
+      }
     }
+    if (xs.length < 22) continue;
     const r = pearsonCorrelation(xs, ys);
     if (r !== null) {
       correlations.push({

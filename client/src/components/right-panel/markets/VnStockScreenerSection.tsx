@@ -225,6 +225,9 @@ export function VnStockScreenerSection({
           </tbody>
         </table>
       </div>
+      <p className="mt-1.5 text-[11px] text-slate-400">
+        ROE, nợ/vốn, cổ tức: tệp tỷ số tĩnh vnstock-js, không ghi kỳ báo cáo; có thể chậm vài quý.
+      </p>
     </section>
   );
 }

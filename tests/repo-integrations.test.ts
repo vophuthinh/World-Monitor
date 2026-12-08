@@ -126,7 +126,7 @@ describe('Open-Source Repo Integrations (Multi-Source Velocity, EPSS + Ransomwar
     const primary = parseGiaXangHomNayHtml(gxhnHtml, 1_700_000_000_000);
     expect(primary).toHaveLength(3);
     expect(primary[0]).toMatchObject({
-      code: 'RON95_V',
+      code: 'E10_RON95_V',
       zone1Vnd: 20880,
       zone2Vnd: 21290,
       changeVnd: -170,
@@ -149,14 +149,15 @@ describe('Open-Source Repo Integrations (Multi-Source Velocity, EPSS + Ransomwar
         <tbody>
           <tr><th><a>Xăng E10 RON 95 mức 5</a></th><td>20.880</td><td>21.290</td></tr>
           <tr><th><a>Xăng E10 RON 95 mức 3</a></th><td>18.580</td><td>18.950</td></tr>
+          <tr><th><a>Xăng RON 95-III</a></th><td>19.080</td><td>19.460</td></tr>
           <tr><th><a>Dầu DO 0,05S mức 2</a></th><td>24.780</td><td>25.270</td></tr>
         </tbody>
       </table>
     `;
     const fallback = parseWebGiaPetrolimexHtml(webGiaHtml, 1_700_000_000_000);
-    expect(fallback).toHaveLength(3);
-    expect(fallback[0].zone1Vnd).toBe(20880);
-    expect(fallback[1].code).toBe('RON95_III');
+    // E10 and plain RON 95 rows are separate products: both survive dedup.
+    expect(fallback.map((q) => q.code)).toEqual(['RON95_III', 'E10_RON95_V', 'E10_RON95_III', 'DO_005S']);
+    expect(fallback[1].zone1Vnd).toBe(20880);
   });
 
   it('propagates SGP4 orbital positions & antimeridian-safe LEO ground tracks for VNREDSat-1 and VINASAT-2', () => {

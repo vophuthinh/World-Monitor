@@ -348,6 +348,16 @@ export function mergeFredWithPrevious(
   return out;
 }
 
+/** yyyymmdd of the last day a Vietnam macro period covers, or 0 when the label is not recognised. */
+function periodRank(period?: string): number {
+  const month = period?.match(/^(?:T(\d{1,2})|(\d{1,2})T)\/(\d{4})$/);
+  if (month) return Number(month[3]) * 10_000 + Number(month[1] ?? month[2]) * 100 + 31;
+  const quarter = period?.match(/^Q([1-4])\/(\d{4})$/);
+  if (quarter) return Number(quarter[2]) * 10_000 + Number(quarter[1]) * 300 + 31;
+  const day = period?.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return day ? Number(day[3]) * 10_000 + Number(day[2]) * 100 + Number(day[1]) : 0;
+}
+
 export function mergeVietnamMacroPulse(
   fresh: Partial<VietnamLiveMacroPulse> | undefined,
   previous: VietnamLiveMacroPulse | undefined,
@@ -368,13 +378,9 @@ export function mergeVietnamMacroPulse(
       kept?.source.includes('(NSO)') === true &&
       kept.period === fresh.fieldMeta[key]?.period &&
       now - (kept.fetchedAt ?? 0) <= 7 * 86_400_000;
-    // "11T/2026" style periods: an older cumulative figure never replaces a newer one still in use.
-    const cumulative = (period?: string) => {
-      const m = period?.match(/^(\d+)T\/(\d{4})$/);
-      return m ? Number(m[2]) * 100 + Number(m[1]) : 0;
-    };
-    const olderPeriod = cumulative(fresh?.fieldMeta?.[key]?.period) > 0 &&
-      cumulative(fresh?.fieldMeta?.[key]?.period) < cumulative(kept?.period) &&
+    // An older period ("10T/2026", "T10/2026", "Q2/2026", "30/11/2026") never replaces a newer one still in use.
+    const olderPeriod = periodRank(fresh?.fieldMeta?.[key]?.period) > 0 &&
+      periodRank(fresh?.fieldMeta?.[key]?.period) < periodRank(kept?.period) &&
       now - (kept?.fetchedAt ?? 0) <= 7 * 86_400_000;
     if (freshVal !== undefined && !keepOfficial && !olderPeriod) {
       out[key] = freshVal;
@@ -707,17 +713,16 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
     const freshGold = await fetchVietnamDomesticGold(goldUsd, usdVnd, now);
     if (freshGold.length > 0) {
       const checkedAt = Date.now();
-      const worldParityRetained = !goldQuote || !fxQuote || Boolean(goldQuote.retained || fxQuote.retained) ||
-        !goldQuote.observedAt || goldQuote.observedAt > checkedAt || checkedAt - goldQuote.observedAt > quoteRetentionMs ||
-        !fxQuote.observedAt || fxQuote.observedAt > checkedAt || checkedAt - fxQuote.observedAt > quoteRetentionMs;
       for (const quote of freshGold) {
         const old = vnGoldByCode.get(quote.code);
         if (old?.observedAt && (!quote.observedAt || quote.observedAt < old.observedAt)) continue;
         const retained = !isFreshDomesticGold(quote.observedAt, checkedAt);
+        // Same rule as the read path and the UI, so the flag cannot disagree between them.
+        const comparable = isFreshGoldComparison({ ...quote, retained, worldParityRetained: false }, goldQuote, fxQuote, checkedAt);
         vnGoldByCode.set(quote.code, {
           ...quote,
           retained,
-          worldParityRetained: worldParityRetained || !isFreshMarketObservation(quote.observedAt, checkedAt),
+          worldParityRetained: !comparable,
         });
         if (!retained) hasFreshGold = true;
       }

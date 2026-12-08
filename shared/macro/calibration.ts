@@ -27,28 +27,30 @@ export const VN_MACRO_CALIBRATION = {
   cpiZCenterPct: 3.9,
   cpiZScalePct: 0.75,
 
-  /** USD/VND reference & stress calibration (late-2026 SBV ±5% band regime). */
-  usdVndBenchmark: 25_850,
-  usdVndGoodMax: 25_950,
-  usdVndWatchMax: 26_350,
-  usdVndPressureWarn: 25_950,
-  usdVndCompassAvoidWarn: 26_000,
-  usdVndZCenter: 25_850,
-  usdVndZScale: 450,
-  usdVndScoreCenter: 26_150,
-  usdVndScoreScale: 500,
-  usdVndCompassCenter: 26_150,
-  usdVndCompassScale: 450,
+  /**
+   * One centre per variable: the neutral level used by the score, the z-score, the compass and the
+   * displayed benchmark alike. Status is "good" on the healthy side of the centre, "warn" past the warn
+   * level, and every warning flag fires exactly when the status is "warn".
+   */
+  /** USD/VND (late-2026 SBV ±5% band regime). */
+  usdVndCenter: 26_150,
+  usdVndScale: 500,
+  usdVndWarnAbove: 26_350,
 
-  /** VND overnight interbank & SBV policy rate calibration (%). */
-  interbankEquilibriumPct: 4.5,
-  interbankZCenterPct: 5.2,
-  interbankZScalePct: 2.2,
-  interbankScoreCenterPct: 6.2,
-  interbankScoreScalePct: 2.2,
-  interbankCompassCenterPct: 5.2,
-  interbankCompassScalePct: 2.0,
+  /** VND overnight interbank rate (%). */
+  interbankCenterPct: 5.2,
+  interbankScalePct: 2.2,
+  interbankWarnAtPct: 6.5,
   sbvPolicyRefPct: 4.5,
+
+  /** Real GDP growth (%): neutral between the 5.5% warn floor and the 6.8% target. */
+  gdpScoreCenterPct: 6.0,
+  gdpWarnBelowPct: 5.5,
+
+  /** VN-Index equity risk premium vs VN 10Y (%). */
+  erpCenterPct: 1.8,
+  erpScalePct: 2.0,
+  erpWarnBelowPct: 1.0,
 
   /** External & structural balance sheet benchmarks. */
   cabSafeSurplusPct: 2.0,

@@ -142,8 +142,10 @@ export function buildUsGlobalMacroHealth(
   const recessionProb12m = nyFed.prob12m;
 
   // Blend structural target gap Z with actual rolling 12-period empirical Z-Score from FRED
-  const blendZ = (structural: number, empirical?: number) =>
-    empirical !== undefined ? structural * 0.6 + empirical * 0.4 : structural;
+  // The empirical z covers the last 12 observations: a year for monthly series but under three weeks for
+  // daily ones (breakevens), which is noise rather than a regime, so daily series use the structural z only.
+  const blendZ = (structural: number, empirical?: number, id?: string) =>
+    empirical !== undefined && !(id && DAILY_FRED_IDS.has(id)) ? structural * 0.6 + empirical * 0.4 : structural;
 
   // A missing series contributes 0 (neutral) to the z-scores, never a z derived from an invented value.
   const growthZ = Number(
@@ -166,7 +168,7 @@ export function buildUsGlobalMacroHealth(
         (corePce ? blendZ((corePce.value - 2.2) / 0.6, corePce.zScore) * 0.42 : 0) +
         (cpi ? blendZ((cpi.value - 2.3) / 0.7, cpi.zScore) * 0.25 : 0) +
         (ppi ? blendZ((ppi.value - US_MACRO_BENCHMARKS.ppiBenchmarkPct) / 1.2, ppi.zScore) * 0.18 : 0) +
-        (forwardInflMetric ? blendZ((forwardInflMetric.value - US_MACRO_BENCHMARKS.fwdInflationAnchorPct) / 0.35, forwardInflMetric.zScore) * 0.15 : 0),
+        (forwardInflMetric ? blendZ((forwardInflMetric.value - US_MACRO_BENCHMARKS.fwdInflationAnchorPct) / 0.35, forwardInflMetric.zScore, forwardInflMetric.id) * 0.15 : 0),
       ),
     ).toFixed(2),
   );

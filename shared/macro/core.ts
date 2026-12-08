@@ -30,6 +30,14 @@ export function isFreshDomesticGold(observedAt: number | undefined, now: number)
     observedAt <= now && now - observedAt <= 48 * 3_600_000;
 }
 
+const within = (observedAt: number | undefined, now: number, maxAgeMs: number) =>
+  observedAt !== undefined && Number.isFinite(observedAt) && observedAt > 0 && observedAt <= now && now - observedAt <= maxAgeMs;
+
+/**
+ * Domestic vs world parity is meaningful while each side is its latest real price: shops reprice a few
+ * times a day (48h, as isFreshDomesticGold), the FX reference updates daily (48h), and COMEX gold is shut
+ * over the weekend (72h). `worldParityRetained` is set by the collector, which owns the gold/FX inputs.
+ */
 export function isFreshGoldComparison(
   domestic: VnGoldQuote,
   gold: MarketQuote | undefined,
@@ -38,9 +46,9 @@ export function isFreshGoldComparison(
 ): boolean {
   return !domestic.retained && domestic.worldParityRetained === false &&
     !gold?.retained && !fx?.retained &&
-    isFreshMarketObservation(domestic.observedAt, now) &&
-    isFreshMarketObservation(gold?.observedAt, now) &&
-    isFreshMarketObservation(fx?.observedAt, now);
+    isFreshDomesticGold(domestic.observedAt, now) &&
+    within(gold?.observedAt, now, 72 * 3_600_000) &&
+    within(fx?.observedAt, now, 48 * 3_600_000);
 }
 
 export function isFreshVietnamMonthlyPeriod(period: string | undefined, now: number): boolean {
@@ -57,7 +65,8 @@ export function isFreshVietnamMonthlyPeriod(period: string | undefined, now: num
     if (date.getTime() > Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate())) return false;
   }
   const difference = vnNow.getUTCFullYear() * 12 + vnNow.getUTCMonth() + 1 - (year * 12 + month);
-  return difference >= 0 && difference <= 3;
+  // Same window as isFreshVietnamObservation: month M is the latest until its successor (~6th of M+2).
+  return difference >= 0 && (difference < 2 || (difference === 2 && vnNow.getUTCDate() < 7));
 }
 
 export function clampScore(value: number): number {

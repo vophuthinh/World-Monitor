@@ -1,6 +1,8 @@
 import type { FredMacroMetric, MacroCountryIndicator, MarketSnapshot, VietnamMacroPulseFieldKey } from '../types';
 
 const DAY = 86_400_000;
+/** GSO/NSO publish month M around the 6th of M+1; one day of slack for a late release. */
+export const VN_RELEASE_DAY = 7;
 const FRED_DAILY = new Set(['DGS10', 'DGS2', 'T10Y2Y', 'VIXCLS', 'DTWEXBGS', 'T5YIFR', 'T10YIE', 'RRPONTSYD', 'BAMLH0A0HYM2', 'DFII10']);
 const FRED_WEEKLY = new Set(['WALCL', 'WTREGEN', 'NFCI', 'STLFSI4', 'ICSA']);
 const FRED_QUARTERLY = new Set(['A191RL1Q225SBEA', 'DRTSCILM']);
@@ -21,10 +23,24 @@ const VN_FIELDS: Partial<Record<VietnamMacroPulseFieldKey, { label: string; days
   vcbSellUsdVnd: { label: 'Tỷ giá bán Vietcombank', days: 2 },
 };
 
+/** World Bank publishes year Y around mid Y+1, so until then Y-2 is still the latest annual figure. */
 export function isCurrentAnnualPeriod(period: number | null | undefined, now: number): boolean {
   const year = new Date(now + 7 * 3_600_000).getUTCFullYear();
   return Number.isInteger(period) && period !== null && period !== undefined &&
-    period >= year - 1 && period <= year;
+    period >= year - 2 && period <= year;
+}
+
+/**
+ * Cumulative "nT/yyyy" figures of the current year, or last year's full-year "12T" figure until the
+ * current year's first cumulative release (2T, early March) replaces it.
+ */
+export function isUsableVnYtdPeriod(period: string | undefined, now: number): boolean {
+  const match = period?.match(/^(\d{1,2})T\/(20\d{2})$/);
+  if (!match) return false;
+  const vnNow = new Date(now + 7 * 3_600_000);
+  const year = vnNow.getUTCFullYear();
+  if (Number(match[2]) === year) return true;
+  return Number(match[2]) === year - 1 && match[1] === '12' && vnNow.getUTCMonth() <= 2;
 }
 
 export function usableWorldBankIndicators(rows: readonly MacroCountryIndicator[], now: number): MacroCountryIndicator[] {
@@ -85,7 +101,10 @@ export function isFreshVietnamObservation(key: VietnamMacroPulseFieldKey, period
     if (!/^(?:(?:T\d{1,2}|\d{1,2}T)|\d{1,2}\/\d{1,2})\/20\d{2}$/.test(period ?? '')) return false;
     const age = (vnNow.getUTCFullYear() - date.getUTCFullYear()) * 12 +
       vnNow.getUTCMonth() - date.getUTCMonth();
-    return age >= 0 && age <= 1;
+    // Month M is released around the 6th of M+1, so M is still the latest until early M+2. A full-year
+    // "12T" figure stays the latest cumulative one until "2T" of the next year (early March).
+    const lastAge = /^12T\//.test(period ?? '') ? 3 : 2;
+    return age >= 0 && (age < lastAge || (age === lastAge && vnNow.getUTCDate() < VN_RELEASE_DAY));
   }
   return now - bounds.end <= info.days * DAY;
 }
@@ -98,7 +117,8 @@ export function isFreshFredObservation(metric: FredMacroMetric, now: number): bo
   if (metric.frequency === 'monthly' || FRED_MONTHLY.has(metric.id)) {
     const age = (current.getUTCFullYear() - observed.getUTCFullYear()) * 12 +
       current.getUTCMonth() - observed.getUTCMonth();
-    return age >= 0 && age <= 1;
+    // Month M is released mid-to-late M+1 (PCE, factory orders near M+2), so M is still the latest in early M+2.
+    return age >= 0 && age <= 2;
   }
   if (FRED_QUARTERLY.has(metric.id)) {
     const age = (current.getUTCFullYear() - observed.getUTCFullYear()) * 4 +
@@ -126,24 +146,6 @@ export function collectObservationWarnings(markets: MarketSnapshot, now = Date.n
       const period = pulse.fieldMeta?.[key]?.period;
       if (!isFreshVietnamObservation(key, period, now)) {
         vn.push(`${info.label}: ${period ?? 'không rõ kỳ'}`);
-      }
-    }
-  }
-  const vnRow = markets.macro.find((row) => row.countryCode === 'VNM' || row.isVietnam);
-  if (vnRow) {
-    const annual: Array<[string, number | null | undefined, number | null | undefined]> = [
-      ['GDP World Bank', vnRow.gdpGrowthPct, vnRow.gdpGrowthYear],
-      ['CPI World Bank', vnRow.cpiInflationPct, vnRow.cpiYear],
-      ['Tín dụng/GDP World Bank', vnRow.creditPctGdp, vnRow.creditYear],
-      ['Xuất khẩu/GDP World Bank', vnRow.exportsPctGdp, vnRow.exportsYear],
-      ['FDI/GDP World Bank', vnRow.fdiPctGdp, vnRow.fdiYear],
-      ['Thất nghiệp World Bank', vnRow.unemploymentPct, vnRow.unemploymentYear],
-      ['Cán cân vãng lai World Bank', vnRow.currentAccountPctGdp, vnRow.currentAccountYear],
-      ['Sản xuất World Bank', vnRow.manufacturingGrowthPct, vnRow.manufacturingYear],
-    ];
-    for (const [label, value, period] of annual) {
-      if (value != null && !isCurrentAnnualPeriod(period, now)) {
-        vn.push(`${label}: ${period ?? 'không rõ kỳ'}`);
       }
     }
   }

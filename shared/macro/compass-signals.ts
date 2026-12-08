@@ -434,7 +434,7 @@ export function collectCompassFactorSignals(
     : null;
   if (vni?.peRatio && vnErp) {
     const pe = vni.peRatio;
-    f3ValuationErp.push({ score: smoothFactorScore(vnErp.erpPct, 2.2, 2.0, false), weight: 0.4 });
+    f3ValuationErp.push({ score: smoothFactorScore(vnErp.erpPct, VN_MACRO_CALIBRATION.erpCenterPct, VN_MACRO_CALIBRATION.erpScalePct, false), weight: 0.4 });
 
     signals.push({
       id: 'vn-pe-erp',
@@ -591,8 +591,8 @@ export function collectCompassFactorSignals(
       f5FxVolatility.push({
         score: smoothFactorScore(
           pulse.interbankRatePct,
-          VN_MACRO_CALIBRATION.interbankCompassCenterPct,
-          VN_MACRO_CALIBRATION.interbankCompassScalePct,
+          VN_MACRO_CALIBRATION.interbankCenterPct,
+          VN_MACRO_CALIBRATION.interbankScalePct,
           true,
         ),
         weight: 0.15,
@@ -607,13 +607,13 @@ export function collectCompassFactorSignals(
       subtext: `VN10Y ${pulse.vn10yYieldPct.toFixed(2)}%${pulse.interbankRatePct !== undefined ? ` · LNH qua đêm ${pulse.interbankRatePct.toFixed(2)}%` : ''
         }`,
       signalBadge:
-        vnUsYieldSpreadBps <= -100 || (pulse.interbankRatePct !== undefined && pulse.interbankRatePct >= 6.8)
+        vnUsYieldSpreadBps <= -100 || (pulse.interbankRatePct !== undefined && pulse.interbankRatePct >= VN_MACRO_CALIBRATION.interbankWarnAtPct)
           ? 'ÁP LỰC HÚT VỐN / TỶ GIÁ'
           : vnUsYieldSpreadBps >= 0
             ? 'ĐỆM LÃI SUẤT THUẬN'
             : 'CHÊNH LỆCH HẸP',
       tone:
-        vnUsYieldSpreadBps <= -100 || (pulse.interbankRatePct !== undefined && pulse.interbankRatePct >= 6.8)
+        vnUsYieldSpreadBps <= -100 || (pulse.interbankRatePct !== undefined && pulse.interbankRatePct >= VN_MACRO_CALIBRATION.interbankWarnAtPct)
           ? 'bearish'
           : vnUsYieldSpreadBps >= 0
             ? 'bullish'
@@ -623,8 +623,8 @@ export function collectCompassFactorSignals(
     f5FxVolatility.push({
       score: smoothFactorScore(
         usdVnd.price,
-        VN_MACRO_CALIBRATION.usdVndCompassCenter,
-        VN_MACRO_CALIBRATION.usdVndCompassScale,
+        VN_MACRO_CALIBRATION.usdVndCenter,
+        VN_MACRO_CALIBRATION.usdVndScale,
         true,
       ),
       weight: 0.2,
