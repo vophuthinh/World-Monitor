@@ -4,7 +4,7 @@ import type { HptCompanyItem, HptFundamentals } from '@shared/types';
 import { DEFAULT_BROWSER_UA, fetchTextWithTimeout } from '../../lib/http';
 import { decodeHtmlEntities } from '../polymarket-news';
 import { setBounded } from '../../lib/bounded-map';
-import { ExternalRssFeedDef, HPT_RECRUITMENT_DOMAIN_RE, HPT_TAX_CODE, classifyHptExternalItem, isAuthenticHptMention, isHptSelfSocialPost } from './config';
+import { ExternalRssFeedDef, HPT_RECRUITMENT_DOMAIN_RE, HPT_SELF_SOCIAL_URL_RE, HPT_TAX_CODE, classifyHptExternalItem, isAuthenticHptMention, isHptSelfSocialPost } from './config';
 
 export interface RedditSearchPayload {
   data?: {
@@ -782,6 +782,230 @@ export function parseMetaPageMentionsJson(
       source: author,
       publishedAt,
       url,
+      sentiment: classified.sentiment,
+    });
+  }
+
+  return out;
+}
+
+const APIFY_HPT_DOMAIN_RE = /(?:^|\/\/|\.)hpt\.vn(?:[/?#:]|$)/i;
+const APIFY_HPT_HANDLE_RE =
+  /^(?:hpt(?:[-_.]?(?:vietnam(?:[-_.]?corp(?:oration)?)?|vn|corp|cyber(?:[-_.]?security)?|careers?|group|jsc|it|tech|rpa[-_.]?solution))?|life[-_.]?at[-_.]?hpt|tuyen[-_.]?dung[-_.]?hpt|hsoc(?:[-_.]?vietnam)?|cong[-_.]?nghe[-_.]?tin[-_.]?hoc[-_.]?hpt)$/i;
+const APIFY_HPT_EXACT_SHORT_NAME_RE = /^(?:hpt|hpt\s+(?:corp(?:oration)?|jsc|group|vn))$/i;
+const APIFY_HPT_OFFICIAL_NAME_RE =
+  /\b(?:hpt\s+vietnam(?:\s+corporation)?|công\s+ty\s+(?:cổ\s+phần\s+|cp\s+)?(?:dịch\s+vụ\s+)?công\s+nghệ\s+tin\s+học\s+hpt|công\s+nghệ\s+tin\s+học\s+hpt|life\s+at\s+hpt|hpt\s+cyber\s*security|hsoc\s+vietnam|tuyển\s+dụng\s+hpt)\b/i;
+
+function isApifyOfficialHptActor(actor: unknown): boolean {
+  if (!actor) return false;
+  if (typeof actor === 'string') {
+    const trimmed = actor.trim();
+    return APIFY_HPT_EXACT_SHORT_NAME_RE.test(trimmed) || APIFY_HPT_OFFICIAL_NAME_RE.test(trimmed);
+  }
+  if (typeof actor !== 'object') return false;
+  const rec = actor as Record<string, unknown>;
+
+  for (const key of ['profileUrl', 'linkedinUrl', 'url', 'website'] as const) {
+    const val = typeof rec[key] === 'string' ? rec[key].trim() : '';
+    if (val && (APIFY_HPT_DOMAIN_RE.test(val) || HPT_SELF_SOCIAL_URL_RE.test(val))) {
+      return true;
+    }
+  }
+
+  for (const key of ['publicIdentifier', 'universalName', 'username'] as const) {
+    const val = typeof rec[key] === 'string' ? rec[key].trim().replace(/^@+/, '') : '';
+    if (val && APIFY_HPT_HANDLE_RE.test(val)) {
+      return true;
+    }
+  }
+
+  const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+  if (name && (APIFY_HPT_EXACT_SHORT_NAME_RE.test(name) || APIFY_HPT_OFFICIAL_NAME_RE.test(name))) {
+    return true;
+  }
+
+  return false;
+}
+
+function isApifyHptReshare(entry: Record<string, unknown>): boolean {
+  for (const key of ['sharedPost', 'resharedPost', 'repostedPost', 'originalPost'] as const) {
+    const sub = entry[key];
+    if (!sub || typeof sub !== 'object') continue;
+    const rec = sub as Record<string, unknown>;
+    if (isApifyOfficialHptActor(rec.author) || isApifyOfficialHptActor(rec)) {
+      return true;
+    }
+    const subUrl = String(rec.url ?? rec.linkedinUrl ?? rec.postUrl ?? '').trim();
+    if (subUrl && (APIFY_HPT_DOMAIN_RE.test(subUrl) || HPT_SELF_SOCIAL_URL_RE.test(subUrl))) {
+      return true;
+    }
+    const subText = decodeHtmlEntities(
+      String(rec.postText ?? rec.content ?? rec.text ?? '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    );
+    const subAuthorName =
+      rec.author && typeof rec.author === 'object'
+        ? String((rec.author as Record<string, unknown>).name ?? '').trim()
+        : '';
+    if ((subUrl || subText) && isHptSelfSocialPost(subUrl, subText.slice(0, 150), subText, subAuthorName)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function normalizeApifyTimestamp(
+  raw: unknown,
+  fallbackNow: number,
+): { publishedAt: number; dateLabel?: string } {
+  const minEpochMs = 946_684_800_000;
+  const maxEpochMs = fallbackNow + 86_400_000;
+
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const ms = raw > 946_684_800 && raw < 100_000_000_000 ? Math.round(raw * 1000) : Math.round(raw);
+    if (ms > minEpochMs && ms <= maxEpochMs) {
+      return { publishedAt: ms };
+    }
+  } else if (typeof raw === 'string' && raw.trim()) {
+    const trimmed = raw.trim();
+    if (/^\d{10,13}$/.test(trimmed)) {
+      return normalizeApifyTimestamp(Number(trimmed), fallbackNow);
+    }
+    const parsed = parseFeedDate(trimmed);
+    if (Number.isFinite(parsed) && parsed > minEpochMs && parsed <= maxEpochMs) {
+      return { publishedAt: parsed };
+    }
+  } else if (raw && typeof raw === 'object') {
+    const rec = raw as Record<string, unknown>;
+    if (rec.timestamp !== undefined && rec.timestamp !== null) {
+      const fromTs = normalizeApifyTimestamp(rec.timestamp, fallbackNow);
+      if (!fromTs.dateLabel) return fromTs;
+    }
+    if (rec.date !== undefined && rec.date !== null) {
+      const fromDate = normalizeApifyTimestamp(rec.date, fallbackNow);
+      if (!fromDate.dateLabel) return fromDate;
+    }
+  }
+
+  return {
+    publishedAt: fallbackNow - 30 * 86_400_000,
+    dateLabel: 'Không rõ ngày',
+  };
+}
+
+function extractApifyAuthorName(author: unknown): string {
+  if (typeof author === 'string') return author.trim();
+  if (author && typeof author === 'object') {
+    const name = (author as Record<string, unknown>).name;
+    if (typeof name === 'string') return name.trim();
+  }
+  return '';
+}
+
+export function parseApifyFacebookPostsJson(
+  payload: unknown,
+  fallbackNow = Date.now(),
+): HptCompanyItem[] {
+  if (!Array.isArray(payload)) return [];
+  const seenUrls = new Set<string>();
+  const out: HptCompanyItem[] = [];
+
+  for (const rawEntry of payload.slice(0, 25)) {
+    if (!rawEntry || typeof rawEntry !== 'object') continue;
+    const entry = rawEntry as Record<string, unknown>;
+
+    if (isApifyOfficialHptActor(entry.author) || isApifyHptReshare(entry)) continue;
+
+    const postId = String(entry.postId ?? entry.id ?? '').trim();
+    const link = String(entry.url ?? entry.postUrl ?? '').trim();
+    if (!isValidSearxngResultUrl(link) || seenUrls.has(link)) continue;
+
+    const rawText = decodeHtmlEntities(
+      String(entry.postText ?? entry.text ?? entry.message ?? '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    );
+    if (rawText.length < 12) continue;
+
+    const authorName = extractApifyAuthorName(entry.author ?? entry.pageName);
+    const source = authorName ? `Facebook · ${authorName}` : 'Facebook (Apify)';
+    const title = rawText.length > 150 ? `${rawText.slice(0, 147).trim()}...` : rawText;
+
+    if (isHptSelfSocialPost(link, title, rawText, source)) continue;
+    if (!isAuthenticHptMention(title, rawText, link, [], source)) continue;
+
+    seenUrls.add(link);
+    const { publishedAt, dateLabel } = normalizeApifyTimestamp(
+      entry.timestamp ?? entry.time ?? entry.createdAt,
+      fallbackNow,
+    );
+    const classified = classifyHptExternalItem(title, source, link, 'press_social', rawText);
+
+    out.push({
+      id: `hpt-apify-fb:${postId || link}`,
+      title,
+      category: classified.category,
+      badge: classified.badge,
+      source,
+      publishedAt,
+      ...(dateLabel ? { dateLabel } : {}),
+      url: link,
+      sentiment: classified.sentiment,
+    });
+  }
+
+  return out;
+}
+
+export function parseApifyLinkedinPostsJson(
+  payload: unknown,
+  fallbackNow = Date.now(),
+): HptCompanyItem[] {
+  if (!Array.isArray(payload)) return [];
+  const seenUrls = new Set<string>();
+  const out: HptCompanyItem[] = [];
+
+  for (const rawEntry of payload.slice(0, 25)) {
+    if (!rawEntry || typeof rawEntry !== 'object') continue;
+    const entry = rawEntry as Record<string, unknown>;
+
+    if (isApifyOfficialHptActor(entry.author) || isApifyHptReshare(entry)) continue;
+
+    const postId = String(entry.id ?? entry.urn ?? '').trim();
+    const link = String(entry.linkedinUrl ?? entry.url ?? entry.postUrl ?? '').trim();
+    if (!isValidSearxngResultUrl(link) || seenUrls.has(link)) continue;
+
+    const rawText = decodeHtmlEntities(
+      String(entry.content ?? entry.text ?? entry.postText ?? '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    );
+    if (rawText.length < 12) continue;
+
+    const authorName = extractApifyAuthorName(entry.author);
+    const source = authorName ? `LinkedIn · ${authorName}` : 'LinkedIn (Apify)';
+    const title = rawText.length > 150 ? `${rawText.slice(0, 147).trim()}...` : rawText;
+
+    if (isHptSelfSocialPost(link, title, rawText, source)) continue;
+    if (!isAuthenticHptMention(title, rawText, link, [], source)) continue;
+
+    seenUrls.add(link);
+    const { publishedAt, dateLabel } = normalizeApifyTimestamp(
+      entry.postedAt ?? entry.timestamp ?? entry.publishedAt,
+      fallbackNow,
+    );
+    const classified = classifyHptExternalItem(title, source, link, 'press_social', rawText);
+
+    out.push({
+      id: `hpt-apify-li:${postId || link}`,
+      title,
+      category: classified.category,
+      badge: classified.badge,
+      source,
+      publishedAt,
+      ...(dateLabel ? { dateLabel } : {}),
+      url: link,
       sentiment: classified.sentiment,
     });
   }
