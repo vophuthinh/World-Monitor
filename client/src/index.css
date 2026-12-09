@@ -541,6 +541,8 @@ dialog.command-palette-dialog::backdrop {
 }
 
 /* Cap prose line length in the right panel (feed-card one-liners stay line-clamped). */
-.intel-panel p:not(.line-clamp-1):not(.line-clamp-2) {
-  max-width: 66ch;
+@layer base {
+  .intel-panel p:not(.line-clamp-1):not(.line-clamp-2) {
+    max-width: 66ch;
+  }
 }
