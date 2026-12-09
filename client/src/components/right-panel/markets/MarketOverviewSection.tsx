@@ -36,10 +36,13 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
         {cards.map((card) => {
           const value = card.value;
           const available = value !== undefined && Number.isFinite(value);
-          const old = available && !isFreshMarketObservation(card.time, now);
+          // Sub-second WebSocket ticks can advance up to ~60s ahead of the minute-granularity `now` prop
+          const effectiveNow =
+            card.time !== undefined && card.time > now && card.time - now <= 120_000 ? card.time : now;
+          const old = available && !isFreshMarketObservation(card.time, effectiveNow);
           // Some sources stand still for days (closed market, daily publication); failed fetches arrive as retained.
           const quiet = old && card.quietDays !== undefined && !card.retained &&
-            card.time !== undefined && card.time <= now && now - card.time <= card.quietDays * 86_400_000;
+            card.time !== undefined && card.time <= effectiveNow && effectiveNow - card.time <= card.quietDays * 86_400_000;
           const stale = available && (card.retained || (old && !quiet));
           const timestamp = card.time === undefined ? null : new Date(card.time);
           return (

@@ -38,9 +38,9 @@ export const VIETNAM_STATIONS: readonly VietnamStationDef[] = [
     region: 'mainland',
     lat: 21.0285,
     lon: 105.8542,
-    // GloFAS main Red River channel cell near Long Biên / Nhật Tân (avoids dry urban grid cell returning 0 m³/s)
-    riverLat: 21.06,
-    riverLon: 105.86,
+    // Verified GloFAS v4 main Red River channel cell in Hanoi (~750-800+ m³/s; avoids 0.1 m³/s urban land cell)
+    riverLat: 20.975,
+    riverLon: 105.875,
   },
   { id: 'vn-danang', name: 'Đà Nẵng', region: 'mainland', lat: 16.0544, lon: 108.2022 },
   { id: 'vn-haiphong', name: 'Hải Phòng · VBB', region: 'mainland', lat: 20.8449, lon: 106.6881 },
@@ -403,8 +403,8 @@ export async function fetchVietnamEnvironment(): Promise<VietnamEnvSnapshot> {
   const marineUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${sLats}&longitude=${sLons}&current=wave_height,wave_direction,wave_period,sea_surface_temperature,ocean_current_velocity,ocean_current_direction,swell_wave_height`;
   const hcmcRiverLat = VIETNAM_STATIONS[0].riverLat ?? VIETNAM_STATIONS[0].lat;
   const hcmcRiverLon = VIETNAM_STATIONS[0].riverLon ?? VIETNAM_STATIONS[0].lon;
-  const hanoiRiverLat = VIETNAM_STATIONS[1].riverLat ?? 21.06;
-  const hanoiRiverLon = VIETNAM_STATIONS[1].riverLon ?? 105.86;
+  const hanoiRiverLat = VIETNAM_STATIONS[1].riverLat ?? 20.975;
+  const hanoiRiverLon = VIETNAM_STATIONS[1].riverLon ?? 105.875;
   const riverUrl = `https://flood-api.open-meteo.com/v1/flood?latitude=${hcmcRiverLat},${hanoiRiverLat}&longitude=${hcmcRiverLon},${hanoiRiverLon}&daily=river_discharge&forecast_days=3&timezone=Asia%2FHo_Chi_Minh`;
 
   const [fcRaw, aqiRaw, marineRaw, nchmfRssText, ensembles, riverRaw] = await Promise.all([

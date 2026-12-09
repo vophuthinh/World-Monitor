@@ -65,10 +65,11 @@ export function cleanLegalNodeSubtitle(raw: string, docCode?: string): string {
 
   cleaned = cleaned
     .replace(
-      /^Trong\s+số\s+Công\s+báo\s+này(?:\s*,?\s*(?:có\s+)?đăng(?:\s+các\s+văn\s+bản(?:\s+sau)?)?)?\s*[:.;–—-]?\s*/iu,
+      /^Trong\s+số\s+Công\s+báo\s+này(?:\s*,?\s*(?:có\s+)?đăng(?:\s+các\s+văn\s+bản(?:\s+sau)?)?)?(?:\s*,?\s*(?:bao\s+)?gồm)?\s*[:.;–—-]?\s*/iu,
       '',
     )
-    .replace(/^Công\s+báo\s+(?:số\s+[^:.;–—-]+\s*)?(?:có\s+)?đăng\s*[:.;–—-]?\s*/iu, '')
+    .replace(/^Công\s+báo\s+(?:số\s+[^:.;–—-]+\s*)?(?:có\s+)?đăng(?:\s*,?\s*(?:bao\s+)?gồm)?\s*[:.;–—-]?\s*/iu, '')
+    .replace(/^(?:bao\s+)?gồm\s*[:.;–—-]\s*/iu, '')
     .trim();
 
   if (

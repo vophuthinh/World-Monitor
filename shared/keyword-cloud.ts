@@ -345,6 +345,9 @@ const STOP_PHRASES = new Set([
   'giám sát',
   'trò chơi',
   'đặc vụ',
+  'đại lý',
+  'lý ai',
+  'chức năng',
 ]);
 
 const VN_PROPER_PLACES = new Map<string, string>([

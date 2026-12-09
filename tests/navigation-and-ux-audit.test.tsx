@@ -173,6 +173,18 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
 
     expect(container.textContent).toContain('98,620');
     expect(container.textContent).not.toContain('Dữ liệu cũ hoặc chưa rõ');
+
+    // Even when a sub-second WS tick timestamp (ts = FIXED_NOW + 25_000) advances ahead of the 60s calendarNow prop (FIXED_NOW),
+    // MarketOverviewSection must treat it as fresh rather than failing `observedAt <= now`!
+    await act(async () => {
+      es.emit({
+        type: 'price_tick',
+        ts: FIXED_NOW + 25_000,
+        ticks: [{ symbol: 'BTC', price: 98_750, changePercent24h: 1.85 }],
+      });
+    });
+    expect(container.textContent).toContain('98,750');
+    expect(container.textContent).not.toContain('Dữ liệu cũ hoặc chưa rõ');
   });
 
   it('ignores fast-collector syncs for /api/bootstrap, coalesces slow collector bursts with 4s debounce & 10s min-gap, and humanizes timeout/network errors into Vietnamese', async () => {

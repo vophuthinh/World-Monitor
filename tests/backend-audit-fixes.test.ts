@@ -1311,7 +1311,7 @@ describe('Slice 2C — Task 4: Collector Data Quality Fixes', () => {
 
     const env = await fetchVietnamEnvironment();
     expect(floodUrl).not.toContain('21.0285');
-    expect(floodUrl).toContain('21.06');
+    expect(floodUrl).toContain('20.975');
     expect(env.riverDischarge?.find((r) => r.city === 'Hà Nội')?.forecast[0].dischargeM3s).toBe(1850);
 
     // Optional chaining in azureUpdatesToRss prevents TypeError on error/empty MCP envelopes
