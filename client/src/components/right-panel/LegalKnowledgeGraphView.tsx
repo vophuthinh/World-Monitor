@@ -198,7 +198,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
         </div>
 
         {graph.hubs.length > 0 && (
-          <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pt-0.5 font-mono text-[10px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pt-0.5 font-mono text-[11px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <span className="text-slate-400">Trụ cột:</span>
             <button
               type="button"

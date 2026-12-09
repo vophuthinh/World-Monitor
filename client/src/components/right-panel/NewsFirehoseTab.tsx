@@ -334,7 +334,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                 >
                   <div className="flex items-center justify-between gap-2 font-mono text-xs">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className={`truncate rounded px-1.5 py-0.2 font-semibold ${sourceBadgeStyle(item)}`}>
+                      <span className={`truncate rounded px-1.5 py-0.5 font-semibold ${sourceBadgeStyle(item)}`}>
                         {item.source}
                       </span>
                       {(item.corroborationCount ?? 1) >= 2 && (
@@ -344,20 +344,20 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                               ? `Cùng đưa tin: ${item.corroboratedSources.join(', ')}`
                               : `${item.corroborationCount} tòa soạn độc lập cùng đưa tin`
                           }
-                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-amber-400/50 bg-amber-500/18 px-1.5 py-0.2 text-xs font-semibold text-amber-200"
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-amber-400/50 bg-amber-500/18 px-1.5 py-0.5 text-xs font-semibold text-amber-200"
                         >
                           <Fire size={10} weight="fill" className="text-orange-400" />
                           {item.corroborationCount} nguồn
                         </span>
                       )}
                       {item.isLiveStream && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-cyan-500/15 px-1 py-0.2 text-xs font-semibold text-cyan-300">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-cyan-500/15 px-1 py-0.5 text-xs font-semibold text-cyan-300">
                           <Lightning size={9} weight="fill" />
                           LIVE
                         </span>
                       )}
                       {translateVi && isTranslated && (
-                        <span className="shrink-0 rounded bg-emerald-500/15 px-1 py-0.2 text-xs text-emerald-300">
+                        <span className="shrink-0 rounded bg-emerald-500/15 px-1 py-0.5 text-xs text-emerald-300">
                           VI
                         </span>
                       )}

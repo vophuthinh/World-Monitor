@@ -267,7 +267,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="truncate">{q.short}</span>
-                        {isCurrent && <span className="shrink-0 text-[10px]">Hiện tại</span>}
+                        {isCurrent && <span className="shrink-0 text-[11px]">Hiện tại</span>}
                       </div>
                       <div className={`mt-0.5 text-[11px] ${isCurrent ? 'opacity-95' : 'text-slate-400'}`}>
                         {q.desc}
@@ -304,7 +304,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                 <div className="mb-1.5 flex items-center justify-between font-mono text-xs">
                   <span className="font-bold text-slate-200">{pillar.title}</span>
                   <span
-                    className={`rounded px-1.5 py-0.2 font-bold tabular-nums ${
+                    className={`rounded px-1.5 py-0.5 font-bold tabular-nums ${
                       pillar.score >= 70
                         ? 'bg-emerald-500/15 text-emerald-300'
                         : pillar.score >= 52
@@ -339,27 +339,27 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-[11px] text-slate-300">
                           {m.sourceLabel && (
-                            <span className="rounded border border-slate-800 bg-slate-900/80 px-1 py-0.1 text-slate-300">
+                            <span className="rounded border border-slate-800 bg-slate-900/80 px-1 py-0.5 text-slate-300">
                               {m.sourceLabel}
                             </span>
                           )}
-                          <span className="rounded border border-cyan-500/25 bg-cyan-950/30 px-1 py-0.1 text-cyan-200/90">
+                          <span className="rounded border border-cyan-500/25 bg-cyan-950/30 px-1 py-0.5 text-cyan-200/90">
                             Kỳ: {m.periodLabel}
                           </span>
                           {m.scored === false && (
-                            <span className="rounded border border-slate-700 bg-slate-800/80 px-1 py-0.1 text-slate-300">
+                            <span className="rounded border border-slate-700 bg-slate-800/80 px-1 py-0.5 text-slate-300">
                               Tham khảo · không chấm điểm
                             </span>
                           )}
                           {m.retained ? (
                             <span
                               title="Nguồn không trả dữ liệu mới ở lần quét gần nhất; đang hiển thị số giữ lại từ phiên thành công trước đó"
-                              className="rounded border border-amber-500/50 bg-amber-500/15 px-1 py-0.1 font-semibold text-amber-200"
+                              className="rounded border border-amber-500/50 bg-amber-500/15 px-1 py-0.5 font-semibold text-amber-200"
                             >
                               Giữ lại
                             </span>
                           ) : (
-                            <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1 py-0.1 text-emerald-300">
+                            <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1 py-0.5 text-emerald-300">
                               Lấy thành công
                             </span>
                           )}
@@ -370,7 +370,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                             {m.unit.startsWith('%') ? m.unit : m.unit === '₫' ? '₫' : ` ${m.unit}`}
                           </span>
                           {m.trendLabel && (
-                            <span className="rounded bg-slate-900 px-1 py-0.1 text-slate-300">
+                            <span className="rounded bg-slate-900 px-1 py-0.5 text-slate-300">
                               {m.trendLabel}
                             </span>
                           )}

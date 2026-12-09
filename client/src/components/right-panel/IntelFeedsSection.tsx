@@ -67,7 +67,7 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
             <div key={ioc.id} className="px-2.5 py-2 transition hover:bg-slate-900">
               <div className="flex items-center justify-between gap-2 font-mono text-xs">
                 <span
-                  className={`rounded border px-1.5 py-0.2 font-semibold ${
+                  className={`rounded border px-1.5 py-0.5 font-semibold ${
                     ioc.category === 'apt_group'
                       ? 'border-rose-500/45 bg-rose-500/20 text-rose-200'
                       : 'border-slate-800 bg-[#0a1220] text-cyan-300'
@@ -120,11 +120,11 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
               <div key={item.id} className="px-2.5 py-2 transition hover:bg-slate-900/70">
                 <div className="flex items-center justify-between gap-2 font-mono text-xs">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate rounded bg-slate-800 px-1.5 py-0.2 font-semibold text-slate-300">
+                    <span className="truncate rounded bg-slate-800 px-1.5 py-0.5 font-semibold text-slate-300">
                       {item.source}
                     </span>
                     {item.cveId && (
-                      <span className="shrink-0 rounded border border-rose-500/45 bg-rose-500/20 px-1 py-0.2 font-bold text-rose-200">
+                      <span className="shrink-0 rounded border border-rose-500/45 bg-rose-500/20 px-1 py-0.5 font-bold text-rose-200">
                         {item.cveId}
                       </span>
                     )}

@@ -66,7 +66,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           </ul>
         </div>
       ) : (
-        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 py-3 text-center text-xs text-slate-400">
+        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 px-3 py-3 text-center text-xs text-slate-400">
           Chưa có bản tin. Chọn &ldquo;Làm mới AI&rdquo; để tổng hợp dữ liệu hiện có.
         </div>
       )}

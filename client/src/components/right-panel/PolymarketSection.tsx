@@ -46,7 +46,7 @@ export function PolymarketSection({ top5HotPolymarket, predictionFlashes, stream
       </p>
 
       {top5HotPolymarket.length === 0 ? (
-        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 py-4 text-center text-xs text-slate-400">
+        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 px-3 py-4 text-center text-xs text-slate-400">
           Đang đồng bộ Top 5 Polymarket sôi động nhất 24h...
         </div>
       ) : (
@@ -73,7 +73,7 @@ export function PolymarketSection({ top5HotPolymarket, predictionFlashes, stream
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.2 font-mono text-[11px] font-bold ${
+                        className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold ${
                           idx === 0
                             ? 'border-cyan-500/45 bg-cyan-500/15 text-cyan-200'
                             : 'border-slate-800 bg-[#0a1220] text-slate-300'
@@ -82,7 +82,7 @@ export function PolymarketSection({ top5HotPolymarket, predictionFlashes, stream
                         #{idx + 1}
                       </span>
                       {item.outcomeLabel && (
-                        <span className="truncate rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.2 font-mono text-[11px] font-medium text-slate-300">
+                        <span className="truncate rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-300">
                           {item.outcomeLabel}
                         </span>
                       )}

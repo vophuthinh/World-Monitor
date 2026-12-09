@@ -253,11 +253,11 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
                 style={commonStyle}
                 className="absolute flex flex-col items-center justify-center overflow-hidden border p-0.5 text-center font-mono transition hover:z-10 hover:brightness-125 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:outline-none"
               >
-                <span className={`max-w-full truncate font-bold leading-tight ${tone.text} ${isTiny ? 'text-[9px]' : 'text-[11px]'}`}>
+                <span className={`max-w-full truncate font-bold leading-tight ${tone.text} ${isTiny ? 'text-[11px]' : 'text-[11px]'}`}>
                   {d.label}
                 </span>
                 {!isTiny && (
-                  <span className={`max-w-full truncate leading-tight tabular-nums ${tone.sub} ${isCompact ? 'text-[9px]' : 'text-[10px]'}`}>
+                  <span className={`max-w-full truncate leading-tight tabular-nums ${tone.sub} ${isCompact ? 'text-[11px]' : 'text-[11px]'}`}>
                     {metricLabel}
                   </span>
                 )}
@@ -272,16 +272,16 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
               style={commonStyle}
               className="absolute flex flex-col items-center justify-center overflow-hidden border p-1 text-center font-mono"
             >
-              <span className={`max-w-full truncate font-semibold leading-tight ${tone.text} ${isTiny ? 'text-[9px]' : 'text-[10px]'}`}>
+              <span className={`max-w-full truncate font-semibold leading-tight ${tone.text} ${isTiny ? 'text-[11px]' : 'text-[11px]'}`}>
                 {d.label}
               </span>
               {!isTiny && (
-                <span className={`max-w-full truncate leading-tight tabular-nums ${tone.sub} text-[10px]`}>
+                <span className={`max-w-full truncate leading-tight tabular-nums ${tone.sub} text-[11px]`}>
                   {metricLabel}
                 </span>
               )}
               {!isCompact && (
-                <span className="max-w-full truncate text-[9px] text-slate-300/80 tabular-nums">
+                <span className="max-w-full truncate text-[11px] text-slate-300/80 tabular-nums">
                   {d.sublabel}
                 </span>
               )}

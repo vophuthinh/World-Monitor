@@ -483,11 +483,11 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                 >
                   <div className="flex items-center justify-between gap-2 font-mono text-xs">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className={`shrink-0 rounded px-1.5 py-0.2 font-bold ${legalBadgeStyle(doc)}`}>
+                      <span className={`shrink-0 rounded px-1.5 py-0.5 font-bold ${legalBadgeStyle(doc)}`}>
                         {doc.typeBadge}
                       </span>
                       {doc.docCode && (
-                        <span className="shrink-0 rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.2 font-semibold text-cyan-200">
+                        <span className="shrink-0 rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-semibold text-cyan-200">
                           {doc.docCode}
                         </span>
                       )}
@@ -498,7 +498,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                               ? 'Văn bản chưa tới ngày bắt đầu có hiệu lực thi hành'
                               : 'Đã tới ngày bắt đầu hiệu lực, chưa tính sửa đổi/bãi bỏ về sau'
                           }
-                          className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.2 font-semibold ${
+                          className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-semibold ${
                             doc.effectiveStatus === 'upcoming'
                               ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
                               : doc.effectiveStatus === 'recent_active'
@@ -519,7 +519,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                         </span>
                       )}
                       {doc.isMost && (
-                        <span className="shrink-0 rounded border border-violet-500/45 bg-violet-500/20 px-1.5 py-0.2 font-bold text-violet-200">
+                        <span className="shrink-0 rounded border border-violet-500/45 bg-violet-500/20 px-1.5 py-0.5 font-bold text-violet-200">
                           BỘ KH&amp;CN
                         </span>
                       )}

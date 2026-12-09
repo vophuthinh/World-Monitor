@@ -52,13 +52,13 @@ export function QuantRiskSection({ report }: { report: QuantRiskReport }) {
               <tr key={a.symbol} className="hover:bg-slate-800/45">
                 <td className="px-2 py-1.5 font-sans text-xs font-medium text-slate-100">
                   <span>{a.symbol}</span>
-                  <span className="block text-[10px] text-slate-400">
+                  <span className="block text-[11px] text-slate-400">
                     Phiên {a.drawdownCurve.at(-1)?.time}{a.retained ? ' · lưu tạm' : ''}
                   </span>
                   {a.volatilitySqueeze && (
                     <span
                       title="Độ rộng dải Bollinger 20 phiên nằm trong nhóm 15% hẹp nhất 6 tháng - cảnh báo sắp bùng nổ biến động"
-                      className="ml-1.5 rounded border border-amber-500/45 bg-amber-500/18 px-1 py-0.2 font-mono text-[10px] font-bold text-amber-200"
+                      className="ml-1.5 rounded border border-amber-500/45 bg-amber-500/18 px-1 py-0.5 font-mono text-[11px] font-bold text-amber-200"
                     >
                       NÉN VOL
                     </span>

@@ -113,7 +113,7 @@ export function downloadBriefingMarkdown(markdown: string, now = Date.now()): vo
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `worldmonitor-briefing-${dateStr}.md`;
+  link.download = `tramtin-briefing-${dateStr}.md`;
   document.body.appendChild(link);
   link.click();
   link.remove();

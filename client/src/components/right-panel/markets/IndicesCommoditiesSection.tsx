@@ -35,7 +35,7 @@ export function IndicesCommoditiesSection({ indexAndCommodityQuotes, priceFlashe
                   <span className="font-mono text-[13px] font-semibold text-slate-100">
                     {q.symbol}
                   </span>
-                  <span className="rounded bg-slate-800 px-1 py-0.2 font-mono text-[10px] uppercase text-slate-400">
+                  <span className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[11px] uppercase text-slate-400">
                     {q.group}
                   </span>
                   {q.retained && <span className="text-[11px] text-amber-300">dữ liệu cũ</span>}

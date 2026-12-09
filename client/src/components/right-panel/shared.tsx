@@ -223,7 +223,7 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
               : `Nhật ký điểm hàng ngày (${observedCount} ngày)`}
           </span>
           {reconstructedCount > 0 && (
-            <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1 py-0.1 text-[10px] font-bold text-amber-200">
+            <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1 py-0.5 text-[11px] font-bold text-amber-200">
               KHÔNG DÙNG BACKTEST
             </span>
           )}
@@ -312,7 +312,7 @@ export function renderInlineMarkdown(raw: string): ReactNode[] {
       return (
         <code
           key={idx}
-          className="rounded border border-slate-700/80 bg-slate-800/90 px-1 py-0.2 font-mono text-xs text-cyan-200"
+          className="rounded border border-slate-700/80 bg-slate-800/90 px-1 py-0.5 font-mono text-xs text-cyan-200"
         >
           {part.slice(1, -1)}
         </code>
@@ -357,7 +357,7 @@ export function FormattedAiMarkdown({ text }: { text: string }) {
           if (tagMatch) {
             return (
               <div key={idx} className="flex items-start gap-1.5">
-                <span className="mt-0.5 shrink-0 rounded border border-emerald-500/35 bg-emerald-500/12 px-1 py-0.1 font-mono text-xs font-bold text-emerald-300">
+                <span className="mt-0.5 shrink-0 rounded border border-emerald-500/35 bg-emerald-500/12 px-1 py-0.5 font-mono text-xs font-bold text-emerald-300">
                   {tagMatch[1]}
                 </span>
                 <span className="min-w-0 flex-1">{renderInlineMarkdown(tagMatch[2])}</span>

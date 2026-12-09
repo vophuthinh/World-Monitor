@@ -42,7 +42,7 @@ export function ChokepointImpactSection({
                   </span>
                 </div>
                 <span
-                  className={`shrink-0 rounded border px-1.5 py-0.2 font-mono text-[11px] font-bold tabular-nums ${statusCls}`}
+                  className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${statusCls}`}
                 >
                   {cp.statusLabel} · {cp.disruptionScore}
                 </span>

@@ -167,7 +167,7 @@ export function VnStockScreenerSection({
                         {row.symbol}
                       </div>
                       {row.sector && (
-                        <div className="max-w-[84px] truncate font-sans text-[10px] text-slate-400">
+                        <div className="max-w-[84px] truncate font-sans text-[11px] text-slate-400">
                           {row.sector}
                         </div>
                       )}
@@ -176,7 +176,7 @@ export function VnStockScreenerSection({
                   <td className="px-1.5 py-1.5 text-right tabular-nums">
                     <div className="font-semibold text-slate-100">{row.priceThousandVnd.toFixed(2)}</div>
                     {row.changePercent !== null && (
-                      <div className={`text-[10px] font-semibold ${up ? 'text-emerald-300' : 'text-rose-300'}`}>
+                      <div className={`text-[11px] font-semibold ${up ? 'text-emerald-300' : 'text-rose-300'}`}>
                         {up ? '+' : ''}
                         {row.changePercent.toFixed(2)}%
                       </div>
@@ -185,7 +185,7 @@ export function VnStockScreenerSection({
                   <td className="px-1.5 py-1.5 text-right tabular-nums">
                     {ab !== undefined ? (
                       <span
-                        className={`inline-block rounded px-1.5 py-0.2 text-[10px] font-bold ${
+                        className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-bold ${
                           ab >= 55
                             ? 'bg-emerald-500/18 text-emerald-300'
                             : ab <= 45
@@ -215,7 +215,7 @@ export function VnStockScreenerSection({
                     <div className="font-semibold text-amber-200">
                       {row.roePct !== undefined ? `${row.roePct.toFixed(1)}%` : '-'}
                     </div>
-                    <div className="text-[10px] text-slate-400">
+                    <div className="text-[11px] text-slate-400">
                       {row.tradedValueBillionVnd.toFixed(0)} tỷ
                     </div>
                   </td>

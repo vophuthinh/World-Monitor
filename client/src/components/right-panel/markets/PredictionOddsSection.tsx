@@ -38,7 +38,7 @@ export function PredictionOddsSection({ topMacroGeopoliticsPredictions, translat
                     {label}
                   </span>
                   {item.outcomeLabel && (
-                    <span className="ml-1.5 inline-block rounded border border-cyan-500/35 bg-cyan-500/12 px-1 py-0.2 font-mono text-[11px] text-cyan-200">
+                    <span className="ml-1.5 inline-block rounded border border-cyan-500/35 bg-cyan-500/12 px-1 py-0.5 font-mono text-[11px] text-cyan-200">
                       {item.outcomeLabel}
                     </span>
                   )}

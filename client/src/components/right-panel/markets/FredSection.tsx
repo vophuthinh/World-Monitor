@@ -72,7 +72,7 @@ export function FredSection({ markets }: {
                 </span>
               </div>
               {fm.alertBadge && (
-                <div className="mt-1 rounded border border-rose-500/45 bg-rose-500/20 px-1.5 py-0.2 text-center font-mono text-[11px] font-bold text-rose-200">
+                <div className="mt-1 rounded border border-rose-500/45 bg-rose-500/20 px-1.5 py-0.5 text-center font-mono text-[11px] font-bold text-rose-200">
                   {fm.alertBadge}
                 </div>
               )}

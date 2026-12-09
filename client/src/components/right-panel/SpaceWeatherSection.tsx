@@ -184,7 +184,7 @@ export function SpaceWeatherSection({
                     className={`w-full rounded-t-xs transition-all ${getKpBarColorClass(bar.kp)}`}
                     style={{ height: `${heightPct}%` }}
                   />
-                  <span className="font-mono text-[9px] leading-none text-slate-500 tabular-nums">
+                  <span className="font-mono text-[11px] leading-none text-slate-500 tabular-nums">
                     {slotLabel.slice(0, 2)}h
                   </span>
                 </div>

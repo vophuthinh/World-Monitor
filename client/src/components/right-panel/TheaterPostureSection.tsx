@@ -17,7 +17,7 @@ export function TheaterPostureSection({ theaterPostures }: {
             <div className="flex items-center justify-between gap-1">
               <span className="truncate text-xs font-semibold text-slate-100">{th.name}</span>
               <span
-                className={`shrink-0 rounded border px-1 py-0.2 font-mono text-[11px] font-bold ${POSTURE_BADGE[th.posture]}`}
+                className={`shrink-0 rounded border px-1 py-0.5 font-mono text-[11px] font-bold ${POSTURE_BADGE[th.posture]}`}
               >
                 {th.posture}
               </span>

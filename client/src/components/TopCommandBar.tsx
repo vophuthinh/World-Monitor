@@ -192,7 +192,7 @@ export const TopCommandBar = memo(function TopCommandBar({
                 TRẠM TIN
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.2 font-mono text-[10px] font-semibold ${
+                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
                   streamConnected
                     ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
                     : 'border-amber-500/40 bg-amber-500/12 text-amber-300'
@@ -267,7 +267,7 @@ export const TopCommandBar = memo(function TopCommandBar({
                       }}
                       className="flex min-h-9 w-full items-start gap-2 rounded-md px-2.5 py-1.5 text-left transition hover:bg-slate-800/75"
                     >
-                      <span className="mt-0.5 shrink-0 rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-cyan-300">
+                      <span className="mt-0.5 shrink-0 rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-300">
                         {hit.badge}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -282,7 +282,7 @@ export const TopCommandBar = memo(function TopCommandBar({
           </search>
 
           {/* Time Window Filter */}
-          <div className="flex shrink-0 items-center rounded-md border border-slate-800 bg-[#0a1220] p-0.5" role="group" aria-label="Bộ lọc thời gian">
+          <div className="flex shrink-0 items-center rounded-md border border-slate-800 bg-[#0a1220] p-1" role="group" aria-label="Bộ lọc thời gian">
             <Clock size={12} className="mx-1 hidden text-slate-400 sm:block" />
             {TIME_OPTIONS.map((opt) => (
               <button
@@ -445,7 +445,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             return (
               <div
                 key={item.key}
-                className={`flex shrink-0 items-center gap-1 rounded px-1.5 py-0.2 transition-colors duration-300 ${
+                className={`flex shrink-0 items-center gap-1 rounded px-1.5 py-1 transition-colors duration-300 ${
                   flash === 'up'
                     ? 'bg-emerald-500/20 text-emerald-200'
                     : flash === 'down'

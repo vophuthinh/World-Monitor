@@ -39,7 +39,7 @@ export function InstabilityIndexSection({ ciiScores }: {
               <div className="shrink-0 text-right font-mono tabular-nums">
                 <div className="text-[13px] font-bold text-slate-100">{row.score}/100</div>
                 <span
-                  className={`inline-block rounded border px-1 py-0.2 text-xs font-semibold ${style.badge}`}
+                  className={`inline-block rounded border px-1 py-0.5 text-xs font-semibold ${style.badge}`}
                 >
                   {row.isVietnam && row.band === 'LOW' ? 'STABLE · LOW' : row.band}
                 </span>

@@ -462,94 +462,34 @@ dialog.command-palette-dialog::backdrop {
   color: #64748b;
 }
 
-/* Keyword Cloud ("Chủ đề nóng hôm nay") categorical palette:
-   4 widely separated hue quadrants (Royal Blue, Vivid Green, Royal Purple, Crimson-Rose)
-   + orthogonal Flame-Orange 6h surge badge, decoupled from text-darkened -400 utilities. */
+/* Keyword Cloud: neutral slate chips; kind shown only by dot + left edge,
+   using the same muted sky / teal / indigo / rose tones as the feed badges. */
 .kw-chip,
-.kw-legend-pill,
-.kw-chip[data-kind="news"],
-.kw-legend-pill[data-kind="news"] {
-  --kw-bg: rgba(37, 99, 235, 0.16);
-  --kw-bg-hover: rgba(37, 99, 235, 0.28);
-  --kw-border: rgba(96, 165, 250, 0.42);
-  --kw-border-hover: #60a5fa;
+.kw-legend-pill {
+  --kw-bg: rgba(148, 163, 184, 0.08);
+  --kw-bg-hover: rgba(148, 163, 184, 0.16);
+  --kw-border: rgba(148, 163, 184, 0.22);
+  --kw-border-hover: rgba(148, 163, 184, 0.45);
+  --kw-pill-text: #cbd5e1;
   --kw-accent: #38bdf8;
   --kw-dot: #38bdf8;
-  --kw-pill-text: #bae6fd;
 }
+.kw-chip[data-kind="tech"], .kw-legend-pill[data-kind="tech"] { --kw-accent: #2dd4bf; --kw-dot: #2dd4bf; }
+.kw-chip[data-kind="policy"], .kw-legend-pill[data-kind="policy"] { --kw-accent: #818cf8; --kw-dot: #818cf8; }
+.kw-chip[data-kind="trend"], .kw-legend-pill[data-kind="trend"] { --kw-accent: #fb7185; --kw-dot: #fb7185; }
 
-.kw-chip[data-kind="tech"],
-.kw-legend-pill[data-kind="tech"] {
-  --kw-bg: rgba(22, 163, 74, 0.16);
-  --kw-bg-hover: rgba(22, 163, 74, 0.28);
-  --kw-border: rgba(74, 222, 128, 0.40);
-  --kw-border-hover: #4ade80;
-  --kw-accent: #4ade80;
-  --kw-dot: #4ade80;
-  --kw-pill-text: #bbf7d0;
+:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill) {
+  --kw-bg: #f1f5f9;
+  --kw-bg-hover: #e2e8f0;
+  --kw-border: #cbd5e1;
+  --kw-border-hover: #94a3b8;
+  --kw-pill-text: #334155;
+  --kw-accent: #0284c7;
+  --kw-dot: #0284c7;
 }
-
-.kw-chip[data-kind="policy"],
-.kw-legend-pill[data-kind="policy"] {
-  --kw-bg: rgba(147, 51, 234, 0.18);
-  --kw-bg-hover: rgba(147, 51, 234, 0.30);
-  --kw-border: rgba(192, 132, 252, 0.44);
-  --kw-border-hover: #c084fc;
-  --kw-accent: #c084fc;
-  --kw-dot: #c084fc;
-  --kw-pill-text: #e9d5ff;
-}
-
-.kw-chip[data-kind="trend"],
-.kw-legend-pill[data-kind="trend"] {
-  --kw-bg: rgba(225, 29, 72, 0.16);
-  --kw-bg-hover: rgba(225, 29, 72, 0.28);
-  --kw-border: rgba(251, 113, 133, 0.44);
-  --kw-border-hover: #fb7185;
-  --kw-accent: #fb7185;
-  --kw-dot: #fb7185;
-  --kw-pill-text: #fecdd3;
-}
-
-:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="news"] {
-  --kw-bg: #eff6ff;
-  --kw-bg-hover: #dbeafe;
-  --kw-border: #93c5fd;
-  --kw-border-hover: #2563eb;
-  --kw-accent: #2563eb;
-  --kw-dot: #2563eb;
-  --kw-pill-text: #1d4ed8;
-}
-
-:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="tech"] {
-  --kw-bg: #f0fdf4;
-  --kw-bg-hover: #dcfce7;
-  --kw-border: #86efac;
-  --kw-border-hover: #16a34a;
-  --kw-accent: #16a34a;
-  --kw-dot: #16a34a;
-  --kw-pill-text: #166534;
-}
-
-:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="policy"] {
-  --kw-bg: #faf5ff;
-  --kw-bg-hover: #f3e8ff;
-  --kw-border: #d8b4fe;
-  --kw-border-hover: #9333ea;
-  --kw-accent: #9333ea;
-  --kw-dot: #9333ea;
-  --kw-pill-text: #7e22ce;
-}
-
-:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="trend"] {
-  --kw-bg: #fff1f2;
-  --kw-bg-hover: #ffe4e6;
-  --kw-border: #fda4af;
-  --kw-border-hover: #e11d48;
-  --kw-accent: #e11d48;
-  --kw-dot: #e11d48;
-  --kw-pill-text: #be123c;
-}
+:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="tech"] { --kw-accent: #0d9488; --kw-dot: #0d9488; }
+:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="policy"] { --kw-accent: #4f46e5; --kw-dot: #4f46e5; }
+:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="trend"] { --kw-accent: #e11d48; --kw-dot: #e11d48; }
 
 .kw-chip {
   cursor: pointer;
@@ -585,9 +525,9 @@ dialog.command-palette-dialog::backdrop {
 }
 
 .kw-surge-pill {
-  background-color: rgba(249, 115, 22, 0.16);
-  border: 1px solid rgba(251, 146, 60, 0.42);
-  color: #fed7aa;
+  background-color: rgba(251, 146, 60, 0.10);
+  border: 1px solid rgba(251, 146, 60, 0.30);
+  color: #fdba74;
 }
 
 :root[data-theme="light"] .kw-surge-flame {
@@ -598,4 +538,9 @@ dialog.command-palette-dialog::backdrop {
   background-color: #fff7ed;
   border-color: #fdba74;
   color: #c2410c;
+}
+
+/* Cap prose line length in the right panel (feed-card one-liners stay line-clamped). */
+.intel-panel p:not(.line-clamp-1):not(.line-clamp-2) {
+  max-width: 66ch;
 }

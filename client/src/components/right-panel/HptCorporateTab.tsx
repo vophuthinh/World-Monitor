@@ -264,7 +264,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     </span>
                   </span>
                   <span
-                    className={`rounded border px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    className={`rounded border px-1.5 py-0.5 text-[11px] tabular-nums ${
                       hptIntel.brandRadar.suspiciousLookalikes.length > 0
                         ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
                         : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
@@ -285,7 +285,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                       {hptIntel.brandRadar.suspiciousLookalikes.slice(0, 5).map((entry) => (
                         <div key={entry.domain} className="flex flex-wrap items-center justify-between gap-1 text-slate-200">
                           <span className="font-semibold text-amber-300">{entry.domain}</span>
-                          <span className="text-[10px] text-amber-200/90">
+                          <span className="text-[11px] text-amber-200/90">
                             Rủi ro {entry.riskScore}/100 · {entry.reasons[0]}
                           </span>
                         </div>
@@ -311,7 +311,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                           <span
                             key={asset.domain}
                             title={asset.issuer ? `CA: ${asset.issuer}${asset.loggedAt ? ` · ${asset.loggedAt}` : ''}` : asset.domain}
-                            className="rounded border border-slate-700/80 bg-slate-800/75 px-1.5 py-0.5 text-[10px] text-cyan-200"
+                            className="rounded border border-slate-700/80 bg-slate-800/75 px-1.5 py-0.5 text-[11px] text-cyan-200"
                           >
                             {asset.domain}
                           </span>
@@ -483,7 +483,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                   <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
                     <div className="flex flex-wrap items-center gap-1">
                       <span
-                        className={`rounded border px-1.5 py-0.2 font-bold ${
+                        className={`rounded border px-1.5 py-0.5 font-bold ${
                           item.category === 'exchange_filing'
                             ? 'border-amber-400/50 bg-amber-500/18 text-amber-200'
                             : item.category === 'bidding_project'
@@ -495,7 +495,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                       >
                         {item.badge}
                       </span>
-                      <span className={`rounded border px-1 py-0.2 font-semibold ${sb.cls}`}>
+                      <span className={`rounded border px-1 py-0.5 font-semibold ${sb.cls}`}>
                         {sb.text}
                       </span>
                     </div>
@@ -533,7 +533,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                           href={safeHref(item.pdfUrl)}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-0.5 rounded border border-rose-500/45 bg-rose-600/20 px-1.5 py-0.2 font-semibold text-rose-200 hover:bg-rose-600/35"
+                          className="inline-flex items-center gap-0.5 rounded border border-rose-500/45 bg-rose-600/20 px-1.5 py-0.5 font-semibold text-rose-200 hover:bg-rose-600/35"
                         >
                           <FilePdf size={11} weight="fill" />
                           PDF gốc

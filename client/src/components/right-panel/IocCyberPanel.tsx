@@ -86,7 +86,7 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
               <span className="font-bold text-slate-100">{iocResult.query}</span>
               <div className="flex items-center gap-1.5">
                 <span
-                  className={`rounded px-1.5 py-0.2 text-xs font-bold uppercase ${
+                  className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${
                     iocResult.riskLevel === 'critical'
                       ? 'border border-rose-500/50 bg-rose-500/25 text-rose-200'
                       : iocResult.riskLevel === 'high'
@@ -101,7 +101,7 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                 {iocResult.kind === 'cve' && iocResult.epssPercent !== undefined && (
                   <span
                     title={`Xác suất bị khai thác thực tế trong 30 ngày tới (FIRST.org EPSS)${iocResult.epssPercentile !== undefined ? ` · phân vị ${iocResult.epssPercentile}%` : ''}`}
-                    className={`rounded px-1.5 py-0.2 text-xs font-bold ${
+                    className={`rounded px-1.5 py-0.5 text-xs font-bold ${
                       iocResult.epssPercent >= 25
                         ? 'border border-rose-400/55 bg-rose-500/20 text-rose-100'
                         : iocResult.epssPercent >= 5
@@ -135,15 +135,15 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     <span className="text-slate-500">GreyNoise:</span>
                     {iocResult.greynoiseClassification === 'malicious' ? (
-                      <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.2 font-bold text-rose-200">
+                      <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.5 font-bold text-rose-200">
                         MALICIOUS MASS SCANNER
                       </span>
                     ) : iocResult.greynoiseRiot ? (
-                      <span className="rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.2 font-semibold text-emerald-200">
+                      <span className="rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.5 font-semibold text-emerald-200">
                         RIOT · HẠ TẦNG HỢP PHÁP{iocResult.greynoiseActorName ? ` (${iocResult.greynoiseActorName})` : ''}
                       </span>
                     ) : iocResult.greynoiseScannerNoise ? (
-                      <span className="rounded border border-amber-500/45 bg-amber-500/18 px-1.5 py-0.2 font-semibold text-amber-200">
+                      <span className="rounded border border-amber-500/45 bg-amber-500/18 px-1.5 py-0.5 font-semibold text-amber-200">
                         INTERNET SCANNER{iocResult.greynoiseActorName ? ` · ${iocResult.greynoiseActorName}` : ''}
                       </span>
                     ) : (
@@ -168,7 +168,7 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                         key={v}
                         type="button"
                         onClick={() => void runIocScan(v)}
-                        className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0.2 text-xs text-rose-200 hover:bg-rose-500/30"
+                        className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0.5 text-xs text-rose-200 hover:bg-rose-500/30"
                       >
                         {v}
                       </button>
