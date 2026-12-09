@@ -27,6 +27,8 @@ import { ThreatSummaryBar } from './ThreatSummaryBar';
 import { AiSitrepCopilotSection } from './AiSitrepCopilotSection';
 import { TheaterPostureSection } from './TheaterPostureSection';
 import { WatchlistSection } from './WatchlistSection';
+import { type CloudDoc, type CloudWord, buildKeywordCloud } from '@shared/keyword-cloud';
+import { KeywordCloudSection } from './KeywordCloudSection';
 import { TrendingSpikesSection } from './TrendingSpikesSection';
 import { InstabilityIndexSection } from './InstabilityIndexSection';
 import { GoogleTrendsSection } from './GoogleTrendsSection';
@@ -235,6 +237,27 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     [news, techItems],
   );
 
+  const policyItems = policyLegal?.items;
+  const vnTrends = googleTrends?.vn;
+  const keywordCloud = useMemo(() => {
+    const docs: CloudDoc[] = [
+      ...news.map((n) => ({ text: n.titleVi || n.title, source: n.source, publishedAt: n.publishedAt, kind: 'news' as const })),
+      ...techItems.map((t) => ({ text: t.titleVi || t.title, source: t.source, publishedAt: t.publishedAt, kind: 'tech' as const })),
+      ...(policyItems ?? []).map((p) => ({ text: p.title, source: p.source, publishedAt: p.publishedAt, kind: 'policy' as const })),
+    ];
+    // Only Vietnam's list: the global one is mostly sport and entertainment unrelated to this dashboard.
+    const trends = (vnTrends ?? []).slice(0, 6).map((t) => ({ query: t.query, trafficScore: t.trafficScore }));
+    return buildKeywordCloud(docs, trends, Date.now());
+  }, [news, techItems, policyItems, vnTrends]);
+
+  const handlePickCloudWord = useCallback(
+    (word: CloudWord) => {
+      if (word.kind === 'tech') onJumpToTechCyber({ query: word.term });
+      else onJumpToNews(word.term);
+    },
+    [onJumpToNews, onJumpToTechCyber],
+  );
+
   const watchlistHitsMap = useMemo(() => {
     const out = new Map<
       string,
@@ -310,6 +333,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           <span className="text-[11px] text-slate-400">Bản tin, khu vực &amp; tín hiệu theo dõi</span>
         </div>
         <nav aria-label="Đi tới mục Live Intel" className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-medium">
+          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-cloud">Chủ đề nóng</a>
           <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-briefing">Bản tin AI</a>
           <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-region">Khu vực &amp; thời tiết</a>
           <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-watchlist">Theo dõi chủ đề</a>
@@ -322,6 +346,11 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       {/* Stacked in the side column; two columns when the panel is wide (panel-only view mode). */}
       <div className="space-y-3 @5xl:grid @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @5xl:items-start @5xl:gap-3 @5xl:space-y-0">
       <div className="min-w-0 space-y-3">
+      {/* 0a. What is hottest today: phrases several outlets repeated in the last 24h */}
+      <div id="intel-cloud" className="scroll-mt-3">
+        <KeywordCloudSection words={keywordCloud} onPick={handlePickCloudWord} />
+      </div>
+
       {/* 0. Groq LPU AI Executive Sitrep & Interactive "Ask Monitor" Copilot */}
       <div id="intel-briefing" className="scroll-mt-3">
         <AiSitrepCopilotSection effectiveSitrep={effectiveSitrep} sitrepRefreshing={sitrepRefreshing} sitrepError={sitrepError} refreshAiSitrep={refreshAiSitrep} askInput={askInput} setAskInput={setAskInput} askLoading={askLoading} askError={askError} askReply={askReply} setAskReply={setAskReply} submitAiQuestion={submitAiQuestion} />
