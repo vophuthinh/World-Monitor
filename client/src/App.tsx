@@ -43,8 +43,6 @@ export function App() {
     breakingAlerts,
     dismissAlert,
     setAlertsMuted,
-    timeWindow,
-    setTimeWindow,
     searchQuery,
     setSearchQuery,
     searchResults,
@@ -218,8 +216,6 @@ export function App() {
       <TopCommandBar
         theme={theme}
         onToggleTheme={handleToggleTheme}
-        timeWindow={timeWindow}
-        onChangeTimeWindow={setTimeWindow}
         searchQuery={searchQuery}
         onChangeSearch={setSearchQuery}
         searchResults={searchResults}

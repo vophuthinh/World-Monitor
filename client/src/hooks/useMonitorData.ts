@@ -13,7 +13,6 @@ import type {
   PredictionItem,
   RealtimeServerEvent,
   VnLiveTick,
-  TimeWindow,
 } from '@shared/types';
 
 export interface SearchHit {
@@ -26,12 +25,6 @@ export interface SearchHit {
 }
 
 export type FlashDirection = 'up' | 'down';
-
-const TIME_WINDOW_MS: Record<Exclude<TimeWindow, 'all'>, number> = {
-  '6h': 6 * 3_600_000,
-  '24h': 24 * 3_600_000,
-  '7d': 7 * 86_400_000,
-};
 
 const EMPTY_POINTS: GeoPointFeature[] = [];
 const EMPTY_NEWS: NewsItem[] = [];
@@ -103,17 +96,6 @@ export function formatMonitorFetchError(
   return rawMsg.trim() || fallback;
 }
 
-function filterTimeWindow<T>(items: readonly T[], timeWindow: TimeWindow, getTime: (item: T) => number): T[] {
-  const now = Date.now();
-  const maxAge = timeWindow === 'all' ? Number.POSITIVE_INFINITY : TIME_WINDOW_MS[timeWindow];
-  return items.filter((item) => {
-    const ts = getTime(item);
-    return ts <= 0 || now - ts <= maxAge;
-  });
-}
-
-const pointTime = (item: GeoPointFeature) => item.timestamp;
-const newsTime = (item: NewsItem) => item.publishedAt;
 
 function updatePaxgQuote(quotes: BootstrapResponse['markets']['quotes'], tick: LivePriceTick | undefined, ts: number): BootstrapResponse['markets']['quotes'] {
   if (!tick) return quotes;
@@ -207,8 +189,6 @@ export function useMonitorData() {
   const [breakingAlerts, setBreakingAlerts] = useState<BreakingAlertItem[]>([]);
   const [alertsMuted, setAlertsMuted] = useState<boolean>(false);
 
-  const [timeWindow, setTimeWindow] = useState<TimeWindow>('24h');
-  const [windowTick, setWindowTick] = useState(0);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const mountedRef = useRef(true);
@@ -247,12 +227,6 @@ export function useMonitorData() {
     if (paxg) prices.set('PAXG', paxg.price);
     tickPricesRef.current = prices;
   }, [data?.markets.crypto, data?.markets.quotes]);
-
-  useEffect(() => {
-    if (timeWindow === 'all') return;
-    const timer = setInterval(() => setWindowTick((tick) => tick + 1), 60_000);
-    return () => clearInterval(timer);
-  }, [timeWindow]);
 
   const loadBootstrap = useCallback(async (silent = false) => {
     if (bootstrapInFlightRef.current) {
@@ -707,11 +681,11 @@ export function useMonitorData() {
   const layersRef = data?.layers;
   const rawNewsRef = data?.news;
   const rawPredictionsRef = data?.predictions;
-  const cyberThreats = useMemo(() => filterTimeWindow(layersRef?.cyberThreats ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.cyberThreats, timeWindow, windowTick]);
-  const gpsOutages = useMemo(() => filterTimeWindow(layersRef?.gpsOutages ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.gpsOutages, timeWindow, windowTick]);
-  const earthquakes = useMemo(() => filterTimeWindow(layersRef?.earthquakes ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.earthquakes, timeWindow, windowTick]);
-  const geopolitics = useMemo(() => filterTimeWindow(layersRef?.geopolitics ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.geopolitics, timeWindow, windowTick]);
-  const news = useMemo(() => filterTimeWindow(rawNewsRef ?? EMPTY_NEWS, timeWindow, newsTime), [rawNewsRef, timeWindow, windowTick]);
+  const cyberThreats = layersRef?.cyberThreats ?? EMPTY_POINTS;
+  const gpsOutages = layersRef?.gpsOutages ?? EMPTY_POINTS;
+  const earthquakes = layersRef?.earthquakes ?? EMPTY_POINTS;
+  const geopolitics = layersRef?.geopolitics ?? EMPTY_POINTS;
+  const news = rawNewsRef ?? EMPTY_NEWS;
 
   const filteredData = useMemo(() => {
     if (!layersRef) {
@@ -906,8 +880,6 @@ export function useMonitorData() {
     dismissAlert,
     alertsMuted,
     setAlertsMuted,
-    timeWindow,
-    setTimeWindow,
     searchQuery,
     setSearchQuery,
     searchResults,

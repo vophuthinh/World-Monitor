@@ -34,7 +34,7 @@ Project: `/Users/vophuthinh/Code/worldmonitor` — independent World Monitor. Ca
 `intel` (Live Intel + NOAA SWPC Space Weather + 6-model VN Ensemble), `techCyber` (AI/Cyber + Microsoft Tech & Learn Hub + EPSS % + Ransomware.live), `news` (Unified Firehose + Multi-Source Velocity), `policy` (Vietnam Policy/Legal Graph + TimLuat), `markets` (5-zone Markets + VN Stock Quant/Screener/Valuation + VN Retail Fuel + Macro Health + Investment Compass), `hpt` (HPT Corporate Radar; alerts via Telegram run headless from `.env`, no UI config).
 
 ## Env (`.env`, optional — app runs without any)
-`AISSTREAM_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `FRED_API_KEY`, `NASA_FIRMS_API_KEY`, `RESTCOUNTRIES_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SERPER_API_KEY`, `APIFY_API_TOKEN`, `SEARXNG_BASE_URL`, `HPT_TELEGRAM_CHANNELS`, `GOOGLE_CSE_API_KEY`, `GOOGLE_CSE_CX`, `META_PAGE_ID`, `META_PAGE_ACCESS_TOKEN`, `PORT`, `HOST`, `ALLOWED_ORIGINS` (also extends allowed Host names), `TRUST_PROXY`. Never commit `.env`.
+`AISSTREAM_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `FRED_API_KEY`, `NASA_FIRMS_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SERPER_API_KEY`, `APIFY_API_TOKEN`, `SEARXNG_BASE_URL`, `HPT_TELEGRAM_CHANNELS`, `GOOGLE_CSE_API_KEY`, `GOOGLE_CSE_CX`, `META_PAGE_ID`, `META_PAGE_ACCESS_TOKEN`, `PORT`, `HOST`, `ALLOWED_ORIGINS` (also extends allowed Host names), `TRUST_PROXY`. Never commit `.env`.
 
 ## Commands
 `npm run dev` · `npm test` · `npm run typecheck` · `npm run build` · `npm start`. Verify with typecheck + tests + build before claiming done.

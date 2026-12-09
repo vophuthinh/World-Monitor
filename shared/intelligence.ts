@@ -370,6 +370,25 @@ export function computeCountryInstabilityScores(input: {
   });
 }
 
+export interface CountryNewsGroup {
+  code: string;
+  name: string;
+  isVietnam?: boolean;
+  items: NewsItem[];
+}
+
+/** Group news by country using the CII keyword seeds. Newest first; countries with no news are dropped; Vietnam first, then most mentioned. */
+export function groupNewsByCountry(news: readonly NewsItem[]): CountryNewsGroup[] {
+  const newest = [...news].sort((a, b) => b.publishedAt - a.publishedAt);
+  const groups = COUNTRY_RISK_SEEDS.map((seed) => ({
+    code: seed.code,
+    name: seed.name,
+    isVietnam: seed.isVietnam,
+    items: newest.filter((n) => seed.keywords.test(`${n.title} ${n.titleVi ?? ''} ${n.matchedLocation ?? ''}`.normalize('NFC'))),
+  })).filter((g) => g.items.length > 0);
+  return groups.sort((a, b) => (a.isVietnam ? -1 : b.isVietnam ? 1 : b.items.length - a.items.length));
+}
+
 export type IntelTopicId =
   | 'cyber'
   | 'nuclear'

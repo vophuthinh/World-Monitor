@@ -171,3 +171,16 @@ describe('WorldMonitor Live Intelligence, Cyber Threats IOCs, BBC Suite & Strate
     expect(spikes.some((s) => s.term.toUpperCase() === 'CVE-2026-9999')).toBe(true);
   });
 });
+
+import { groupNewsByCountry } from '../shared/intelligence';
+
+it('groups news by country, newest first, Vietnam first, empty countries dropped', () => {
+  const mk = (id: string, title: string, publishedAt: number) => ({ id, title, source: 's', category: 'world', publishedAt, url: `https://x/${id}` }) as never;
+  const groups = groupNewsByCountry([
+    mk('a', 'Ukraine strikes Kharkiv', 1),
+    mk('b', 'Ukraine ceasefire talks', 3),
+    mk('c', 'Hà Nội mưa lớn', 2),
+  ]);
+  expect(groups.map((g) => g.code)).toEqual(['VN', 'UA']);
+  expect(groups[1].items.map((i) => i.id)).toEqual(['b', 'a']);
+});

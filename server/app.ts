@@ -29,7 +29,6 @@ import type { CollectorScheduler } from './cache/scheduler';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
 import { fetchVnStockChartSeries, isValidVnStockSymbol } from './collectors/markets/vn-stock-chart';
 import { fetchVietnamForecasts } from './collectors/vietnam-forecast';
-import { searchCountries } from './collectors/countries';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
 import {
@@ -395,27 +394,6 @@ export function createApp(
     const sitrep = await generateAiSitrep(store, true);
     store.set('ai-sitrep', sitrep, 6 * 3_600_000, sitrep.bullets.length);
     return c.json(sitrep);
-  });
-
-  const countryLookupBuckets = new Map<string, number[]>();
-  app.get('/api/countries', async (c) => {
-    const query = (c.req.query('q') ?? '').trim();
-    if (query.length < 2 || query.length > 80) return c.json({ error: 'Nhập tên quốc gia từ 2 đến 80 ký tự.' }, 400);
-    const now = Date.now();
-    const clientIp = clientIpOf(c);
-    const recent = (countryLookupBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
-    if (recent.length >= 12) {
-      return c.json({ error: 'Tra cứu quốc gia quá nhanh, vui lòng đợi ít giây.' }, 429);
-    }
-    setBounded(countryLookupBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
-    try {
-      return c.json({ countries: await searchCountries(query) });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Không thể tra cứu quốc gia.';
-      if (message.startsWith('Chưa cấu hình') || message.startsWith('Đã đạt giới hạn')) return c.json({ error: message }, 503);
-      console.error('[countries] lookup failed');
-      return c.json({ error: 'Không thể lấy dữ liệu REST Countries; vui lòng thử lại sau.' }, 502);
-    }
   });
 
   app.post('/api/ai-ask', async (c) => {

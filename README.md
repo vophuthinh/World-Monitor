@@ -80,7 +80,6 @@ Chỉ tab đầu được tải khi mở trang; 5 tab còn lại nạp khi bạn
 - **Giá và thời điểm nguồn:** tỷ giá ER-API giữ riêng thời điểm quan sát và thời điểm tải; thiếu thời điểm hoặc quá 48 giờ được đánh dấu cũ. Giá phiên Yahoo và VN-Index không rõ thời điểm hoặc quá 7 ngày được đánh dấu cũ. Thiếu giá đóng cửa phiên trước thì biến động VN-Index và VN30 hiển thị không rõ. Giá vàng Mi Hồng không rõ hoặc quá 6 giờ được đánh dấu tham khảo cũ và không tạo cảnh báo chênh lệch; Fear & Greed thiếu thời điểm hoặc quá 7 ngày không được coi là mới.
 - **Vị trí AIS:** vị trí Digitraffic quá 30 phút hoặc không rõ thời điểm không được hiển thị; AISStream yêu cầu thời gian gửi hợp lệ trong 25 phút. Thời gian gửi không đảm bảo là thời gian đo vị trí. Tin AIS tĩnh không làm mới vị trí; nội suy tàu chỉ dùng hướng chuyển động và tốc độ khả dụng. Nguồn Digitraffic lỗi được phản ánh trong trạng thái collector, kể cả khi còn dữ liệu lưu tạm.
 - **Số liệu thời gian thực** (giá crypto Binance, xác suất Polymarket, vị trí tàu, luồng tin) đẩy xuống trình duyệt qua SSE tại `/api/stream`.
-- **Tra cứu quốc gia:** đặt `RESTCOUNTRIES_API_KEY` trong `.env` sau khi thu hồi khóa đã lộ. Tra cứu qua server, cache 24 giờ, giới hạn 30 lượt upstream / 24 giờ cho mỗi tiến trình (khởi động lại sẽ đặt lại giới hạn; quota gói miễn phí dùng chung toàn tài khoản). Không đưa khóa vào trình duyệt.
 - **Open-Meteo:** mục Live Intel có nhiệt độ mặt biển, dòng chảy, sóng lừng và dự báo mưa/gió theo giờ; lưu lượng sông là mô phỏng GloFAS tại ô lưới gần trung tâm Hà Nội và TP.HCM, chưa xác minh sông, không phải mực nước hay cảnh báo lũ. Dữ liệu là mô hình tham khảo, không dùng dẫn đường. Gói miễn phí chỉ dành cho phi thương mại và cần ghi nguồn theo [điều khoản Open-Meteo](https://open-meteo.com/en/terms).
 - **Lịch gắn nhãn "Ước tính"** không phải ngày công bố đã xác nhận. Hãy đối chiếu lịch chính thức.
 
@@ -115,7 +114,6 @@ Mọi biến đều tùy chọn. **Không đưa file `.env` lên kho mã nguồn
 | `GROQ_API_KEY` | Bản tin AI, hỏi đáp dữ liệu, tóm tắt văn bản pháp luật |
 | `GEMINI_API_KEY` | AI dự phòng khi không có Groq hoặc Groq quá tải |
 | `GITHUB_TOKEN` | Nâng hạn mức GitHub API từ 60 lên 5.000 lượt mỗi giờ (chỉ cần quyền đọc) |
-| `RESTCOUNTRIES_API_KEY` | Tra cứu thông tin quốc gia, chỉ dùng phía server |
 | `APIFY_API_TOKEN` | Quét bài Facebook và LinkedIn của bên thứ ba nhắc tới HPT, tối đa một lần mỗi 12 giờ, trần 0,04 USD mỗi lần |
 | `FRED_API_KEY` | Chuỗi lãi suất, lợi suất, lạm phát kỳ vọng, thanh khoản Fed |
 | `NASA_FIRMS_API_KEY` | Điểm nóng nhiệt vệ tinh độ phân giải 375 m |

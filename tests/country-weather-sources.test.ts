@@ -1,7 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CollectorScheduler } from '../server/cache/scheduler';
-import { SnapshotStore } from '../server/cache/snapshot-store';
-import { createApp } from '../server/app';
 import { fetchVietnamEnvironment, normalizeRiverDischarge } from '../server/collectors/vietnam-env-outages';
 import { resetForecastEnsembleCache } from '../server/collectors/forecast-ensemble';
 
@@ -10,33 +7,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   resetForecastEnsembleCache();
-});
-
-describe('country reference source', () => {
-  it('uses a server-side key, validates input and caches identical country searches', async () => {
-    vi.stubEnv('RESTCOUNTRIES_API_KEY', 'test-key');
-    const fetchMock = vi.fn(async (_url: string | URL | Request, _options?: RequestInit) => new Response(JSON.stringify({ data: { objects: [
-      { names: { common: 'Canada' }, codes: { alpha_3: 'CAN' }, capitals: [{ name: 'Ottawa' }], population: 40000000, currencies: [{ code: 'CAD' }] },
-    ] } })));
-    vi.stubGlobal('fetch', fetchMock);
-    const app = createApp(new CollectorScheduler(new SnapshotStore('/tmp/wm-country-unused')));
-    expect((await app.request('/api/countries?q=x')).status).toBe(400);
-    const response = await app.request('/api/countries?q=canada-test');
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ countries: [{ code: 'CAN', capital: 'Ottawa', population: 40000000, currencies: ['CAD'] }] });
-    await app.request('/api/countries?q=canada-test');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ Authorization: 'Bearer test-key' });
-  });
-
-  it('does not present demo results or missing keys as live data', async () => {
-    const app = createApp(new CollectorScheduler(new SnapshotStore('/tmp/wm-country-unused')));
-    vi.stubEnv('RESTCOUNTRIES_API_KEY', '');
-    expect((await app.request('/api/countries?q=unique-missing-key')).status).toBe(503);
-    vi.stubEnv('RESTCOUNTRIES_API_KEY', 'test-key');
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: { _demo: {}, objects: [] } }))));
-    expect((await app.request('/api/countries?q=unique-demo-test')).status).toBe(502);
-  });
 });
 
 describe('Open-Meteo additional data', () => {

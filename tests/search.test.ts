@@ -2,7 +2,6 @@ import { AD_TITLE_RE, isTechArticle } from '../server/collectors/tech-cyber-inte
 import { VietnamTranslator } from '../server/lib/translator';
 import { clusterSameEvent, isRelevantNews } from '../server/collectors/news/dedup';
 import type { NewsItem } from '@shared/types';
-import { toEnglishCountryName } from '../server/collectors/countries';
 import { describe, expect, it } from 'vitest';
 import { createSearchMatcher } from '../shared/search';
 
@@ -16,15 +15,6 @@ describe('map search matching', () => {
     expect(createSearchMatcher('c++ (')('c++ (x)')).toBe(true);
     expect(createSearchMatcher('  ')('abc')).toBe(false);
   });
-});
-
-it('translates Vietnamese country names before the English-only country lookup', () => {
-  expect(toEnglishCountryName('Nhật Bản')).toBe('Japan');
-  expect(toEnglishCountryName('trung quoc')).toBe('China');
-  expect(toEnglishCountryName('Nga')).toBe('Russia');
-  expect(toEnglishCountryName('Mỹ')).toBe('United States');
-  expect(toEnglishCountryName('Myanmar')).toBe('Myanmar');
-  expect(toEnglishCountryName('japan')).toBe('japan');
 });
 
 it('drops off-topic news but keeps real events', () => {

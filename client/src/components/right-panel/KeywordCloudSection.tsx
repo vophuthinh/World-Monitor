@@ -37,7 +37,7 @@ export function KeywordCloudSection({
           <Hash size={13} weight="bold" aria-hidden="true" className="text-cyan-400" />
           <span>Chủ đề nóng hôm nay</span>
         </h2>
-        <span className="text-[11px] text-slate-400">Thực thể &amp; sự kiện đa nguồn trong 24 giờ qua</span>
+        <span className="text-[11px] text-slate-400">Tin đa nguồn trong 24 giờ qua và từ khóa tìm kiếm nhiều</span>
       </div>
 
       <ul className="mt-3 flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1 px-1 py-0.5 sm:mt-4 sm:gap-x-5 sm:gap-y-1.5 sm:px-2 sm:py-1">
@@ -97,7 +97,7 @@ export function KeywordCloudSection({
             Tăng tốc 6h
           </span>
         )}
-        <span className="ml-1">Số là bài trong 24h. Bấm để lọc tin.</span>
+        <span className="ml-1">Số là bài trong 24h. Bấm để lọc tin; từ khóa Google Trends mở trang xu hướng.</span>
       </div>
     </section>
   );

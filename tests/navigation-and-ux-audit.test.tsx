@@ -444,8 +444,6 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
         <TopCommandBar
           theme="dark"
           onToggleTheme={vi.fn()}
-          timeWindow="24h"
-          onChangeTimeWindow={vi.fn()}
           searchQuery={query}
           onChangeSearch={onChangeSearch}
           searchResults={hits}

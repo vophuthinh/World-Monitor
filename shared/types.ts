@@ -14,7 +14,6 @@ export type PointLayerId =
 
 export type SeverityLevel = 'low' | 'medium' | 'high' | 'critical' | 'info';
 
-export type TimeWindow = '6h' | '24h' | '7d' | 'all';
 
 export type CollectorId =
   | 'maritime-vessels'
@@ -652,15 +651,6 @@ export interface MarketSnapshot {
 }
 
 export type AqiBand = 'good' | 'moderate' | 'sensitive' | 'unhealthy' | 'hazardous';
-
-export interface CountryReference {
-  name: string;
-  code: string;
-  capital?: string;
-  region?: string;
-  population?: number;
-  currencies: string[];
-}
 
 /** Spread of the next-24h forecast across several weather models (Open-Meteo multi-model). */
 export interface VietnamEnvEnsemble {

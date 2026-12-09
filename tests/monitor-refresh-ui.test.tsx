@@ -145,12 +145,6 @@ it('preserves unchanged map layer references when realtime data changes', async 
     expect(state.filteredData.geopolitics).toBe(before.geopolitics);
     await act(async () => stream.onmessage?.({ data: JSON.stringify({ type: 'vessels_update', vessels: [], ts: now }) } as MessageEvent));
     expect(state.filteredData.earthquakes).toBe(before.earthquakes);
-    await act(async () => state.setTimeWindow('6h'));
-    expect(state.filteredData.earthquakes).not.toBe(before.earthquakes);
-    expect(state.filteredData.earthquakes).toEqual([earthquake]);
-    vi.setSystemTime(now + 6 * 3_600_000);
-    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
-    expect(state.filteredData.earthquakes).toEqual([]);
   } finally {
     await act(async () => root.unmount());
     container.remove();

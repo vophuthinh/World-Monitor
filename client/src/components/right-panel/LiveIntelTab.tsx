@@ -48,8 +48,8 @@ export function withEffectiveSitrep(
 const LazySpaceWeatherSection = lazy(() =>
   import('./SpaceWeatherSection').then((m) => ({ default: m.SpaceWeatherSection })),
 );
-const LazyCountryLookupSection = lazy(() =>
-  import('./CountryLookupSection').then((m) => ({ default: m.CountryLookupSection })),
+const LazyNewsByCountrySection = lazy(() =>
+  import('./NewsByCountrySection').then((m) => ({ default: m.NewsByCountrySection })),
 );
 
 export interface LiveIntelTabProps {
@@ -270,7 +270,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       })),
     ];
     // Only Vietnam's list: the global one is mostly sport and entertainment unrelated to this dashboard.
-    const trends = (vnTrends ?? []).slice(0, 6).map((t) => ({ query: t.query, trafficScore: t.trafficScore }));
+    const trends = (vnTrends ?? []).slice(0, 10).map((t) => ({ query: t.query, trafficScore: t.trafficScore }));
     const now = Date.now();
     const toTarget = (x: { title: string; titleVi?: string; source: string; publishedAt: number }) => ({
       text: `${x.title} ${x.titleVi ?? ''}`,
@@ -291,22 +291,39 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       publishedAt: p.publishedAt,
     });
     // Check every word against the lists a click opens, so the count and the result always agree.
-    return resolveCloudWords(
+    const resolved = resolveCloudWords(
       buildKeywordCloud(docs, trends, now),
       news.map(toTarget),
       techItems.map(toTarget),
       now,
       onJumpToPolicy ? (policyItems ?? []).map(toPolicyTarget) : [],
     );
+    // Searches no article repeats still belong in "what is hot": add them as small words that open Google Trends.
+    const have = new Set(resolved.map((w) => w.term.toLowerCase()));
+    const maxScore = Math.max(1, ...trends.map((t) => t.trafficScore));
+    const searchOnly: ResolvedCloudWord[] = trends
+      .filter((t) => !have.has(t.query.trim().toLowerCase()))
+      .map((t) => ({
+        term: t.query.trim(),
+        docs: 0,
+        sources: 0,
+        weight: 0.3 + 0.2 * (t.trafficScore / maxScore),
+        kind: 'trend' as const,
+        target: 'news' as const,
+      }));
+    return [...resolved.slice(0, 22), ...searchOnly.slice(0, 6)].sort((a, b) => b.weight - a.weight);
   }, [news, techItems, policyItems, vnTrends, translateVi, onJumpToPolicy]);
 
   const handlePickCloudWord = useCallback(
     (word: ResolvedCloudWord) => {
-      if (word.target === 'tech') onJumpToTechCyber({ query: word.term });
+      if (word.kind === 'trend' && word.docs === 0) {
+        const url = vnTrends?.find((t) => t.query.trim() === word.term)?.trendUrl;
+        if (url) window.open(url, '_blank', 'noopener,noreferrer');
+      } else if (word.target === 'tech') onJumpToTechCyber({ query: word.term });
       else if (word.target === 'policy' && onJumpToPolicy) onJumpToPolicy(word.term);
       else onJumpToNews(word.term);
     },
-    [onJumpToNews, onJumpToPolicy, onJumpToTechCyber],
+    [onJumpToNews, onJumpToPolicy, onJumpToTechCyber, vnTrends],
   );
 
   const watchlistHitsMap = useMemo(() => {
@@ -423,7 +440,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
 
       {/* 1b. Vietnam Marine Weather, UV/Rain, AQI & NCHMF Storm Alerts */}
       <Suspense fallback={null}>
-        <LazyCountryLookupSection />
+        <LazyNewsByCountrySection news={news} />
       </Suspense>
       {vietnamEnv && vietnamEnv.locations.length > 0 && (
         <VietnamEnvSection

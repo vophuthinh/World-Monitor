@@ -4,7 +4,6 @@ import {
   ArrowsClockwise,
   Broadcast,
   CheckCircle,
-  Clock,
   Command,
   Compass,
   CornersIn,
@@ -23,15 +22,12 @@ import type {
   FearGreedSnapshot,
   MarketQuote,
   SourceHealth,
-  TimeWindow,
 } from '@shared/types';
 import type { FlashDirection, SearchHit } from '../hooks/useMonitorData';
 
 interface TopCommandBarProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
-  timeWindow: TimeWindow;
-  onChangeTimeWindow: (tw: TimeWindow) => void;
   searchQuery: string;
   onChangeSearch: (q: string) => void;
   searchResults: SearchHit[];
@@ -47,13 +43,6 @@ interface TopCommandBarProps {
   priceFlashes: Record<string, FlashDirection>;
   onOpenCommandPalette?: () => void;
 }
-
-const TIME_OPTIONS: ReadonlyArray<{ id: TimeWindow; label: string }> = [
-  { id: '6h', label: '6H' },
-  { id: '24h', label: '24H' },
-  { id: '7d', label: '7D' },
-  { id: 'all', label: 'ALL' },
-];
 
 function formatUpstreamErrorVi(raw: string): string {
   const clean = raw.trim();
@@ -119,8 +108,6 @@ const LiveClockLine = memo(function LiveClockLine() {
 export const TopCommandBar = memo(function TopCommandBar({
   theme,
   onToggleTheme,
-  timeWindow,
-  onChangeTimeWindow,
   searchQuery,
   onChangeSearch,
   searchResults,
@@ -400,30 +387,6 @@ export const TopCommandBar = memo(function TopCommandBar({
             </div>
           )}
         </search>
-
-        {/* Time Window Filter */}
-        <div
-          className="flex shrink-0 items-center rounded-md border border-slate-800 bg-[#0a1220] p-0.5 sm:p-1"
-          role="group"
-          aria-label="Bộ lọc thời gian"
-        >
-          <Clock size={12} aria-hidden="true" className="mx-1 hidden text-slate-400 sm:block" />
-          {TIME_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => onChangeTimeWindow(opt.id)}
-              aria-pressed={timeWindow === opt.id}
-              className={`min-h-7 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium transition sm:min-h-6 ${
-                timeWindow === opt.id
-                  ? 'bg-cyan-500/20 font-semibold text-cyan-200'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
 
         {onOpenCommandPalette && (
           <button
