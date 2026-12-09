@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CloudDoc, buildKeywordCloud } from '../shared/keyword-cloud';
+import { type CloudDoc, type CloudWord, buildKeywordCloud, resolveCloudWords } from '../shared/keyword-cloud';
 
 const NOW = Date.parse('2026-12-09T08:00:00Z');
 const HOUR = 3_600_000;
@@ -133,7 +133,7 @@ describe('buildKeywordCloud', () => {
 
   it('adds Google Trends queries as hot words, ranked by traffic', () => {
     const words = buildKeywordCloud(
-      [doc('Giá xăng tăng mạnh', 'A'), doc('Lịch thi đấu vòng 5', 'B')],
+      [],
       [
         { query: 'Giá xăng', trafficScore: 200_000 },
         { query: 'Lịch thi đấu', trafficScore: 2_000 },
@@ -143,16 +143,6 @@ describe('buildKeywordCloud', () => {
     expect(words.map((w) => w.term)).toEqual(['Giá xăng', 'Lịch thi đấu']);
     expect(words[0].kind).toBe('trend');
     expect(words[0].weight).toBeGreaterThan(words[1].weight);
-  });
-
-  it('drops a trend query that no report today mentions', () => {
-    const words = buildKeywordCloud([doc('Giá xăng tăng mạnh', 'A')], [{ query: 'mưa đá', trafficScore: 90_000 }], NOW);
-    expect(words).toEqual([]);
-  });
-
-  it('drops a trend query that only tech or policy items mention', () => {
-    const words = buildKeywordCloud([doc('Mưa đá phá hỏng hạ tầng', 'A', 1, 'tech')], [{ query: 'mưa đá', trafficScore: 90_000 }], NOW);
-    expect(words).toEqual([]);
   });
 
   it('shows a trend query once when news mentions it too', () => {
@@ -175,3 +165,41 @@ describe('buildKeywordCloud', () => {
     expect(buildKeywordCloud(many, [], NOW, 8)).toHaveLength(8);
   });
 });
+
+describe('resolveCloudWords', () => {
+  const word = (term: string, kind: CloudWord['kind'] = 'news'): CloudWord => ({ term, docs: 0, sources: 0, weight: 0.5, kind });
+  const item = (text: string, source: string, hoursAgo = 1) => ({ text, source, publishedAt: NOW - hoursAgo * HOUR });
+
+  it('recounts a phrase with the tab matcher and opens the list that holds most of it', () => {
+    const news = [item('Lãi suất giảm', 'A'), item('Lãi suất tiếp tục giảm', 'B')];
+    const tech = [item('Lãi suất và blockchain', 'C')];
+    const [w] = resolveCloudWords([word('Lãi suất')], news, tech, NOW);
+    expect(w).toMatchObject({ target: 'news', docs: 2, sources: 2 });
+  });
+
+  it('sends a tech phrase to the tech tab', () => {
+    const tech = [item('Lỗ hổng zero-day Chrome', 'A'), item('Chrome vá lỗ hổng zero-day', 'B')];
+    expect(resolveCloudWords([word('Zero-day', 'tech')], [], tech, NOW)[0].target).toBe('tech');
+  });
+
+  it('drops a word the click would not find, e.g. only policy items said it', () => {
+    expect(resolveCloudWords([word('Đề xuất')], [item('Giá vàng tăng', 'A')], [], NOW)).toEqual([]);
+  });
+
+  it('drops a Trends query nobody wrote about, keeps one with a single report', () => {
+    const news = [item('Mưa đá lớn ở Sơn La', 'A')];
+    expect(resolveCloudWords([word('bão số 5', 'trend')], news, [], NOW)).toEqual([]);
+    expect(resolveCloudWords([word('mưa đá', 'trend')], news, [], NOW)[0]).toMatchObject({ docs: 1, target: 'news' });
+  });
+
+  it('needs two outlets for a phrase after recounting', () => {
+    const news = [item('Lãi suất giảm', 'A'), item('Lãi suất tăng', 'A')];
+    expect(resolveCloudWords([word('Lãi suất')], news, [], NOW)).toEqual([]);
+  });
+
+  it('ignores reports older than 24 hours', () => {
+    const news = [item('Lãi suất giảm', 'A', 30), item('Lãi suất tăng', 'B', 30)];
+    expect(resolveCloudWords([word('Lãi suất')], news, [], NOW)).toEqual([]);
+  });
+});
+

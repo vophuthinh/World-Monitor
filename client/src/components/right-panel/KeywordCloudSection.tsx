@@ -1,5 +1,5 @@
 import { Hash } from '@phosphor-icons/react';
-import type { CloudKind, CloudWord } from '@shared/keyword-cloud';
+import type { CloudKind, ResolvedCloudWord } from '@shared/keyword-cloud';
 
 const KIND_STYLE: Record<CloudKind, { dot: string; label: string }> = {
   news: { dot: 'bg-cyan-400', label: 'Tin tức' },
@@ -21,8 +21,8 @@ export function KeywordCloudSection({
   words,
   onPick,
 }: {
-  words: readonly CloudWord[];
-  onPick: (word: CloudWord) => void;
+  words: readonly ResolvedCloudWord[];
+  onPick: (word: ResolvedCloudWord) => void;
 }) {
   if (words.length === 0) return null;
   const shown = words.slice(0, MAX_WORDS);
@@ -45,12 +45,12 @@ export function KeywordCloudSection({
               <button
                 type="button"
                 onClick={() => onPick(w)}
-                title={w.docs > 0 ? `${w.docs} bài · ${w.sources} nguồn` : KIND_STYLE.trend.label}
+                title={`${w.docs} bài · ${w.sources} nguồn trong 24 giờ`}
                 className={`inline-flex items-center gap-1.5 rounded-md border border-slate-700/80 bg-slate-900/70 leading-tight text-slate-100 transition hover:border-cyan-500/55 hover:bg-slate-900 ${TIER_CLS[tier]}`}
               >
                 <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${KIND_STYLE[w.kind].dot}`} />
                 <span>{w.term}</span>
-                {tier < 2 && w.docs > 0 && (
+                {tier < 2 && (
                   <span className="font-mono text-[11px] font-medium text-slate-400 tabular-nums">{w.docs}</span>
                 )}
               </button>

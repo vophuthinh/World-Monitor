@@ -27,7 +27,7 @@ import { ThreatSummaryBar } from './ThreatSummaryBar';
 import { AiSitrepCopilotSection } from './AiSitrepCopilotSection';
 import { TheaterPostureSection } from './TheaterPostureSection';
 import { WatchlistSection } from './WatchlistSection';
-import { type CloudDoc, type CloudWord, buildKeywordCloud } from '@shared/keyword-cloud';
+import { type CloudDoc, type ResolvedCloudWord, buildKeywordCloud, resolveCloudWords } from '@shared/keyword-cloud';
 import { KeywordCloudSection } from './KeywordCloudSection';
 import { TrendingSpikesSection } from './TrendingSpikesSection';
 import { InstabilityIndexSection } from './InstabilityIndexSection';
@@ -247,12 +247,19 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     ];
     // Only Vietnam's list: the global one is mostly sport and entertainment unrelated to this dashboard.
     const trends = (vnTrends ?? []).slice(0, 6).map((t) => ({ query: t.query, trafficScore: t.trafficScore }));
-    return buildKeywordCloud(docs, trends, Date.now());
+    const now = Date.now();
+    const toTarget = (x: { title: string; titleVi?: string; source: string; publishedAt: number }) => ({
+      text: `${x.title} ${x.titleVi ?? ''}`,
+      source: x.source,
+      publishedAt: x.publishedAt,
+    });
+    // Check every word against the lists a click opens, so the count and the result always agree.
+    return resolveCloudWords(buildKeywordCloud(docs, trends, now), news.map(toTarget), techItems.map(toTarget), now);
   }, [news, techItems, policyItems, vnTrends]);
 
   const handlePickCloudWord = useCallback(
-    (word: CloudWord) => {
-      if (word.kind === 'tech') onJumpToTechCyber({ query: word.term });
+    (word: ResolvedCloudWord) => {
+      if (word.target === 'tech') onJumpToTechCyber({ query: word.term });
       else onJumpToNews(word.term);
     },
     [onJumpToNews, onJumpToTechCyber],

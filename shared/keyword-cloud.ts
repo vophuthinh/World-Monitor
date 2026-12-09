@@ -1,7 +1,8 @@
 /**
  * Word cloud of what is being reported today: phrases that several outlets used in the last 24 hours,
- * plus Google Trends queries. Pure and dependency-free so it can be tested without the UI.
+ * plus Google Trends queries. Pure so it can be tested without the UI.
  */
+import { createSearchMatcher } from './search';
 
 export type CloudKind = 'news' | 'tech' | 'policy' | 'trend';
 
@@ -25,6 +26,11 @@ export interface CloudWord {
   /** 0 < weight <= 1, for sizing. */
   weight: number;
   kind: CloudKind;
+}
+
+/** A cloud word once checked against the lists a click opens; `target` is the tab that holds its items. */
+export interface ResolvedCloudWord extends CloudWord {
+  target: 'news' | 'tech';
 }
 
 const WINDOW_MS = 24 * 3_600_000;
@@ -248,12 +254,8 @@ export function buildKeywordCloud(
   for (const t of trends) {
     const term = t.query.trim();
     if (!term || trendWords.some((w) => w.term.toLowerCase() === term.toLowerCase())) continue;
-    // A trend only counts when today's news feed has a report that mentions it: clicking it opens the news tab, which does not search tech or policy items.
-    const needle = term.toLowerCase();
-    const hits = docs.filter((d) => d.kind === 'news' && d.publishedAt > 0 && now - d.publishedAt <= WINDOW_MS && d.text.toLowerCase().includes(needle));
-    if (hits.length === 0) continue;
     const ratio = maxLog > 0 ? Math.log10(Math.max(0, t.trafficScore) + 1) / maxLog : 1;
-    trendWords.push({ term, docs: hits.length, sources: new Set(hits.map((d) => d.source)).size, weight: 0.35 + 0.35 * ratio, kind: 'trend' });
+    trendWords.push({ term, docs: 0, sources: 0, weight: 0.35 + 0.35 * ratio, kind: 'trend' });
   }
   const trendKeys = new Set(trendWords.map((w) => w.term.toLowerCase()));
 
@@ -269,4 +271,41 @@ export function buildKeywordCloud(
   }));
 
   return [...trendWords.slice(0, limit), ...newsWords].sort((a, b) => b.weight - a.weight || a.term.localeCompare(b.term));
+}
+
+export interface CloudTarget {
+  text: string;
+  source: string;
+  publishedAt: number;
+}
+
+/**
+ * Makes each word agree with what a click shows: the term is searched with the same matcher the tabs use,
+ * in the news list and the tech list. The word opens the list with more hits, its count is that list's
+ * 24-hour hit count, and a word with no hit (policy-only wording, a Trends query nobody wrote about) is dropped.
+ */
+export function resolveCloudWords(
+  words: readonly CloudWord[],
+  news: readonly CloudTarget[],
+  tech: readonly CloudTarget[],
+  now: number,
+): ResolvedCloudWord[] {
+  const recent = (items: readonly CloudTarget[]) =>
+    items.filter((d) => d.publishedAt > 0 && now - d.publishedAt <= WINDOW_MS && d.publishedAt - now <= 3_600_000);
+  const lists = { news: recent(news), tech: recent(tech) };
+  const out: ResolvedCloudWord[] = [];
+  for (const w of words) {
+    const matches = createSearchMatcher(w.term);
+    const hits = {
+      news: lists.news.filter((d) => matches(d.text)),
+      tech: lists.tech.filter((d) => matches(d.text)),
+    };
+    const target = hits.tech.length > hits.news.length ? 'tech' : 'news';
+    const found = hits[target];
+    // Same bar as detection: a phrase needs two reports from two outlets; a Trends query needs one.
+    const sources = new Set(found.map((d) => d.source)).size;
+    if (w.kind === 'trend' ? found.length < 1 : found.length < 2 || sources < 2) continue;
+    out.push({ ...w, docs: found.length, sources, target });
+  }
+  return out;
 }
