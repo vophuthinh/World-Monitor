@@ -77,15 +77,11 @@ function conditionTone(loc: VietnamEnvLocation): string {
 
 export function VietnamEnvSection({
   vietnamEnv,
-  onFlyToLocation,
   onForceRefresh,
-  onOpenWindy,
   refreshingIds,
 }: {
   vietnamEnv: VietnamEnvSnapshot;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
-  onOpenWindy?: () => void;
   refreshingIds?: ReadonlySet<string>;
 }) {
   const [regionTab, setRegionTab] = useState<WeatherRegionTab>('featured');
@@ -130,17 +126,6 @@ export function VietnamEnvSection({
           <span>Thời tiết Việt Nam · ĐBSCL &amp; Biển Đông</span>
         </h2>
         <div className="flex items-center gap-1">
-          {onOpenWindy && (
-            <button
-              type="button"
-              onClick={onOpenWindy}
-              title="Mở Bản đồ Dòng chảy Gió & Sóng Biển Đông trực tiếp (Windy)"
-              className="inline-flex items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
-            >
-              <Wind size={11} weight="bold" />
-              <span>Bản đồ Gió Windy</span>
-            </button>
-          )}
           {onForceRefresh && (
             <button
               type="button"
@@ -231,11 +216,9 @@ export function VietnamEnvSection({
           const aqiMeta = loc.aqiBand ? AQI_BADGE_STYLE[loc.aqiBand] : null;
 
           return (
-            <button
+            <div
               key={loc.id}
-              type="button"
-              onClick={() => onFlyToLocation(loc.lat, loc.lon, isSea ? 6.4 : 8.2)}
-              className={`rounded-md border p-2.5 text-left transition hover:border-cyan-500/45 ${
+              className={`rounded-md border p-2.5 text-left ${
                 loc.stormWarning
                   ? 'border-rose-500/50 bg-rose-950/25'
                   : 'border-slate-800/80 bg-slate-900/70'
@@ -360,7 +343,7 @@ export function VietnamEnvSection({
               )}
 
               {loc.ensemble && <EnsembleLine ensemble={loc.ensemble} />}
-            </button>
+            </div>
           );
         })}
       </div>

@@ -363,7 +363,6 @@ describe('Markets Workstation Upgrade: vnstock-js Quant, Simplize Fundamentals, 
           geopolitics={[]}
           priceFlashes={{}}
           streamConnected={true}
-          onFlyToLocation={vi.fn()}
           translateVi={true}
         />,
       );

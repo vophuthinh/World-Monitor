@@ -94,8 +94,6 @@ export interface RightIntelPanelProps {
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   streamConnected: boolean;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
-  onOpenWindy?: () => void;
   onClose?: () => void;
   /** Panel-only view mode: fill the whole viewport instead of the fixed right column. */
   fullWidth?: boolean;
@@ -143,8 +141,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   refreshingIds,
   onForceRefresh,
   streamConnected,
-  onFlyToLocation,
-  onOpenWindy,
   onClose,
   fullWidth = false,
   initialTab = 'intel',
@@ -448,8 +444,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               refreshingIds={refreshingIds}
               onForceRefresh={onForceRefresh}
               streamConnected={streamConnected}
-              onFlyToLocation={onFlyToLocation}
-              onOpenWindy={onOpenWindy}
               translateVi={translateVi}
               onToggleTranslateVi={toggleTranslateVi}
               onJumpToTechCyber={handleJumpToTechCyber}
@@ -470,7 +464,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 cyberThreats={techCyberPts}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
-                onFlyToLocation={onFlyToLocation}
                 translateVi={translateVi}
                 onToggleTranslateVi={toggleTranslateVi}
                 jumpPayload={techJumpPayload}
@@ -489,7 +482,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 news={firehoseNews}
                 newsStreamStats={firehoseStats}
                 freshNewsIds={firehoseFreshIds}
-                onFlyToLocation={onFlyToLocation}
                 translateVi={translateVi}
                 onToggleTranslateVi={toggleTranslateVi}
                 jumpPayload={newsJumpPayload}
@@ -529,7 +521,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
                 streamConnected={streamConnected}
-                onFlyToLocation={onFlyToLocation}
                 translateVi={translateVi}
                 jumpStockPayload={stockJumpPayload}
               />
@@ -549,7 +540,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 sentimentStats={hptFrozenStats}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
-                onFlyToLocation={onFlyToLocation}
                 onOpenStockChart={handleJumpToMarketsStock}
               />
             </Suspense>

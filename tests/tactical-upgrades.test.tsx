@@ -4,7 +4,6 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandPaletteModal } from '../client/src/components/CommandPaletteModal';
 import { computeRsi14 } from '../client/src/components/right-panel/markets/InteractiveChartSection';
-import { TacticalRulerHud, TimelineReplayBar } from '../client/src/components/TacticalRulerHud';
 import { buildExecutiveBriefingMarkdown } from '../client/src/lib/briefing-export';
 import { parseUrlViewHash, serializeUrlViewHash } from '../client/src/lib/url-state';
 import { createApp } from '../server/app';
@@ -12,7 +11,6 @@ import { CollectorScheduler } from '../server/cache/scheduler';
 import { SnapshotStore } from '../server/cache/snapshot-store';
 import { isValidVnStockSymbol, normalizeDnseStockOhlc } from '../server/collectors/markets/vn-stock-chart';
 import { buildGeodesicCircleRing, measureGeodesicPath } from '../shared/geodesic';
-import { THEATER_PRESETS } from '../shared/registries/theaters';
 import type { MarketOhlcBar } from '../shared/types';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -82,16 +80,12 @@ describe('Tactical, Market & Workflow Upgrades (#1, #4, #5, #6)', () => {
     expect((await app.request('/api/vn-stock-chart?symbol=!!')).status).toBe(400);
   });
 
-  it('#4 & #6 renders TacticalRulerHud, TimelineReplayBar, URL deep-link, Briefing Export & CommandPaletteModal', async () => {
+  it('#6 covers URL deep-link, Briefing Export & CommandPaletteModal', async () => {
     // URL deep-link roundtrip
-    const hash = serializeUrlViewHash({ lat: 10.0452, lon: 105.7469, zoom: 8.2, tab: 'markets', globe: true });
-    expect(parseUrlViewHash(hash)).toEqual({
-      lat: 10.045,
-      lon: 105.747,
-      zoom: 8.2,
-      tab: 'markets',
-      globe: true,
-    });
+    const hash = serializeUrlViewHash({ tab: 'markets' });
+    expect(parseUrlViewHash(hash)).toEqual({ tab: 'markets' });
+    expect(serializeUrlViewHash({ tab: 'intel' })).toBe('');
+    expect(parseUrlViewHash('#lat=10&lon=105&tab=bogus')).toEqual({});
 
     const inspectStockSpy = vi.fn();
     const scanIocSpy = vi.fn();
@@ -103,57 +97,10 @@ describe('Tactical, Market & Workflow Upgrades (#1, #4, #5, #6)', () => {
       await act(async () => {
         root.render(
           <div>
-            <TacticalRulerHud
-              open={true}
-              waypoints={[
-                { lat: 16.05, lon: 108.2, label: 'Đà Nẵng' },
-                { lat: 16.53, lon: 111.62, label: 'QĐ. Hoàng Sa' },
-              ]}
-              rangeAnchor={null}
-              onAddPresetWaypoint={vi.fn()}
-              onUndoWaypoint={vi.fn()}
-              onClearWaypoints={vi.fn()}
-              onSelectRangeAnchor={vi.fn()}
-              onClose={vi.fn()}
-            />
-            <TimelineReplayBar
-              open={true}
-              offsetHours={-6}
-              playing={false}
-              visibleEventCount={14}
-              onChangeOffsetHours={vi.fn()}
-              onTogglePlay={vi.fn()}
-              onClose={vi.fn()}
-            />
             <CommandPaletteModal
               open={true}
               onClose={vi.fn()}
-              theaters={THEATER_PRESETS}
-              activeLayers={{
-                vessels: true,
-                cyberThreats: false,
-                cyberArcs: false,
-                gpsOutages: false,
-                earthquakes: true,
-                natural: false,
-                geopolitics: true,
-                aiDatacenters: false,
-                chokepoints: true,
-                nuclear: false,
-                financeCenters: false,
-                cables: false,
-                weatherRadar: true,
-                cyclones: true,
-                satellite: false,
-                orbits: false,
-              }}
               onSelectTab={vi.fn()}
-              onFlyTo={vi.fn()}
-              onToggleLayer={vi.fn()}
-              onToggleRuler={vi.fn()}
-              onToggleReplay24h={vi.fn()}
-              onToggleGlobe={vi.fn()}
-              onOpenWindy={vi.fn()}
               onCopyViewLink={vi.fn()}
               onExportMarkdown={vi.fn()}
               onPrintBriefing={vi.fn()}
@@ -163,9 +110,6 @@ describe('Tactical, Market & Workflow Upgrades (#1, #4, #5, #6)', () => {
           </div>,
         );
       });
-
-      expect(container.textContent).toContain('TỔNG KHOẢNG CÁCH');
-      expect(container.textContent).toContain('14 sự kiện hiển thị');
 
       // Type "HPT" in CommandPaletteModal and press Enter -> dispatches onInspectVnStock('HPT')
       const cmdInput = container.querySelector('input[placeholder*="Gõ lệnh"]') as HTMLInputElement;

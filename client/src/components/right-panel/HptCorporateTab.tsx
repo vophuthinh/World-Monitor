@@ -5,7 +5,6 @@ import {
   ArrowSquareOut,
   Buildings,
   ChartLineUp,
-  Crosshair,
   FilePdf,
   Globe,
   Handshake,
@@ -34,7 +33,6 @@ export interface HptCorporateTabProps {
   sentimentStats: { pos: number; neg: number; neu: number; total: number };
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   onOpenStockChart?: (symbol: string) => void;
 }
 
@@ -44,7 +42,6 @@ const HptCorporateTab = memo(function HptCorporateTab({
   sentimentStats,
   refreshingIds,
   onForceRefresh,
-  onFlyToLocation,
   onOpenStockChart,
 }: HptCorporateTabProps) {
   const [hptFilter, setHptFilter] = useState<'all' | 'filings' | 'negative' | HptItemCategory>('all');
@@ -104,17 +101,6 @@ const HptCorporateTab = memo(function HptCorporateTab({
               >
                 <ChartLineUp size={11} weight="bold" />
                 Nến HPT
-              </button>
-            )}
-            {hptIntel?.stock && (
-              <button
-                type="button"
-                onClick={() => onFlyToLocation(hptIntel.stock!.hqLat, hptIntel.stock!.hqLon, 12.5)}
-                title="Bay tới Trụ sở HPT tại Khu Công nghệ cao TP.HCM (SHTP)"
-                className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 font-mono text-xs text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
-              >
-                <Crosshair size={10} />
-                SHTP
               </button>
             )}
             {onForceRefresh && (

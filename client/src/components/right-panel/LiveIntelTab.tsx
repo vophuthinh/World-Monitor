@@ -62,8 +62,6 @@ export interface LiveIntelTabProps {
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   streamConnected: boolean;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
-  onOpenWindy?: () => void;
   translateVi: boolean;
   onToggleTranslateVi: () => void;
   onJumpToTechCyber: (opts: { query?: string; scanIoc?: string }) => void;
@@ -89,8 +87,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   refreshingIds,
   onForceRefresh,
   streamConnected,
-  onFlyToLocation,
-  onOpenWindy,
   translateVi,
   onToggleTranslateVi,
   onJumpToTechCyber,
@@ -329,7 +325,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
 
       {/* 1. AI Strategic Theater Posture (6 Operational Theaters) */}
       <div id="intel-region" className="scroll-mt-3">
-        <TheaterPostureSection theaterPostures={theaterPostures} onFlyToLocation={onFlyToLocation} />
+        <TheaterPostureSection theaterPostures={theaterPostures} />
       </div>
 
       {/* 1b. Vietnam Marine Weather, UV/Rain, AQI & NCHMF Storm Alerts */}
@@ -339,9 +335,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       {vietnamEnv && vietnamEnv.locations.length > 0 && (
         <VietnamEnvSection
           vietnamEnv={vietnamEnv}
-          onFlyToLocation={onFlyToLocation}
           onForceRefresh={onForceRefresh}
-          onOpenWindy={onOpenWindy}
           refreshingIds={refreshingIds}
         />
       )}
@@ -381,7 +375,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           trendGeo={trendGeo}
           setTrendGeo={setTrendGeo}
           translateVi={translateVi}
-          onFlyToLocation={onFlyToLocation}
           onForceRefresh={onForceRefresh}
           refreshingIds={refreshingIds}
         />
@@ -405,14 +398,13 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           setIntelTopic={setIntelTopic}
           intelTopicBuckets={intelTopicBuckets}
           translateVi={translateVi}
-          onFlyToLocation={onFlyToLocation}
           onJumpToTechCyber={onJumpToTechCyber}
         />
       </div>
 
       {/* 7. Country Instability & Strategic Risk Index (CII) */}
       <div className="perf-section-deferred">
-        <InstabilityIndexSection ciiScores={ciiScores} onFlyToLocation={onFlyToLocation} />
+        <InstabilityIndexSection ciiScores={ciiScores} />
       </div>
       </div>
       </div>

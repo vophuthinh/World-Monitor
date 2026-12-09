@@ -52,7 +52,7 @@ describe('market UI interactions', () => {
           { id: 'cyber', title: 'Tin bảo mật', source: 'Nguồn', subCategory: 'cyber' as const, publishedAt: 1, url: 'https://example.com/cyber' },
         ], infraStatus: [], activeSourceCount: 1, updatedAt: 1,
       };
-      await act(async () => root.render(<TechCyberTab techCyber={techCyber} cyberThreats={[]} onFlyToLocation={vi.fn()} translateVi={false} onToggleTranslateVi={vi.fn()} jumpPayload={null} />));
+      await act(async () => root.render(<TechCyberTab techCyber={techCyber} cyberThreats={[]} translateVi={false} onToggleTranslateVi={vi.fn()} jumpPayload={null} />));
       const button = [...container.querySelectorAll('button')].find((item) => item.textContent?.includes('AI & ML (1)'));
       await act(async () => button?.click());
       expect(button?.getAttribute('aria-pressed')).toBe('true');
@@ -118,7 +118,7 @@ describe('market UI interactions', () => {
   it('switches tabs and invokes the mobile close control', async () => {
     const onClose = vi.fn();
     await act(async () => root.render(
-      <RightIntelPanel markets={markets} predictions={[]} news={[]} vessels={[]} geopolitics={[]} cyberThreats={[]} priceFlashes={{}} streamConnected={false} onFlyToLocation={vi.fn()} onClose={onClose} />,
+      <RightIntelPanel markets={markets} predictions={[]} news={[]} vessels={[]} geopolitics={[]} cyberThreats={[]} priceFlashes={{}} streamConnected={false} onClose={onClose} />,
     ));
     const marketButton = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Thị trường'));
     await act(async () => marketButton?.click());

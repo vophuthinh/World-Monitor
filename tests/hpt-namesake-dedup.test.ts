@@ -102,6 +102,21 @@ describe('HPT namesake, self-post and filing dedup rules', () => {
     expect(areSameHptStory(q3, q3Long)).toBe(true);
   });
 
+  it('merges a generic board-resolution headline into the full filing title of the same day', () => {
+    const day = Date.UTC(2026, 10, 27);
+    const vietstock = { title: 'HPT: Nghị quyết Hội đồng quản trị', url: 'https://news.google.com/rss/articles/abc', publishedAt: day + 15 * 3_600_000, category: 'it_press_partner' };
+    const cafef = { title: 'HPT: Nghị quyết HĐQT thông qua việc sửa đổi Điều lệ và điều chỉnh Giấy chứng nhận Đăng ký doanh nghiệp', url: 'https://cafef.vn/du-lieu/HPT-3030153/a.chn', publishedAt: day, category: 'exchange_filing' };
+    expect(areSameHptStory(vietstock, cafef)).toBe(true);
+    expect(areSameHptStory(cafef, vietstock)).toBe(true);
+  });
+
+  it('keeps a generic headline separate from a different resolution a week later', () => {
+    const day = Date.UTC(2026, 10, 27);
+    const generic = { title: 'HPT: Nghị quyết Hội đồng quản trị', url: 'https://news.google.com/rss/articles/abc', publishedAt: day, category: 'it_press_partner' };
+    const later = { title: 'HPT: Nghị quyết HĐQT thông qua kế hoạch phát hành cổ phiếu', url: 'https://cafef.vn/du-lieu/HPT-3040000/a.chn', publishedAt: day + 7 * 86_400_000, category: 'exchange_filing' };
+    expect(areSameHptStory(generic, later)).toBe(false);
+  });
+
   it('treats the s.cafef.vn copy of a filing as the same filing', () => {
     expect(canonicalizeHptUrl('https://s.cafef.vn/du-lieu/HPT-3030153/a.chn')).toBe(
       canonicalizeHptUrl('https://cafef.vn/du-lieu/HPT-3030153/b.chn'),

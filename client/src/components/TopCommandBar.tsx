@@ -5,49 +5,31 @@ import {
   Broadcast,
   CheckCircle,
   Clock,
-  ClockCounterClockwise,
   Command,
   Compass,
   CornersIn,
   CornersOut,
-  Cube,
-  Globe,
   Lightning,
   MagnifyingGlass,
-  MapTrifold,
-  NavigationArrow,
   Pulse,
-  Ruler,
-  Rows,
-  SidebarSimple,
   Sun,
   Moon,
   WarningCircle,
   X,
 } from '@phosphor-icons/react';
 import type {
-  BasemapTheme,
   CollectorId,
   CryptoQuote,
   FearGreedSnapshot,
-  MapLayerId,
   MarketQuote,
   SourceHealth,
-  TheaterViewPreset,
   TimeWindow,
 } from '@shared/types';
 import type { FlashDirection, SearchHit } from '../hooks/useMonitorData';
 
 interface TopCommandBarProps {
-  isGlobe: boolean;
-  onToggleGlobe: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
-  basemap: BasemapTheme;
-  onChangeBasemap: (theme: BasemapTheme) => void;
-  theaters: readonly TheaterViewPreset[];
-  activeTheaterId: string;
-  onSelectTheater: (preset: TheaterViewPreset) => void;
   timeWindow: TimeWindow;
   onChangeTimeWindow: (tw: TimeWindow) => void;
   searchQuery: string;
@@ -60,20 +42,9 @@ interface TopCommandBarProps {
   quotes: MarketQuote[];
   crypto: CryptoQuote[];
   fearGreed: FearGreedSnapshot | null;
-  layerCounts: Record<MapLayerId, number>;
   streamConnected: boolean;
   liveTickCount: number;
   priceFlashes: Record<string, FlashDirection>;
-  deadReckoning: boolean;
-  onToggleDeadReckoning: () => void;
-  desktopIntelOpen?: boolean;
-  onToggleDesktopIntel?: () => void;
-  viewMode?: 'map' | 'panel';
-  onToggleViewMode?: () => void;
-  rulerOpen?: boolean;
-  onToggleRuler?: () => void;
-  replayOpen?: boolean;
-  onToggleReplay24h?: () => void;
   onOpenCommandPalette?: () => void;
 }
 
@@ -115,15 +86,8 @@ const LiveClockLine = memo(function LiveClockLine() {
 });
 
 export const TopCommandBar = memo(function TopCommandBar({
-  isGlobe,
-  onToggleGlobe,
   theme,
   onToggleTheme,
-  basemap,
-  onChangeBasemap,
-  theaters,
-  activeTheaterId,
-  onSelectTheater,
   timeWindow,
   onChangeTimeWindow,
   searchQuery,
@@ -136,20 +100,9 @@ export const TopCommandBar = memo(function TopCommandBar({
   quotes,
   crypto,
   fearGreed,
-  layerCounts,
   streamConnected,
   liveTickCount,
   priceFlashes,
-  deadReckoning,
-  onToggleDeadReckoning,
-  desktopIntelOpen = true,
-  onToggleDesktopIntel,
-  viewMode = 'map',
-  onToggleViewMode,
-  rulerOpen = false,
-  onToggleRuler,
-  replayOpen = false,
-  onToggleReplay24h,
   onOpenCommandPalette,
 }: TopCommandBarProps) {
   const [healthOpen, setHealthOpen] = useState(false);
@@ -348,63 +301,6 @@ export const TopCommandBar = memo(function TopCommandBar({
             ))}
           </div>
 
-          {/* Map-only controls: hidden in panel-only view mode */}
-          {viewMode === 'map' && (
-          <>
-          {/* Dead-Reckoning Live Motion Toggle */}
-          <button
-            type="button"
-            onClick={onToggleDeadReckoning}
-            aria-label="Trượt mượt"
-            title="Ngoại suy chuyển động mượt (Dead-Reckoning) cho Tàu hàng & Dầu AIS theo vận tốc thực"
-            className={`hidden min-h-7 shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition sm:inline-flex ${
-              deadReckoning
-                ? 'border-cyan-500/45 bg-cyan-500/15 text-cyan-200'
-                : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <NavigationArrow size={12} weight={deadReckoning ? 'fill' : 'regular'} />
-            <span className="hidden 2xl:inline">Trượt mượt</span>
-          </button>
-
-          {onToggleRuler && (
-            <button
-              type="button"
-              onClick={onToggleRuler}
-              aria-pressed={rulerOpen}
-              aria-label="Bật hoặc tắt thước đo hải lý và vòng bán kính EEZ"
-              title="Thước đo Hải lý (nm/km), Phương vị, ETA & Vòng bán kính 200nm EEZ"
-              className={`inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition sm:min-h-7 sm:min-w-0 ${
-                rulerOpen
-                  ? 'border-cyan-500/50 bg-cyan-500/18 text-cyan-200'
-                  : 'border-slate-800 bg-[#0a1220] text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200'
-              }`}
-            >
-              <Ruler size={14} />
-              <span className="hidden 2xl:inline">Đo hải lý</span>
-            </button>
-          )}
-
-          {onToggleReplay24h && (
-            <button
-              type="button"
-              onClick={onToggleReplay24h}
-              aria-pressed={replayOpen}
-              aria-label="Bật hoặc tắt thanh tua ngược diễn biến 24 giờ"
-              title="Tua ngược & Phát lại diễn biến 24 giờ trên bản đồ"
-              className={`inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition sm:min-h-7 sm:min-w-0 ${
-                replayOpen
-                  ? 'border-cyan-500/50 bg-cyan-500/18 text-cyan-200'
-                  : 'border-slate-800 bg-[#0a1220] text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200'
-              }`}
-            >
-              <ClockCounterClockwise size={14} />
-              <span className="hidden 2xl:inline">Tua 24h</span>
-            </button>
-          )}
-          </>
-          )}
-
           {onOpenCommandPalette && (
             <button
               type="button"
@@ -418,39 +314,6 @@ export const TopCommandBar = memo(function TopCommandBar({
             </button>
           )}
 
-          {viewMode === 'map' && (
-          <>
-          {/* 2D Mercator <-> 3D Globe Toggle */}
-          <button
-            type="button"
-            onClick={onToggleGlobe}
-            className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border px-2 py-1 font-mono text-[11px] font-semibold transition active:scale-[0.98] sm:min-h-7 ${
-              isGlobe
-                ? 'border-cyan-500/50 bg-cyan-500/18 text-cyan-200'
-                : 'border-slate-800 bg-[#0a1220] text-slate-200 hover:border-slate-700'
-            }`}
-          >
-            {isGlobe ? <Globe size={14} weight="duotone" className="text-cyan-300" /> : <MapTrifold size={14} />}
-            <span>{isGlobe ? '3D' : '2D'}</span>
-            <Cube size={11} className="hidden opacity-60 sm:inline" />
-          </button>
-
-          {/* Basemap Selector */}
-          <select
-            id="basemap-theme-select"
-            name="basemapTheme"
-            aria-label="Chọn bản đồ nền"
-            value={basemap}
-            onChange={(e) => onChangeBasemap(e.target.value as BasemapTheme)}
-            className="hidden min-h-7 shrink-0 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 text-[11px] text-slate-300 focus:border-cyan-400 focus:outline-none md:block"
-          >
-            <option value="dark-matter">Dark Matter</option>
-            <option value="voyager">Voyager</option>
-            <option value="positron">Positron Light</option>
-          </select>
-          </>
-          )}
-
           {/* Application Theme Toggle */}
           <button
             type="button"
@@ -462,38 +325,6 @@ export const TopCommandBar = memo(function TopCommandBar({
             {theme === 'light' ? <Moon size={14} weight="duotone" /> : <Sun size={14} weight="duotone" />}
             <span className="hidden 2xl:inline">{theme === 'light' ? 'Tối' : 'Sáng'}</span>
           </button>
-
-          {/* Way back to panel-only; hidden in panel mode, where the map is not offered */}
-          {onToggleViewMode && viewMode === 'map' && (
-            <button
-              type="button"
-              onClick={onToggleViewMode}
-              title="Chế độ chỉ Bảng (ẩn bản đồ, bảng toàn màn hình)"
-              aria-label="Chế độ chỉ bảng"
-              className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 sm:min-h-7 sm:min-w-0"
-            >
-              <Rows size={14} weight="duotone" />
-              <span className="hidden 2xl:inline">Chỉ bảng</span>
-            </button>
-          )}
-
-          {/* Desktop Right Intel Panel Collapse/Expand (Full-Map Mode) */}
-          {onToggleDesktopIntel && viewMode === 'map' && (
-            <button
-              type="button"
-              onClick={onToggleDesktopIntel}
-              aria-label={desktopIntelOpen ? 'Ẩn bảng' : 'Hiện bảng'}
-              title={desktopIntelOpen ? 'Thu gọn Bảng Intel để mở rộng Bản đồ toàn khung' : 'Hiện lại Bảng Intel bên phải'}
-              className={`hidden min-h-7 shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition lg:inline-flex ${
-                desktopIntelOpen
-                  ? 'border-slate-800 bg-[#0a1220] text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200'
-                  : 'border-cyan-500/50 bg-cyan-500/18 text-cyan-200'
-              }`}
-            >
-              <SidebarSimple size={14} weight={desktopIntelOpen ? 'duotone' : 'regular'} />
-              <span className="hidden 2xl:inline">{desktopIntelOpen ? 'Ẩn bảng' : 'Hiện bảng'}</span>
-            </button>
-          )}
 
           {/* Browser Native Fullscreen Toggle */}
           <button
@@ -604,28 +435,7 @@ export const TopCommandBar = memo(function TopCommandBar({
 
       {/* Row 2: Unified Single-Row Theater Navigation + Live Market Ticker (<= 74px total header height on desktop!) */}
       <div className="flex items-center justify-between gap-2 overflow-x-auto border-t border-slate-800/85 bg-slate-950/60 px-2.5 py-1 sm:px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <nav className={`shrink-0 items-center gap-1 ${viewMode === 'map' ? 'flex' : 'hidden'}`} aria-label="Khung nhìn khu vực">
-          {theaters.map((preset) => {
-            const isActive = activeTheaterId === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                title={preset.description}
-                onClick={() => onSelectTheater(preset)}
-                className={`inline-flex min-h-7 shrink-0 items-center rounded-md px-2 py-0.5 text-xs font-medium transition sm:min-h-6 sm:text-[11px] ${
-                  isActive
-                    ? 'border border-cyan-500/45 bg-cyan-500/15 font-semibold text-cyan-200'
-                    : 'border border-transparent text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
-                }`}
-              >
-                {preset.shortLabel}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="hidden items-center gap-2 border-l border-slate-800 pl-2.5 font-mono text-[11px] tabular-nums sm:flex">
+        <div className="hidden items-center gap-2 font-mono text-[11px] tabular-nums sm:flex">
           <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-cyan-400">
             <Lightning size={11} weight="fill" />
             <span>LIVE</span>

@@ -117,7 +117,6 @@ describe('Microsoft Tech & Learn Hub in TechCyberTab', () => {
         <TechCyberTab
           techCyber={SNAPSHOT}
           cyberThreats={[]}
-          onFlyToLocation={vi.fn()}
           translateVi={true}
           onToggleTranslateVi={vi.fn()}
           jumpPayload={null}

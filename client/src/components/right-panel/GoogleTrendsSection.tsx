@@ -1,7 +1,6 @@
 import {
   ArrowsClockwise,
   ArrowSquareOut,
-  Crosshair,
   Fire,
   GlobeHemisphereWest,
   MagnifyingGlass,
@@ -11,13 +10,12 @@ import type { CollectorId, GoogleTrendGeo, GoogleTrendsSnapshot } from '@shared/
 import { safeHref } from '../../lib/safe-href';
 import { VietnamFlagIcon } from '../ui/TacticalIcons';
 
-export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo, setTrendGeo, translateVi, onFlyToLocation, onForceRefresh, refreshingIds }: {
+export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo, setTrendGeo, translateVi, onForceRefresh, refreshingIds }: {
   activeGoogleTrends: GoogleTrendsSnapshot['global'];
   googleTrends?: GoogleTrendsSnapshot;
   trendGeo: GoogleTrendGeo;
   setTrendGeo: (geo: GoogleTrendGeo) => void;
   translateVi: boolean;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   refreshingIds?: ReadonlySet<string>;
 }) {
@@ -150,16 +148,6 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
                   >
                     Google Trends <ArrowSquareOut size={10} />
                   </a>
-                  {tr.matchedLat !== undefined && tr.matchedLon !== undefined && (
-                    <button
-                      type="button"
-                      onClick={() => onFlyToLocation(tr.matchedLat!, tr.matchedLon!, 5.5)}
-                      className="inline-flex items-center gap-1 text-cyan-300 hover:underline"
-                    >
-                      <Crosshair size={10} />
-                      Bay tới: {tr.matchedLocation}
-                    </button>
-                  )}
                 </div>
               </div>
             );

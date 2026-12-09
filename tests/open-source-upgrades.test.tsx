@@ -27,7 +27,6 @@ import {
   resetCtBrandRadarCacheForTest,
 } from '../server/collectors/hpt/ct-radar';
 
-import { FeatureInspector } from '../client/src/components/FeatureInspector';
 import PolicyLegalTab from '../client/src/components/right-panel/PolicyLegalTab';
 import { VnMarketHeatmapSection } from '../client/src/components/right-panel/markets/VnMarketHeatmapSection';
 
@@ -317,48 +316,13 @@ describe('Open-Source Upgrades Suite (TradingView VPVR/VWAP, HOSE Treemap, Legal
     expect(eastWall.uKmh).toBeLessThan(0); // Inward cross-isobar inflow toward eye (westward)
   });
 
-  it('enriches threat actors from MISP Galaxy in FeatureInspector and detects HPT lookalike certificates in CT Radar', async () => {
+  it('enriches threat actors from MISP Galaxy and detects HPT lookalike certificates in CT Radar', async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
     // 1. MISP Galaxy matching
     const mustang = matchThreatActorProfile('New Bronze President / Earth Preta campaign targeting ASEAN maritime');
     expect(mustang?.id).toBe('mustang-panda');
     expect(matchThreatActorProfile('Benign weather forecast in Hanoi')).toBeNull();
-
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    const root = createRoot(container);
-    try {
-      await act(async () => {
-        root.render(
-          <FeatureInspector
-            selected={{
-              kind: 'point',
-              feature: {
-                id: 'apt:oceanlotus',
-                layer: 'cyberThreats',
-                title: 'OceanLotus C2 Node',
-                subtitle: 'Active APT32 infrastructure',
-                category: 'apt',
-                severity: 'critical',
-                lat: 16.0,
-                lon: 108.2,
-                timestamp: 1_796_500_000_000,
-                source: 'ThreatFeed',
-                meta: { ip: '198.51.100.42' },
-              },
-            }}
-            onClose={() => {}}
-            onFlyTo={() => {}}
-          />,
-        );
-      });
-      expect(container.textContent).toContain('HỒ SƠ MISP GALAXY');
-      expect(container.textContent).toContain('APT32 (OceanLotus)');
-    } finally {
-      await act(async () => root.unmount());
-      container.remove();
-    }
 
     // 2. Certificate Transparency Brand & Phishing Scorer
     expect(scoreBrandDomainCandidate('*.hsoc.hpt.vn', 'hpt.vn')?.kind).toBe('verified_asset');

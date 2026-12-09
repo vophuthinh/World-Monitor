@@ -20,7 +20,7 @@ it('shows missing YTD as unknown and labels retained HPT data', async () => {
   const root = createRoot(container);
   try {
     await act(async () => root.render(<HptCorporateTab hptIntel={snapshot}
-      sentimentStats={{ pos: 0, neg: 0, neu: 0, total: 0 }} onFlyToLocation={() => {}} />));
+      sentimentStats={{ pos: 0, neg: 0, neu: 0, total: 0 }} />));
     expect(container.textContent).toContain('YTD —');
     expect(container.textContent).toContain('Giữ lại dữ liệu cũ: giá HPT, tin HPT');
     const details = [...container.querySelectorAll('details')];
@@ -32,11 +32,11 @@ it('shows missing YTD as unknown and labels retained HPT data', async () => {
     expect(details[0]?.open).toBe(true);
     expect(container.textContent).toContain('Tích cực 0 · Trung lập 0 · Tiêu cực 0');
     await act(async () => root.render(<HptCorporateTab hptIntel={snapshot} sourceStale
-      sentimentStats={{ pos: 0, neg: 0, neu: 0, total: 0 }} onFlyToLocation={() => {}} />));
+      sentimentStats={{ pos: 0, neg: 0, neu: 0, total: 0 }} />));
     expect(container.textContent).toContain('Nguồn HPT lỗi; dữ liệu có thể đã cũ');
     snapshot.stock = { ...snapshot.stock!, priceKind: 'reference', changePercent: undefined, volume: undefined };
     await act(async () => root.render(<HptCorporateTab hptIntel={snapshot}
-      sentimentStats={{ pos: 0, neg: 0, neu: 0, total: 0 }} onFlyToLocation={() => {}} />));
+      sentimentStats={{ pos: 0, neg: 0, neu: 0, total: 0 }} />));
     expect(container.textContent).toContain('Giá tham chiếu');
     expect(container.textContent).toContain('KL: —');
     expect(container.textContent).not.toContain('+0.00%');

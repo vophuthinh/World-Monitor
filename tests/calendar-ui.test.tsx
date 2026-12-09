@@ -18,7 +18,7 @@ it('updates the calendar when the Vietnam calendar day changes', async () => {
       <MarketsMacroTab
         markets={{ quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: 0 }}
         predictions={[]} regimeHistory={[]} vessels={[]} geopolitics={[]}
-        priceFlashes={{}} streamConnected={false} onFlyToLocation={vi.fn()} translateVi={false}
+        priceFlashes={{}} streamConnected={false} translateVi={false}
       />,
     ));
     const fomc = () => [...container.querySelectorAll('span')].find((span) => span.textContent?.includes('Họp Lãi suất FOMC'))?.parentElement?.parentElement?.parentElement?.textContent;
@@ -41,7 +41,7 @@ it('does not recalculate macro reports for crypto or PAXG ticks', async () => {
   };
   const props = {
     predictions: [], regimeHistory: [], vessels: [], geopolitics: [],
-    priceFlashes: {}, streamConnected: true, onFlyToLocation: vi.fn(), translateVi: false,
+    priceFlashes: {}, streamConnected: true, translateVi: false,
   };
   const container = document.createElement('div');
   const root = createRoot(container);
