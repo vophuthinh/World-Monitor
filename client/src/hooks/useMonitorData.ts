@@ -2,6 +2,7 @@ import { createSearchMatcher } from '@shared/search';
 import { applyVnTick } from '@shared/vn-live';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  AiSitrepSnapshot,
   BootstrapResponse,
   BreakingAlertItem,
   CollectorId,
@@ -35,6 +36,72 @@ const TIME_WINDOW_MS: Record<Exclude<TimeWindow, 'all'>, number> = {
 const EMPTY_POINTS: GeoPointFeature[] = [];
 const EMPTY_NEWS: NewsItem[] = [];
 const EMPTY_PREDICTIONS: PredictionItem[] = [];
+
+const BOOTSTRAP_COALESCE_DEBOUNCE_MS = 4_000;
+const BOOTSTRAP_MIN_GAP_MS = 10_000;
+const MAX_SEARCH_HITS = 24;
+
+const LIVE_FAST_OR_STREAM_COLLECTORS: ReadonlySet<CollectorId> = new Set([
+  'maritime-vessels',
+  'earthquakes',
+  'polymarket',
+  'google-trends',
+  'space-weather',
+]);
+
+const sitrepListeners = new Set<(sitrep: AiSitrepSnapshot) => void>();
+
+export function notifyAiSitrepUpdated(sitrep: AiSitrepSnapshot): void {
+  for (const listener of sitrepListeners) {
+    listener(sitrep);
+  }
+}
+
+export function formatMonitorFetchError(
+  err: unknown,
+  fallback = 'Mất kết nối tới máy chủ API',
+): string {
+  if (!err) return fallback;
+  const name =
+    typeof err === 'object' &&
+    err !== null &&
+    'name' in err &&
+    typeof (err as { name?: unknown }).name === 'string'
+      ? (err as { name: string }).name
+      : '';
+  const rawMsg =
+    typeof err === 'string'
+      ? err
+      : err instanceof Error
+        ? err.message
+        : typeof err === 'object' &&
+            err !== null &&
+            'message' in err &&
+            typeof (err as { message?: unknown }).message === 'string'
+          ? (err as { message: string }).message
+          : '';
+  const combined = `${name} ${rawMsg}`.toLowerCase();
+
+  if (
+    name === 'TimeoutError' ||
+    name === 'AbortError' ||
+    /signal timed out|timed?\s*out|timeout|aborted due to timeout|operation was aborted|aborterror|timeouterror|etimedout/.test(
+      combined,
+    )
+  ) {
+    return 'Máy chủ phản hồi chậm (quá thời gian chờ)';
+  }
+
+  if (
+    /failed to fetch|fetch failed|networkerror|network error|load failed|econnrefused|econnreset|enotfound|err_network|socket hang up/.test(
+      combined,
+    )
+  ) {
+    return 'Mất kết nối tới máy chủ API';
+  }
+
+  return rawMsg.trim() || fallback;
+}
 
 function filterTimeWindow<T>(items: readonly T[], timeWindow: TimeWindow, getTime: (item: T) => number): T[] {
   const now = Date.now();
@@ -103,7 +170,16 @@ function replayRealtimeEvents(data: BootstrapResponse, events: readonly Realtime
         const ticks = new Map(event.ticks.map((tick) => [tick.symbol, tick]));
         const crypto = current.markets.crypto.map((coin) => {
           const tick = ticks.get(coin.symbol);
-          return tick ? { ...coin, marketDataFetchedAt: coin.marketDataFetchedAt ?? coin.updatedAt, priceUsd: tick.price, changePercent24h: tick.changePercent24h, updatedAt: event.ts } : coin;
+          return tick
+            ? {
+                ...coin,
+                marketDataFetchedAt: coin.marketDataFetchedAt ?? coin.updatedAt,
+                priceUsd: tick.price,
+                changePercent24h: tick.changePercent24h,
+                updatedAt: event.ts,
+                retained: false,
+              }
+            : coin;
         });
         const quotes = updatePaxgQuote(current.markets.quotes, ticks.get('PAXG'), event.ts);
         current = { ...current, markets: { ...current.markets, crypto, quotes } };
@@ -145,8 +221,24 @@ export function useMonitorData() {
   const missedHiddenBootstrapRef = useRef(false);
   const bootstrapInFlightRef = useRef(false);
   const bootstrapPendingRef = useRef(false);
+  const lastBootstrapDoneAtRef = useRef(0);
   const realtimeBuffersRef = useRef(new Set<RealtimeServerEvent[]>());
   const tickPricesRef = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    const onSitrep = (sitrep: AiSitrepSnapshot) => {
+      if (!mountedRef.current) return;
+      setData((prev) =>
+        prev && (!prev.aiSitrep || sitrep.generatedAt >= prev.aiSitrep.generatedAt)
+          ? { ...prev, aiSitrep: sitrep }
+          : prev,
+      );
+    };
+    sitrepListeners.add(onSitrep);
+    return () => {
+      sitrepListeners.delete(onSitrep);
+    };
+  }, []);
 
   useEffect(() => {
     if (!data) return;
@@ -166,6 +258,10 @@ export function useMonitorData() {
     if (bootstrapInFlightRef.current) {
       if (silent) bootstrapPendingRef.current = true;
       return null;
+    }
+    if (bootstrapDebounceRef.current) {
+      clearTimeout(bootstrapDebounceRef.current);
+      bootstrapDebounceRef.current = null;
     }
     bootstrapInFlightRef.current = true;
     const events: RealtimeServerEvent[] = [];
@@ -192,9 +288,15 @@ export function useMonitorData() {
       const json = (await resp.json()) as BootstrapResponse;
       if (!mountedRef.current) return json;
       setData((prev) => {
+        const preservedSitrep =
+          prev?.aiSitrep?.format === 'daily-v2' &&
+          prev.aiSitrep.generatedAt > (json.aiSitrep?.generatedAt ?? 0)
+            ? prev.aiSitrep
+            : json.aiSitrep;
         if (prev && prev.serverTime > json.serverTime) {
           return replayRealtimeEvents({
             ...json,
+            aiSitrep: preservedSitrep,
             serverTime: prev.serverTime,
             layers: { ...json.layers, vessels: prev.layers.vessels, earthquakes: prev.layers.earthquakes },
             markets: { ...json.markets, ...prev.markets, macro: json.markets.macro },
@@ -203,23 +305,37 @@ export function useMonitorData() {
             health: prev.health,
           }, events, json.serverTime);
         }
-        return replayRealtimeEvents(json, events);
+        return replayRealtimeEvents({ ...json, aiSitrep: preservedSitrep }, events);
       });
       setError(null);
       return json;
     } catch (err) {
       if (mountedRef.current) {
-        setError(err instanceof Error ? err.message : 'Không thể kết nối máy chủ API');
+        setError(formatMonitorFetchError(err, 'Mất kết nối tới máy chủ API'));
       }
       return null;
     } finally {
       realtimeBuffersRef.current.delete(events);
       bootstrapInFlightRef.current = false;
+      lastBootstrapDoneAtRef.current = Date.now();
       if (bootstrapPendingRef.current && mountedRef.current) {
         bootstrapPendingRef.current = false;
-        queueMicrotask(() => {
-          if (mountedRef.current) void loadBootstrap(true);
-        });
+        if (!silent) {
+          queueMicrotask(() => {
+            if (mountedRef.current) void loadBootstrap(true);
+          });
+        } else if (!bootstrapDebounceRef.current) {
+          bootstrapDebounceRef.current = setTimeout(() => {
+            bootstrapDebounceRef.current = null;
+            if (!mountedRef.current) return;
+            if (typeof document !== 'undefined' && document.hidden) {
+              missedHiddenBootstrapRef.current = true;
+              return;
+            }
+            missedHiddenBootstrapRef.current = false;
+            void loadBootstrap(true);
+          }, BOOTSTRAP_MIN_GAP_MS);
+        }
       }
       if (mountedRef.current && !silent) {
         setLoading(false);
@@ -228,16 +344,50 @@ export function useMonitorData() {
   }, []);
 
   const scheduleCoalescedBootstrap = useCallback(() => {
-    if (bootstrapDebounceRef.current) return;
+    if (bootstrapInFlightRef.current) {
+      bootstrapPendingRef.current = true;
+      return;
+    }
+    if (bootstrapDebounceRef.current) {
+      clearTimeout(bootstrapDebounceRef.current);
+      bootstrapDebounceRef.current = null;
+    }
+    const elapsed =
+      lastBootstrapDoneAtRef.current > 0 ? Date.now() - lastBootstrapDoneAtRef.current : BOOTSTRAP_MIN_GAP_MS;
+    const remainingGap = Math.max(0, BOOTSTRAP_MIN_GAP_MS - elapsed);
+    const delay = Math.max(BOOTSTRAP_COALESCE_DEBOUNCE_MS, remainingGap);
+
     bootstrapDebounceRef.current = setTimeout(() => {
       bootstrapDebounceRef.current = null;
+      if (!mountedRef.current) return;
       if (typeof document !== 'undefined' && document.hidden) {
         missedHiddenBootstrapRef.current = true;
         return;
       }
+      if (bootstrapInFlightRef.current) {
+        bootstrapPendingRef.current = true;
+        return;
+      }
+      const gapLeft =
+        lastBootstrapDoneAtRef.current > 0
+          ? BOOTSTRAP_MIN_GAP_MS - (Date.now() - lastBootstrapDoneAtRef.current)
+          : 0;
+      if (gapLeft > 0) {
+        bootstrapDebounceRef.current = setTimeout(() => {
+          bootstrapDebounceRef.current = null;
+          if (!mountedRef.current) return;
+          if (typeof document !== 'undefined' && document.hidden) {
+            missedHiddenBootstrapRef.current = true;
+            return;
+          }
+          missedHiddenBootstrapRef.current = false;
+          void loadBootstrap(true);
+        }, gapLeft);
+        return;
+      }
       missedHiddenBootstrapRef.current = false;
       void loadBootstrap(true);
-    }, 1_200);
+    }, delay);
   }, [loadBootstrap]);
 
   const loadLiveFast = useCallback(async () => {
@@ -288,7 +438,7 @@ export function useMonitorData() {
       });
     } catch (err) {
       if (mountedRef.current) {
-        setFastError(err instanceof Error ? err.message : 'Không thể cập nhật dữ liệu nhanh');
+        setFastError(formatMonitorFetchError(err, 'Không thể cập nhật dữ liệu nhanh'));
       }
     } finally {
       realtimeBuffersRef.current.delete(events);
@@ -313,7 +463,7 @@ export function useMonitorData() {
 
       const updatedCrypto = prev.markets.crypto.map((coin) => {
         const live = tickMap.get(coin.symbol);
-        if (!live || (live.price === coin.priceUsd && live.changePercent24h === coin.changePercent24h)) return coin;
+        if (!live || (!coin.retained && live.price === coin.priceUsd && live.changePercent24h === coin.changePercent24h)) return coin;
         anyChanged = true;
         return {
           ...coin,
@@ -321,6 +471,7 @@ export function useMonitorData() {
           priceUsd: live.price,
           changePercent24h: live.changePercent24h,
           updatedAt: ts,
+          retained: false,
         };
       });
 
@@ -417,12 +568,8 @@ export function useMonitorData() {
             );
           } else if (ev.type === 'collector_sync') {
             setData((prev) => (prev ? { ...prev, health: ev.health } : prev));
-            // Debounce slower collector syncs into one coalesced bootstrap fetch instead of N concurrent downloads
-            if (
-              ev.collectorId !== 'maritime-vessels' &&
-              ev.collectorId !== 'polymarket' &&
-              ev.collectorId !== 'google-trends'
-            ) {
+            // Ignore fast/realtime collectors covered by SSE or /api/live-fast; coalesce slower snapshots
+            if (!LIVE_FAST_OR_STREAM_COLLECTORS.has(ev.collectorId)) {
               scheduleCoalescedBootstrap();
             }
           } else if (ev.type === 'breaking_alert' && !alertsMutedRef.current) {
@@ -533,7 +680,7 @@ export function useMonitorData() {
         if (mountedRef.current) {
           setRefreshErrors((prev) => ({
             ...prev,
-            [collectorId]: err instanceof Error ? err.message : 'Không thể làm mới',
+            [collectorId]: formatMonitorFetchError(err, 'Không thể làm mới'),
           }));
         }
       } finally {
@@ -602,11 +749,16 @@ export function useMonitorData() {
     if (!q || !hasBootstrapped) return [];
 
     const matches = createSearchMatcher(q);
-    const hits: SearchHit[] = [];
+    const predHits: SearchHit[] = [];
+    const newsHits: SearchHit[] = [];
+    const techHits: SearchHit[] = [];
+    const policyHits: SearchHit[] = [];
+    const hptHits: SearchHit[] = [];
+    const trendHits: SearchHit[] = [];
 
     for (const pred of filteredData.predictions) {
       if (matches(pred.title)) {
-        hits.push({
+        predHits.push({
           id: `pm:${pred.id}`,
           kind: 'prediction',
           badge: `YES ${pred.yesPercent}%`,
@@ -614,7 +766,7 @@ export function useMonitorData() {
           subtitle: `Polymarket · Vol $${(pred.volumeUsd / 1_000_000).toFixed(2)}M`,
           url: pred.url,
         });
-        if (hits.length >= 26) break;
+        if (predHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
@@ -622,7 +774,7 @@ export function useMonitorData() {
       if (
         matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${item.matchedLocation ?? ''}`)
       ) {
-        hits.push({
+        newsHits.push({
           id: `nw:${item.id}`,
           kind: 'news',
           badge: 'NEWS',
@@ -630,7 +782,7 @@ export function useMonitorData() {
           subtitle: `${item.source}${item.matchedLocation ? ` · ${item.matchedLocation}` : ''}`,
           url: item.url,
         });
-        if (hits.length >= 32) break;
+        if (newsHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
@@ -638,7 +790,7 @@ export function useMonitorData() {
       if (
         matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${item.cveId ?? ''} ${item.matchedLocation ?? ''}`)
       ) {
-        hits.push({
+        techHits.push({
           id: `tc:${item.id}`,
           kind: 'news',
           badge: item.cveId ?? (item.subCategory === 'cyber' ? 'CYBER' : 'AI/TECH'),
@@ -646,7 +798,7 @@ export function useMonitorData() {
           subtitle: `${item.source}${item.matchedLocation ? ` · ${item.matchedLocation}` : ''}`,
           url: item.url,
         });
-        if (hits.length >= 34) break;
+        if (techHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
@@ -654,7 +806,7 @@ export function useMonitorData() {
       if (
         matches(`${doc.title} ${doc.docCode ?? ''} ${doc.typeBadge} ${doc.sector} ${doc.source}`)
       ) {
-        hits.push({
+        policyHits.push({
           id: `pl:${doc.id}`,
           kind: 'news',
           badge: doc.docCode ?? doc.typeBadge,
@@ -662,13 +814,13 @@ export function useMonitorData() {
           subtitle: `${doc.source} · ${doc.sector}`,
           url: doc.pdfUrl ?? doc.url,
         });
-        if (hits.length >= 36) break;
+        if (policyHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
     for (const hpt of hptIntelRef?.items ?? []) {
       if (matches(`hpt ${hpt.title} ${hpt.badge} ${hpt.source}`)) {
-        hits.push({
+        hptHits.push({
           id: `hpt:${hpt.id}`,
           kind: 'news',
           badge: `HPT · ${hpt.badge}`,
@@ -676,7 +828,7 @@ export function useMonitorData() {
           subtitle: `${hpt.source} · ${hpt.dateLabel ?? ''}`,
           url: hpt.pdfUrl ?? hpt.url,
         });
-        if (hits.length >= 38) break;
+        if (hptHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
@@ -687,7 +839,7 @@ export function useMonitorData() {
       if (
         matches(`${trend.query} ${trend.topNewsTitle ?? ''} ${trend.topNewsTitleVi ?? ''}`)
       ) {
-        hits.push({
+        trendHits.push({
           id: `gt:${trend.id}`,
           kind: 'news',
           badge: `TREND ${trend.approxTraffic}`,
@@ -695,11 +847,35 @@ export function useMonitorData() {
           subtitle: `Google Trends ${trend.geo} · ${trend.topNewsTitleVi || trend.topNewsTitle || ''}`,
           url: trend.topNewsUrl ?? trend.trendUrl,
         });
-        if (hits.length >= 38) break;
+        if (trendHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
-    return hits.slice(0, 24);
+    const buckets: ReadonlyArray<{ items: SearchHit[]; quota: number }> = [
+      { items: predHits, quota: 5 },
+      { items: newsHits, quota: 7 },
+      { items: techHits, quota: 4 },
+      { items: policyHits, quota: 4 },
+      { items: hptHits, quota: 2 },
+      { items: trendHits, quota: 2 },
+    ];
+
+    const take = buckets.map((b) => Math.min(b.items.length, b.quota));
+    let remaining = MAX_SEARCH_HITS - take.reduce((sum, n) => sum + n, 0);
+
+    while (remaining > 0) {
+      let progressed = false;
+      for (let i = 0; i < buckets.length && remaining > 0; i += 1) {
+        if (take[i]! < buckets[i]!.items.length) {
+          take[i]! += 1;
+          remaining -= 1;
+          progressed = true;
+        }
+      }
+      if (!progressed) break;
+    }
+
+    return buckets.flatMap((b, i) => b.items.slice(0, take[i]));
   }, [
     deferredSearchQuery,
     hasBootstrapped,

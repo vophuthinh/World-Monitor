@@ -9,7 +9,10 @@ import {
   evaluateMacroHealth,
   evaluateQuantRiskReport,
 } from '@shared/macro-health';
-import { collectObservationWarnings } from '@shared/macro/observation-freshness';
+import {
+  collectObservationWarnings,
+  isUsableFredObservation,
+} from '@shared/macro/observation-freshness';
 import { isFreshQuantRiskSeries } from '@shared/macro/quant-risk';
 import type {
   CollectorId,
@@ -68,6 +71,7 @@ export interface MarketsMacroTabProps {
   streamConnected: boolean;
   translateVi: boolean;
   jumpStockPayload?: { symbol: string; seq: number } | null;
+  onConsumeStockJump?: (seq: number) => void;
 }
 
 /** Reference sections stay closed in Overview so the key panels are not buried in a very long page. */
@@ -99,6 +103,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   onForceRefresh,
   translateVi,
   jumpStockPayload = null,
+  onConsumeStockJump,
 }: MarketsMacroTabProps) {
   const [workspace, setWorkspace] = useState<MarketsWorkspaceId>('overview');
   const [macroRegion, setMacroRegion] = useState<'VN' | 'US'>('VN');
@@ -114,7 +119,8 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
     setWorkspace('vn_stocks');
     setLocalTickerReq(jumpStockPayload);
     scrollContainerRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' });
-  }, [jumpStockPayload]);
+    onConsumeStockJump?.(jumpStockPayload.seq);
+  }, [jumpStockPayload, onConsumeStockJump]);
 
   const handlePickVnStock = useCallback((symbol: string) => {
     setLocalTickerReq((prev) => ({ symbol, seq: (prev?.seq ?? 0) + 1 }));
@@ -223,6 +229,18 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
     () => collectObservationWarnings(markets, calendarNow),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [markets.fred, markets.vnMacroPulse, markets.macro, calendarNow],
+  );
+
+  const hasUsableFredMarketItems = useMemo(
+    () =>
+      Boolean(
+        markets.fred?.some(
+          (fm) =>
+            isUsableFredObservation(fm, calendarNow) &&
+            (fm.pillar === 'market' || fm.id === 'FEDFUNDS' || fm.id === 'T10Y2Y'),
+        ),
+      ),
+    [markets.fred, calendarNow],
   );
 
   const catalystCalendar = useMemo(
@@ -423,7 +441,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           {chokepointImpacts.length > 0 && (
             <ChokepointImpactSection chokepointImpacts={chokepointImpacts} />
           )}
-          {(markets.fred?.length ?? 0) > 0 && (
+          {hasUsableFredMarketItems && (
             <SectionSurface>
               <FredSection markets={markets} />
             </SectionSurface>
@@ -598,7 +616,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             </FoldedSection>
           )}
 
-          {(markets.fred?.length ?? 0) > 0 && (
+          {hasUsableFredMarketItems && (
             <FoldedSection title="Số liệu vĩ mô Mỹ (FRED)">
               <FredSection markets={markets} />
             </FoldedSection>

@@ -49,6 +49,7 @@ export interface TechCyberTabProps {
   translateVi: boolean;
   onToggleTranslateVi: () => void;
   jumpPayload: TechCyberJumpPayload | null;
+  onConsumeJump?: (seq: number) => void;
 }
 
 const TechCyberTab = memo(function TechCyberTab({
@@ -59,6 +60,7 @@ const TechCyberTab = memo(function TechCyberTab({
   translateVi,
   onToggleTranslateVi,
   jumpPayload,
+  onConsumeJump,
 }: TechCyberTabProps) {
   const [techFilter, setTechFilter] = useState<'all' | TechSubCategory>('all');
   const [msTopicFilter, setMsTopicFilter] = useState<MsTopicFilter>('all');
@@ -139,7 +141,8 @@ const TechCyberTab = memo(function TechCyberTab({
       setMitreFilter(null);
       setTechQuery(jumpPayload.query);
     }
-  }, [jumpPayload, runIocScan]);
+    onConsumeJump?.(jumpPayload.seq);
+  }, [jumpPayload, onConsumeJump, runIocScan]);
 
   const techItems = techCyber?.items ?? [];
 
@@ -390,6 +393,7 @@ const TechCyberTab = memo(function TechCyberTab({
         <div className="relative">
           <MagnifyingGlass
             size={13}
+            aria-hidden="true"
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
@@ -400,8 +404,18 @@ const TechCyberTab = memo(function TechCyberTab({
             onChange={(e) => setTechQuery(e.target.value)}
             placeholder="Tìm Microsoft, MS Learn, GitHub Trending, OpenAI, lỗ hổng CVE..."
             aria-label="Tìm tin AI Machine Learning An ninh mạng"
-            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
+            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-7 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
+          {techQuery && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa tìm kiếm"
+              onClick={() => setTechQuery('')}
+              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-sm leading-none text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            >
+              ×
+            </button>
+          )}
         </div>
         <p className="text-xs text-slate-400" aria-live="polite">
           {filteredTech.length} tin phù hợp trong {techItems.length} tin hiện có

@@ -57,6 +57,21 @@ const HptCorporateTab = memo(function HptCorporateTab({
 
   const deferredHptQuery = useDeferredValue(hptQuery);
 
+  const hptCategoryCounts = useMemo(() => {
+    const list = hptIntel?.items ?? [];
+    let filings = 0;
+    let bidding_project = 0;
+    let it_press_partner = 0;
+    let press_social = 0;
+    for (const item of list) {
+      if (item.category === 'exchange_filing') filings += 1;
+      else if (item.category === 'bidding_project') bidding_project += 1;
+      else if (item.category === 'it_press_partner') it_press_partner += 1;
+      else if (item.category === 'press_social') press_social += 1;
+    }
+    return { total: list.length, filings, bidding_project, it_press_partner, press_social };
+  }, [hptIntel?.items]);
+
   useEffect(() => {
     setVisibleLimit(25);
   }, [hptFilter, sentimentFilter, deferredHptQuery]);
@@ -209,7 +224,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                   <span className="text-slate-500">Vốn hóa </span>
                   <strong className="text-slate-200">
                     {hptIntel.stock.fundamentals.marketCapBillionVnd
-                      ? `${hptIntel.stock.fundamentals.marketCapBillionVnd}tỷ`
+                      ? `${hptIntel.stock.fundamentals.marketCapBillionVnd} tỷ`
                       : '—'}
                   </strong>
                 </div>
@@ -354,27 +369,27 @@ const HptCorporateTab = memo(function HptCorporateTab({
             [
               {
                 id: 'all',
-                label: `Tất cả (${hptIntel?.items.length ?? 0})`,
+                label: `Tất cả (${hptCategoryCounts.total})`,
                 icon: <SquaresFour size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-slate-300" />,
               },
               {
                 id: 'filings',
-                label: 'CBTT & Cổ đông',
+                label: `CBTT & Cổ đông (${hptCategoryCounts.filings})`,
                 icon: <Scroll size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-emerald-300" />,
               },
               {
                 id: 'bidding_project',
-                label: 'Đấu thầu & Dự án',
+                label: `Đấu thầu & Dự án (${hptCategoryCounts.bidding_project})`,
                 icon: <Buildings size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
               },
               {
                 id: 'it_press_partner',
-                label: 'Báo CNTT · Đối tác',
+                label: `Báo CNTT · Đối tác (${hptCategoryCounts.it_press_partner})`,
                 icon: <Handshake size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />,
               },
               {
                 id: 'press_social',
-                label: 'Báo Mới · Reddit · YT · Diễn đàn',
+                label: `Báo Mới · Reddit · YT · Diễn đàn (${hptCategoryCounts.press_social})`,
                 icon: <Globe size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-indigo-300" />,
               },
             ] as const
@@ -429,6 +444,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
         <div className="relative">
           <MagnifyingGlass
             size={13}
+            aria-hidden="true"
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
@@ -439,8 +455,18 @@ const HptCorporateTab = memo(function HptCorporateTab({
             onChange={(e) => setHptQuery(e.target.value)}
             placeholder="Tìm nhanh cổ tức, đấu thầu, đối tác Microsoft, HSOC, Reddit..."
             aria-label="Tìm tin tức về HPT"
-            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
+            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-7 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
+          {hptQuery && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa tìm kiếm"
+              onClick={() => setHptQuery('')}
+              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-sm leading-none text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            >
+              ×
+            </button>
+          )}
         </div>
         <p className="text-xs text-slate-400" aria-live="polite">
           {filteredHptItems.length} bài phù hợp trong {hptIntel?.items.length ?? 0} bài hiện có

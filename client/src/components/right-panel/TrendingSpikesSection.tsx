@@ -19,8 +19,10 @@ export function TrendingSpikesSection({ trendingSpikes, onJumpToNews, onJumpToTe
             key={sp.term}
             type="button"
             onClick={() => {
-              const keyword = sp.term.split(' / ')[0];
-              if (sp.kind === 'cve' || sp.kind === 'tech_ai') {
+              const keyword = sp.searchQuery ?? sp.term.split(' / ')[0];
+              const dest =
+                sp.targetTab ?? (sp.kind === 'cve' || sp.kind === 'tech_ai' ? 'tech' : 'news');
+              if (dest === 'tech') {
                 onJumpToTechCyber({ query: keyword });
               } else {
                 onJumpToNews(keyword);

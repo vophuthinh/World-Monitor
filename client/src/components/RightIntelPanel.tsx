@@ -170,6 +170,23 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const [policyJumpPayload, setPolicyJumpPayload] = useState<PolicyJumpPayload | null>(null);
   const [stockJumpPayload, setStockJumpPayload] = useState<{ symbol: string; seq: number } | null>(null);
   const lastExternalSeqRef = useRef<number>(0);
+  const jumpSeqRef = useRef<number>(0);
+
+  const handleConsumeTechJump = useCallback((seq: number) => {
+    setTechJumpPayload((prev) => (prev?.seq === seq ? null : prev));
+  }, []);
+
+  const handleConsumeNewsJump = useCallback((seq: number) => {
+    setNewsJumpPayload((prev) => (prev?.seq === seq ? null : prev));
+  }, []);
+
+  const handleConsumePolicyJump = useCallback((seq: number) => {
+    setPolicyJumpPayload((prev) => (prev?.seq === seq ? null : prev));
+  }, []);
+
+  const handleConsumeStockJump = useCallback((seq: number) => {
+    setStockJumpPayload((prev) => (prev?.seq === seq ? null : prev));
+  }, []);
 
   const activateTabWithLru = useCallback((nextTab: RightTabId) => {
     setActiveTab(nextTab);
@@ -180,6 +197,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
     (nextTab: RightTabId) => {
       void TAB_PRELOADERS[nextTab]?.();
       startTransition(() => {
+        setTechJumpPayload(null);
+        setNewsJumpPayload(null);
+        setPolicyJumpPayload(null);
+        setStockJumpPayload(null);
         activateTabWithLru(nextTab);
       });
       onActiveTabChange?.(nextTab);
@@ -190,9 +211,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const handleJumpToMarketsStock = useCallback(
     (symbol: string) => {
       void loadMarketsMacroTab();
+      const seq = ++jumpSeqRef.current;
       startTransition(() => {
         activateTabWithLru('markets');
-        setStockJumpPayload((prev) => ({ symbol, seq: (prev?.seq ?? 0) + 1 }));
+        setStockJumpPayload({ symbol, seq });
       });
       onActiveTabChange?.('markets');
     },
@@ -207,10 +229,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
     startTransition(() => {
       activateTabWithLru(tab);
       if (tab === 'techCyber' && scanIoc) {
-        setTechJumpPayload((prev) => ({ seq: (prev?.seq ?? 0) + 1, scanIoc }));
+        setTechJumpPayload({ seq: ++jumpSeqRef.current, scanIoc });
       }
       if (tab === 'markets' && stockSymbol) {
-        setStockJumpPayload((prev) => ({ symbol: stockSymbol, seq: (prev?.seq ?? 0) + 1 }));
+        setStockJumpPayload({ symbol: stockSymbol, seq: ++jumpSeqRef.current });
       }
     });
   }, [activateTabWithLru, externalNavRequest]);
@@ -226,12 +248,13 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const handleJumpToTechCyber = useCallback(
     (opts: { query?: string; scanIoc?: string }) => {
       void loadTechCyberTab();
+      const seq = ++jumpSeqRef.current;
       startTransition(() => {
         activateTabWithLru('techCyber');
-        setTechJumpPayload((prev) => ({
-          seq: (prev?.seq ?? 0) + 1,
+        setTechJumpPayload({
+          seq,
           ...opts,
-        }));
+        });
       });
       onActiveTabChange?.('techCyber');
     },
@@ -241,12 +264,13 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const handleJumpToNews = useCallback(
     (query: string) => {
       void loadNewsFirehoseTab();
+      const seq = ++jumpSeqRef.current;
       startTransition(() => {
         activateTabWithLru('news');
-        setNewsJumpPayload((prev) => ({
-          seq: (prev?.seq ?? 0) + 1,
+        setNewsJumpPayload({
+          seq,
           query,
-        }));
+        });
       });
       onActiveTabChange?.('news');
     },
@@ -256,12 +280,13 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const handleJumpToPolicy = useCallback(
     (query: string) => {
       void loadPolicyLegalTab();
+      const seq = ++jumpSeqRef.current;
       startTransition(() => {
         activateTabWithLru('policy');
-        setPolicyJumpPayload((prev) => ({
-          seq: (prev?.seq ?? 0) + 1,
+        setPolicyJumpPayload({
+          seq,
           query,
-        }));
+        });
       });
       onActiveTabChange?.('policy');
     },
@@ -523,6 +548,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 translateVi={translateVi}
                 onToggleTranslateVi={toggleTranslateVi}
                 jumpPayload={techJumpPayload}
+                onConsumeJump={handleConsumeTechJump}
               />
             </Suspense>
           </div>
@@ -541,6 +567,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 translateVi={translateVi}
                 onToggleTranslateVi={toggleTranslateVi}
                 jumpPayload={newsJumpPayload}
+                onConsumeJump={handleConsumeNewsJump}
               />
             </Suspense>
           </div>
@@ -557,6 +584,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
                 jumpPayload={policyJumpPayload}
+                onConsumeJump={handleConsumePolicyJump}
               />
             </Suspense>
           </div>
@@ -580,6 +608,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 streamConnected={streamConnected}
                 translateVi={translateVi}
                 jumpStockPayload={stockJumpPayload}
+                onConsumeStockJump={handleConsumeStockJump}
               />
             </Suspense>
           </div>

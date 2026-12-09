@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChartLineUp,
-  ClockCounterClockwise,
   Command,
-  Crosshair,
   DownloadSimple,
-  Globe,
   LinkSimple,
   MagnifyingGlass,
   Printer,
-  Ruler,
   ShieldWarning,
-  SlidersHorizontal,
   X,
 } from '@phosphor-icons/react';
 import { createSearchMatcher } from '@shared/search';
@@ -120,7 +115,7 @@ export function CommandPaletteModal({
       // Tabs
       {
         id: 'tab-intel',
-        group: 'Chuyên mục Cột phải',
+        group: 'Chuyên mục chính',
         label: 'Mở tab Live Intel (Tổng quan, Sitrep AI, Thời tiết & Biển Đông)',
         hint: 'Tab 1',
         keywords: 'live intel tong quan ai sitrep thoi tiet',
@@ -128,7 +123,7 @@ export function CommandPaletteModal({
       },
       {
         id: 'tab-cyber',
-        group: 'Chuyên mục Cột phải',
+        group: 'Chuyên mục chính',
         label: 'Mở tab AI & ML (An ninh mạng, CERT, CVE EPSS & Tra cứu IOC)',
         hint: 'Tab 2',
         keywords: 'ai ml cyber an ninh mang cve ioc shodan greynoise',
@@ -136,7 +131,7 @@ export function CommandPaletteModal({
       },
       {
         id: 'tab-news',
-        group: 'Chuyên mục Cột phải',
+        group: 'Chuyên mục chính',
         label: 'Mở tab Tin nóng Đa nguồn (Firehose Việt Nam & Quốc tế)',
         hint: 'Tab 3',
         keywords: 'tin nong bao chi da nguon news',
@@ -144,7 +139,7 @@ export function CommandPaletteModal({
       },
       {
         id: 'tab-policy',
-        group: 'Chuyên mục Cột phải',
+        group: 'Chuyên mục chính',
         label: 'Mở tab Chính sách & Pháp luật Việt Nam',
         hint: 'Tab 4',
         keywords: 'chinh sach phap luat nghi dinh thong tu nghi quyet',
@@ -152,7 +147,7 @@ export function CommandPaletteModal({
       },
       {
         id: 'tab-markets',
-        group: 'Chuyên mục Cột phải',
+        group: 'Chuyên mục chính',
         label: 'Mở tab Thị trường & Vĩ mô (VN-Index, Nến, Vàng, Xăng dầu, Quant)',
         hint: 'Tab 5',
         keywords: 'thi truong vi mo chung khoan vang xang dau hose vn30',
@@ -160,7 +155,7 @@ export function CommandPaletteModal({
       },
       {
         id: 'tab-hpt',
-        group: 'Chuyên mục Cột phải',
+        group: 'Chuyên mục chính',
         label: 'Mở tab Theo dõi Cổ phiếu HPT (UPCoM)',
         hint: 'Tab 6',
         keywords: 'hpt co phieu cong ty tin hoc',
@@ -214,6 +209,11 @@ export function CommandPaletteModal({
     onClose();
   };
 
+  const getOptionId = (id: string) => `cmd-opt-${id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+  const activeOptionId = filteredActions[activeIndex]
+    ? getOptionId(filteredActions[activeIndex].id)
+    : undefined;
+
   return (
     <dialog
       ref={dialogRef}
@@ -261,12 +261,17 @@ export function CommandPaletteModal({
     >
       <div className="w-full overflow-hidden">
         <div className="flex items-center gap-2 border-b border-slate-800 px-3 py-2 sm:px-3.5 sm:py-2.5">
-          <MagnifyingGlass size={16} className="shrink-0 text-cyan-400" weight="bold" />
+          <MagnifyingGlass size={16} aria-hidden="true" className="shrink-0 text-cyan-400" weight="bold" />
           <input
             ref={inputRef}
             id="command-palette-search"
             name="commandPaletteQuery"
             type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-autocomplete="list"
+            aria-controls="command-palette-listbox"
+            aria-activedescendant={activeOptionId}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Gõ lệnh, mã CK (FPT, HPT) hoặc IP/CVE..."
@@ -282,11 +287,16 @@ export function CommandPaletteModal({
             aria-label="Đóng hộp lệnh"
             className="inline-flex min-h-9 min-w-9 items-center justify-center rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100 sm:min-h-0 sm:min-w-0"
           >
-            <X size={16} />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="max-h-[42dvh] divide-y divide-slate-800/70 overflow-y-auto sm:max-h-[56vh]">
+        <div
+          id="command-palette-listbox"
+          role="listbox"
+          aria-label="Danh sách lệnh điều hành"
+          className="max-h-[42dvh] divide-y divide-slate-800/70 overflow-y-auto sm:max-h-[56vh]"
+        >
           {filteredActions.length === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-slate-400">
               Không có lệnh khớp. Bạn có thể nhập mã cổ phiếu 3 ký tự (VD: <code className="text-cyan-300">FPT</code>,{' '}
@@ -298,8 +308,11 @@ export function CommandPaletteModal({
               return (
                 <button
                   key={act.id}
+                  id={getOptionId(act.id)}
                   ref={selected ? activeOptionRef : undefined}
                   type="button"
+                  role="option"
+                  aria-selected={selected}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => executeItem(act)}
                   className={`flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition ${
@@ -321,27 +334,22 @@ export function CommandPaletteModal({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/70 px-3.5 py-1.5 font-mono text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/70 px-3.5 py-1.5 font-sans text-[11px] text-slate-400">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
-              <Command size={11} className="text-cyan-400" /> ↑↓ Di chuyển · Enter Thực thi
+              <Command size={11} aria-hidden="true" className="text-cyan-400" /> ↑↓ Di chuyển · Enter Thực thi
             </span>
             <span className="hidden sm:inline-flex items-center gap-1">
-              <ChartLineUp size={11} className="text-emerald-400" /> Gõ mã CK để mở nến
+              <ChartLineUp size={11} aria-hidden="true" className="text-emerald-400" /> Gõ mã CK để mở nến
             </span>
             <span className="hidden md:inline-flex items-center gap-1">
-              <ShieldWarning size={11} className="text-rose-400" /> Gõ IP/CVE để quét
+              <ShieldWarning size={11} aria-hidden="true" className="text-rose-400" /> Gõ IP/CVE để quét
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <Ruler size={11} />
-            <ClockCounterClockwise size={11} />
-            <LinkSimple size={11} />
-            <DownloadSimple size={11} />
-            <Printer size={11} />
-            <Globe size={11} />
-            <Crosshair size={11} />
-            <SlidersHorizontal size={11} />
+          <div aria-hidden="true" className="flex items-center gap-2">
+            <LinkSimple size={11} aria-hidden="true" />
+            <DownloadSimple size={11} aria-hidden="true" />
+            <Printer size={11} aria-hidden="true" />
           </div>
         </div>
       </div>

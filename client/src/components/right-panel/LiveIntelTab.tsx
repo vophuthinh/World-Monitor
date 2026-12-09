@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { createSearchMatcher } from '@shared/search';
 import {
   type IntelTopicId,
@@ -12,6 +12,7 @@ import {
 import type {
   AiAskResponse,
   AiSitrepSnapshot,
+  BootstrapResponse,
   CollectorId,
   GeoPointFeature,
   GoogleTrendGeo,
@@ -35,7 +36,14 @@ import { GoogleTrendsSection } from './GoogleTrendsSection';
 import { IntelFeedsSection } from './IntelFeedsSection';
 import { PolymarketSection } from './PolymarketSection';
 import { VietnamEnvSection } from './VietnamEnvSection';
-import type { FlashDirection } from '../../hooks/useMonitorData';
+import { type FlashDirection, notifyAiSitrepUpdated } from '../../hooks/useMonitorData';
+
+export function withEffectiveSitrep(
+  data: BootstrapResponse | null,
+  effectiveSitrep: AiSitrepSnapshot | null,
+): BootstrapResponse | null {
+  return data ? { ...data, aiSitrep: effectiveSitrep ?? data.aiSitrep } : null;
+}
 
 const LazySpaceWeatherSection = lazy(() =>
   import('./SpaceWeatherSection').then((m) => ({ default: m.SpaceWeatherSection })),
@@ -137,6 +145,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       if (body.format !== 'daily-v2') throw new Error('Bản tin chưa đúng định dạng mới. Hãy thử lại.');
       if (!ctrl.signal.aborted) {
         setLocalSitrep(body);
+        notifyAiSitrepUpdated(body);
       }
     } catch (error) {
       if (ctrl.signal.aborted) return;
@@ -367,6 +376,15 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     [googleTrends, trendGeo],
   );
 
+  const handleSectionJump = useCallback((e: MouseEvent<HTMLAnchorElement>, targetId: string) => {
+    e.preventDefault();
+    const rootNode = e.currentTarget.getRootNode() as Document | ShadowRoot | HTMLElement;
+    const target =
+      document.getElementById(targetId) ??
+      ('querySelector' in rootNode ? rootNode.querySelector<HTMLElement>(`#${targetId}`) : null);
+    target?.scrollIntoView?.({ behavior: 'smooth' });
+  }, []);
+
   return (
     <div className="@container flex-1 space-y-3 overflow-y-auto p-3">
       <header className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
@@ -375,11 +393,11 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           <span className="text-[11px] text-slate-400">Bản tin, khu vực &amp; tín hiệu theo dõi</span>
         </div>
         <nav aria-label="Đi tới mục Live Intel" className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-medium">
-          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-cloud">Chủ đề nóng</a>
-          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-briefing">Bản tin AI</a>
-          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-region">Khu vực &amp; thời tiết</a>
-          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-watchlist">Theo dõi chủ đề</a>
-          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-cloud')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-cloud">Chủ đề nóng</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-briefing')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-briefing">Bản tin AI</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-region')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-region">Khu vực &amp; thời tiết</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-watchlist')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-watchlist">Theo dõi chủ đề</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-feeds')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
         </nav>
       </header>
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}

@@ -76,6 +76,7 @@ export interface PolicyLegalTabProps {
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   jumpPayload?: PolicyJumpPayload | null;
+  onConsumeJump?: (seq: number) => void;
 }
 
 const PolicyLegalTab = memo(function PolicyLegalTab({
@@ -83,6 +84,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   refreshingIds,
   onForceRefresh,
   jumpPayload,
+  onConsumeJump,
 }: PolicyLegalTabProps) {
   const [legalFilter, setLegalFilter] = useState<
     'all' | 'most' | 'effective_watch' | 'ai_only' | LegalDocType
@@ -106,7 +108,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
     setLegalFilter('all');
     setLegalPillar(null);
     setLegalQuery(jumpPayload.query);
-  }, [jumpPayload]);
+    onConsumeJump?.(jumpPayload.seq);
+  }, [jumpPayload, onConsumeJump]);
 
   useEffect(() => {
     const map = summaryAbortMapRef.current;
@@ -235,8 +238,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <ListBullets size={12} />
-              <span>Danh sách</span>
+              <ListBullets size={12} aria-hidden="true" />
+              <span>Văn bản</span>
             </button>
             <button
               type="button"
@@ -432,6 +435,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         <div className="relative">
           <MagnifyingGlass
             size={13}
+            aria-hidden="true"
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
@@ -442,8 +446,18 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
             onChange={(e) => setLegalQuery(e.target.value)}
             placeholder="Tìm NQ 57, NQ 59, NQ 66, NQ 68, TT-BKHCN, Bộ Khoa học & Công nghệ..."
             aria-label="Tìm văn bản pháp luật"
-            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
+            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-7 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
+          {legalQuery && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa tìm kiếm"
+              onClick={() => setLegalQuery('')}
+              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-sm leading-none text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            >
+              ×
+            </button>
+          )}
         </div>
         <p className="text-xs text-slate-400" aria-live="polite">
           {filteredPolicy.length} văn bản phù hợp trong {policyItems.length} văn bản hiện có
@@ -526,7 +540,14 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                       <span className="truncate text-xs text-slate-400">{doc.source}</span>
                     </div>
                     <span className="shrink-0 font-medium text-slate-300 tabular-nums">
-                      {doc.issuedDate ? `ban hành ${doc.issuedDate}` : <ItemTime ts={doc.publishedAt} />}
+                      {doc.issuedDate ? (
+                        <>
+                          {doc.issuedDate}
+                          <span className="item-rel">ban hành</span>
+                        </>
+                      ) : (
+                        <ItemTime ts={doc.publishedAt} />
+                      )}
                     </span>
                   </div>
 

@@ -114,6 +114,7 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                 )}
                 <button
                   type="button"
+                  aria-label="Đóng kết quả quét"
                   onClick={() => setIocResult(null)}
                   className="text-slate-500 hover:text-slate-200"
                 >

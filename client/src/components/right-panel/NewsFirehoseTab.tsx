@@ -29,6 +29,7 @@ export interface NewsFirehoseTabProps {
   translateVi: boolean;
   onToggleTranslateVi: () => void;
   jumpPayload: NewsJumpPayload | null;
+  onConsumeJump?: (seq: number) => void;
 }
 
 const STREAM_LABELS: Record<NewsStreamSource, string> = {
@@ -45,6 +46,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
   translateVi,
   onToggleTranslateVi,
   jumpPayload,
+  onConsumeJump,
 }: NewsFirehoseTabProps) {
   const [newsFilter, setNewsFilter] = useState<NewsFilterId>('all');
   const [newsQuery, setNewsQuery] = useState('');
@@ -78,7 +80,8 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
     setLocationFilter('');
     setStreamFilter('');
     setHoursFilter('');
-  }, [jumpPayload]);
+    onConsumeJump?.(jumpPayload.seq);
+  }, [jumpPayload, onConsumeJump]);
 
   const sources = useMemo(() => {
     const values = new Set(news.map((item) => item.source).filter(Boolean));
@@ -239,6 +242,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         <div className="relative">
           <MagnifyingGlass
             size={13}
+            aria-hidden="true"
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
@@ -249,8 +253,18 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             onChange={(e) => setNewsQuery(e.target.value)}
             placeholder="Tìm BBC World, tin Tiếng Việt, OSINT hoặc địa danh..."
             aria-label="Tìm tin tức"
-            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
+            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-7 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
+          {newsQuery && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa tìm kiếm"
+              onClick={() => setNewsQuery('')}
+              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-sm leading-none text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            >
+              ×
+            </button>
+          )}
         </div>
 
         <details className="rounded-md border border-slate-800 bg-slate-900/70">
