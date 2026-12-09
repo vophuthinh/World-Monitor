@@ -230,7 +230,7 @@ export function SpaceWeatherSection({
               <span className="font-mono">
                 G{gScale} · R{rScale} · Kp {kpCurrent.toFixed(1)}
               </span>
-              ), nên <strong>{gpsOutagesCount} điểm nhiễu GPS/BGP</strong> trên bản đồ mang tính cục bộ (gây nhiễu vô tuyến điện tử hoặc sự cố định tuyến mặt đất), không do bão từ tự nhiên.
+              ), nên <strong>{gpsOutagesCount} điểm nhiễu GPS/BGP ghi nhận</strong> mang tính cục bộ (gây nhiễu vô tuyến điện tử hoặc sự cố định tuyến mặt đất), không do bão từ tự nhiên.
             </>
           ) : (
             <>

@@ -20,7 +20,7 @@ export function buildExecutiveBriefingMarkdown(
   ];
 
   // 1. AI Sitrep
-  if (data?.aiSitrep) {
+  if (data?.aiSitrep && (!data.aiSitrep.format || data.aiSitrep.format === 'daily-v2')) {
     lines.push('## 1. Bản tin Điều hành AI Sitrep');
     lines.push(`**${data.aiSitrep.headline}**`);
     for (const b of data.aiSitrep.bullets) {
@@ -32,8 +32,15 @@ export function buildExecutiveBriefingMarkdown(
   // 2. Markets & Vietnam Macro Snapshot
   lines.push('## 2. Thị trường Tài chính, Vàng, Xăng dầu & Dòng vốn HOSE');
   const quotes = data?.markets.quotes ?? [];
-  for (const sym of ['VN-Index', 'USD/VND', 'S&P 500', 'Gold', 'WTI']) {
-    const q = quotes.find((x) => x.symbol === sym);
+  const quoteSlotSyms: ReadonlyArray<readonly string[]> = [
+    ['VN-Index'],
+    ['USD/VND'],
+    ['S&P 500'],
+    ['Gold'],
+    ['WTI Crude', 'WTI'],
+  ];
+  for (const candidates of quoteSlotSyms) {
+    const q = candidates.map((sym) => quotes.find((x) => x.symbol === sym)).find(Boolean);
     if (q) {
       const chg = q.changePercent24h != null ? ` (${q.changePercent24h >= 0 ? '+' : ''}${q.changePercent24h.toFixed(2)}%)` : '';
       lines.push(`- **${q.symbol}**: ${q.price.toLocaleString('en-US')}${q.unit ? ` ${q.unit}` : ''}${chg}`);
@@ -122,27 +129,41 @@ export function downloadBriefingMarkdown(markdown: string, now = Date.now()): vo
 
 export function printExecutiveBriefing(markdown: string): void {
   if (typeof window === 'undefined') return;
-  const htmlBody = markdown
-    .split('\n')
-    .map((line) => {
-      if (line.startsWith('# ')) return `<h1>${escapeHtml(line.slice(2))}</h1>`;
-      if (line.startsWith('## ')) return `<h2>${escapeHtml(line.slice(3))}</h2>`;
-      if (line.startsWith('- ')) {
-        const formatted = escapeHtml(line.slice(2)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-        return `<li>${formatted}</li>`;
-      }
-      if (!line.trim()) return '';
-      return `<p>${escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</p>`;
-    })
-    .join('\n');
+  const htmlParts: string[] = [];
+  let listItems: string[] = [];
+  const flushList = () => {
+    if (listItems.length > 0) {
+      htmlParts.push(`<ul>\n${listItems.join('\n')}\n</ul>`);
+      listItems = [];
+    }
+  };
 
-  const win = window.open('', '_blank', 'noopener,noreferrer,width=900,height=760');
+  for (const line of markdown.split('\n')) {
+    if (line.startsWith('- ')) {
+      const formatted = escapeHtml(line.slice(2)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      listItems.push(`<li>${formatted}</li>`);
+      continue;
+    }
+    flushList();
+    if (line.startsWith('# ')) {
+      htmlParts.push(`<h1>${escapeHtml(line.slice(2))}</h1>`);
+    } else if (line.startsWith('## ')) {
+      htmlParts.push(`<h2>${escapeHtml(line.slice(3))}</h2>`);
+    } else if (line.trim()) {
+      htmlParts.push(`<p>${escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</p>`);
+    }
+  }
+  flushList();
+  const htmlBody = htmlParts.join('\n');
+
+  const win = window.open('', '_blank', 'width=900,height=760');
   if (!win) return;
   win.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Báo cáo Trạm tin</title>
     <style>
       body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; max-width: 820px; margin: 28px auto; padding: 0 20px; line-height: 1.55; font-size: 13px; }
       h1 { font-size: 18px; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 8px; }
       h2 { font-size: 14px; color: #0369a1; margin-top: 18px; margin-bottom: 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
+      ul { margin: 6px 0 10px; padding-left: 20px; }
       li { margin-bottom: 4px; }
       @media print { body { margin: 12mm; } }
     </style></head><body>${htmlBody}</body></html>`);

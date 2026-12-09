@@ -165,7 +165,7 @@ export function MiniSparkline({ values, positive }: { values?: number[]; positiv
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0 overflow-visible">
       <polyline
         fill="none"
-        stroke={positive ? '#34d399' : '#fb7185'}
+        stroke={positive ? 'var(--color-emerald-400)' : 'var(--color-rose-400)'}
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -237,7 +237,7 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
           {deltaCompass}đ ({first.date.slice(5)} → {latest.date.slice(5)})
         </span>
       </div>
-      <svg viewBox={`0 0 ${w} ${h}`} className="h-[52px] w-full overflow-visible text-slate-700">
+      <svg viewBox={`0 0 ${w} ${h}`} className="h-[52px] w-full overflow-visible text-slate-500">
         <line
           x1={padX}
           y1={h / 2}
@@ -248,12 +248,12 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
           strokeWidth="1"
         />
         {formulaChange > 0 && (
-          <line x1={changeX} y1={0} x2={changeX} y2={h} stroke="#fbbf24" strokeDasharray="4 2" strokeWidth="1" />
+          <line x1={changeX} y1={0} x2={changeX} y2={h} stroke="var(--color-amber-400)" strokeDasharray="4 2" strokeWidth="1" />
         )}
         {hasFullVnMacro && (
           <polyline
             fill="none"
-            stroke="#38bdf8"
+            stroke="var(--color-sky-400)"
             strokeOpacity="0.65"
             strokeWidth="1.25"
             strokeDasharray="3 2"
@@ -263,7 +263,7 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
         )}
         <polyline
           fill="none"
-          stroke="#10b981"
+          stroke="var(--color-emerald-400)"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"

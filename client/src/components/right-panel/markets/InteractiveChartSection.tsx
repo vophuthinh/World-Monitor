@@ -177,9 +177,11 @@ export function InteractiveChartSection({
     stockAbortRef.current?.abort();
     setTickerError(null);
     const { chartSeries: latestChartSeries, customSeriesMap: latestCustomMap } = latestLookupRef.current;
-    if (latestChartSeries.some((s) => s.symbol.toUpperCase() === sym) || latestCustomMap[sym]) {
+    const existing =
+      latestChartSeries.find((s) => s.symbol.toUpperCase() === sym) ?? latestCustomMap[sym];
+    if (existing && existing.bars.length >= 2) {
       setTickerLoading(false);
-      setSelectedSymbol(sym);
+      setSelectedSymbol(existing.symbol);
       return;
     }
     const ctrl = new AbortController();
@@ -190,8 +192,13 @@ export function InteractiveChartSection({
         signal: ctrl.signal,
       });
       const body = (await resp.json()) as MarketChartSeries & { error?: string };
-      if (!resp.ok || !Array.isArray(body?.bars)) {
-        throw new Error(body?.error || `Không tải được mã ${sym}`);
+      if (!resp.ok || !Array.isArray(body?.bars) || body.bars.length < 2) {
+        throw new Error(
+          body?.error ||
+            (Array.isArray(body?.bars) && body.bars.length < 2
+              ? `Mã ${sym} chưa có đủ dữ liệu lịch sử (cần ít nhất 2 phiên)`
+              : `Không tải được mã ${sym}`),
+        );
       }
       if (ctrl.signal.aborted) return;
       setCustomSeriesMap((prev) => ({ ...prev, [sym]: body }));
@@ -611,6 +618,7 @@ export function InteractiveChartSection({
             <button
               key={tf}
               type="button"
+              aria-pressed={timeframe === tf}
               onClick={() => setTimeframe(tf)}
               className={`min-h-7 min-w-7 rounded px-2 py-0.5 transition sm:min-h-0 sm:min-w-0 sm:px-1.5 ${
                 timeframe === tf
@@ -739,6 +747,7 @@ export function InteractiveChartSection({
         <div className="flex items-center gap-1 text-[11px]">
           <button
             type="button"
+            aria-pressed={viewMode === 'price_ma'}
             onClick={() => setViewMode('price_ma')}
             className={`rounded border px-1.5 py-0.5 transition ${
               viewMode === 'price_ma'
@@ -750,6 +759,7 @@ export function InteractiveChartSection({
           </button>
           <button
             type="button"
+            aria-pressed={viewMode === 'macd'}
             onClick={() => setViewMode('macd')}
             className={`rounded border px-1.5 py-0.5 transition ${
               viewMode === 'macd'
@@ -761,6 +771,7 @@ export function InteractiveChartSection({
           </button>
           <button
             type="button"
+            aria-pressed={viewMode === 'drawdown'}
             onClick={() => setViewMode('drawdown')}
             className={`rounded border px-1.5 py-0.5 transition ${
               viewMode === 'drawdown'

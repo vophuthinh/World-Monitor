@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Fire, Hash } from '@phosphor-icons/react';
 import type { CloudKind, ResolvedCloudWord } from '@shared/keyword-cloud';
 
@@ -39,7 +40,7 @@ export function KeywordCloudSection({
         <span className="text-[11px] text-slate-400">Thực thể &amp; sự kiện đa nguồn trong 24 giờ qua</span>
       </div>
 
-      <ul className="mt-4 flex flex-wrap items-baseline justify-center gap-x-5 gap-y-1.5 px-2 py-1">
+      <ul className="mt-3 flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1 px-1 py-0.5 sm:mt-4 sm:gap-x-5 sm:gap-y-1.5 sm:px-2 sm:py-1">
         {shown.map((w, rank) => {
           const px = Math.round(MIN_PX + (w.weight / maxWeight) ** 1.4 * (MAX_PX - MIN_PX));
           const tooltip =
@@ -55,8 +56,8 @@ export function KeywordCloudSection({
                 onClick={() => onPick(w)}
                 title={tooltip}
                 aria-label={ariaLabel}
-                style={{ fontSize: px }}
-                className="kw-chip inline-flex items-baseline gap-1 rounded px-1 font-[family-name:system-ui] font-semibold leading-tight tracking-tight transition"
+                style={{ '--kw-size': `${px}px` } as CSSProperties}
+                className="kw-chip inline-flex items-baseline gap-1 rounded px-1 py-0.5 font-semibold leading-tight tracking-tight transition sm:px-1.5"
               >
                 <span>{w.term}</span>
                 {w.context && <span className="text-[0.5em] font-normal text-slate-400">{w.context}</span>}

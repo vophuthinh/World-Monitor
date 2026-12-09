@@ -108,6 +108,10 @@
   --text-primary: #f1f5f9;
   --text-secondary: #b6c2d4;
   --text-muted: #94a3b8;
+  --hm-up-fill: rgba(5, 150, 105, 0.56);
+  --hm-down-fill: rgba(225, 29, 72, 0.56);
+  --hm-ceil-fill: rgba(147, 51, 234, 0.48);
+  --hm-floor-fill: rgba(8, 145, 178, 0.46);
 
   &:has(> head > meta[name="color-scheme"][content="dark"]) {
     color-scheme: dark;
@@ -169,6 +173,10 @@ body,
 @layer base {
   :where(aside, section, div, nav, pre, ul, ol) {
     scrollbar-width: thin;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
 }
 
@@ -321,7 +329,7 @@ dialog.command-palette-dialog::backdrop {
   }
   .intel-panel[data-wide][data-feed-view="list"] .intel-feed-list > article {
     display: grid;
-    grid-template-columns: 4.75rem minmax(0, 72rem);
+    grid-template-columns: 5.5rem minmax(0, 72rem);
     column-gap: 1.25rem;
     align-content: start;
     padding: 1rem 1.25rem;
@@ -404,6 +412,10 @@ dialog.command-palette-dialog::backdrop {
   --text-primary: #0f172a;
   --text-secondary: #334155;
   --text-muted: #475569;
+  --hm-up-fill: #d1fae5;
+  --hm-down-fill: #ffe4e6;
+  --hm-ceil-fill: #f3e8ff;
+  --hm-floor-fill: #cffafe;
   scrollbar-color: #94a3b8 transparent;
   --color-slate-50: #020617;
   --color-slate-100: #0f172a;
@@ -416,7 +428,7 @@ dialog.command-palette-dialog::backdrop {
   --color-slate-800: #c2cdd9;
   --color-slate-900: #e8edf3;
   --color-slate-950: #dfe5ec;
-  --color-cyan-100: #155e75; --color-cyan-200: #155e75; --color-cyan-300: #155e75; --color-cyan-400: #155e75; --color-cyan-950: #cffafe;
+  --color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0e7490; --color-cyan-400: #0e7490; --color-cyan-950: #cffafe;
   --color-emerald-100: #065f46; --color-emerald-200: #065f46; --color-emerald-300: #065f46; --color-emerald-400: #065f46; --color-emerald-950: #d1fae5;
   --color-sky-100: #075985; --color-sky-200: #075985; --color-sky-300: #075985; --color-sky-400: #075985; --color-sky-950: #e0f2fe;
   --color-violet-100: #5b21b6; --color-violet-200: #5b21b6; --color-violet-300: #6d28d9; --color-violet-400: #6d28d9; --color-violet-950: #ede9fe;
@@ -424,7 +436,7 @@ dialog.command-palette-dialog::backdrop {
   --color-indigo-100: #3730a3; --color-indigo-200: #3730a3; --color-indigo-300: #4338ca; --color-indigo-400: #4338ca; --color-indigo-950: #e0e7ff;
   --color-fuchsia-100: #86198f; --color-fuchsia-200: #86198f; --color-fuchsia-300: #a21caf; --color-fuchsia-400: #a21caf; --color-fuchsia-950: #fae8ff;
   --color-amber-100: #92400e; --color-amber-200: #92400e; --color-amber-300: #92400e; --color-amber-400: #92400e; --color-amber-950: #fef3c7;
-  --color-yellow-100: #854d0e; --color-yellow-200: #854d0e; --color-yellow-300: #a16207; --color-yellow-400: #a16207; --color-yellow-950: #fef9c3;
+  --color-yellow-100: #854d0e; --color-yellow-200: #854d0e; --color-yellow-300: #854d0e; --color-yellow-400: #854d0e; --color-yellow-950: #fef9c3;
   --color-orange-100: #9a3412; --color-orange-200: #9a3412; --color-orange-300: #9a3412; --color-orange-400: #9a3412; --color-orange-950: #ffedd5;
   --color-rose-100: #9f1239; --color-rose-200: #9f1239; --color-rose-300: #9f1239; --color-rose-400: #9f1239; --color-rose-950: #ffe4e6;
   --color-teal-100: #115e59; --color-teal-200: #115e59; --color-teal-300: #0f766e; --color-teal-400: #0f766e; --color-teal-950: #ccfbf1;
@@ -475,7 +487,17 @@ dialog.command-palette-dialog::backdrop {
   --kw-text: #7dd3fc;
 }
 .kw-chip[data-kind="tech"], .kw-legend-pill[data-kind="tech"] { --kw-accent: #2dd4bf; --kw-text: #5eead4; }
-.kw-chip[data-kind="policy"], .kw-legend-pill[data-kind="policy"] { --kw-accent: #818cf8; --kw-text: #a5b4fc; }
+.kw-chip[data-kind="policy"],
+.kw-legend-pill[data-kind="policy"] {
+  --kw-bg: rgba(168, 85, 247, 0.18);
+  --kw-bg-hover: rgba(168, 85, 247, 0.30);
+  --kw-border: rgba(216, 180, 254, 0.46);
+  --kw-border-hover: #d8b4fe;
+  --kw-accent: #d8b4fe;
+  --kw-dot: #d8b4fe;
+  --kw-text: #d8b4fe;
+  --kw-pill-text: #f3e8ff;
+}
 .kw-chip[data-kind="trend"], .kw-legend-pill[data-kind="trend"] { --kw-accent: #fb7185; --kw-text: #fda4af; }
 
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill) {
@@ -488,12 +510,19 @@ dialog.command-palette-dialog::backdrop {
   --kw-text: #0369a1;
 }
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="tech"] { --kw-accent: #0d9488; --kw-text: #0f766e; }
-:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="policy"] { --kw-accent: #4f46e5; --kw-text: #4338ca; }
+:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="policy"] { --kw-accent: #7e22ce; --kw-text: #6b21a8; }
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="trend"] { --kw-accent: #e11d48; --kw-text: #be123c; }
 
 .kw-chip {
   cursor: pointer;
   color: var(--kw-text);
+  font-size: clamp(12px, calc(var(--kw-size, 14px) * 0.72), 26px);
+}
+
+@media (min-width: 640px) {
+  .kw-chip {
+    font-size: var(--kw-size, 14px);
+  }
 }
 
 .kw-chip:hover {

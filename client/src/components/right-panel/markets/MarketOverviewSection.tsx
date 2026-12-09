@@ -75,8 +75,26 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
         })}
       </div>
       <nav aria-label="Đi tới mục thị trường" className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-slate-800/80 pt-2 text-xs font-semibold text-cyan-300">
-        <a className="hover:underline underline-offset-2" href="#market-analysis">Phân tích vĩ mô ↓</a>
-        <a className="hover:underline underline-offset-2" href="#market-details">Xem dữ liệu chi tiết ↓</a>
+        <a
+          className="hover:underline underline-offset-2"
+          href="#market-analysis"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById('market-analysis')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        >
+          Phân tích vĩ mô ↓
+        </a>
+        <a
+          className="hover:underline underline-offset-2"
+          href="#market-details"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById('market-details')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        >
+          Xem dữ liệu chi tiết ↓
+        </a>
       </nav>
     </section>
   );

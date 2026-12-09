@@ -10,6 +10,7 @@ export function FredSection({ markets }: {
     (fm) => isUsableFredObservation(fm, Date.now()) &&
       (fm.pillar === 'market' || fm.id === 'FEDFUNDS' || fm.id === 'T10Y2Y'),
   );
+  if (displayed.length === 0) return null;
   const anyRetained = displayed.some((fm) => fm.retained);
   return (
     <section>

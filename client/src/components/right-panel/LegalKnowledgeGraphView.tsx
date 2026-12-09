@@ -15,28 +15,28 @@ const RELATION_STYLE: Record<
   { stroke: string; badgeClass: string; shortVi: string; dashed?: boolean }
 > = {
   repeals: {
-    stroke: '#fb7185',
+    stroke: 'var(--color-rose-400)',
     badgeClass: 'border-rose-500/45 bg-rose-500/15 text-rose-200',
     shortVi: 'Bãi bỏ',
     dashed: true,
   },
   replaces: {
-    stroke: '#fbbf24',
+    stroke: 'var(--color-amber-400)',
     badgeClass: 'border-amber-500/45 bg-amber-500/15 text-amber-200',
     shortVi: 'Thay thế',
   },
   amends: {
-    stroke: '#38bdf8',
+    stroke: 'var(--color-sky-400)',
     badgeClass: 'border-sky-500/45 bg-sky-500/15 text-sky-200',
     shortVi: 'Sửa đổi',
   },
   guides: {
-    stroke: '#34d399',
+    stroke: 'var(--color-emerald-400)',
     badgeClass: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200',
     shortVi: 'Hướng dẫn',
   },
   consolidates: {
-    stroke: '#c084fc',
+    stroke: 'var(--color-purple-400)',
     badgeClass: 'border-purple-500/45 bg-purple-500/15 text-purple-200',
     shortVi: 'Hợp nhất',
   },
@@ -268,10 +268,10 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
           </defs>
 
           {/* Column Headers */}
-          <text x="16" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
+          <text x="16" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="9.5" fontFamily="var(--font-sans)" fontWeight="600">
             VĂN BẢN MỚI / DẪN CHIẾU
           </text>
-          <text x="244" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
+          <text x="244" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="9.5" fontFamily="var(--font-sans)" fontWeight="600">
             LUẬT · NQ · VĂN BẢN GỐC
           </text>
 
@@ -320,14 +320,14 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
               connectedEdges.some((e) => e.sourceId === node.id || e.targetId === node.id);
 
             const borderStroke = isSelected
-              ? '#0891b2'
+              ? 'var(--color-cyan-400)'
               : node.role === 'hub'
-                ? '#f59e0b'
+                ? 'var(--color-amber-400)'
                 : 'var(--color-slate-700)';
             const fillBg = isSelected
-              ? 'rgba(8, 145, 178, 0.26)'
+              ? 'color-mix(in srgb, var(--color-cyan-400) 14%, var(--bg-elevated))'
               : node.role === 'hub'
-                ? 'rgba(217, 119, 6, 0.14)'
+                ? 'color-mix(in srgb, var(--color-amber-400) 12%, var(--bg-elevated))'
                 : 'var(--bg-elevated)';
 
             const shortCode = node.code.length > 18 ? `${node.code.slice(0, 17)}…` : node.code;
@@ -362,7 +362,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                   y={13.5}
                   style={{ fill: `var(--color-${isSelected ? 'cyan' : node.role === 'hub' ? 'amber' : 'slate'}-200)` }}
                   fontSize="9.5"
-                  fontFamily="JetBrains Mono, monospace"
+                  fontFamily="var(--font-mono)"
                   fontWeight="700"
                 >
                   {shortCode}
@@ -374,7 +374,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                     textAnchor="end"
                     style={{ fill: 'var(--color-sky-300)' }}
                     fontSize="8.5"
-                    fontFamily="JetBrains Mono, monospace"
+                    fontFamily="var(--font-mono)"
                   >
                     ×{node.degree}
                   </text>
@@ -384,7 +384,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                   y={26.5}
                   style={{ fill: 'var(--color-slate-400)' }}
                   fontSize="8.5"
-                  fontFamily="IBM Plex Sans, sans-serif"
+                  fontFamily="var(--font-sans)"
                 >
                   {shortTitle}
                 </text>

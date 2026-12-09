@@ -19,10 +19,10 @@ describe('Modern Web Guidance performance & CRP optimizations', () => {
     delete (window as Window & { scheduler?: unknown }).scheduler;
   });
 
-  it('configures color-scheme meta, Carto tile preconnect, and parallel bootstrap kickstart in index.html', () => {
+  it('configures color-scheme meta, omits unused map-tile preconnects, and runs parallel bootstrap kickstart in index.html', () => {
     const html = readFileSync(join(process.cwd(), 'client/index.html'), 'utf8');
     expect(html).toContain('<meta name="color-scheme" content="light dark"');
-    expect(html).toContain('<link rel="preconnect" href="https://basemaps.cartocdn.com" crossorigin');
+    expect(html).not.toContain('basemaps.cartocdn.com');
     expect(html).toContain('__WM_INITIAL_BOOTSTRAP__');
   });
 

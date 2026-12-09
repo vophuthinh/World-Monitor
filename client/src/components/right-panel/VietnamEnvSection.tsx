@@ -349,7 +349,7 @@ export function VietnamEnvSection({
       </div>
 
       <p className="mt-1.5 text-[11px] text-slate-400">
-        Open-Meteo · cập nhật {new Date(vietnamEnv.updatedAt).toLocaleString('vi-VN')}: bấm vào thẻ để phóng bản đồ tới trạm; dữ liệu mô hình tham khảo, không thay cảnh báo chính thức.
+        Open-Meteo · cập nhật {new Date(vietnamEnv.updatedAt).toLocaleString('vi-VN')} · dữ liệu mô hình tham khảo, không thay cảnh báo chính thức.
       </p>
 
       {/* Clean River Discharge Cards */}

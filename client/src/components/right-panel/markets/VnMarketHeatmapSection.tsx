@@ -28,44 +28,44 @@ function tileTone(metric: HeatmapColorMetric, changePct: number, foreignNet = 0)
   if (Math.abs(signal) < (metric === 'foreign' ? 3 : 0.08)) {
     return {
       // palette vars flip with the theme, like the text classes below
-      bg: 'color-mix(in srgb, var(--color-slate-600) 25%, transparent)',
-      border: 'color-mix(in srgb, var(--color-slate-600) 45%, transparent)',
+      bg: 'color-mix(in srgb, var(--color-slate-600) 18%, var(--bg-elevated))',
+      border: 'color-mix(in srgb, var(--color-slate-600) 42%, transparent)',
       text: 'text-slate-100',
-      sub: 'text-slate-300',
+      sub: 'text-slate-100 opacity-85',
     };
   }
   if (signal > 0) {
     // Vietnam market convention: ceiling violet >= +6.6%, green for gainers
     if (metric === 'change' && changePct >= 6.6) {
       return {
-        bg: 'rgba(147, 51, 234, 0.44)',
-        border: 'rgba(192, 132, 252, 0.65)',
+        bg: 'color-mix(in srgb, var(--hm-ceil-fill) 92%, var(--bg-elevated))',
+        border: 'color-mix(in srgb, var(--color-purple-400) 55%, transparent)',
         text: 'text-purple-100',
-        sub: 'text-purple-200',
+        sub: 'text-purple-100 opacity-85',
       };
     }
-    const alpha = (0.20 + mag * 0.36).toFixed(2);
+    const pct = Math.round(38 + mag * 62);
     return {
-      bg: `rgba(5, 150, 105, ${alpha})`,
-      border: 'rgba(52, 211, 153, 0.48)',
+      bg: `color-mix(in srgb, var(--hm-up-fill) ${pct}%, var(--bg-elevated))`,
+      border: 'color-mix(in srgb, var(--color-emerald-400) 48%, transparent)',
       text: 'text-emerald-100',
-      sub: 'text-emerald-200',
+      sub: 'text-emerald-100 opacity-85',
     };
   }
   if (metric === 'change' && changePct <= -6.6) {
     return {
-      bg: 'rgba(8, 145, 178, 0.42)',
-      border: 'rgba(56, 189, 248, 0.62)',
+      bg: 'color-mix(in srgb, var(--hm-floor-fill) 92%, var(--bg-elevated))',
+      border: 'color-mix(in srgb, var(--color-cyan-400) 55%, transparent)',
       text: 'text-cyan-100',
-      sub: 'text-cyan-200',
+      sub: 'text-cyan-100 opacity-85',
     };
   }
-  const alpha = (0.20 + mag * 0.36).toFixed(2);
+  const pct = Math.round(38 + mag * 62);
   return {
-    bg: `rgba(225, 29, 72, ${alpha})`,
-    border: 'rgba(251, 113, 133, 0.48)',
+    bg: `color-mix(in srgb, var(--hm-down-fill) ${pct}%, var(--bg-elevated))`,
+    border: 'color-mix(in srgb, var(--color-rose-400) 48%, transparent)',
     text: 'text-rose-100',
-    sub: 'text-rose-200',
+    sub: 'text-rose-100 opacity-85',
   };
 }
 
@@ -251,13 +251,13 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
                 title={tooltip}
                 onClick={() => onPickSymbol(d.clickableSymbol!)}
                 style={commonStyle}
-                className="absolute flex flex-col items-center justify-center overflow-hidden border p-0.5 text-center font-mono transition hover:z-10 hover:brightness-125 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:outline-none"
+                className="absolute flex flex-col items-center justify-center overflow-hidden border p-0.5 text-center font-mono transition hover:z-10 hover:ring-1 hover:ring-cyan-400/60 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:outline-none"
               >
-                <span className={`max-w-full truncate font-bold leading-tight ${tone.text} ${isTiny ? 'text-[11px]' : 'text-[11px]'}`}>
+                <span className={`max-w-full truncate text-[11px] font-bold leading-tight ${tone.text}`}>
                   {d.label}
                 </span>
                 {!isTiny && (
-                  <span className={`max-w-full truncate leading-tight tabular-nums ${tone.sub} ${isCompact ? 'text-[11px]' : 'text-[11px]'}`}>
+                  <span className={`max-w-full truncate text-[11px] leading-tight tabular-nums ${tone.sub}`}>
                     {metricLabel}
                   </span>
                 )}
@@ -272,16 +272,16 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
               style={commonStyle}
               className="absolute flex flex-col items-center justify-center overflow-hidden border p-1 text-center font-mono"
             >
-              <span className={`max-w-full truncate font-semibold leading-tight ${tone.text} ${isTiny ? 'text-[11px]' : 'text-[11px]'}`}>
+              <span className={`max-w-full truncate text-[11px] font-semibold leading-tight ${tone.text}`}>
                 {d.label}
               </span>
               {!isTiny && (
-                <span className={`max-w-full truncate leading-tight tabular-nums ${tone.sub} text-[11px]`}>
+                <span className={`max-w-full truncate text-[11px] leading-tight tabular-nums ${tone.sub}`}>
                   {metricLabel}
                 </span>
               )}
               {!isCompact && (
-                <span className="max-w-full truncate text-[11px] text-slate-300/80 tabular-nums">
+                <span className={`max-w-full truncate text-[11px] tabular-nums ${tone.sub}`}>
                   {d.sublabel}
                 </span>
               )}
