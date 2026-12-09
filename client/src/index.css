@@ -344,8 +344,9 @@ dialog.command-palette-dialog::backdrop {
   }
 }
 
-/* Timeline list view (default for the news-like tabs on desktop): one row per item, time on a left rail,
-   hairlines instead of card borders, so a long day scans top to bottom like a feed reader. */
+/* Timeline list view (default for the news-like tabs on desktop): the feed sits on its own raised surface,
+   one row per item with the time on a left rail and hairlines between rows, so it reads as a panel above
+   the page ground instead of text floating on it. */
 .item-rel {
   display: inline;
   margin-left: 0.4em;
@@ -354,22 +355,29 @@ dialog.command-palette-dialog::backdrop {
   .intel-panel[data-wide][data-feed-view="list"] .intel-feed-list {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
-    padding-block: 0;
+    margin: 0.75rem;
+    padding: 0;
+    overflow: clip;
+    border: 1px solid var(--border-hairline);
+    border-radius: 0.875rem;
+    background-color: var(--bg-elevated) !important;
+    box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.55);
   }
   .intel-panel[data-wide][data-feed-view="list"] .intel-feed-list > article {
     display: grid;
     grid-template-columns: 4.75rem minmax(0, 72rem);
-    column-gap: 1rem;
+    column-gap: 1.25rem;
     align-content: start;
-    padding: 0.875rem 1rem;
+    padding: 1rem 1.25rem;
     border: 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-slate-800) 70%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--border-hairline) 70%, transparent);
     border-radius: 0;
     background-color: transparent;
+    transition: background-color 0.12s ease, box-shadow 0.12s ease;
   }
   .intel-panel[data-wide][data-feed-view="list"] .intel-feed-list > article:hover {
-    background-color: color-mix(in srgb, var(--color-cyan-400) 6%, transparent);
-    border-color: color-mix(in srgb, var(--color-slate-800) 70%, transparent);
+    background-color: var(--bg-hover);
+    box-shadow: inset 3px 0 0 var(--color-cyan-400);
   }
   /* The top row dissolves so its parts (labels, time) become grid items of the row. */
   .intel-panel[data-wide][data-feed-view="list"] .intel-feed-list > article > :first-child {
@@ -380,35 +388,42 @@ dialog.command-palette-dialog::backdrop {
     grid-row: 1 / span 6;
     align-self: start;
     padding-top: 0.125rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--color-slate-200);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--text-primary);
     white-space: nowrap;
   }
   .intel-panel[data-wide][data-feed-view="list"] .item-rel {
     display: block;
     margin: 0.125rem 0 0;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 400;
-    color: var(--color-slate-500);
+    color: var(--text-muted);
   }
   .intel-panel[data-wide][data-feed-view="list"] .intel-feed-list > article > :first-child > :first-child,
   .intel-panel[data-wide][data-feed-view="list"] .intel-feed-list > article > :not(:first-child) {
     grid-column: 2;
   }
   .intel-panel[data-wide][data-feed-view="list"] .intel-feed-list > article > a:not([class*="inline-flex"]) {
-    margin-top: 0.375rem;
-    font-size: 0.9375rem;
+    margin-top: 0.4rem;
+    font-size: 1rem;
     line-height: 1.45;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .intel-panel[data-wide][data-feed-view="list"] .intel-feed-list > article > p {
+    color: var(--text-muted);
   }
   /* A footer that only holds an "open source" link repeats the headline link, so drop it. */
   .intel-panel[data-wide][data-feed-view="list"] .intel-feed-list > article > div:last-child:has(> span:empty) {
     display: none;
   }
   .intel-panel[data-wide][data-feed-view="list"] .intel-feed-list > .day-heading {
-    padding-inline: 1rem;
-    margin-top: 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-slate-800) 70%, transparent);
+    margin: 0;
+    padding: 0.5rem 1.25rem;
+    border: 0;
+    border-bottom: 1px solid var(--border-hairline);
+    background-color: var(--bg-panel) !important;
   }
 }
 
