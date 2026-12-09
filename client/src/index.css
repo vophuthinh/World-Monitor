@@ -540,9 +540,10 @@ dialog.command-palette-dialog::backdrop {
   color: #c2410c;
 }
 
-/* Cap prose line length in the right panel (feed-card one-liners stay line-clamped). */
+/* Cap prose line length in the right panel. Line-clamped one-liners and boxed callouts
+   (paragraphs with their own border or background) keep their natural width. */
 @layer base {
-  .intel-panel p:not(.line-clamp-1):not(.line-clamp-2) {
+  .intel-panel p:not(.line-clamp-1, .line-clamp-2, [class*="border"], [class*="bg-"]) {
     max-width: 66ch;
   }
 }
