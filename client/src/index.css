@@ -322,8 +322,22 @@ dialog.command-palette-dialog::backdrop {
   /* Zero specificity so per-item utilities (fresh highlight, hover) still win. */
   :where(.intel-panel[data-wide] .intel-feed-list) > * {
     border: 1px solid var(--color-slate-800);
-    border-radius: 0.5rem;
+    border-radius: 0.75rem;
     background-color: var(--bg-elevated);
+  }
+  .intel-panel[data-wide] .intel-feed-list > article {
+    padding: 0.875rem 1rem;
+    transition: border-color 0.15s ease;
+  }
+  .intel-panel[data-wide] .intel-feed-list > article:hover {
+    border-color: color-mix(in srgb, var(--color-cyan-400) 45%, transparent);
+  }
+  /* Day headings are labels, not cards. */
+  .intel-panel[data-wide] .intel-feed-list > .day-heading {
+    border: 0;
+    border-radius: 0;
+    padding-inline: 0.25rem;
+    margin-top: 0.5rem;
   }
   .intel-panel[data-wide] .intel-feed-list > :not(article) {
     grid-column: 1 / -1;

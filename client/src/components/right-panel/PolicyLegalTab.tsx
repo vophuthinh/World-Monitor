@@ -1,4 +1,4 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createSearchMatcher } from '@shared/search';
 import {
   ArrowsClockwise,
@@ -24,7 +24,8 @@ import type {
   PolicyLegalItem,
   PolicyLegalSnapshot,
 } from '@shared/types';
-import { formatRelativeTime, legalBadgeStyle, renderInlineMarkdown } from './shared';
+import { legalBadgeStyle, renderInlineMarkdown } from './shared';
+import { DayHeading, dayKeyOf, itemClock, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
 import { LegalKnowledgeGraphView } from './LegalKnowledgeGraphView';
 import { LegalValidity } from './LegalValidity';
@@ -188,6 +189,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
       return true;
     });
   }, [policyItems, legalFilter, legalPillar, deferredLegalQuery, onDemandPolicyAi]);
+  const sortedPolicy = useMemo(() => sortNewestFirst([...filteredPolicy], (x) => x.publishedAt), [filteredPolicy]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
@@ -450,14 +452,16 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           </div>
         ) : (
           <>
-            {filteredPolicy.slice(0, visibleLimit).map((doc) => {
+            {sortedPolicy.slice(0, visibleLimit).map((doc, index, shown) => {
+              const dayKey = dayKeyOf(doc.publishedAt);
               const aiBullets =
                 onDemandPolicyAi[doc.id] ?? (doc.aiSummarized ? doc.highlights : null);
               const isSummarizing = policyAiLoadingIds.has(doc.id);
 
               return (
+                <Fragment key={doc.id}>
+                {startsNewDay(shown, index, (x) => dayKeyOf(x.publishedAt)) && <DayHeading dayKey={dayKey} />}
                 <article
-                  key={doc.id}
                   className="perf-card px-3 py-2.5 transition hover:bg-slate-900/65"
                 >
                   <div className="flex items-center justify-between gap-2 font-mono text-xs">
@@ -504,8 +508,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                       )}
                       <span className="truncate text-xs text-slate-400">{doc.source}</span>
                     </div>
-                    <span className="shrink-0 text-slate-500 tabular-nums">
-                      {doc.issuedDate ?? formatRelativeTime(doc.publishedAt)}
+                    <span className="shrink-0 font-medium text-slate-300 tabular-nums">
+                      {doc.issuedDate ? `ban hành ${doc.issuedDate}` : itemClock(doc.publishedAt)}
                     </span>
                   </div>
 
@@ -609,6 +613,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                     </div>
                   </div>
                 </article>
+                </Fragment>
               );
             })}
             {filteredPolicy.length > visibleLimit && (

@@ -1,5 +1,5 @@
 import { createSearchMatcher } from '@shared/search';
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowSquareOut,
   Broadcast,
@@ -13,7 +13,8 @@ import {
   Translate,
 } from '@phosphor-icons/react';
 import type { NewsItem, NewsStreamSource, NewsStreamStats } from '@shared/types';
-import { type NewsFilterId, formatRelativeTime, sourceBadgeStyle } from './shared';
+import { type NewsFilterId, sourceBadgeStyle } from './shared';
+import { DayHeading, dayKeyOf, itemClock, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
 import { VietnamFlagIcon } from '../ui/TacticalIcons';
 
@@ -144,6 +145,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
     }
     return matched;
   }, [news, newsFilter, deferredNewsQuery, sourceFilter, locationFilter, streamFilter, hoursFilter, now]);
+  const sortedNews = useMemo(() => sortNewestFirst([...filteredNews], (x) => x.publishedAt), [filteredNews]);
 
   const extraFilterCount = [sourceFilter, locationFilter, streamFilter, hoursFilter].filter(Boolean).length;
 
@@ -318,15 +320,17 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
           </div>
         ) : (
           <>
-            {filteredNews.slice(0, visibleLimit).map((item) => {
+            {sortedNews.slice(0, visibleLimit).map((item, index, shown) => {
+              const dayKey = dayKeyOf(item.publishedAt);
               const isTranslated =
                 Boolean(item.titleVi) && item.titleVi !== item.title && item.category !== 'vietnam';
               const headline = translateVi ? item.titleVi || item.title : item.title;
               const isFresh = freshNewsIds?.has(item.id) ?? false;
 
               return (
+                <Fragment key={item.id}>
+                {startsNewDay(shown, index, (x) => dayKeyOf(x.publishedAt)) && <DayHeading dayKey={dayKey} />}
                 <article
-                  key={item.id}
                   className={`perf-card px-3 py-2.5 transition-colors duration-500 hover:bg-slate-900/65 ${
                     isFresh ? 'bg-cyan-500/12' : ''
                   }`}
@@ -361,8 +365,8 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                         </span>
                       )}
                     </div>
-                    <span className="shrink-0 text-slate-500 tabular-nums">
-                      {formatRelativeTime(item.publishedAt)}
+                    <span className="shrink-0 font-medium text-slate-300 tabular-nums">
+                      {itemClock(item.publishedAt)}
                     </span>
                   </div>
 
@@ -404,6 +408,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                     </a>
                   </div>
                 </article>
+                </Fragment>
               );
             })}
             {filteredNews.length > visibleLimit && (

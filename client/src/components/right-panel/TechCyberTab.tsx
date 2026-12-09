@@ -1,4 +1,4 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createSearchMatcher } from '@shared/search';
 import { matchThreatActorProfile } from '@shared/registries/misp-galaxy-profiles';
 import {
@@ -32,7 +32,8 @@ import {
   type MsTopicFilter,
 } from './MicrosoftTechPanel';
 import { MicrosoftLogoIcon, VietnamFlagIcon } from '../ui/TacticalIcons';
-import { formatRelativeTime, techBadgeStyle } from './shared';
+import { techBadgeStyle } from './shared';
+import { DayHeading, dayKeyOf, itemClock, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
 
 export interface TechCyberJumpPayload {
@@ -249,6 +250,7 @@ const TechCyberTab = memo(function TechCyberTab({
       return true;
     });
   }, [techItems, techFilter, msTopicFilter, msPillarFilter, msOriginFilter, mitreFilter, techSearchMatcher]);
+  const sortedTech = useMemo(() => sortNewestFirst([...filteredTech], (x) => x.publishedAt), [filteredTech]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
@@ -507,7 +509,8 @@ const TechCyberTab = memo(function TechCyberTab({
           </div>
         ) : (
           <>
-            {filteredTech.slice(0, visibleLimit).map((item) => {
+            {sortedTech.slice(0, visibleLimit).map((item, index, shown) => {
+              const dayKey = dayKeyOf(item.publishedAt);
               const isTranslated =
                 Boolean(item.titleVi) && item.titleVi !== item.title && item.subCategory !== 'vn_tech';
               const headline = translateVi ? item.titleVi || item.title : item.title;
@@ -517,8 +520,9 @@ const TechCyberTab = memo(function TechCyberTab({
                   : null;
 
               return (
+                <Fragment key={item.id}>
+                {startsNewDay(shown, index, (x) => dayKeyOf(x.publishedAt)) && <DayHeading dayKey={dayKey} />}
                 <article
-                  key={item.id}
                   className="perf-card px-3 py-2.5 transition hover:bg-slate-900/65"
                 >
                   <div className="flex items-center justify-between gap-2 font-mono text-xs">
@@ -564,8 +568,8 @@ const TechCyberTab = memo(function TechCyberTab({
                         </span>
                       )}
                     </div>
-                    <span className="shrink-0 text-slate-500 tabular-nums">
-                      {formatRelativeTime(item.publishedAt)}
+                    <span className="shrink-0 font-medium text-slate-300 tabular-nums">
+                      {itemClock(item.publishedAt)}
                     </span>
                   </div>
 
@@ -628,6 +632,7 @@ const TechCyberTab = memo(function TechCyberTab({
                     </a>
                   </div>
                 </article>
+                </Fragment>
               );
             })}
             {filteredTech.length > visibleLimit && (

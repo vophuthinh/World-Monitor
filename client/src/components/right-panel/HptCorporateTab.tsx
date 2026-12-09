@@ -1,5 +1,6 @@
 import { Fragment, memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { createSearchMatcher } from '@shared/search';
+import { DayHeading, dayKeyOf, itemClock, sortNewestFirst, startsNewDay } from './day-groups';
 import {
   ArrowsClockwise,
   ArrowSquareOut,
@@ -23,31 +24,15 @@ import type {
   HptItemCategory,
   HptSentiment,
 } from '@shared/types';
-import { MiniSparkline, formatRelativeTime, renderInlineMarkdown } from './shared';
+import { MiniSparkline, renderInlineMarkdown } from './shared';
 import { safeHref } from '../../lib/safe-href';
 
 const viDate = (iso: string) => iso.split('-').reverse().join('/');
 
-const VN_TZ = 'Asia/Ho_Chi_Minh';
-const dayKeyFmt = new Intl.DateTimeFormat('en-CA', { timeZone: VN_TZ });
-const clockFmt = new Intl.DateTimeFormat('vi-VN', { timeZone: VN_TZ, hour: '2-digit', minute: '2-digit', hour12: false });
-const WEEKDAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
-
-/** Calendar day of an item in Vietnam time, "yyyy-mm-dd"; '' when the item has no date. */
-const dayKeyOf = (ts: number) => (ts > 0 ? dayKeyFmt.format(ts) : '');
 /** The collector stamps undated items with the time it fetched them, so their timestamp must not be trusted. */
 const UNDATED = 'Không rõ ngày';
 const dayKeyOfItem = (item: { publishedAt: number; dateLabel?: string }) =>
   item.dateLabel === UNDATED ? '' : dayKeyOf(item.publishedAt);
-
-/** "Hôm nay", "Hôm qua" or "Thứ hai, 08/12/2026", so a reader sees at once which day a block belongs to. */
-function dayHeading(key: string, now = Date.now()): string {
-  if (!key) return 'Không rõ ngày';
-  if (key === dayKeyOf(now)) return `Hôm nay, ${viDate(key)}`;
-  if (key === dayKeyOf(now - 86_400_000)) return `Hôm qua, ${viDate(key)}`;
-  const weekday = WEEKDAYS[new Date(`${key}T12:00:00Z`).getUTCDay()];
-  return `${weekday}, ${viDate(key)}`;
-}
 
 export interface HptCorporateTabProps {
   hptIntel?: HptCompanyIntelSnapshot;
@@ -97,9 +82,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
       }
       return true;
     });
-    // Newest first with undated items last; Array.sort is stable, so equal times keep the server order.
-    const rank = (i: { publishedAt: number; dateLabel?: string }) => (i.dateLabel === UNDATED ? -Infinity : i.publishedAt);
-    return filtered.sort((a, b) => rank(b) - rank(a));
+    return sortNewestFirst(filtered, (i) => (i.dateLabel === UNDATED ? 0 : i.publishedAt));
   }, [hptIntel?.items, hptFilter, deferredHptQuery]);
 
   return (
@@ -468,7 +451,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
           <>
             {filteredHptItems.slice(0, visibleLimit).map((item, index, shown) => {
               const dayKey = dayKeyOfItem(item);
-              const newDay = index === 0 || dayKey !== dayKeyOfItem(shown[index - 1]);
+              const newDay = startsNewDay(shown, index, dayKeyOfItem);
               const sentBadge: Record<HptSentiment, { text: string; cls: string }> = {
                 positive: {
                   text: 'TÍCH CỰC',
@@ -486,11 +469,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
               const sb = sentBadge[item.sentiment];
               return (
                 <Fragment key={item.id}>
-                {newDay && (
-                  <h3 className="sticky top-0 z-10 !border-0 !bg-[#0a1220] px-3 py-1.5 text-xs font-semibold text-cyan-200">
-                    {dayHeading(dayKey)}
-                  </h3>
-                )}
+                {newDay && <DayHeading dayKey={dayKey} />}
                 <article
                   className="perf-card px-3 py-2.5 transition hover:bg-slate-900/65"
                 >
@@ -513,14 +492,12 @@ const HptCorporateTab = memo(function HptCorporateTab({
                         {sb.text}
                       </span>
                     </div>
-                    <span className="text-slate-400 tabular-nums">
+                    <span className="font-medium text-slate-300 tabular-nums">
                       {item.dateLabel === UNDATED
                         ? 'chưa rõ ngày'
                         : item.dateLabel
-                        ? 'chỉ có ngày'
-                        : dayKey === dayKeyOf(Date.now())
-                          ? `${clockFmt.format(item.publishedAt)} · ${formatRelativeTime(item.publishedAt)}`
-                          : clockFmt.format(item.publishedAt)}
+                          ? 'chỉ có ngày'
+                          : itemClock(item.publishedAt)}
                     </span>
                   </div>
 
