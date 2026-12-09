@@ -57,7 +57,6 @@ export function KeywordCloudSection({
                 aria-label={ariaLabel}
                 className={`kw-chip inline-flex items-center gap-1.5 rounded-md font-[family-name:system-ui] leading-tight tracking-normal text-slate-100 transition ${TIER_CLS[tier]}`}
               >
-                <span aria-hidden="true" className="kw-dot h-2 w-2 shrink-0 rounded-full" />
                 <span>{w.term}</span>
                 {w.context && (
                   <span className="text-[0.88em] font-normal text-slate-400">· {w.context}</span>
@@ -87,9 +86,8 @@ export function KeywordCloudSection({
             <span
               key={k}
               data-kind={k}
-              className="kw-legend-pill inline-flex items-center gap-1.5 rounded px-2 py-0.5 font-medium"
+              className="kw-legend-pill inline-flex items-center rounded px-2 py-0.5 font-medium"
             >
-              <span aria-hidden="true" className="kw-dot h-2 w-2 shrink-0 rounded-full" />
               {KIND_LABEL[k]}
             </span>
           ))}
@@ -99,7 +97,7 @@ export function KeywordCloudSection({
             Tăng tốc 6h
           </span>
         )}
-        <span className="ml-0.5">· Số = bài trong 24h · Bấm vào để lọc tin</span>
+        <span className="ml-1">Số là bài trong 24h. Bấm để lọc tin.</span>
       </div>
     </section>
   );
