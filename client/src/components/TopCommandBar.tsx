@@ -236,7 +236,7 @@ export const TopCommandBar = memo(function TopCommandBar({
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-mono text-xs font-bold tracking-wide text-slate-100">
-                WORLD MONITOR
+                TRẠM TIN
               </span>
               <span
                 className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.2 font-mono text-[10px] font-semibold ${

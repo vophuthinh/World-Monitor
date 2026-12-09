@@ -335,7 +335,7 @@ export function CommandPaletteModal({
     <dialog
       ref={dialogRef}
       {...({ closedby: 'any' } as Record<string, string>)}
-      aria-label="Hộp lệnh điều hành nhanh World Monitor"
+      aria-label="Hộp lệnh điều hành nhanh Trạm tin"
       onClose={onClose}
       onClick={(e) => {
         const dialog = dialogRef.current;

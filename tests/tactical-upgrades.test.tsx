@@ -180,7 +180,7 @@ describe('Tactical, Market & Workflow Upgrades (#1, #4, #5, #6)', () => {
       expect(inspectStockSpy).toHaveBeenCalledWith('HPT');
 
       const md = buildExecutiveBriefingMarkdown(null);
-      expect(md).toContain('# BÁO CÁO TỔNG HỢP WORLD MONITOR');
+      expect(md).toContain('# BÁO CÁO TỔNG HỢP TRẠM TIN');
       expect(md).toContain('## 2. Thị trường Tài chính');
     } finally {
       await act(async () => root.unmount());

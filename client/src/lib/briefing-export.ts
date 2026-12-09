@@ -14,7 +14,7 @@ export function buildExecutiveBriefingMarkdown(
 ): string {
   const vnNow = new Date(now).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
   const lines: string[] = [
-    '# BÁO CÁO TỔNG HỢP WORLD MONITOR (VIỆT NAM · BIỂN ĐÔNG · VĨ MÔ · CYBER)',
+    '# BÁO CÁO TỔNG HỢP TRẠM TIN (VIỆT NAM · BIỂN ĐÔNG · VĨ MÔ · CYBER)',
     `- Thời điểm trích xuất: **${vnNow}** (GMT+7)`,
     '',
   ];
@@ -138,7 +138,7 @@ export function printExecutiveBriefing(markdown: string): void {
 
   const win = window.open('', '_blank', 'noopener,noreferrer,width=900,height=760');
   if (!win) return;
-  win.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Báo cáo World Monitor</title>
+  win.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Báo cáo Trạm tin</title>
     <style>
       body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; max-width: 820px; margin: 28px auto; padding: 0 20px; line-height: 1.55; font-size: 13px; }
       h1 { font-size: 18px; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 8px; }
