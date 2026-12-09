@@ -106,13 +106,36 @@ export class VnLiveStream {
     this.delayMs = POLL_MS;
     const tick = parseSsiVnTick(value(index), value(basket), value(hpt), now);
     if (!tick) return;
-    // Patch the RAM snapshots too, so page loads between collector runs also get live prices.
-    const markets = this.store.get<MarketSnapshot>('markets-crypto', now);
-    if (markets) Object.assign(markets, applyVnTick(markets, tick));
-    const stock = this.store.get<HptCompanyIntelSnapshot>('hpt-intel', now)?.stock;
-    if (stock && tick.hpt) {
-      Object.assign(stock, { priceThousandVnd: tick.hpt.priceThousandVnd, changePercent: tick.hpt.changePercent,
-        volume: tick.hpt.volume ?? stock.volume, priceKind: 'trade', updatedAt: now });
+    // Patch the RAM snapshots immutably, so page loads between collector runs get live prices without mutating held references.
+    if (this.store.get<MarketSnapshot>('markets-crypto', now)) {
+      this.store.replaceDataInMemory<MarketSnapshot>('markets-crypto', (markets) =>
+        applyVnTick(
+          {
+            ...markets,
+            quotes: [...markets.quotes],
+            ...(markets.vn30 ? { vn30: [...markets.vn30] } : {}),
+          },
+          tick,
+        ),
+      );
+    }
+    if (tick.hpt && this.store.get<HptCompanyIntelSnapshot>('hpt-intel', now)?.stock) {
+      const hptTick = tick.hpt;
+      this.store.replaceDataInMemory<HptCompanyIntelSnapshot>('hpt-intel', (snap) =>
+        snap.stock
+          ? {
+              ...snap,
+              stock: {
+                ...snap.stock,
+                priceThousandVnd: hptTick.priceThousandVnd,
+                changePercent: hptTick.changePercent,
+                volume: hptTick.volume ?? snap.stock.volume,
+                priceKind: 'trade',
+                updatedAt: now,
+              },
+            }
+          : snap,
+      );
     }
     this.hub.publish({ type: 'vn_tick', tick, ts: now });
   }

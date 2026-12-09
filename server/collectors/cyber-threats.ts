@@ -225,7 +225,7 @@ export function parseFeodoBlocklist(entries: unknown): RawCyberIocCandidate[] {
   const out: RawCyberIocCandidate[] = [];
   for (const item of entries as RawFeodoEntry[]) {
     const ip = (item?.ip_address ?? '').trim();
-    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) continue;
+    if (!isPublicIpv4(ip)) continue;
     const malware = (item?.malware ?? 'Botnet').trim();
     const online = item?.status === 'online';
     out.push({
@@ -251,7 +251,7 @@ export function parseC2IntelCsv(csvText: string): RawCyberIocCandidate[] {
     if (commaIdx === -1) continue;
     const ip = line.slice(0, commaIdx).trim();
     const label = line.slice(commaIdx + 1).replace(/^"|"$/g, '').trim() || 'Active C2 Server';
-    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) continue;
+    if (!isPublicIpv4(ip)) continue;
 
     out.push({
       ip,
@@ -276,7 +276,7 @@ export function parseSansTopAttackers(entries: unknown): RawCyberIocCandidate[] 
   const out: RawCyberIocCandidate[] = [];
   for (const row of entries as RawSansAttacker[]) {
     const ip = (row?.ip ?? '').trim();
-    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) continue;
+    if (!isPublicIpv4(ip)) continue;
     const packets = Number(row?.count ?? 0);
     const targets = Number(row?.attacks ?? 0);
     out.push({
@@ -291,29 +291,13 @@ export function parseSansTopAttackers(entries: unknown): RawCyberIocCandidate[] 
   return out;
 }
 
-function isPublicIpv4Host(ip: string): boolean {
-  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return false;
-  if (
-    ip.startsWith('0.') ||
-    ip.startsWith('10.') ||
-    ip.startsWith('127.') ||
-    ip.startsWith('192.168.') ||
-    ip.startsWith('169.254.') ||
-    ip.startsWith('224.') ||
-    ip.startsWith('240.')
-  ) {
-    return false;
-  }
-  return true;
-}
-
 export function parseFireholNetset(rawText: string, maxItems = 18): RawCyberIocCandidate[] {
   if (!rawText) return [];
   const out: RawCyberIocCandidate[] = [];
   for (const rawLine of rawText.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith('#') || line.includes('/')) continue;
-    if (!isPublicIpv4Host(line)) continue;
+    if (!isPublicIpv4(line)) continue;
     out.push({
       ip: line,
       iocLabel: 'FireHOL Botnet / Malicious Host',
@@ -330,7 +314,7 @@ export function parseBlocklistDeIps(rawText: string, maxItems = 18): RawCyberIoc
   const out: RawCyberIocCandidate[] = [];
   for (const rawLine of rawText.split(/\r?\n/)) {
     const line = rawLine.trim();
-    if (!isPublicIpv4Host(line)) continue;
+    if (!isPublicIpv4(line)) continue;
     out.push({
       ip: line,
       iocLabel: 'SSH Brute-Force Attacker :22',
@@ -354,7 +338,7 @@ export function parseIpsumMultiBlacklistIps(
     if (!line || line.startsWith('#')) continue;
     const parts = line.split(/\s+/);
     const ip = parts[0] ?? '';
-    if (!isPublicIpv4Host(ip)) continue;
+    if (!isPublicIpv4(ip)) continue;
     const hitCount = Number(parts[1]) || 5;
     out.push({
       ip,
@@ -376,7 +360,7 @@ export function parseEmergingThreatsCompromisedIps(
   const out: RawCyberIocCandidate[] = [];
   for (const rawLine of rawText.split(/\r?\n/)) {
     const line = rawLine.trim();
-    if (!line || line.startsWith('#') || !isPublicIpv4Host(line)) continue;
+    if (!line || line.startsWith('#') || !isPublicIpv4(line)) continue;
     out.push({
       ip: line,
       iocLabel: 'Proofpoint ET Compromised Host',

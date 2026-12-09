@@ -19,7 +19,7 @@ import type {
   PolicyLegalRelation,
 } from '@shared/types';
 import { setBounded } from '../../lib/bounded-map';
-import { DEFAULT_BROWSER_UA, fetchTextWithTimeout } from '../../lib/http';
+import { DEFAULT_BROWSER_UA, fetchTextWithTimeout, sanitizeHttpUrl } from '../../lib/http';
 import { decodeHtmlEntities } from '../polymarket-news';
 
 const CYRILLIC_TO_LATIN_MAP: Record<string, string> = {
@@ -52,6 +52,47 @@ export function normalizeDocCodeHomoglyphs(input: string): string {
     .replace(/\u00d0/g, 'Đ')
     .replace(/\u00f0/g, 'đ')
     .replace(/[\u0410-\u044f]/g, (ch) => CYRILLIC_TO_LATIN_MAP[ch] ?? ch);
+}
+
+/**
+ * Strips generic Công báo wrapper boilerplate ("Trong số Công báo này có đăng: ...")
+ * and redundant fallback placeholders ("Văn bản pháp quy số hiệu 40/2012/NĐ-CP")
+ * when generating clean document titles and legal knowledge-graph node subtitles.
+ */
+export function cleanLegalNodeSubtitle(raw: string, docCode?: string): string {
+  let cleaned = normalizeVietnameseLegalText(raw);
+  if (!cleaned) return '';
+
+  cleaned = cleaned
+    .replace(
+      /^Trong\s+số\s+Công\s+báo\s+này(?:\s*,?\s*(?:có\s+)?đăng(?:\s+các\s+văn\s+bản(?:\s+sau)?)?)?\s*[:.;–—-]?\s*/iu,
+      '',
+    )
+    .replace(/^Công\s+báo\s+(?:số\s+[^:.;–—-]+\s*)?(?:có\s+)?đăng\s*[:.;–—-]?\s*/iu, '')
+    .trim();
+
+  if (
+    /^Văn\s+bản\s+(?:quy\s+phạm\s+pháp\s+luật|pháp\s+quy|pháp\s+luật)\s+số\s+hiệu\s+\S+\s*$/iu.test(
+      cleaned,
+    )
+  ) {
+    return '';
+  }
+
+  const fallbackPrefixRe =
+    /^Văn\s+bản\s+(?:quy\s+phạm\s+pháp\s+luật|pháp\s+quy|pháp\s+luật)\s+số\s+hiệu\s*(?:\S+)?\s*[:.;–—-]?\s*/iu;
+  if (fallbackPrefixRe.test(cleaned)) {
+    cleaned = cleaned.replace(fallbackPrefixRe, '').trim();
+  }
+
+  if (
+    docCode &&
+    cleaned.toUpperCase() === normalizeDocCodeHomoglyphs(docCode).trim().toUpperCase()
+  ) {
+    return '';
+  }
+
+  return cleaned;
 }
 
 /**
@@ -257,7 +298,14 @@ export function extractVietnameseLegalRelations(
       const lawMatches = [...segment.matchAll(NAMED_LAW_TARGET_RE)];
       for (const lm of lawMatches) {
         const lawName = lm[1]
-          .replace(/\s+(?:về|của|trong|đối\s+với|tại)$/i, '')
+          .replace(
+            /\s+(?:được|bị)\s+(?:sửa\s+đổi|bổ\s+sung|thay\s+thế|bãi\s+bỏ|ban\s+hành|thông\s+qua)\b[\s\S]*$/iu,
+            '',
+          )
+          .replace(
+            /(?:\s+(?:đã|vừa|đang|sẽ|được|bị|do|của|về|tại|theo|trong|cho|với|và|hoặc|đối\s+với))+$/iu,
+            '',
+          )
           .replace(/\s+/g, ' ')
           .trim();
         if (lawName.length < 8 || lawName.length > 62 || SELF_REF_LAW_RE.test(lawName)) {
@@ -331,7 +379,8 @@ export function parseVanBanChinhPhuDetailHtml(html: string): VanBanChinhPhuDetai
     slice,
   );
   if (pdfMatch) {
-    meta.pdfUrl = pdfMatch[1].trim();
+    const safePdf = sanitizeHttpUrl(pdfMatch[1]);
+    if (safePdf) meta.pdfUrl = safePdf;
   }
 
   return meta;

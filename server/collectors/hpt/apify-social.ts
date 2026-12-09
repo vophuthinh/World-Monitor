@@ -3,7 +3,11 @@ import { dirname, resolve } from 'node:path';
 import type { HptCompanyItem } from '@shared/types';
 import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout } from '../../lib/http';
 import { HPT_FALSE_POSITIVE_NOISE_RE, isHptSelfSocialPost } from './config';
-import { parseApifyFacebookPostsJson, parseApifyLinkedinPostsJson } from './sources';
+import {
+  clampSocialPostTitle,
+  parseApifyFacebookPostsJson,
+  parseApifyLinkedinPostsJson,
+} from './sources';
 
 // Throttled to 1 Actor run per 12h (1 Facebook + 1 LinkedIn per 24h, max 8 items/run, hard-capped at $0.04/run)
 // Keeps monthly usage safely around ~$0.60–$1.50/month inside Apify's $5.00 Free plan credit.
@@ -107,11 +111,13 @@ function loadApifyCacheState(): ApifyDiskCacheState {
   return apifyCacheState;
 }
 
+let tmpSeq = 0;
+
 function saveApifyCacheState(state: ApifyDiskCacheState): void {
   const cachePath = resolveApifyCachePath();
   try {
     mkdirSync(dirname(cachePath), { recursive: true });
-    const tmp = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
+    const tmp = `${cachePath}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
     writeFileSync(tmp, JSON.stringify(state), 'utf8');
     renameSync(tmp, cachePath);
   } catch (error) {
@@ -150,7 +156,12 @@ function flattenApifySlots(state: ApifyDiskCacheState, now: number, freshOnly = 
       if (!isUndated && now - publishedAt > APIFY_RETENTION_WINDOW_MS) {
         continue;
       }
-      out.push(publishedAt === item.publishedAt ? item : { ...item, publishedAt });
+      const clampedTitle = clampSocialPostTitle(item.title, 160);
+      if (publishedAt === item.publishedAt && clampedTitle === item.title) {
+        out.push(item);
+      } else {
+        out.push({ ...item, title: clampedTitle, publishedAt });
+      }
     }
   }
   return out;

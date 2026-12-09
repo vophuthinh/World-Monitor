@@ -16,6 +16,7 @@ const blockedUntil = new Map<string, number>();
 const FILE = 'polite-fetch.json';
 let dir: string | null = null;
 let saving: NodeJS.Timeout | null = null;
+let tmpSeq = 0;
 
 function pruneMaps(now = Date.now()): void {
   for (const [key, entry] of results) {
@@ -68,7 +69,7 @@ function save(): void {
     pruneMaps();
     // Write then rename, so a crash mid-write cannot lose the active blocks.
     const file = join(target, FILE);
-    const tmp = `${file}.${process.pid}.tmp`;
+    const tmp = `${file}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
     void mkdir(target, { recursive: true })
       .then(() => writeFile(tmp, JSON.stringify({ results: [...results], blockedUntil: [...blockedUntil] }), 'utf8'))
       .then(() => rename(tmp, file))

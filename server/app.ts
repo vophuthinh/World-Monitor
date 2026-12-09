@@ -32,7 +32,11 @@ import { fetchVietnamForecasts } from './collectors/vietnam-forecast';
 import { searchCountries } from './collectors/countries';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
-import { answerMonitorQuestion, generateAiSitrep } from './lib/groq-intel';
+import {
+  answerMonitorQuestion,
+  buildDeterministicSitrep,
+  generateAiSitrep,
+} from './lib/groq-intel';
 import { lookupLiveIocOrCve } from './lib/ioc-scanner';
 import { buildMarketingBrief } from './lib/marketing-brief';
 import { setBounded } from './lib/bounded-map';
@@ -69,7 +73,7 @@ function allowedHostnames(): Set<string> {
   const hosts = new Set(['localhost', '127.0.0.1', '[::1]']);
   for (const o of (process.env.ALLOWED_ORIGINS ?? '').split(',')) {
     try {
-      hosts.add(new URL(o.trim()).hostname);
+      hosts.add(new URL(o.trim()).hostname.toLowerCase());
     } catch {
       // ignore malformed entry
     }
@@ -77,11 +81,46 @@ function allowedHostnames(): Set<string> {
   return hosts;
 }
 
-/** Socket address by default; X-Forwarded-For only when TRUST_PROXY=1 (header is client-controlled otherwise). */
+export function isAllowedRequestHost(reqUrl: string, rawHostHeader?: string): boolean {
+  const allowed = allowedHostnames();
+  try {
+    const urlHost = new URL(reqUrl).hostname.toLowerCase();
+    if (!allowed.has(urlHost)) return false;
+  } catch {
+    return false;
+  }
+
+  if (rawHostHeader !== undefined) {
+    const trimmed = rawHostHeader.trim();
+    if (!trimmed || /[/?#@\\\s]/.test(trimmed)) return false;
+    try {
+      const parsedHost = new URL(`http://${trimmed}`);
+      if (parsedHost.username || parsedHost.password || parsedHost.pathname !== '/') {
+        return false;
+      }
+      if (!allowed.has(parsedHost.hostname.toLowerCase())) return false;
+    } catch {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+const RATE_LIMIT_MAP_MAX = 5_000;
+
+/** Socket address by default; X-Real-IP or rightmost X-Forwarded-For only when TRUST_PROXY=1. */
 function clientIpOf(c: Context): string {
   if (process.env.TRUST_PROXY === '1') {
-    const fwd = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip');
-    if (fwd) return fwd;
+    const realIp = c.req.header('x-real-ip')?.trim();
+    if (realIp) return realIp;
+    const xffParts = (c.req.header('x-forwarded-for') ?? '')
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (xffParts.length > 0) {
+      return xffParts[xffParts.length - 1];
+    }
   }
   try {
     return getConnInfo(c).remote.address ?? 'local';
@@ -118,9 +157,9 @@ export function createApp(
     return { ok: true, retryAfterMs: 0 };
   };
 
-  // Anti DNS-rebinding: only answer for known Host names.
+  // Anti DNS-rebinding & malformed Host protection: only answer for valid, known Host names.
   app.use('/api/*', async (c, next) => {
-    if (!allowedHostnames().has(new URL(c.req.url).hostname)) {
+    if (!isAllowedRequestHost(c.req.url, c.req.header('host'))) {
       return c.json({ error: 'Host not allowed' }, 403);
     }
     await next();
@@ -284,7 +323,7 @@ export function createApp(
     if (recent.length >= 15) {
       return c.json({ error: 'Tra cứu IOC/CVE quá nhanh, vui lòng đợi ít giây.' }, 429);
     }
-    setBounded(iocLookupBuckets, clientIp, [...recent, now], 200);
+    setBounded(iocLookupBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
     try {
       const result = await lookupLiveIocOrCve(q);
       return c.json(result);
@@ -308,7 +347,7 @@ export function createApp(
     if (recent.length >= 30) {
       return c.json({ error: 'Tra cứu biểu đồ cổ phiếu quá nhanh, vui lòng đợi ít giây.' }, 429);
     }
-    setBounded(vnStockChartBuckets, clientIp, [...recent, now], 200);
+    setBounded(vnStockChartBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
     try {
       return c.json(await fetchVnStockChartSeries(symbol, now));
     } catch (err) {
@@ -319,16 +358,21 @@ export function createApp(
 
   app.get('/api/ai-sitrep', async (c) => {
     const existing = store.get<AiSitrepSnapshot>('ai-sitrep');
-    if (existing && Date.now() - existing.generatedAt < 10 * 60_000) {
+    if (existing) {
       return c.json(existing);
     }
-    if (store.getRegistration('ai-sitrep')) {
-      const refreshed = await store.refresh('ai-sitrep', () => generateAiSitrep(store, false));
-      if (refreshed) return c.json(refreshed);
+    if (claimSitrep().ok) {
+      if (store.getRegistration('ai-sitrep')) {
+        const refreshed = await store.refresh('ai-sitrep', () => generateAiSitrep(store, false));
+        return c.json(
+          refreshed ?? store.get<AiSitrepSnapshot>('ai-sitrep') ?? buildDeterministicSitrep(store),
+        );
+      }
+      const sitrep = await generateAiSitrep(store, false);
+      store.set('ai-sitrep', sitrep, 6 * 3_600_000, sitrep.bullets.length);
+      return c.json(sitrep);
     }
-    const sitrep = await generateAiSitrep(store, false);
-    store.set('ai-sitrep', sitrep, 2 * 3_600_000, sitrep.bullets.length);
-    return c.json(sitrep);
+    return c.json(store.get<AiSitrepSnapshot>('ai-sitrep') ?? buildDeterministicSitrep(store));
   });
 
   app.post('/api/ai-sitrep/refresh', async (c) => {
@@ -344,10 +388,12 @@ export function createApp(
     }
     if (store.getRegistration('ai-sitrep')) {
       const refreshed = await store.refresh('ai-sitrep', () => generateAiSitrep(store, true));
-      if (refreshed) return c.json(refreshed);
+      return c.json(
+        refreshed ?? store.get<AiSitrepSnapshot>('ai-sitrep') ?? buildDeterministicSitrep(store),
+      );
     }
     const sitrep = await generateAiSitrep(store, true);
-    store.set('ai-sitrep', sitrep, 2 * 3_600_000, sitrep.bullets.length);
+    store.set('ai-sitrep', sitrep, 6 * 3_600_000, sitrep.bullets.length);
     return c.json(sitrep);
   });
 
@@ -361,7 +407,7 @@ export function createApp(
     if (recent.length >= 12) {
       return c.json({ error: 'Tra cứu quốc gia quá nhanh, vui lòng đợi ít giây.' }, 429);
     }
-    setBounded(countryLookupBuckets, clientIp, [...recent, now], 200);
+    setBounded(countryLookupBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
     try {
       return c.json({ countries: await searchCountries(query) });
     } catch (error) {
@@ -379,9 +425,10 @@ export function createApp(
       const res = await answerMonitorQuestion(String(body?.question ?? ''), store, clientIp);
       return c.json(res);
     } catch (err) {
+      const status = (err as { status?: number })?.status === 429 ? 429 : 400;
       return c.json(
         { error: err instanceof Error ? err.message : 'Không thể xử lý câu hỏi AI' },
-        400,
+        status,
       );
     }
   });
@@ -398,7 +445,7 @@ export function createApp(
     if (recent.length >= 20) {
       return c.json({ error: 'Tra quá nhanh, thử lại sau 1 phút.' }, 429);
     }
-    setBounded(legalValidityBuckets, clientIp, [...recent, now], 200);
+    setBounded(legalValidityBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
     try {
       return c.json({ matches: await lookupLegalValidity(code) });
     } catch (error) {
@@ -428,7 +475,7 @@ export function createApp(
           429,
         );
       }
-      setBounded(policySummaryBuckets, clientIp, [...recent, now], 200);
+      setBounded(policySummaryBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
 
       // Never trust client-supplied title/docCode: they feed the AI prompt and the result is
       // persisted on the item, so take them from the server-side snapshot by id.

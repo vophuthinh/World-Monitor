@@ -1,7 +1,8 @@
 import { parseFeedDate } from '../lib/feed-date';
 import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type { GeoPointFeature, SeverityLevel } from '@shared/types';
-import { NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
+import { NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout, sanitizeHttpUrl } from '../lib/http';
+import { decodeHtmlEntities } from './news/dedup';
 
 const EONET_URL = 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100';
 const GDACS_MAP_URL = 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/MAP';
@@ -124,21 +125,24 @@ export function normalizeEonetEvents(payload: EonetPayload, now = Date.now()): G
     const mag = typeof latestGeo.magnitudeValue === 'number' ? latestGeo.magnitudeValue : undefined;
     const unit = latestGeo.magnitudeUnit ?? '';
 
+    const cleanCatTitle = cat?.title ? decodeHtmlEntities(cat.title) : '';
+    const cleanEvTitle = ev.title ? decodeHtmlEntities(ev.title) : '';
+
     out.push({
       id: `eonet:${ev.id ?? `${lat.toFixed(2)}-${lon.toFixed(2)}`}`,
       layer: 'natural',
-      title: sanitizeSeaSovereigntyText(ev.title || cat?.title || 'Natural Event'),
-      subtitle: `NASA EONET · ${cat?.title ?? catId}${mag ? ` (${mag} ${unit})` : ''}`,
+      title: sanitizeSeaSovereigntyText(cleanEvTitle || cleanCatTitle || 'Natural Event'),
+      subtitle: `NASA EONET · ${cleanCatTitle || catId}${mag ? ` (${mag} ${unit})` : ''}`,
       category: catId,
       severity: severityForEonetCategory(catId, mag),
       lat,
       lon,
       timestamp: validTs,
       source: 'NASA EONET v3',
-      url: ev.sources?.[0]?.url ?? undefined,
+      url: sanitizeHttpUrl(ev.sources?.[0]?.url),
       magnitude: mag,
       meta: {
-        eventCategory: cat?.title ?? catId,
+        eventCategory: cleanCatTitle || catId,
         magnitudeValue: mag ?? null,
         magnitudeUnit: unit || null,
         provider: 'NASA EONET',
@@ -196,10 +200,10 @@ export function normalizeGdacsEvents(payload: GdacsPayload, now = Date.now()): G
         : typeof props.url?.report === 'string'
           ? props.url.report
           : undefined;
-    const sevText = props.severitydata?.severitytext ?? '';
+    const sevText = props.severitydata?.severitytext ? decodeHtmlEntities(props.severitydata.severitytext) : '';
 
-    const cleanCountry = props.country ? sanitizeSeaSovereigntyText(props.country) : '';
-    const cleanName = props.name ? sanitizeSeaSovereigntyText(props.name) : '';
+    const cleanCountry = props.country ? sanitizeSeaSovereigntyText(decodeHtmlEntities(props.country)) : '';
+    const cleanName = props.name ? sanitizeSeaSovereigntyText(decodeHtmlEntities(props.name)) : '';
 
     out.push({
       id: key,
@@ -212,7 +216,7 @@ export function normalizeGdacsEvents(payload: GdacsPayload, now = Date.now()): G
       lon,
       timestamp: Number.isFinite(ts) ? ts : now,
       source: 'UN / EC GDACS',
-      url: reportUrl,
+      url: sanitizeHttpUrl(reportUrl),
       meta: {
         alertLevel: props.alertlevel ?? 'Green',
         eventType: typeMeta.label,
@@ -391,23 +395,25 @@ export function normalizeNwsWeatherAlerts(
     const [lon, lat] = coords;
     const isExtreme = String(props.severity ?? '').toLowerCase() === 'extreme';
     const ts = props.sent ? Date.parse(props.sent) : now;
-    const areaShort = (props.areaDesc ?? '').split(';').slice(0, 2).join(', ').trim();
+    const cleanEvent = decodeHtmlEntities(props.event);
+    const cleanHeadline = props.headline ? decodeHtmlEntities(props.headline) : '';
+    const areaShort = decodeHtmlEntities(props.areaDesc ?? '').split(';').slice(0, 2).join(', ').trim();
 
     out.push({
       id: `nws:${props.id ?? feat.id ?? `${lat.toFixed(2)}:${lon.toFixed(2)}`}`,
       layer: 'natural',
-      title: `NWS ${props.event}${areaShort ? ` — ${areaShort}` : ''}`,
-      subtitle: props.headline || `NOAA Weather.gov · ${props.severity ?? 'Severe'}`,
-      category: /flood/i.test(props.event) ? 'floods' : 'severeStorms',
+      title: `NWS ${cleanEvent}${areaShort ? ` — ${areaShort}` : ''}`,
+      subtitle: cleanHeadline || `NOAA Weather.gov · ${props.severity ?? 'Severe'}`,
+      category: /flood/i.test(cleanEvent) ? 'floods' : 'severeStorms',
       severity: isExtreme ? 'critical' : 'high',
       lat,
       lon,
       timestamp: Number.isFinite(ts) ? ts : now,
       source: 'NOAA NWS Weather.gov',
-      url: props.web || 'https://www.weather.gov',
+      url: sanitizeHttpUrl(props.web) ?? 'https://www.weather.gov',
       meta: {
         provider: 'NWS Weather.gov',
-        event: props.event,
+        event: cleanEvent,
         severity: props.severity ?? 'Severe',
         area: areaShort || null,
       },
@@ -424,21 +430,26 @@ export function parseNoaaNhcCycloneRss(xml: string, now = Date.now()): GeoPointF
   const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)];
   const out: GeoPointFeature[] = [];
 
+  const readTag = (block: string, tag: string): string => {
+    const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+    return m ? decodeHtmlEntities(m[1]) : '';
+  };
+
   for (const m of items) {
     const block = m[1];
-    const centerRaw = block.match(/<nhc:center>([^<]+)<\/nhc:center>/i)?.[1]?.trim();
+    const centerRaw = readTag(block, 'nhc:center');
     if (!centerRaw) continue;
 
     const parts = centerRaw.split(/[,\s]+/).map(Number);
     if (parts.length < 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) continue;
     const [lat, lon] = parts;
 
-    const name = block.match(/<nhc:name>([^<]+)<\/nhc:name>/i)?.[1]?.trim() || 'Tropical Cyclone';
-    const cycType = block.match(/<nhc:type>([^<]+)<\/nhc:type>/i)?.[1]?.trim() || 'Cyclone';
-    const windMph = Number(block.match(/<nhc:wind>([^<]+)<\/nhc:wind>/i)?.[1]?.trim() ?? 0);
-    const pressure = block.match(/<nhc:pressure>([^<]+)<\/nhc:pressure>/i)?.[1]?.trim() ?? '';
-    const link = block.match(/<link>([^<]+)<\/link>/i)?.[1]?.trim() || 'https://www.nhc.noaa.gov/';
-    const pubDate = block.match(/<pubDate>([^<]+)<\/pubDate>/i)?.[1]?.trim();
+    const name = readTag(block, 'nhc:name') || 'Tropical Cyclone';
+    const cycType = readTag(block, 'nhc:type') || 'Cyclone';
+    const windMph = Number(readTag(block, 'nhc:wind') || 0);
+    const pressure = readTag(block, 'nhc:pressure');
+    const link = sanitizeHttpUrl(readTag(block, 'link')) ?? 'https://www.nhc.noaa.gov/';
+    const pubDate = readTag(block, 'pubDate');
     const ts = pubDate ? parseFeedDate(pubDate) : now;
 
     out.push({

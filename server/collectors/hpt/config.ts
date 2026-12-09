@@ -388,6 +388,15 @@ export function classifyHptExternalItem(
   else if (/t\.me\//.test(hay)) socialBadge = 'TELEGRAM · KÊNH CÔNG KHAI';
   else if (/youtube\.com|youtu\.be/.test(hay)) socialBadge = 'YOUTUBE · VIDEO';
   else if (/voz\.vn|tinhte\.vn|f319\.com|f247\.com|spiderum\.com/.test(hay)) socialBadge = 'DIỄN ĐÀN · CỘNG ĐỒNG';
+  else if (fallbackCategory === 'exchange_filing') {
+    if (/hnx|ubck|vsd/i.test(source) || /hnx\.vn|vsd\.vn|ssc\.gov\.vn/i.test(url)) {
+      socialBadge = 'CBTT · HNX / UBCKNN';
+    } else if (/cafef/i.test(`${source} ${url}`)) {
+      socialBadge = 'CBTT · CAFEF';
+    } else {
+      socialBadge = 'UBCKNN / HNX';
+    }
+  }
 
   return {
     category: fallbackCategory,

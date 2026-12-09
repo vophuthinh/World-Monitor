@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CollectorId, SourceHealth, SourceHealthStatus } from '@shared/types';
+import type { CollectorId, PolicyLegalSnapshot, SourceHealth, SourceHealthStatus } from '@shared/types';
 
 export interface SnapshotEnvelope<T> {
   version: 1;
@@ -33,6 +33,47 @@ interface FailureRecord {
 }
 
 const FORCE_REFRESH_COOLDOWN_MS = 10_000;
+const MAX_SANITIZED_ERROR_CHARS = 160;
+let snapshotTmpSeq = 0;
+
+/**
+ * Strips URL credentials/query strings, API keys/tokens, and raw HTML/body dumps from upstream
+ * error messages before exposing them in `SourceHealth.lastError` (/api/health, /api/bootstrap).
+ */
+export function sanitizeSourceError(rawError: unknown): string {
+  const raw = rawError instanceof Error ? rawError.message : String(rawError ?? 'Unknown error');
+  let cleaned = raw
+    // Strip embedded credentials and query/hash strings from HTTP(S) URLs
+    .replace(
+      /\b(https?:\/\/)(?:[^/@\s]+@)?([^\s/?#:]+(?::\d+)?(?:\/[^\s?#:]*)?)(?:\?[^\s"'>)]*)?(?:#[^\s"'>)]*)?/gi,
+      '$1$2',
+    )
+    // Redact Telegram bot path tokens
+    .replace(/\/bot\d+:[A-Za-z0-9_-]+/gi, '/bot[REDACTED]')
+    // Redact Bearer tokens
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
+    // Redact key=..., access_token=..., api_key: ..., password=..., secret=...
+    .replace(
+      /\b(api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|token|secret|password|passwd|key|auth)\s*[:=]\s*[^\s&;,)"']+/gi,
+      '$1=[REDACTED]',
+    );
+
+  // Strip raw HTML error pages / stack dumps
+  if (/<!doctype|<html\b|<body\b|<head\b|<script\b|<\/\w+>/i.test(cleaned)) {
+    cleaned = cleaned.replace(/<(?:!doctype|\w+)[\s\S]*$/i, '[upstream HTML body redacted]');
+  } else {
+    cleaned = cleaned.replace(/<\/?[a-zA-Z!?][^>]*>/g, ' ');
+  }
+
+  // Redact large raw JSON body dumps
+  cleaned = cleaned.replace(/\{[\s\S]{100,}\}$/g, '[upstream body redacted]');
+  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+
+  if (!cleaned) return 'Upstream collector error';
+  return cleaned.length > MAX_SANITIZED_ERROR_CHARS
+    ? `${cleaned.slice(0, MAX_SANITIZED_ERROR_CHARS - 1).trim()}…`
+    : cleaned;
+}
 
 export class SnapshotStore {
   private readonly registrations = new Map<CollectorId, CollectorRegistration<any>>();
@@ -73,8 +114,12 @@ export class SnapshotStore {
             Number.isSafeInteger(parsed.retainedUntil) &&
             (reg.validate ? reg.validate(parsed.data) : parsed.data !== null && parsed.data !== undefined)
           ) {
-            if (reg.retainExpiredForDiagnostics) this.diagnosticSnapshots.set(reg.id, parsed);
-            if (now < parsed.retainedUntil) this.snapshots.set(reg.id, parsed);
+            const sanitizedEnvelope: SnapshotEnvelope<unknown> =
+              parsed.lastError !== null && typeof parsed.lastError === 'string'
+                ? { ...parsed, lastError: sanitizeSourceError(parsed.lastError) }
+                : parsed;
+            if (reg.retainExpiredForDiagnostics) this.diagnosticSnapshots.set(reg.id, sanitizedEnvelope);
+            if (now < sanitizedEnvelope.retainedUntil) this.snapshots.set(reg.id, sanitizedEnvelope);
           }
         } catch {
           // Missing or corrupted cache file is safely ignored on cold boot
@@ -160,6 +205,28 @@ export class SnapshotStore {
       this.diagnosticSnapshots.set(id, nextEnvelope);
     }
     await this.persistAtomically(id, nextEnvelope);
+    return nextData;
+  }
+
+  /**
+   * Swaps an existing snapshot's payload in memory using an immutable updater (for high-frequency
+   * live WebSocket ticks) without mutating held references in-place or renewing `fetchedAt`/`retainedUntil`.
+   */
+  replaceDataInMemory<T>(id: CollectorId, updater: (current: T) => T): T | null {
+    const snap = this.snapshots.get(id) as SnapshotEnvelope<T> | undefined;
+    if (!snap) return null;
+    const reg = this.registrations.get(id) as CollectorRegistration<T> | undefined;
+    const nextData = updater(snap.data);
+    if (nextData === snap.data) return nextData;
+    const nextEnvelope: SnapshotEnvelope<T> = {
+      ...snap,
+      data: nextData,
+      itemCount: reg ? reg.countItems(nextData) : snap.itemCount,
+    };
+    this.snapshots.set(id, nextEnvelope);
+    if (reg?.retainExpiredForDiagnostics) {
+      this.diagnosticSnapshots.set(id, nextEnvelope);
+    }
     return nextData;
   }
 
@@ -267,11 +334,48 @@ export class SnapshotStore {
     const previous = this.snapshots.get(reg.id) as SnapshotEnvelope<T> | undefined;
 
     try {
-      const value = await fetcher();
+      let value: T = await fetcher();
       const now = nowOverride ?? Date.now();
       const isValid = reg.validate ? reg.validate(value) : value !== null && value !== undefined;
       if (!isValid) {
         throw new Error(`Validation failed for collector "${reg.id}"`);
+      }
+
+      // Preserve user-triggered on-demand AI summaries (`aiSummarized: true`) even if `patchData`
+      // completed while this scheduled `policy-legal` refresh was in-flight.
+      if (reg.id === 'policy-legal' && value && typeof value === 'object') {
+        const latestPolicy = (this.snapshots.get('policy-legal')?.data ?? previous?.data) as
+          | PolicyLegalSnapshot
+          | undefined;
+        if (latestPolicy && Array.isArray(latestPolicy.items)) {
+          const summarizedById = new Map<string, string[]>();
+          const summarizedByCode = new Map<string, string[]>();
+          for (const prevItem of latestPolicy.items) {
+            if (prevItem?.aiSummarized && Array.isArray(prevItem.highlights) && prevItem.highlights.length > 0) {
+              summarizedById.set(prevItem.id, prevItem.highlights);
+              if (prevItem.docCode) {
+                summarizedByCode.set(prevItem.docCode, prevItem.highlights);
+              }
+            }
+          }
+          if (summarizedById.size > 0) {
+            const incomingPolicy = value as unknown as PolicyLegalSnapshot;
+            if (Array.isArray(incomingPolicy.items)) {
+              value = {
+                ...incomingPolicy,
+                items: incomingPolicy.items.map((item) => {
+                  if (item.aiSummarized) return item;
+                  const savedHighlights =
+                    summarizedById.get(item.id) ??
+                    (item.docCode ? summarizedByCode.get(item.docCode) : undefined);
+                  return savedHighlights
+                    ? { ...item, highlights: savedHighlights, aiSummarized: true }
+                    : item;
+                }),
+              } as unknown as T;
+            }
+          }
+        }
       }
 
       const envelope: SnapshotEnvelope<T> = {
@@ -295,6 +399,8 @@ export class SnapshotStore {
     } catch (error) {
       const now = nowOverride ?? Date.now();
       const errMessage = error instanceof Error ? error.message : String(error);
+      console.warn(`[snapshot-store] Collector "${reg.id}" refresh failed:`, errMessage);
+      const sanitizedError = sanitizeSourceError(errMessage);
 
       // selectSourceSnapshot invariant: retain previous valid snapshot without renewing fetchedAt/retainedUntil
       const usablePrevious =
@@ -321,7 +427,7 @@ export class SnapshotStore {
           consecutiveFailures: Math.min(priorFailures + 1, 100),
           firstFailureAt: priorFailures > 0 ? previous.firstFailureAt : now,
           lastAttemptAt: now,
-          lastError: errMessage,
+          lastError: sanitizedError,
         };
 
         this.snapshots.set(reg.id, retainedEnvelope);
@@ -339,7 +445,7 @@ export class SnapshotStore {
         consecutiveFailures: Math.min(priorCount + 1, 100),
         firstFailureAt: prevBare?.firstFailureAt ?? previous?.firstFailureAt ?? now,
         lastAttemptAt: now,
-        lastError: errMessage,
+        lastError: sanitizedError,
       });
 
       return null;
@@ -354,7 +460,7 @@ export class SnapshotStore {
     try {
       await mkdir(this.cacheDir, { recursive: true });
       const finalPath = this.filePathFor(id);
-      const tmpPath = `${finalPath}.${process.pid}.${Date.now()}.tmp`;
+      const tmpPath = `${finalPath}.${process.pid}.${Date.now()}.${++snapshotTmpSeq}.tmp`;
       await writeFile(tmpPath, JSON.stringify(envelope), 'utf8');
       await rename(tmpPath, finalPath);
     } catch (err) {

@@ -1,5 +1,76 @@
-// Tuổi Trẻ and the government portals publish "11/27/2026 12:28:00 AM": Vietnam time with no zone.
-const ZONELESS_VN_DATE = /^\d{1,2}\/\d{1,2}\/\d{4} \d{1,2}:\d{2}:\d{2} [AP]M$/i;
+// Vietnamese portals publish slash dates in DD/MM/YYYY (e.g. "25/12/2026", "05/12/2026 09:00:00"),
+// while ASP.NET US-locale feeds like Tuổi Trẻ emit "11/27/2026 12:28:00 AM" (Vietnam time, UTC+7).
+const SLASH_DATE_RE =
+  /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?)?(?:\s*(GMT|Z|[+-]\d{2}:?\d{2}))?$/i;
+
+function parseSlashDateVn(text: string): number | undefined {
+  const m = SLASH_DATE_RE.exec(text);
+  if (!m) return undefined;
+
+  const first = Number(m[1]);
+  const second = Number(m[2]);
+  const year = Number(m[3]);
+  const ampm = m[7]?.toUpperCase();
+
+  let day: number;
+  let month: number;
+  if (first > 12 && second <= 12) {
+    day = first;
+    month = second;
+  } else if (second > 12 && first <= 12) {
+    month = first;
+    day = second;
+  } else if (first <= 12 && second <= 12) {
+    if (ampm) {
+      // ASP.NET US-locale timestamp ("11/05/2026 12:28:00 AM")
+      month = first;
+      day = second;
+    } else {
+      // Standard Vietnamese DD/MM/YYYY
+      day = first;
+      month = second;
+    }
+  } else {
+    return Number.NaN;
+  }
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) return Number.NaN;
+  const calCheck = new Date(Date.UTC(year, month - 1, day));
+  if (
+    calCheck.getUTCFullYear() !== year ||
+    calCheck.getUTCMonth() !== month - 1 ||
+    calCheck.getUTCDate() !== day
+  ) {
+    return Number.NaN;
+  }
+
+  let hour = m[4] !== undefined ? Number(m[4]) : 0;
+  const minute = m[5] !== undefined ? Number(m[5]) : 0;
+  const secondVal = m[6] !== undefined ? Number(m[6]) : 0;
+
+  if (ampm) {
+    if (hour < 1 || hour > 12) return Number.NaN;
+    hour = (hour % 12) + (ampm === 'PM' ? 12 : 0);
+  } else if (hour < 0 || hour > 23) {
+    return Number.NaN;
+  }
+  if (minute < 0 || minute > 59 || secondVal < 0 || secondVal > 59) return Number.NaN;
+
+  const rawTz = m[8]?.toUpperCase();
+  let isoTz = '+07:00';
+  if (rawTz === 'Z') {
+    isoTz = 'Z';
+  } else if (rawTz && rawTz !== 'GMT') {
+    isoTz = rawTz.includes(':') ? rawTz : `${rawTz.slice(0, 3)}:${rawTz.slice(3)}`;
+  }
+
+  const mm = String(month).padStart(2, '0');
+  const dd = String(day).padStart(2, '0');
+  const hh = String(hour).padStart(2, '0');
+  const mi = String(minute).padStart(2, '0');
+  const ss = String(secondVal).padStart(2, '0');
+  return Date.parse(`${year}-${mm}-${dd}T${hh}:${mi}:${ss}${isoTz}`);
+}
 
 // LuatVietnam and several .vn portals emit Vietnamese RFC-like dates: "Sáu, 04 Thg12 2026 10:23:41GMT"
 const VN_MONTH_TO_EN: Record<string, string> = {
@@ -32,8 +103,9 @@ const VN_RFC_DATE_RE =
 export function parseFeedDate(raw: string): number {
   const text = raw.normalize('NFC').trim();
   if (!text) return Number.NaN;
-  if (ZONELESS_VN_DATE.test(text)) {
-    return Date.parse(`${text} +0700`);
+  const slashParsed = parseSlashDateVn(text);
+  if (slashParsed !== undefined) {
+    return slashParsed;
   }
   const vnMatch = VN_RFC_DATE_RE.exec(text);
   if (vnMatch) {

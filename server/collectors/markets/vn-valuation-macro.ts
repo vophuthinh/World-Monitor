@@ -4,6 +4,7 @@ import type {
   VietnamMacroPulseFieldKey,
 } from '@shared/types';
 import { fetchTextWithTimeout } from '../../lib/http';
+import { decodeHtmlEntities } from '../news/dedup';
 
 export interface SimplizeIndexValuation {
   peRatio?: number;
@@ -232,8 +233,10 @@ export function extractRssItems(xml: string): Array<{
     const out: Array<{ title: string; pubYear?: number; pubMonth?: number; pubDay?: number }> = [];
     for (const block of itemBlocks) {
       const inner = block[1];
-      const titleMatch = inner.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i);
+      const titleMatch = inner.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
       if (!titleMatch) continue;
+      const title = decodeHtmlEntities(titleMatch[1]);
+      if (!title) continue;
       const pubMatch = inner.match(/<pubDate>([^<]+)<\/pubDate>/i);
       let pubYear: number | undefined;
       let pubMonth: number | undefined;
@@ -247,11 +250,13 @@ export function extractRssItems(xml: string): Array<{
           pubDay = d.getUTCDate();
         }
       }
-      out.push({ title: titleMatch[1].trim(), pubYear, pubMonth, pubDay });
+      out.push({ title, pubYear, pubMonth, pubDay });
     }
     return out;
   }
-  return [...xml.matchAll(/<title>([^<]+)<\/title>/gi)].map((m) => ({ title: m[1].trim() }));
+  return [...xml.matchAll(/<title[^>]*>([\s\S]*?)<\/title>/gi)]
+    .map((m) => ({ title: decodeHtmlEntities(m[1]) }))
+    .filter((item) => Boolean(item.title));
 }
 
 // Headlines about one partner, one sector, a half month or a forecast are not the national YTD balance.
@@ -271,8 +276,8 @@ const OVERNIGHT_LEVEL_RE =
 /** Latest VND overnight interbank rate stated in a headline of the past 10 days. */
 export function parseOvernightRateRss(xml: string, now = Date.now()): { ratePct: number; period: string } | undefined {
   let best: { ratePct: number; publishedAt: number } | undefined;
-  for (const item of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
-    const title = item[1].match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i)?.[1] ?? '';
+  for (const item of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+    const title = decodeHtmlEntities(item[1].match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '');
     const publishedAt = Date.parse(item[1].match(/<pubDate>([^<]+)<\/pubDate>/i)?.[1] ?? '');
     if (!Number.isFinite(publishedAt) || publishedAt > now || now - publishedAt > 10 * 86_400_000) continue;
     if (/USD|đô la/i.test(title)) continue;
@@ -380,10 +385,9 @@ export function parseVietnamOfficialYtdContext(params: {
           const postYear = post.date ? Number(post.date.slice(0, 4)) : undefined;
           if (postYear && postYear < targetStatYear) continue;
 
-          const plain = `${post.title?.rendered ?? ''}. ${post.content?.rendered ?? ''}`
-            .replace(/<[^>]+>/g, ' ')
-            .replace(/&#\d+;|&[a-z]+;/gi, ' ')
-            .replace(/\s+/g, ' ');
+          const plain = decodeHtmlEntities(
+            `${post.title?.rendered ?? ''}. ${post.content?.rendered ?? ''}`,
+          );
 
           const cpiMatches = [
             ...plain.matchAll(

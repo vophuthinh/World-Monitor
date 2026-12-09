@@ -3,7 +3,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { selectTopHotPolymarket } from '@shared/intelligence';
 import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type { NewsCategory, NewsItem, PredictionCategory, PredictionItem } from '@shared/types';
-import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
+import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout, sanitizeHttpUrl } from '../lib/http';
 import { globalViTranslator, isLikelyVietnamese } from '../lib/translator';
 import {
   areSameNewsStory,
@@ -365,8 +365,8 @@ export function parseRssFeedXml(
     if (isGoogleSiteFeed) {
       title = title.replace(/\s+-\s+[^-]{2,40}$/, '').trim();
     }
-    const url = extractLink(entry?.link) || cleanText(entry?.guid);
-    if (!title || !url || !url.startsWith('http')) continue;
+    const url = sanitizeHttpUrl(extractLink(entry?.link)) ?? sanitizeHttpUrl(cleanText(entry?.guid));
+    if (!title || !url) continue;
 
     const rawDate = cleanText(entry?.pubDate ?? entry?.published ?? entry?.updated);
     const parsedTs = rawDate ? parseFeedDate(rawDate) : Number.NaN;

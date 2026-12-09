@@ -13,7 +13,13 @@ import type {
   TechInfraStatus,
   TechSubCategory,
 } from '@shared/types';
-import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
+import {
+  DEFAULT_BROWSER_UA,
+  NAMED_APP_UA,
+  fetchJsonWithTimeout,
+  fetchTextWithTimeout,
+  sanitizeHttpUrl,
+} from '../lib/http';
 import { fetchFirstOrgEpssBatch } from '../lib/ioc-scanner';
 import { globalViTranslator } from '../lib/translator';
 import { fetchHackerNewsTop } from '../realtime/news-stream';
@@ -220,8 +226,11 @@ export function parseTechFeedXml(
     if (isYouTubeFeed) {
       title = title.replace(/(?:\s+#[\p{L}\p{N}_-]+)+\s*$/u, '').trim();
     }
-    const url = extractEntryUrl(entry?.link) || cleanNodeText(entry?.id) || cleanNodeText(entry?.guid);
-    if (!title || !url || !url.startsWith('http')) continue;
+    const url =
+      sanitizeHttpUrl(extractEntryUrl(entry?.link)) ??
+      sanitizeHttpUrl(cleanNodeText(entry?.id)) ??
+      sanitizeHttpUrl(cleanNodeText(entry?.guid));
+    if (!title || !url) continue;
     if (isMsLearnSearchRss && isMsLearnStaticHubUrl(url)) continue;
     if (feed.msTopic === 'ms_learn' && isMsLearnNoiseTitle(title)) continue;
     if (isMicrosoftFeedNoise(title, url, feed)) continue;
@@ -561,6 +570,7 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
     fetchJsonWithTimeout<CisaKevPayload>(CISA_KEV_JSON_URL, {
       timeoutMs: 7_000,
       retries: 0,
+      maxBytes: 25 * 1024 * 1024,
       userAgent: NAMED_APP_UA,
     }).catch(() => null),
     fetchNvdRecentHighCves(now).catch(() => []),

@@ -11,6 +11,7 @@ const VERDICT_TTL_MS = 3 * 86_400_000;
 const verdicts = new Map<string, { keep: boolean; at: number }>();
 let verdictsVersion = 0;
 let file: string | null = null;
+let tmpSeq = 0;
 
 export function getVerdictsVersion(): number {
   return verdictsVersion;
@@ -45,7 +46,7 @@ export async function saveVerdicts(): Promise<void> {
     for (const [key, { keep, at }] of verdicts) {
       if (now - at < VERDICT_TTL_MS) rows.push([key, keep, at]);
     }
-    const tmp = `${file}.${process.pid}.${now}.tmp`;
+    const tmp = `${file}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
     await writeFile(tmp, JSON.stringify(rows), 'utf8');
     await rename(tmp, file);
   } catch {

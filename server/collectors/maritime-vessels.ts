@@ -364,12 +364,21 @@ export function parseAisStreamMessage(
   }
 }
 
-/** Drops the oldest civilian entry: a forgotten naval type would put that ship back on the map. */
+const STATIC_SHIP_HARD_CAP = 2_400;
+const WS_HANDSHAKE_TIMEOUT_MS = 15_000;
+const WS_LIVENESS_TIMEOUT_MS = 90_000;
+
+/** Drops the oldest civilian entry first; enforces a hard cap of 2,400 entries so naval entries never grow without bound. */
 export function evictShipStatic(cache: Map<number, CachedShipStatic>): void {
   for (const [mmsi, ship] of cache) {
     if (isMilitaryOrNavalVessel(ship.shipName ?? '', ship.shipType)) continue;
     cache.delete(mmsi);
-    return;
+    break;
+  }
+  while (cache.size > STATIC_SHIP_HARD_CAP) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.delete(oldestKey);
   }
 }
 
@@ -377,6 +386,9 @@ export class MaritimeVesselStreamManager {
   private ws: WebSocket | null = null;
   private pushTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private handshakeTimer: ReturnType<typeof setTimeout> | null = null;
+  private livenessTimer: ReturnType<typeof setTimeout> | null = null;
+  private backoffMs = 5_000;
   private stopped = false;
   private dirty = false;
   private readonly wsVessels = new Map<string, GeoPointFeature>();
@@ -419,14 +431,64 @@ export class MaritimeVesselStreamManager {
 
   stop(): void {
     this.stopped = true;
-    if (this.pushTimer) clearInterval(this.pushTimer);
-    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.clearWatchdogs();
+    if (this.pushTimer) {
+      clearInterval(this.pushTimer);
+      this.pushTimer = null;
+    }
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.backoffMs = 5_000;
+    const active = this.ws;
+    this.ws = null;
     try {
-      this.ws?.close();
+      active?.close();
     } catch {
       // Ignore
     }
+  }
+
+  private clearWatchdogs(): void {
+    if (this.handshakeTimer) {
+      clearTimeout(this.handshakeTimer);
+      this.handshakeTimer = null;
+    }
+    if (this.livenessTimer) {
+      clearTimeout(this.livenessTimer);
+      this.livenessTimer = null;
+    }
+  }
+
+  private armLivenessWatchdog(ws: WebSocket): void {
+    if (this.livenessTimer) clearTimeout(this.livenessTimer);
+    this.livenessTimer = setTimeout(() => {
+      if (this.ws !== ws || this.stopped) return;
+      this.handleSocketStallOrClose(ws);
+    }, WS_LIVENESS_TIMEOUT_MS);
+    if (typeof this.livenessTimer.unref === 'function') {
+      this.livenessTimer.unref();
+    }
+  }
+
+  private handleSocketStallOrClose(ws: WebSocket): void {
+    if (this.ws !== ws) return;
     this.ws = null;
+    this.clearWatchdogs();
+    try {
+      ws.close();
+    } catch {
+      // Ignore
+    }
+    if (this.stopped) return;
+    const delay = this.backoffMs;
+    this.backoffMs = Math.min(30_000, this.backoffMs * 2);
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = setTimeout(() => this.connectAisStream(), delay);
+    if (typeof this.reconnectTimer.unref === 'function') {
+      this.reconnectTimer.unref();
+    }
   }
 
   async fetchSnapshot(): Promise<GeoPointFeature[]> {
@@ -434,6 +496,7 @@ export class MaritimeVesselStreamManager {
       const payload = await fetchJsonWithTimeout<DigitrafficAisPayload>(DIGITRAFFIC_AIS_URL, {
         timeoutMs: 10_000,
         retries: 1,
+        maxBytes: 25 * 1024 * 1024,
         userAgent: NAMED_APP_UA,
         headers: {
           'Digitraffic-User': 'WorldMonitorVN/1.0',
@@ -458,7 +521,12 @@ export class MaritimeVesselStreamManager {
     try {
       const ships = await fetchJsonWithTimeout<Array<{ mmsi?: number; name?: string; shipType?: number }>>(
         DIGITRAFFIC_VESSELS_URL,
-        { timeoutMs: 10_000, userAgent: NAMED_APP_UA, headers: { 'Digitraffic-User': 'WorldMonitorVN/1.0' } },
+        {
+          timeoutMs: 10_000,
+          maxBytes: 25 * 1024 * 1024,
+          userAgent: NAMED_APP_UA,
+          headers: { 'Digitraffic-User': 'WorldMonitorVN/1.0' },
+        },
       );
       if (!Array.isArray(ships)) return;
       this.openAisNavalIds = new Set(
@@ -492,9 +560,11 @@ export class MaritimeVesselStreamManager {
       this.reconnectTimer = null;
     }
     if (this.stopped || !this.apiKey || typeof globalThis.WebSocket !== 'function') return;
+    const openState = WebSocket.OPEN ?? 1;
+    const connectingState = WebSocket.CONNECTING ?? 0;
     if (
       this.ws &&
-      (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+      (this.ws.readyState === openState || this.ws.readyState === connectingState)
     ) {
       return;
     }
@@ -502,6 +572,14 @@ export class MaritimeVesselStreamManager {
     try {
       const ws = new WebSocket(AISSTREAM_WS_URL);
       this.ws = ws;
+      this.clearWatchdogs();
+      this.handshakeTimer = setTimeout(() => {
+        if (this.ws !== ws || this.stopped) return;
+        this.handleSocketStallOrClose(ws);
+      }, WS_HANDSHAKE_TIMEOUT_MS);
+      if (typeof this.handshakeTimer.unref === 'function') {
+        this.handshakeTimer.unref();
+      }
 
       ws.onopen = () => {
         if (this.ws !== ws) {
@@ -512,6 +590,12 @@ export class MaritimeVesselStreamManager {
           }
           return;
         }
+        if (this.handshakeTimer) {
+          clearTimeout(this.handshakeTimer);
+          this.handshakeTimer = null;
+        }
+        this.backoffMs = 5_000;
+        this.armLivenessWatchdog(ws);
         try {
           ws.send(
             JSON.stringify({
@@ -532,6 +616,11 @@ export class MaritimeVesselStreamManager {
 
       ws.onmessage = (event) => {
         if (this.ws !== ws || this.stopped) return;
+        if (this.handshakeTimer) {
+          clearTimeout(this.handshakeTimer);
+          this.handshakeTimer = null;
+        }
+        this.armLivenessWatchdog(ws);
         void extractWsPayloadText(event.data).then((rawText) => {
           if (this.ws !== ws || this.stopped || !rawText) return;
           let frame: AisStreamEnvelope;
@@ -571,22 +660,19 @@ export class MaritimeVesselStreamManager {
         try {
           ws.close();
         } catch {
-          // Handled in onclose
+          // Handled in onclose / watchdog
         }
       };
 
       ws.onclose = () => {
-        if (this.ws !== ws) return;
-        this.ws = null;
-        if (this.stopped) return;
-        this.reconnectTimer = setTimeout(() => this.connectAisStream(), 5_000);
-        if (typeof this.reconnectTimer.unref === 'function') {
-          this.reconnectTimer.unref();
-        }
+        this.handleSocketStallOrClose(ws);
       };
     } catch {
+      this.clearWatchdogs();
       if (!this.stopped) {
-        this.reconnectTimer = setTimeout(() => this.connectAisStream(), 5_000);
+        const delay = this.backoffMs;
+        this.backoffMs = Math.min(30_000, this.backoffMs * 2);
+        this.reconnectTimer = setTimeout(() => this.connectAisStream(), delay);
         if (typeof this.reconnectTimer.unref === 'function') {
           this.reconnectTimer.unref();
         }

@@ -53,10 +53,15 @@ export function parseBinanceCombinedTick(rawJson: string): LivePriceTick | null 
   }
 }
 
+const WS_HANDSHAKE_TIMEOUT_MS = 15_000;
+const WS_LIVENESS_TIMEOUT_MS = 90_000;
+
 export class BinanceRealtimeStream {
   private ws: WebSocket | null = null;
   private flushTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private handshakeTimer: ReturnType<typeof setTimeout> | null = null;
+  private livenessTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
   private backoffMs = 2_000;
   private readonly pendingTicks = new Map<string, LivePriceTick>();
@@ -81,16 +86,60 @@ export class BinanceRealtimeStream {
 
   stop(): void {
     this.stopped = true;
+    this.clearWatchdogs();
     if (this.flushTimer) clearInterval(this.flushTimer);
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.flushTimer = null;
     this.reconnectTimer = null;
+    this.backoffMs = 2_000;
+    const active = this.ws;
+    this.ws = null;
     try {
-      this.ws?.close();
+      active?.close();
     } catch {
       // Ignore close error
     }
+  }
+
+  private clearWatchdogs(): void {
+    if (this.handshakeTimer) {
+      clearTimeout(this.handshakeTimer);
+      this.handshakeTimer = null;
+    }
+    if (this.livenessTimer) {
+      clearTimeout(this.livenessTimer);
+      this.livenessTimer = null;
+    }
+  }
+
+  private armLivenessWatchdog(ws: WebSocket): void {
+    if (this.livenessTimer) clearTimeout(this.livenessTimer);
+    this.livenessTimer = setTimeout(() => {
+      if (this.ws !== ws || this.stopped) return;
+      this.handleSocketStallOrClose(ws);
+    }, WS_LIVENESS_TIMEOUT_MS);
+    if (typeof this.livenessTimer.unref === 'function') {
+      this.livenessTimer.unref();
+    }
+  }
+
+  private handleSocketStallOrClose(ws: WebSocket): void {
+    if (this.ws !== ws) return;
     this.ws = null;
+    this.clearWatchdogs();
+    try {
+      ws.close();
+    } catch {
+      // Ignore close error
+    }
+    if (this.stopped) return;
+    const delay = this.backoffMs;
+    this.backoffMs = Math.min(30_000, this.backoffMs * 2);
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = setTimeout(() => this.connect(), delay);
+    if (typeof this.reconnectTimer.unref === 'function') {
+      this.reconnectTimer.unref();
+    }
   }
 
   private connect(): void {
@@ -99,9 +148,11 @@ export class BinanceRealtimeStream {
       this.reconnectTimer = null;
     }
     if (this.stopped || typeof globalThis.WebSocket !== 'function') return;
+    const openState = WebSocket.OPEN ?? 1;
+    const connectingState = WebSocket.CONNECTING ?? 0;
     if (
       this.ws &&
-      (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+      (this.ws.readyState === openState || this.ws.readyState === connectingState)
     ) {
       return;
     }
@@ -109,6 +160,14 @@ export class BinanceRealtimeStream {
     try {
       const ws = new WebSocket(BINANCE_COMBINED_WS_URL);
       this.ws = ws;
+      this.clearWatchdogs();
+      this.handshakeTimer = setTimeout(() => {
+        if (this.ws !== ws || this.stopped) return;
+        this.handleSocketStallOrClose(ws);
+      }, WS_HANDSHAKE_TIMEOUT_MS);
+      if (typeof this.handshakeTimer.unref === 'function') {
+        this.handshakeTimer.unref();
+      }
 
       ws.onopen = () => {
         if (this.ws !== ws) {
@@ -119,11 +178,21 @@ export class BinanceRealtimeStream {
           }
           return;
         }
+        if (this.handshakeTimer) {
+          clearTimeout(this.handshakeTimer);
+          this.handshakeTimer = null;
+        }
         this.backoffMs = 2_000;
+        this.armLivenessWatchdog(ws);
       };
 
       ws.onmessage = (event) => {
         if (this.ws !== ws || this.stopped) return;
+        if (this.handshakeTimer) {
+          clearTimeout(this.handshakeTimer);
+          this.handshakeTimer = null;
+        }
+        this.armLivenessWatchdog(ws);
         const tick = parseBinanceCombinedTick(String(event.data));
         if (tick) {
           this.pendingTicks.set(tick.symbol, tick);
@@ -134,25 +203,20 @@ export class BinanceRealtimeStream {
         try {
           ws.close();
         } catch {
-          // Handled in onclose
+          // Handled in onclose / watchdog
         }
       };
 
       ws.onclose = () => {
-        if (this.ws !== ws) return;
-        this.ws = null;
-        if (this.stopped) return;
-        const delay = this.backoffMs;
-        this.backoffMs = Math.min(30_000, this.backoffMs * 2);
-        this.reconnectTimer = setTimeout(() => this.connect(), delay);
-        if (typeof this.reconnectTimer.unref === 'function') {
-          this.reconnectTimer.unref();
-        }
+        this.handleSocketStallOrClose(ws);
       };
     } catch {
       // Schedule retry if initial socket creation threw
+      this.clearWatchdogs();
       if (!this.stopped) {
-        this.reconnectTimer = setTimeout(() => this.connect(), this.backoffMs);
+        const delay = this.backoffMs;
+        this.backoffMs = Math.min(30_000, this.backoffMs * 2);
+        this.reconnectTimer = setTimeout(() => this.connect(), delay);
         if (typeof this.reconnectTimer.unref === 'function') {
           this.reconnectTimer.unref();
         }
@@ -167,41 +231,69 @@ export class BinanceRealtimeStream {
     this.pendingTicks.clear();
     const now = Date.now();
 
-    // Update warm RAM snapshot so new /api/bootstrap or /api/live-fast callers also get sub-second prices
-    const currentSnap = this.store.get<MarketSnapshot>('markets-crypto', now);
-    if (currentSnap) {
+    // Update warm RAM snapshot immutably so held snapshot references are never mutated in-place
+    if (this.store.get<MarketSnapshot>('markets-crypto', now)) {
       const tickBySym = new Map(ticks.map((t) => [t.symbol, t]));
-      for (const coin of currentSnap.crypto) {
-        const live = tickBySym.get(coin.symbol);
-        if (live) {
-          coin.marketDataFetchedAt ??= coin.updatedAt;
-          coin.priceUsd = live.price;
-          coin.changePercent24h = live.changePercent24h;
-          coin.updatedAt = now;
-        }
-      }
-      const goldTick = tickBySym.get('PAXG');
-      if (goldTick) {
-        const existingGold = currentSnap.quotes.find((q) => q.symbol === 'PAXG');
-        if (existingGold) {
-          existingGold.price = goldTick.price;
-          existingGold.changePercent24h = goldTick.changePercent24h;
-          existingGold.updatedAt = now;
-          existingGold.retained = false;
-        } else {
-          currentSnap.quotes.push({
-            symbol: 'PAXG',
-            name: 'PAX Gold / USDT',
-            group: 'commodity',
-            price: goldTick.price,
-            changePercent24h: goldTick.changePercent24h,
-            unit: 'USD/oz',
+      this.store.replaceDataInMemory<MarketSnapshot>('markets-crypto', (currentSnap) => {
+        let cryptoChanged = false;
+        const nextCrypto = currentSnap.crypto.map((coin) => {
+          const live = tickBySym.get(coin.symbol);
+          if (!live) return coin;
+          cryptoChanged = true;
+          return {
+            ...coin,
+            marketDataFetchedAt: coin.marketDataFetchedAt ?? coin.updatedAt,
+            priceUsd: live.price,
+            changePercent24h: live.changePercent24h,
             updatedAt: now,
-            source: 'Binance PAXG/USDT Realtime',
-          });
+            retained: false,
+          };
+        });
+
+        let nextQuotes = currentSnap.quotes;
+        let quotesChanged = false;
+        const goldTick = tickBySym.get('PAXG');
+        if (goldTick) {
+          quotesChanged = true;
+          const existingIdx = currentSnap.quotes.findIndex((q) => q.symbol === 'PAXG');
+          if (existingIdx >= 0) {
+            nextQuotes = currentSnap.quotes.map((q, idx) =>
+              idx === existingIdx
+                ? {
+                    ...q,
+                    price: goldTick.price,
+                    changePercent24h: goldTick.changePercent24h,
+                    updatedAt: now,
+                    retained: false,
+                  }
+                : q,
+            );
+          } else {
+            nextQuotes = [
+              ...currentSnap.quotes,
+              {
+                symbol: 'PAXG',
+                name: 'PAX Gold / USDT',
+                group: 'commodity',
+                price: goldTick.price,
+                changePercent24h: goldTick.changePercent24h,
+                unit: 'USD/oz',
+                updatedAt: now,
+                source: 'Binance PAXG/USDT Realtime',
+                retained: false,
+              },
+            ];
+          }
         }
-      }
-      currentSnap.updatedAt = now;
+
+        if (!cryptoChanged && !quotesChanged) return currentSnap;
+        return {
+          ...currentSnap,
+          crypto: cryptoChanged ? nextCrypto : currentSnap.crypto,
+          quotes: quotesChanged ? nextQuotes : currentSnap.quotes,
+          updatedAt: now,
+        };
+      });
     }
 
     this.hub.publish({

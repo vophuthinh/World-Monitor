@@ -1,6 +1,6 @@
 import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type { GeoPointFeature, SeverityLevel } from '@shared/types';
-import { NAMED_APP_UA, fetchJsonWithTimeout } from '../lib/http';
+import { NAMED_APP_UA, fetchJsonWithTimeout, sanitizeHttpUrl } from '../lib/http';
 
 const USGS_WEEK_M25_URL =
   'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson';
@@ -70,7 +70,7 @@ export function normalizeUsgsEarthquakes(payload: UsgsGeoJsonPayload): GeoPointF
       lon,
       timestamp: ts,
       source: 'USGS Earthquake Hazards Program',
-      url: item.properties?.url ?? undefined,
+      url: sanitizeHttpUrl(item.properties?.url),
       magnitude: Number(mag.toFixed(1)),
       meta: {
         magnitude: Number(mag.toFixed(1)),

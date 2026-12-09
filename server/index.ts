@@ -18,7 +18,7 @@ import type {
   TechCyberSnapshot,
   VietnamEnvSnapshot,
 } from '@shared/types';
-import { createApp } from './app';
+import { createApp, isAllowedRequestHost } from './app';
 import { CollectorScheduler } from './cache/scheduler';
 import { SnapshotStore } from './cache/snapshot-store';
 import { fetchCyberThreats } from './collectors/cyber-threats';
@@ -342,6 +342,9 @@ async function main(): Promise<void> {
       if (c.req.path.startsWith('/api/')) {
         await next();
         return;
+      }
+      if (!isAllowedRequestHost(c.req.url, c.req.header('host'))) {
+        return c.text('Host not allowed', 403);
       }
       await staticCompress(c, next);
       if (c.req.path.startsWith('/assets/')) {

@@ -155,10 +155,12 @@ function loadSerperCacheState(): SerperDiskCacheState {
   return serperCacheState;
 }
 
+let serperTmpSeq = 0;
+
 function saveSerperCacheState(state: SerperDiskCacheState): void {
   try {
     mkdirSync(dirname(SERPER_CACHE_PATH), { recursive: true });
-    const tmp = `${SERPER_CACHE_PATH}.tmp`;
+    const tmp = `${SERPER_CACHE_PATH}.${process.pid}.${Date.now()}.${++serperTmpSeq}.tmp`;
     writeFileSync(tmp, JSON.stringify(state), 'utf8');
     renameSync(tmp, SERPER_CACHE_PATH);
   } catch (error) {
@@ -249,6 +251,17 @@ export function resolveSearxngBaseUrl(rawEnv = process.env.SEARXNG_BASE_URL): st
   try {
     const parsed = new URL(candidate);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (
+      /^169\.254\./.test(host) ||
+      /^::ffff:(?:169\.254\.|a9fe:)/i.test(host) ||
+      /^fe[89ab][0-9a-f]:/i.test(host) ||
+      host === 'metadata.google.internal' ||
+      host === 'metadata'
+    ) {
+      return null;
+    }
     return parsed.origin + parsed.pathname.replace(/\/+$/, '');
   } catch {
     return null;
@@ -330,14 +343,28 @@ async function fetchOptionalGoogleCseSocial(now: number): Promise<OptionalSearch
     '(site:facebook.com OR site:linkedin.com/posts OR site:linkedin.com/pulse OR site:threads.net OR site:tiktok.com) -site:facebook.com/HPTVietnamCorp -site:linkedin.com/posts/hpt-vietnam-corporation ("Công nghệ Tin học HPT" OR "HPT Cyber Security" OR "0301447436")';
   const url = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(apiKey)}&cx=${encodeURIComponent(cx)}&q=${encodeURIComponent(query)}&num=10&dateRestrict=m1`;
   lastGoogleCseFetchAt = now;
-  const payload = await fetchJsonWithTimeout<GoogleCseSearchPayload>(url, {
-    timeoutMs: 7_500,
-    retries: 0,
-    userAgent: DEFAULT_BROWSER_UA,
-  });
-  cachedGoogleCseItems = parseGoogleCseHptSearchJson(payload, now);
-  lastGoogleCseSuccessAt = now;
-  return { items: cachedGoogleCseItems, freshItems: cachedGoogleCseItems };
+  try {
+    const payload = await fetchJsonWithTimeout<GoogleCseSearchPayload>(url, {
+      timeoutMs: 7_500,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    });
+    cachedGoogleCseItems = parseGoogleCseHptSearchJson(payload, now);
+    lastGoogleCseSuccessAt = now;
+    return { items: cachedGoogleCseItems, freshItems: cachedGoogleCseItems };
+  } catch (error) {
+    console.warn(
+      '[hpt] Google CSE search failed:',
+      error instanceof Error ? error.message : String(error),
+    );
+    return {
+      items: cachedGoogleCseItems,
+      freshItems:
+        lastGoogleCseSuccessAt > 0 && now - lastGoogleCseSuccessAt < GOOGLE_CSE_MIN_INTERVAL_MS
+          ? cachedGoogleCseItems
+          : [],
+    };
+  }
 }
 
 async function fetchOptionalMetaPageMentions(now: number): Promise<HptCompanyItem[]> {
@@ -397,9 +424,45 @@ function scoreHptSourceAuthority(item: HptCompanyItem): number {
   return score;
 }
 
+function resolveAuthoritativeFilingBadge(item: HptCompanyItem): string {
+  if (
+    item.badge &&
+    item.badge !== 'BÁO MỚI · BING · DIỄN ĐÀN' &&
+    !/FACEBOOK|LINKEDIN|TIKTOK|THREADS|REDDIT|TELEGRAM|YOUTUBE|DIỄN ĐÀN/i.test(item.badge)
+  ) {
+    return item.badge;
+  }
+  if (/hnx|ubck|vsd/i.test(item.source) || /hnx\.vn|vsd\.vn|ssc\.gov\.vn/i.test(item.url)) {
+    return 'CBTT · HNX / UBCKNN';
+  }
+  if (/cafef/i.test(`${item.source} ${item.url}`)) {
+    return 'CBTT · CAFEF';
+  }
+  return 'UBCKNN / HNX';
+}
+
 export function mergeDuplicateHptItems(existing: HptCompanyItem, incoming: HptCompanyItem): HptCompanyItem {
   const winner = scoreHptSourceAuthority(incoming) > scoreHptSourceAuthority(existing) ? incoming : existing;
   const runnerUp = winner === incoming ? existing : incoming;
+
+  const isExchangeFiling =
+    existing.category === 'exchange_filing' || incoming.category === 'exchange_filing';
+  const filingPrimary =
+    winner.category === 'exchange_filing'
+      ? winner
+      : runnerUp.category === 'exchange_filing'
+        ? runnerUp
+        : null;
+  const mergedCategory = isExchangeFiling ? 'exchange_filing' : winner.category;
+  const mergedBadge = filingPrimary
+    ? resolveAuthoritativeFilingBadge(
+        filingPrimary.badge === 'BÁO MỚI · BING · DIỄN ĐÀN' &&
+          runnerUp.category === 'exchange_filing' &&
+          runnerUp.badge !== 'BÁO MỚI · BING · DIỄN ĐÀN'
+          ? runnerUp
+          : filingPrimary,
+      )
+    : winner.badge;
 
   const bestUrl =
     isWrappedRedirectUrl(winner.url) && !isWrappedRedirectUrl(runnerUp.url) ? runnerUp.url : winner.url;
@@ -421,6 +484,8 @@ export function mergeDuplicateHptItems(existing: HptCompanyItem, incoming: HptCo
 
   return {
     ...winner,
+    category: mergedCategory,
+    badge: mergedBadge,
     title: bestTitle,
     url: bestUrl,
     source: bestSource,

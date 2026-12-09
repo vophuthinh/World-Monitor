@@ -4,7 +4,16 @@ import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereign
 
 const inflateRawAsync = promisify(inflateRaw);
 import type { GeoPointFeature, SeverityLevel } from '@shared/types';
-import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchTextWithTimeout } from '../lib/http';
+import {
+  DEFAULT_BROWSER_UA,
+  NAMED_APP_UA,
+  fetchTextWithTimeout,
+  readResponseBytesWithLimit,
+  sanitizeHttpUrl,
+} from '../lib/http';
+import { decodeHtmlEntities } from './news/dedup';
+
+const GDELT_BULK_ZIP_MAX_BYTES = 15 * 1024 * 1024;
 
 const GDELT_GEO_URL =
   'https://api.gdeltproject.org/api/v2/geo/geo?query=(conflict%20OR%20missile%20OR%20military%20OR%20sanctions%20OR%20protest)&mode=pointdata&format=geojson&timespan=1d';
@@ -36,15 +45,8 @@ function extractHeadlineAndUrl(html?: string): { headline: string | null; url: s
   if (!html) return { headline: null, url: null };
   const anchorMatch = html.match(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
   if (!anchorMatch) return { headline: null, url: null };
-  const url = anchorMatch[1]?.trim() || null;
-  const headline =
-    anchorMatch[2]
-      ?.replace(/<[^>]+>/g, '')
-      .replace(/&quot;/g, '"')
-      .replace(/&#0*39;/g, "'")
-      .replace(/&amp;/g, '&')
-      .replace(/\s+/g, ' ')
-      .trim() || null;
+  const url = sanitizeHttpUrl(anchorMatch[1]) ?? null;
+  const headline = decodeHtmlEntities(anchorMatch[2] ?? '') || null;
   return { headline, url };
 }
 
@@ -90,7 +92,7 @@ export function normalizeGdeltGeoJson(rawText: string, now = Date.now()): GeoPoi
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
     if (lat === 0 && lon === 0) continue;
 
-    const placeName = sanitizeSeaSovereigntyText((feat.properties?.name ?? '').trim() || 'Global Flashpoint');
+    const placeName = sanitizeSeaSovereigntyText(decodeHtmlEntities(feat.properties?.name ?? '') || 'Global Flashpoint');
     const dedupeKey = `${lat.toFixed(2)}:${lon.toFixed(2)}`;
     if (seenCoords.has(dedupeKey)) continue;
     seenCoords.add(dedupeKey);
@@ -211,7 +213,7 @@ export function parseGdeltExportTsv(tsv: string, now = Date.now()): GeoPointFeat
       lon,
       timestamp: now,
       source: 'GDELT v2 Live Event Stream (15m)',
-      url: sourceUrl.startsWith('http') ? sourceUrl : undefined,
+      url: sanitizeHttpUrl(sourceUrl),
       magnitude: mentions,
       mentions,
       meta: {
@@ -313,18 +315,28 @@ async function fetchGdeltBulkLastUpdate(now: number): Promise<GeoPointFeature[]>
 
   const candidates = gdeltBulkCandidateUrls(zipUrl);
   for (const url of candidates) {
+    const byteAbort = new AbortController();
+    const signal =
+      typeof AbortSignal.any === 'function'
+        ? AbortSignal.any([AbortSignal.timeout(12_000), byteAbort.signal])
+        : AbortSignal.timeout(12_000);
     const resp = await fetch(url, {
       headers: { 'User-Agent': NAMED_APP_UA },
       redirect: 'error',
-      signal: AbortSignal.timeout(12_000),
+      signal,
     });
     // Only 404 means "not available here yet": try the previous slot. Anything else is a real failure.
     if (resp.status === 404) continue;
     if (!resp.ok) {
       throw new Error(`GDELT export CSV HTTP ${resp.status}`);
     }
-    const arrayBuf = await resp.arrayBuffer();
-    const tsv = await unzipFirstFileFromZipBuffer(Buffer.from(arrayBuf));
+    const zipBytes = await readResponseBytesWithLimit(
+      resp,
+      GDELT_BULK_ZIP_MAX_BYTES,
+      'data.gdeltproject.org',
+      () => byteAbort.abort(),
+    );
+    const tsv = await unzipFirstFileFromZipBuffer(Buffer.from(zipBytes));
     const events = parseGdeltExportTsv(tsv, now);
     if (events.length === 0) {
       throw new Error('GDELT bulk export contained zero conflict/unrest events');

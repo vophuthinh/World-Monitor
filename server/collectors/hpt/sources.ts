@@ -1,10 +1,23 @@
 import { parseFeedDate } from '../../lib/feed-date';
 import { XMLParser } from 'fast-xml-parser';
 import type { HptCompanyItem, HptFundamentals } from '@shared/types';
-import { DEFAULT_BROWSER_UA, fetchTextWithTimeout } from '../../lib/http';
+import { DEFAULT_BROWSER_UA, fetchTextWithTimeout, sanitizeHttpUrl } from '../../lib/http';
 import { decodeHtmlEntities } from '../polymarket-news';
 import { setBounded } from '../../lib/bounded-map';
 import { ExternalRssFeedDef, HPT_RECRUITMENT_DOMAIN_RE, HPT_SELF_SOCIAL_URL_RE, HPT_TAX_CODE, classifyHptExternalItem, isAuthenticHptMention, isHptSelfSocialPost } from './config';
+
+/**
+ * Clamps long social post bodies / profile biographies cleanly at a word boundary around ~160 chars
+ * so 900+ char posts never render as raw headlines.
+ */
+export function clampSocialPostTitle(rawText: string, maxChars = 160): string {
+  const clean = rawText.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxChars) return clean;
+  const slice = clean.slice(0, maxChars);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxChars * 0.6) ? slice.slice(0, lastSpace) : slice;
+  return `${cut.replace(/[,.;:–—-]+\s*$/, '').trim()}…`;
+}
 
 export interface RedditSearchPayload {
   data?: {
@@ -35,10 +48,20 @@ export function parseRedditHptSearchJson(
     if (!post?.title) continue;
     const title = decodeHtmlEntities(post.title.trim());
     const selftext = decodeHtmlEntities((post.selftext ?? '').slice(0, 320));
-    const url = post.permalink
-      ? `https://www.reddit.com${post.permalink}`
-      : String(post.url ?? '');
-    if (!url.startsWith('http')) continue;
+    const rawPermalink = typeof post.permalink === 'string' ? post.permalink.trim() : '';
+    const permalinkUrl =
+      rawPermalink &&
+      !rawPermalink.startsWith('//') &&
+      !/^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(rawPermalink)
+        ? sanitizeHttpUrl(
+            rawPermalink.startsWith('/') ? rawPermalink : `/${rawPermalink}`,
+            'https://www.reddit.com',
+          )
+        : /^https?:\/\//i.test(rawPermalink)
+          ? sanitizeHttpUrl(rawPermalink)
+          : undefined;
+    const url = permalinkUrl ?? sanitizeHttpUrl(post.url);
+    if (!url) continue;
 
     if (!isAuthenticHptMention(title, selftext, url, customKeywords)) continue;
 
@@ -93,7 +116,7 @@ export function parseTelegramPublicChannelHtml(
     const parsedTs = timeMatch ? Date.parse(timeMatch[1]) : Number.NaN;
     const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
 
-    const title = plain.length > 150 ? `${plain.slice(0, 147).trim()}...` : plain;
+    const title = clampSocialPostTitle(plain, 160);
     const source = `Telegram · @${handle}`;
     const classified = classifyHptExternalItem(title, source, url, 'press_social', plain);
 
@@ -187,14 +210,12 @@ export function parseCafeFHptDisclosuresHtml(
     const linkMatch = li.match(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
     if (!linkMatch) continue;
 
-    const rawHref = linkMatch[1].split('?')[0].trim();
+    const rawHref = decodeHtmlEntities(linkMatch[1]).split('?')[0].trim();
     const title = decodeHtmlEntities(linkMatch[2]);
     if (!title || title.length < 10) continue;
 
-    const fullUrl = rawHref.startsWith('http')
-      ? rawHref
-      : `https://cafef.vn${rawHref.startsWith('/') ? '' : '/'}${rawHref}`;
-    if (fullUrl.toLowerCase().includes('hpt.vn')) continue;
+    const fullUrl = sanitizeHttpUrl(rawHref, 'https://cafef.vn');
+    if (!fullUrl || fullUrl.toLowerCase().includes('hpt.vn')) continue;
 
     const { ts, dateLabel } = parseVnDateString(timeMatch?.[1] ?? '', fallbackNow);
     const classified = classifyHptExternalItem(title, 'HNX / UBCKNN', fullUrl, 'exchange_filing');
@@ -227,8 +248,8 @@ export function parseBaoMoiHptSearchHtml(html: string, fallbackNow = Date.now())
   const out: HptCompanyItem[] = [];
 
   for (const m of matches) {
-    const fullUrl = `https://baomoi.com${m[1]}`;
-    if (seenUrls.has(fullUrl)) continue;
+    const fullUrl = sanitizeHttpUrl(m[1], 'https://baomoi.com');
+    if (!fullUrl || seenUrls.has(fullUrl)) continue;
     seenUrls.add(fullUrl);
 
     const title = decodeHtmlEntities(m[2]);
@@ -287,7 +308,7 @@ export async function enrichTopDisclosuresWithPdfLinks(items: HptCompanyItem[]):
           userAgent: DEFAULT_BROWSER_UA,
         });
         const pdfMatch = text.match(/https:\/\/[^"'\s>]+\.pdf/i);
-        const foundPdf = pdfMatch?.[0] ?? null;
+        const foundPdf = (pdfMatch ? sanitizeHttpUrl(pdfMatch[0]) : undefined) ?? null;
         setBounded(pdfAttachmentCache, item.url, foundPdf, 500);
         if (foundPdf) {
           item.pdfUrl = foundPdf;
@@ -309,7 +330,8 @@ export function extractBingRealUrl(rawLink: string): string {
   try {
     const parsed = new URL(rawLink);
     const embedded = parsed.searchParams.get('url');
-    if (embedded && embedded.startsWith('http')) return embedded;
+    const safeEmbedded = embedded ? sanitizeHttpUrl(embedded) : undefined;
+    if (safeEmbedded) return safeEmbedded;
   } catch {
     // Keep rawLink
   }
@@ -333,10 +355,13 @@ export function parseHptExternalRss(
       String(entry?.description ?? entry?.summary ?? entry?.content ?? ''),
     );
     const atomHref = entry?.link?.['@_href'];
-    const rawLink = String(atomHref ?? entry?.link ?? '').trim();
-    if (!fullTitle || !rawLink.startsWith('http')) continue;
+    const rawLink = sanitizeHttpUrl(atomHref ?? entry?.link);
+    if (!fullTitle || !rawLink) continue;
 
-    const link = rawLink.includes('bing.com/news/apiclick') ? extractBingRealUrl(rawLink) : rawLink;
+    const link = sanitizeHttpUrl(
+      rawLink.includes('bing.com/news/apiclick') ? extractBingRealUrl(rawLink) : rawLink,
+    );
+    if (!link) continue;
     if (link.toLowerCase().includes('hpt.vn') || HPT_RECRUITMENT_DOMAIN_RE.test(link)) continue;
 
     const rssSourceTag = decodeHtmlEntities(
@@ -369,10 +394,12 @@ export function parseHptExternalRss(
       feed.defaultCategory,
       rawDesc,
     );
+    const displayTitle =
+      cleanTitle.length > 180 ? clampSocialPostTitle(cleanTitle, 160) : cleanTitle;
 
     out.push({
       id: `hpt-ext:${link}`,
-      title: cleanTitle,
+      title: displayTitle,
       category: classified.category,
       badge: classified.badge,
       source: publisher,
@@ -521,14 +548,14 @@ function safeDecodeUrlForMatch(rawUrl: string): string {
 }
 
 function isValidSearxngResultUrl(rawUrl: string): boolean {
-  if (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://')) return false;
+  const sanitized = sanitizeHttpUrl(rawUrl);
+  if (!sanitized) return false;
   // Reject malformed relative redirects, Google Knowledge Panel goto cards, and generic unnamed PDF uploads
   if (/^https?:\/\/\/+/i.test(rawUrl)) return false;
-  if (/google\.[a-z.]+\/(?:goto|url)\?/i.test(rawUrl)) return false;
-  if (/\/no-name-\d+\.pdf$/i.test(rawUrl)) return false;
+  if (/google\.[a-z.]+\/(?:goto|url)\?/i.test(sanitized)) return false;
+  if (/\/no-name-\d+\.pdf$/i.test(sanitized)) return false;
   try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const parsed = new URL(sanitized);
     return parsed.hostname.includes('.');
   } catch {
     return false;
@@ -569,7 +596,7 @@ export function parseSearxngHptSearchJson(
 
     out.push({
       id: `hpt-sx:${link}`,
-      title,
+      title: title.length > 180 ? clampSocialPostTitle(title, 160) : title,
       category: classified.category,
       badge: classified.badge,
       source,
@@ -651,7 +678,7 @@ export function parseSerperHptSearchJson(
 
     out.push({
       id: `hpt-sp:${link}`,
-      title,
+      title: title.length > 180 ? clampSocialPostTitle(title, 160) : title,
       category: classified.category,
       badge: classified.badge,
       source,
@@ -714,7 +741,7 @@ export function parseGoogleCseHptSearchJson(
     const classified = classifyHptExternalItem(title, source, link, 'press_social', snippet);
     out.push({
       id: `hpt-cse:${link}`,
-      title,
+      title: title.length > 180 ? clampSocialPostTitle(title, 160) : title,
       category: classified.category,
       badge: classified.badge,
       source,
@@ -760,15 +787,13 @@ export function parseMetaPageMentionsJson(
 
     const postId = String(post?.id ?? '').trim();
     const url =
-      post?.permalink_url && post.permalink_url.startsWith('http')
-        ? post.permalink_url
-        : postId
-          ? `https://www.facebook.com/${postId}`
-          : '';
+      sanitizeHttpUrl(post?.permalink_url) ??
+      (postId ? sanitizeHttpUrl(`https://www.facebook.com/${encodeURIComponent(postId)}`) : undefined) ??
+      '';
     if (!url) continue;
     if (isHptSelfSocialPost(url, rawText, '', post?.from?.name ?? 'Facebook')) continue;
 
-    const title = rawText.length > 150 ? `${rawText.slice(0, 147).trim()}...` : rawText;
+    const title = clampSocialPostTitle(rawText, 160);
     const author = post?.from?.name ? `Facebook · ${post.from.name}` : 'Facebook · Tag Fanpage HPT';
     const parsedTs = post?.created_time ? Date.parse(post.created_time) : Number.NaN;
     const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
@@ -983,7 +1008,7 @@ export function parseApifyFacebookPostsJson(
 
     const authorName = extractApifyAuthorName(entry.author ?? entry.user ?? entry.pageName ?? entry.author_name);
     const source = authorName ? `Facebook · ${authorName}` : 'Facebook (Apify)';
-    const title = rawText.length > 150 ? `${rawText.slice(0, 147).trim()}...` : rawText;
+    const title = clampSocialPostTitle(rawText, 160);
 
     if (isHptSelfSocialPost(link, title, rawText, source)) continue;
     if (!isAuthenticHptMention(title, rawText, link, [], source)) continue;
@@ -1051,7 +1076,7 @@ export function parseApifyLinkedinPostsJson(
 
     const authorName = extractApifyAuthorName(entry.author);
     const source = authorName ? `LinkedIn · ${authorName}` : 'LinkedIn (Apify)';
-    const title = rawText.length > 150 ? `${rawText.slice(0, 147).trim()}...` : rawText;
+    const title = clampSocialPostTitle(rawText, 160);
 
     if (isHptSelfSocialPost(link, title, rawText, source)) continue;
     if (!isAuthenticHptMention(title, rawText, link, [], source)) continue;
