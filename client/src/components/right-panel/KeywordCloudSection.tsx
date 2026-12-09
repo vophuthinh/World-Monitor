@@ -1,11 +1,11 @@
 import { Fire, Hash } from '@phosphor-icons/react';
 import type { CloudKind, ResolvedCloudWord } from '@shared/keyword-cloud';
 
-const KIND_STYLE: Record<CloudKind, { dot: string; label: string }> = {
-  news: { dot: 'bg-cyan-400', label: 'Tin tức' },
-  tech: { dot: 'bg-emerald-400', label: 'Công nghệ & an ninh mạng' },
-  policy: { dot: 'bg-amber-400', label: 'Chính sách' },
-  trend: { dot: 'bg-rose-400', label: 'Google Trends VN' },
+const KIND_LABEL: Record<CloudKind, string> = {
+  news: 'Tin tức',
+  tech: 'Công nghệ & an ninh mạng',
+  policy: 'Chính sách',
+  trend: 'Google Trends VN',
 };
 
 const MAX_WORDS = 24;
@@ -45,20 +45,19 @@ export function KeywordCloudSection({
           const tooltip =
             w.docs > 0
               ? `${w.docs} bài · ${w.sources} nguồn độc lập trong 24 giờ${w.surging ? ' (đang tăng tốc 6h qua)' : ''}${w.leadHeadline ? `\n— ${w.leadHeadline}` : ''}`
-              : KIND_STYLE[w.kind].label;
-          const ariaLabel = `${w.term}${w.context ? `, ${w.context}` : ''} — ${KIND_STYLE[w.kind].label}${w.docs > 0 ? `, ${w.docs} bài trong 24 giờ` : ''}${w.surging ? ', đang tăng tốc' : ''}`;
+              : KIND_LABEL[w.kind];
+          const ariaLabel = `${w.term}${w.context ? `, ${w.context}` : ''} — ${KIND_LABEL[w.kind]}${w.docs > 0 ? `, ${w.docs} bài trong 24 giờ` : ''}${w.surging ? ', đang tăng tốc' : ''}`;
           return (
             <li key={`${w.kind}:${w.term}`}>
               <button
                 type="button"
+                data-kind={w.kind}
                 onClick={() => onPick(w)}
                 title={tooltip}
                 aria-label={ariaLabel}
-                className={`inline-flex items-center gap-1.5 rounded-md border bg-slate-900/70 font-[family-name:system-ui] leading-tight tracking-normal text-slate-100 transition hover:border-cyan-500/55 hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400 ${
-                  w.surging ? 'border-amber-500/40' : 'border-slate-700/80'
-                } ${TIER_CLS[tier]}`}
+                className={`kw-chip inline-flex items-center gap-1.5 rounded-md font-[family-name:system-ui] leading-tight tracking-normal text-slate-100 transition ${TIER_CLS[tier]}`}
               >
-                <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${KIND_STYLE[w.kind].dot}`} />
+                <span aria-hidden="true" className="kw-dot h-2 w-2 shrink-0 rounded-full" />
                 <span>{w.term}</span>
                 {w.context && (
                   <span className="text-[0.88em] font-normal text-slate-400">· {w.context}</span>
@@ -66,10 +65,10 @@ export function KeywordCloudSection({
                 {w.surging && (
                   <Fire
                     data-surging="true"
-                    size={tier === 0 ? 14 : 12}
+                    size={tier === 0 ? 15 : 13}
                     weight="fill"
                     aria-hidden="true"
-                    className="shrink-0 text-amber-400"
+                    className="kw-surge-flame shrink-0"
                   />
                 )}
                 {w.docs > 0 && (
@@ -81,22 +80,26 @@ export function KeywordCloudSection({
         })}
       </ul>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-400">
-        {(Object.keys(KIND_STYLE) as CloudKind[])
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+        {(Object.keys(KIND_LABEL) as CloudKind[])
           .filter((k) => present.has(k))
           .map((k) => (
-            <span key={k} className="inline-flex items-center gap-1">
-              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${KIND_STYLE[k].dot}`} />
-              {KIND_STYLE[k].label}
+            <span
+              key={k}
+              data-kind={k}
+              className="kw-legend-pill inline-flex items-center gap-1.5 rounded px-2 py-0.5 font-medium"
+            >
+              <span aria-hidden="true" className="kw-dot h-2 w-2 shrink-0 rounded-full" />
+              {KIND_LABEL[k]}
             </span>
           ))}
         {anySurging && (
-          <span className="inline-flex items-center gap-0.5 text-amber-300/90">
-            <Fire size={11} weight="fill" aria-hidden="true" />
+          <span className="kw-surge-pill inline-flex items-center gap-1 rounded px-2 py-0.5 font-medium">
+            <Fire size={12} weight="fill" aria-hidden="true" className="kw-surge-flame shrink-0" />
             Tăng tốc 6h
           </span>
         )}
-        <span>· Số = bài trong 24h · Bấm vào để lọc tin</span>
+        <span className="ml-0.5">· Số = bài trong 24h · Bấm vào để lọc tin</span>
       </div>
     </section>
   );

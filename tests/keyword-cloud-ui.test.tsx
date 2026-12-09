@@ -76,6 +76,36 @@ describe('KeywordCloudSection v2 & 3-tab policy jump routing', () => {
     expect(buttons[11].textContent).toContain('3');
   });
 
+  it('assigns distinct data-kind hooks to all 4 categories on chips and legend swatches without amber border hijacking on surging chips', async () => {
+    const words: ResolvedCloudWord[] = [
+      { term: 'Ukraine', docs: 8, sources: 6, weight: 1, kind: 'news', target: 'news', surging: true },
+      { term: 'Windows', docs: 7, sources: 4, weight: 0.85, kind: 'tech', target: 'tech', surging: true },
+      { term: 'Quốc hội', docs: 5, sources: 4, weight: 0.75, kind: 'policy', target: 'policy', surging: true },
+      { term: 'Ngân hàng', docs: 12, sources: 5, weight: 0.7, kind: 'trend', target: 'news', surging: false },
+    ];
+
+    await act(async () => {
+      root.render(<KeywordCloudSection words={words} onPick={vi.fn()} />);
+    });
+
+    const chips = [...container.querySelectorAll('button.kw-chip')];
+    expect(chips).toHaveLength(4);
+    expect(chips.map((c) => c.getAttribute('data-kind'))).toEqual(['news', 'tech', 'policy', 'trend']);
+
+    // Surging chips keep their own category identity (no border-amber-* override) and use dedicated flame hook
+    for (const chip of chips.slice(0, 3)) {
+      expect(chip.className).not.toContain('border-amber');
+      const flame = chip.querySelector('[data-surging="true"]');
+      expect(flame).not.toBeNull();
+      expect(flame?.getAttribute('class') ?? '').toContain('kw-surge-flame');
+    }
+
+    // Legend swatches mirror all 4 present categories + dedicated surge pill
+    const legendSwatches = [...container.querySelectorAll('.kw-legend-pill')];
+    expect(legendSwatches.map((el) => el.getAttribute('data-kind'))).toEqual(['news', 'tech', 'policy', 'trend']);
+    expect(container.querySelector('.kw-surge-pill')?.textContent).toContain('Tăng tốc 6h');
+  });
+
   it('filters PolicyLegalTab when jumpPayload arrives and routes policy chips from LiveIntelTab to onJumpToPolicy', async () => {
     const now = Date.now();
     const policyLegal: PolicyLegalSnapshot = {

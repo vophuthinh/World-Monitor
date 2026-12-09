@@ -413,6 +413,14 @@ describe('resolveCloudWords', () => {
     const baLan = resolveCloudWords([word('Ba Lan', 'news')], newsItems, [], NOW);
     expect(baLan).toHaveLength(1);
     expect(baLan[0].docs).toBe(2);
+
+    // Boilerplate predicate "đối mặt" (facing) must not surface as a hot topic
+    const facingDocs = [
+      doc('Châu Âu đối mặt áp lực giá khí đốt mùa đông', 'Reuters', 1, 'news'),
+      doc('Ngành bán dẫn đối mặt thiếu hụt linh kiện quang khắc', 'Bloomberg', 2, 'news'),
+      doc('Các hãng hàng không đối mặt chi phí nhiên liệu tăng', 'AFP', 3, 'news'),
+    ];
+    expect(buildKeywordCloud(facingDocs, [], NOW).map((w) => w.term.toLowerCase())).not.toContain('đối mặt');
   });
 });
 

@@ -175,6 +175,7 @@ const STOP_PHRASES = new Set([
   'đề xuất',
   'tuyên bố',
   'đóng cửa',
+  'đối mặt',
   'kinh tế',
   'đầu tư',
   'chính trị',
