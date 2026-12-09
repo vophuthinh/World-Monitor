@@ -150,6 +150,11 @@ describe('buildKeywordCloud', () => {
     expect(words).toEqual([]);
   });
 
+  it('drops a trend query that only tech or policy items mention', () => {
+    const words = buildKeywordCloud([doc('Mưa đá phá hỏng hạ tầng', 'A', 1, 'tech')], [{ query: 'mưa đá', trafficScore: 90_000 }], NOW);
+    expect(words).toEqual([]);
+  });
+
   it('shows a trend query once when news mentions it too', () => {
     const words = buildKeywordCloud(
       [doc('Giá vàng SJC lập đỉnh mới', 'A'), doc('Giá vàng thế giới giảm', 'B')],

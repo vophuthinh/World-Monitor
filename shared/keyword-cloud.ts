@@ -248,9 +248,9 @@ export function buildKeywordCloud(
   for (const t of trends) {
     const term = t.query.trim();
     if (!term || trendWords.some((w) => w.term.toLowerCase() === term.toLowerCase())) continue;
-    // A trend only counts when today's feed has a report that mentions it; otherwise clicking it finds nothing.
+    // A trend only counts when today's news feed has a report that mentions it: clicking it opens the news tab, which does not search tech or policy items.
     const needle = term.toLowerCase();
-    const hits = docs.filter((d) => d.publishedAt > 0 && now - d.publishedAt <= WINDOW_MS && d.text.toLowerCase().includes(needle));
+    const hits = docs.filter((d) => d.kind === 'news' && d.publishedAt > 0 && now - d.publishedAt <= WINDOW_MS && d.text.toLowerCase().includes(needle));
     if (hits.length === 0) continue;
     const ratio = maxLog > 0 ? Math.log10(Math.max(0, t.trafficScore) + 1) / maxLog : 1;
     trendWords.push({ term, docs: hits.length, sources: new Set(hits.map((d) => d.source)).size, weight: 0.35 + 0.35 * ratio, kind: 'trend' });
