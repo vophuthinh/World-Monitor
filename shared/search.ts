@@ -23,7 +23,13 @@ export function createSearchMatcher(query: string, opts: { wholeWord?: boolean }
   const normalized = foldSearchText(query).trim().replace(/\s+/g, ' ');
   if (!normalized) return () => false;
   const firstToken = normalized.split(' ')[0];
-  const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
+  const escaped = normalized
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/ /g, '\\s+')
+    .replace(
+      /\b(nghi\\s\+quyet|nghi\\s\+dinh|thong\\s\+tu|chi\\s\+thi|quyet\\s\+dinh)\\s\+(?=\d)/g,
+      '$1\\s+(?:so\\s+)?',
+    );
   // wholeWord also closes the end, so "CLI" no longer hits "client".
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}${opts.wholeWord ? '(?![\\p{L}\\p{N}])' : ''}`, 'u');
   return (haystack) => {

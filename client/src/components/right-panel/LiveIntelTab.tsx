@@ -68,6 +68,7 @@ export interface LiveIntelTabProps {
   onToggleTranslateVi: () => void;
   onJumpToTechCyber: (opts: { query?: string; scanIoc?: string }) => void;
   onJumpToNews: (query: string) => void;
+  onJumpToPolicy?: (query: string) => void;
 }
 
 export const LiveIntelTab = memo(function LiveIntelTab({
@@ -93,6 +94,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   onToggleTranslateVi,
   onJumpToTechCyber,
   onJumpToNews,
+  onJumpToPolicy,
 }: LiveIntelTabProps) {
   const [intelTopic, setIntelTopic] = useState<IntelTopicId | 'c2_ioc'>('cyber');
   const [trendGeo, setTrendGeo] = useState<GoogleTrendGeo>('VN');
@@ -237,28 +239,65 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   const vnTrends = googleTrends?.vn;
   const keywordCloud = useMemo(() => {
     const docs: CloudDoc[] = [
-      ...news.map((n) => ({ text: n.titleVi || n.title, source: n.source, publishedAt: n.publishedAt, kind: 'news' as const })),
-      ...techItems.map((t) => ({ text: t.titleVi || t.title, source: t.source, publishedAt: t.publishedAt, kind: 'tech' as const })),
-      ...(policyItems ?? []).map((p) => ({ text: p.title, source: p.source, publishedAt: p.publishedAt, kind: 'policy' as const })),
+      ...news.map((n) => ({
+        text: n.titleVi || n.title,
+        rawTitle: n.titleVi ? n.title : undefined,
+        source: n.source,
+        publishedAt: n.publishedAt,
+        kind: 'news' as const,
+      })),
+      ...techItems.map((t) => ({
+        text: t.titleVi || t.title,
+        rawTitle: t.titleVi ? t.title : undefined,
+        source: t.source,
+        publishedAt: t.publishedAt,
+        kind: 'tech' as const,
+      })),
+      ...(policyItems ?? []).map((p) => ({
+        text: `${p.title} ${p.docCode ?? ''}`.trim(),
+        source: p.source,
+        publishedAt: p.publishedAt,
+        kind: 'policy' as const,
+      })),
     ];
     // Only Vietnam's list: the global one is mostly sport and entertainment unrelated to this dashboard.
     const trends = (vnTrends ?? []).slice(0, 6).map((t) => ({ query: t.query, trafficScore: t.trafficScore }));
     const now = Date.now();
     const toTarget = (x: { title: string; titleVi?: string; source: string; publishedAt: number }) => ({
       text: `${x.title} ${x.titleVi ?? ''}`,
+      headline: translateVi ? x.titleVi || x.title : x.title,
       source: x.source,
       publishedAt: x.publishedAt,
     });
+    const toPolicyTarget = (p: {
+      title: string;
+      docCode?: string;
+      typeBadge: string;
+      source: string;
+      publishedAt: number;
+    }) => ({
+      text: `${p.title} ${p.docCode ? `${p.typeBadge} ${p.docCode}` : ''}`.trim(),
+      headline: p.title,
+      source: p.source,
+      publishedAt: p.publishedAt,
+    });
     // Check every word against the lists a click opens, so the count and the result always agree.
-    return resolveCloudWords(buildKeywordCloud(docs, trends, now), news.map(toTarget), techItems.map(toTarget), now);
-  }, [news, techItems, policyItems, vnTrends]);
+    return resolveCloudWords(
+      buildKeywordCloud(docs, trends, now),
+      news.map(toTarget),
+      techItems.map(toTarget),
+      now,
+      onJumpToPolicy ? (policyItems ?? []).map(toPolicyTarget) : [],
+    );
+  }, [news, techItems, policyItems, vnTrends, translateVi, onJumpToPolicy]);
 
   const handlePickCloudWord = useCallback(
     (word: ResolvedCloudWord) => {
       if (word.target === 'tech') onJumpToTechCyber({ query: word.term });
+      else if (word.target === 'policy' && onJumpToPolicy) onJumpToPolicy(word.term);
       else onJumpToNews(word.term);
     },
-    [onJumpToNews, onJumpToTechCyber],
+    [onJumpToNews, onJumpToPolicy, onJumpToTechCyber],
   );
 
   const watchlistHitsMap = useMemo(() => {

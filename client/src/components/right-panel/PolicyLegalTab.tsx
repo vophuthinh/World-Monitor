@@ -66,16 +66,23 @@ export function buildTimLuatLookupUrl(docCode?: string, title = ''): string {
     : 'https://timluat.vn/theo-ngay/sap-co-hieu-luc?khoang=90';
 }
 
+export interface PolicyJumpPayload {
+  seq: number;
+  query: string;
+}
+
 export interface PolicyLegalTabProps {
   policyLegal?: PolicyLegalSnapshot;
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
+  jumpPayload?: PolicyJumpPayload | null;
 }
 
 const PolicyLegalTab = memo(function PolicyLegalTab({
   policyLegal,
   refreshingIds,
   onForceRefresh,
+  jumpPayload,
 }: PolicyLegalTabProps) {
   const [legalFilter, setLegalFilter] = useState<
     'all' | 'most' | 'effective_watch' | 'ai_only' | LegalDocType
@@ -90,6 +97,16 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
 
   const deferredLegalQuery = useDeferredValue(legalQuery);
   const summaryAbortMapRef = useRef(new Map<string, AbortController>());
+  const lastJumpSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!jumpPayload || jumpPayload.seq === lastJumpSeqRef.current) return;
+    lastJumpSeqRef.current = jumpPayload.seq;
+    setViewMode('list');
+    setLegalFilter('all');
+    setLegalPillar(null);
+    setLegalQuery(jumpPayload.query);
+  }, [jumpPayload]);
 
   useEffect(() => {
     const map = summaryAbortMapRef.current;
@@ -183,7 +200,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         const relationsText = doc.legalRelations
           ? doc.legalRelations.map((r) => `${r.label} ${r.targetCode} ${r.clauseRef ?? ''}`).join(' ')
           : '';
-        const haystack = `${doc.title} ${doc.docCode ?? ''} ${doc.effectiveDate ?? ''} ${doc.issuingBody ?? ''} ${doc.signer ?? ''} ${relationsText} ${doc.typeBadge} ${doc.sector} ${doc.source}`;
+        const haystack = `${doc.title} ${doc.typeBadge} ${doc.docCode ?? ''} ${doc.effectiveDate ?? ''} ${doc.issuingBody ?? ''} ${doc.signer ?? ''} ${relationsText} ${doc.sector} ${doc.source}`;
         if (!matcher(haystack)) return false;
       }
       return true;

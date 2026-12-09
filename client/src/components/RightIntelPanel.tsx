@@ -30,6 +30,7 @@ import type {
 import type { FlashDirection } from '../hooks/useMonitorData';
 import { LiveIntelTab } from './right-panel/LiveIntelTab';
 import type { NewsJumpPayload } from './right-panel/NewsFirehoseTab';
+import type { PolicyJumpPayload } from './right-panel/PolicyLegalTab';
 import type { TechCyberJumpPayload } from './right-panel/TechCyberTab';
 import type { RightTabId } from './right-panel/shared';
 
@@ -166,6 +167,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   }, []);
   const [techJumpPayload, setTechJumpPayload] = useState<TechCyberJumpPayload | null>(null);
   const [newsJumpPayload, setNewsJumpPayload] = useState<NewsJumpPayload | null>(null);
+  const [policyJumpPayload, setPolicyJumpPayload] = useState<PolicyJumpPayload | null>(null);
   const [stockJumpPayload, setStockJumpPayload] = useState<{ symbol: string; seq: number } | null>(null);
   const lastExternalSeqRef = useRef<number>(0);
 
@@ -247,6 +249,21 @@ export const RightIntelPanel = memo(function RightIntelPanel({
         }));
       });
       onActiveTabChange?.('news');
+    },
+    [activateTabWithLru, onActiveTabChange],
+  );
+
+  const handleJumpToPolicy = useCallback(
+    (query: string) => {
+      void loadPolicyLegalTab();
+      startTransition(() => {
+        activateTabWithLru('policy');
+        setPolicyJumpPayload((prev) => ({
+          seq: (prev?.seq ?? 0) + 1,
+          query,
+        }));
+      });
+      onActiveTabChange?.('policy');
     },
     [activateTabWithLru, onActiveTabChange],
   );
@@ -486,6 +503,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               onToggleTranslateVi={toggleTranslateVi}
               onJumpToTechCyber={handleJumpToTechCyber}
               onJumpToNews={handleJumpToNews}
+              onJumpToPolicy={handleJumpToPolicy}
             />
           </div>
         )}
@@ -538,6 +556,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 policyLegal={policySnapshot}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
+                jumpPayload={policyJumpPayload}
               />
             </Suspense>
           </div>
