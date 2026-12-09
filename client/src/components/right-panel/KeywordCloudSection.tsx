@@ -12,9 +12,9 @@ const MAX_WORDS = 24;
 // Rank decides the size, so the eye reads the list from the biggest chip down: top 3, next 7, the rest.
 const tierOf = (rank: number) => (rank < 3 ? 0 : rank < 10 ? 1 : 2);
 const TIER_CLS = [
-  'px-3 py-1.5 text-lg font-bold',
-  'px-2.5 py-1 text-sm font-semibold',
-  'px-2 py-0.5 text-xs font-medium',
+  'px-3.5 py-2 text-xl font-semibold',
+  'px-3 py-1.5 text-base font-medium',
+  'px-2.5 py-1 text-[13px] font-medium',
 ];
 
 export function KeywordCloudSection({
@@ -46,7 +46,7 @@ export function KeywordCloudSection({
                 type="button"
                 onClick={() => onPick(w)}
                 title={`${w.docs} bài · ${w.sources} nguồn trong 24 giờ`}
-                className={`inline-flex items-center gap-1.5 rounded-md border border-slate-700/80 bg-slate-900/70 leading-tight text-slate-100 transition hover:border-cyan-500/55 hover:bg-slate-900 ${TIER_CLS[tier]}`}
+                className={`inline-flex items-center gap-1.5 rounded-md border border-slate-700/80 bg-slate-900/70 font-[family-name:system-ui] leading-tight tracking-normal text-slate-100 transition hover:border-cyan-500/55 hover:bg-slate-900 ${TIER_CLS[tier]}`}
               >
                 <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${KIND_STYLE[w.kind].dot}`} />
                 <span>{w.term}</span>
