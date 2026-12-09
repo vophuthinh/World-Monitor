@@ -15,7 +15,6 @@ import {
   ShieldWarning,
   Sparkle,
   SquaresFour,
-  WarningOctagon,
 } from '@phosphor-icons/react';
 import type {
   CollectorId,
@@ -50,7 +49,9 @@ const HptCorporateTab = memo(function HptCorporateTab({
   onForceRefresh,
   onOpenStockChart,
 }: HptCorporateTabProps) {
-  const [hptFilter, setHptFilter] = useState<'all' | 'filings' | 'negative' | HptItemCategory>('all');
+  const [hptFilter, setHptFilter] = useState<'all' | 'filings' | HptItemCategory>('all');
+  // Sentiment is its own filter, so it combines with the category (e.g. negative filings only).
+  const [sentimentFilter, setSentimentFilter] = useState<HptSentiment | null>(null);
   const [hptQuery, setHptQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(25);
 
@@ -58,18 +59,17 @@ const HptCorporateTab = memo(function HptCorporateTab({
 
   useEffect(() => {
     setVisibleLimit(25);
-  }, [hptFilter, deferredHptQuery]);
+  }, [hptFilter, sentimentFilter, deferredHptQuery]);
 
   const filteredHptItems = useMemo(() => {
     const list = hptIntel?.items ?? [];
     const matcher = deferredHptQuery.trim() ? createSearchMatcher(deferredHptQuery) : null;
     const filtered = list.filter((item) => {
       if (hptFilter === 'filings' && item.category !== 'exchange_filing') return false;
-      if (hptFilter === 'negative' && item.sentiment !== 'negative') return false;
+      if (sentimentFilter && item.sentiment !== sentimentFilter) return false;
       if (
         hptFilter !== 'all' &&
         hptFilter !== 'filings' &&
-        hptFilter !== 'negative' &&
         item.category !== hptFilter
       ) {
         return false;
@@ -80,7 +80,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
       return true;
     });
     return sortNewestFirst(filtered, (i) => (i.dateLabel === UNDATED ? 0 : i.publishedAt));
-  }, [hptIntel?.items, hptFilter, deferredHptQuery]);
+  }, [hptIntel?.items, hptFilter, sentimentFilter, deferredHptQuery]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
@@ -377,15 +377,6 @@ const HptCorporateTab = memo(function HptCorporateTab({
                 label: 'Báo Mới · Reddit · YT · Diễn đàn',
                 icon: <Globe size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-indigo-300" />,
               },
-              ...(sentimentStats.neg > 0
-                ? [
-                    {
-                      id: 'negative' as const,
-                      label: `Tiêu cực (${sentimentStats.neg})`,
-                      icon: <WarningOctagon size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-400" />,
-                    },
-                  ]
-                : []),
             ] as const
           ).map((tab) => (
             <button
@@ -403,6 +394,36 @@ const HptCorporateTab = memo(function HptCorporateTab({
               <span>{tab.label}</span>
             </button>
           ))}
+        </div>
+
+        <div role="group" aria-label="Lọc theo sắc thái" className="flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-xs text-slate-400">Sắc thái</span>
+          {(
+            [
+              { id: null, label: 'Tất cả', count: hptIntel?.items.length ?? 0, on: 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200' },
+              { id: 'positive', label: 'Tích cực', count: sentimentStats.pos, on: 'border-emerald-500/50 bg-emerald-500/18 text-emerald-200' },
+              { id: 'neutral', label: 'Trung lập', count: sentimentStats.neu, on: 'border-sky-500/50 bg-sky-500/18 text-sky-200' },
+              { id: 'negative', label: 'Tiêu cực', count: sentimentStats.neg, on: 'border-rose-500/50 bg-rose-500/18 text-rose-200' },
+            ] as const
+          ).map((opt) => {
+            const active = sentimentFilter === opt.id;
+            const empty = opt.id !== null && opt.count === 0;
+            return (
+              <button
+                key={opt.label}
+                type="button"
+                aria-pressed={active}
+                disabled={empty}
+                onClick={() => setSentimentFilter(opt.id)}
+                className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                  active ? `${opt.on} font-semibold` : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+                <span className="tabular-nums opacity-80">{opt.count}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="relative">
