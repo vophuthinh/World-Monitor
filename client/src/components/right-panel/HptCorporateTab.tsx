@@ -1,6 +1,6 @@
 import { Fragment, memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { createSearchMatcher } from '@shared/search';
-import { DayHeading, dayKeyOf, itemClock, sortNewestFirst, startsNewDay } from './day-groups';
+import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import {
   ArrowsClockwise,
   ArrowSquareOut,
@@ -497,7 +497,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                         ? 'chưa rõ ngày'
                         : item.dateLabel
                           ? 'chỉ có ngày'
-                          : itemClock(item.publishedAt)}
+                          : <ItemTime ts={item.publishedAt} />}
                     </span>
                   </div>
 

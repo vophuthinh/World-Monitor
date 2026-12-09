@@ -33,7 +33,7 @@ import {
 } from './MicrosoftTechPanel';
 import { MicrosoftLogoIcon, VietnamFlagIcon } from '../ui/TacticalIcons';
 import { techBadgeStyle } from './shared';
-import { DayHeading, dayKeyOf, itemClock, sortNewestFirst, startsNewDay } from './day-groups';
+import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
 
 export interface TechCyberJumpPayload {
@@ -569,7 +569,7 @@ const TechCyberTab = memo(function TechCyberTab({
                       )}
                     </div>
                     <span className="shrink-0 font-medium text-slate-300 tabular-nums">
-                      {itemClock(item.publishedAt)}
+                      {<ItemTime ts={item.publishedAt} />}
                     </span>
                   </div>
 

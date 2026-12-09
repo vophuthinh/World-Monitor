@@ -21,11 +21,16 @@ export function startsNewDay<T>(items: readonly T[], index: number, keyOf: (item
   return index === 0 || keyOf(items[index]) !== keyOf(items[index - 1]);
 }
 
-/** "15:51 · 48p trước" for today, "15:51" for earlier days (the heading already names the day). */
-export function itemClock(ts: number): string {
-  if (!(ts > 0)) return 'chưa rõ giờ';
-  const clock = clockFmt.format(ts);
-  return dayKeyOf(ts) === dayKeyOf(Date.now()) ? `${clock} · ${formatRelativeTime(ts)}` : clock;
+/** Clock time, plus how long ago for today's items (earlier days already sit under a day heading). */
+export function ItemTime({ ts }: { ts: number }) {
+  if (!(ts > 0)) return <>chưa rõ giờ</>;
+  const today = dayKeyOf(ts) === dayKeyOf(Date.now());
+  return (
+    <>
+      {clockFmt.format(ts)}
+      {today && <span className="item-rel">{formatRelativeTime(ts)}</span>}
+    </>
+  );
 }
 
 export function DayHeading({ dayKey }: { dayKey: string }) {

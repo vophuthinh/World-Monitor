@@ -25,7 +25,7 @@ import type {
   PolicyLegalSnapshot,
 } from '@shared/types';
 import { legalBadgeStyle, renderInlineMarkdown } from './shared';
-import { DayHeading, dayKeyOf, itemClock, sortNewestFirst, startsNewDay } from './day-groups';
+import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
 import { LegalKnowledgeGraphView } from './LegalKnowledgeGraphView';
 import { LegalValidity } from './LegalValidity';
@@ -509,7 +509,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                       <span className="truncate text-xs text-slate-400">{doc.source}</span>
                     </div>
                     <span className="shrink-0 font-medium text-slate-300 tabular-nums">
-                      {doc.issuedDate ? `ban hành ${doc.issuedDate}` : itemClock(doc.publishedAt)}
+                      {doc.issuedDate ? `ban hành ${doc.issuedDate}` : <ItemTime ts={doc.publishedAt} />}
                     </span>
                   </div>
 

@@ -4,7 +4,9 @@ import {
   ChartLineUp,
   Cpu,
   Newspaper,
+  Rows,
   Scales,
+  SquaresFour,
   Target,
   X,
 } from '@phosphor-icons/react';
@@ -154,6 +156,18 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const [activeTab, setActiveTab] = useState<RightTabId>(() => initialTab);
   const [cachedTabs, setCachedTabs] = useState<RightTabId[]>(() => pushRecentTab(['intel'], initialTab));
   const [translateVi, setTranslateVi] = useState<boolean>(true);
+  // How the news-like tabs lay out their items: a dense timeline list (default) or two-column cards.
+  const [feedView, setFeedView] = useState<'list' | 'cards'>(() =>
+    typeof localStorage !== 'undefined' && localStorage.getItem('wm-feed-view') === 'cards' ? 'cards' : 'list',
+  );
+  const chooseFeedView = useCallback((view: 'list' | 'cards') => {
+    setFeedView(view);
+    try {
+      localStorage.setItem('wm-feed-view', view);
+    } catch {
+      /* private mode: the choice just lasts for this visit */
+    }
+  }, []);
   const [techJumpPayload, setTechJumpPayload] = useState<TechCyberJumpPayload | null>(null);
   const [newsJumpPayload, setNewsJumpPayload] = useState<NewsJumpPayload | null>(null);
   const [stockJumpPayload, setStockJumpPayload] = useState<{ symbol: string; seq: number } | null>(null);
@@ -302,6 +316,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   return (
     <aside
       data-wide={fullWidth || undefined}
+      data-feed-view={feedView}
       className={`intel-panel flex h-full w-full flex-col bg-[#090e18] ${
         fullWidth ? '' : 'border-l border-slate-800/95 lg:w-[454px] xl:w-[494px] 2xl:w-[548px]'
       }`}
@@ -409,6 +424,29 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           ) : null}
         </button>
         </nav>
+        {fullWidth && ['news', 'techCyber', 'policy', 'hpt'].includes(activeTab) && (
+          <div role="group" aria-label="Kiểu hiển thị tin" className="hidden shrink-0 items-center gap-0.5 border-l border-slate-800 px-2 lg:flex">
+            {(
+              [
+                ['list', 'Danh sách', Rows],
+                ['cards', 'Thẻ', SquaresFour],
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={feedView === id}
+                onClick={() => chooseFeedView(id)}
+                className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition ${
+                  feedView === id ? 'bg-cyan-500/15 text-cyan-200' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Icon size={13} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {onClose && (
           <button
             type="button"

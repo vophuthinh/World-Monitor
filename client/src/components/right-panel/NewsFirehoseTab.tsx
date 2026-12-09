@@ -14,7 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import type { NewsItem, NewsStreamSource, NewsStreamStats } from '@shared/types';
 import { type NewsFilterId, sourceBadgeStyle } from './shared';
-import { DayHeading, dayKeyOf, itemClock, sortNewestFirst, startsNewDay } from './day-groups';
+import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
 import { VietnamFlagIcon } from '../ui/TacticalIcons';
 
@@ -366,7 +366,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                       )}
                     </div>
                     <span className="shrink-0 font-medium text-slate-300 tabular-nums">
-                      {itemClock(item.publishedAt)}
+                      {<ItemTime ts={item.publishedAt} />}
                     </span>
                   </div>
 
