@@ -1,49 +1,30 @@
 import { createSearchMatcher } from '@shared/search';
 import { applyVnTick } from '@shared/vn-live';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { buildCyberAttackArcs } from '@shared/cyber-arcs';
-import { vietnamWeatherStationsToFeatures } from '../components/map/weather-and-sovereignty-layers';
-import { ensureOrbitalModule, getCachedOrbitalModule } from '../lib/lazy-orbital';
 import type {
   BootstrapResponse,
   BreakingAlertItem,
   CollectorId,
-  GeoLineFeature,
   GeoPointFeature,
-  InspectableFeature,
   LiveFastResponse,
   LivePriceTick,
-  MapLayerId,
   NewsItem,
   PredictionItem,
   RealtimeServerEvent,
   VnLiveTick,
   TimeWindow,
-  VietnamArchipelagoZone,
-  VietnamSeaLabel,
 } from '@shared/types';
-
-export interface CameraTarget {
-  lat: number;
-  lon: number;
-  zoom: number;
-  nonce: number;
-}
 
 export interface SearchHit {
   id: string;
-  kind: 'map_point' | 'cable' | 'prediction' | 'news';
+  kind: 'prediction' | 'news';
   badge: string;
   title: string;
   subtitle: string;
-  lat?: number;
-  lon?: number;
   url?: string;
-  inspectable?: InspectableFeature;
 }
 
 export type FlashDirection = 'up' | 'down';
-export type LayerPresetId = 'clean' | 'cyber' | 'maritime' | 'all' | 'none';
 
 const TIME_WINDOW_MS: Record<Exclude<TimeWindow, 'all'>, number> = {
   '6h': 6 * 3_600_000,
@@ -52,9 +33,6 @@ const TIME_WINDOW_MS: Record<Exclude<TimeWindow, 'all'>, number> = {
 };
 
 const EMPTY_POINTS: GeoPointFeature[] = [];
-const EMPTY_LINES: GeoLineFeature[] = [];
-const EMPTY_ZONES: VietnamArchipelagoZone[] = [];
-const EMPTY_SEA_LABELS: VietnamSeaLabel[] = [];
 const EMPTY_NEWS: NewsItem[] = [];
 const EMPTY_PREDICTIONS: PredictionItem[] = [];
 
@@ -136,26 +114,6 @@ function replayRealtimeEvents(data: BootstrapResponse, events: readonly Realtime
   return current;
 }
 
-// Clean default mode: core situational awareness layers ON; secondary/dense layers 1-click toggleable
-const DEFAULT_ACTIVE_LAYERS: Record<MapLayerId, boolean> = {
-  vessels: true,
-  cyberThreats: false,
-  cyberArcs: false,
-  gpsOutages: false,
-  earthquakes: true,
-  natural: false,
-  geopolitics: true,
-  aiDatacenters: false,
-  chokepoints: true,
-  nuclear: false,
-  financeCenters: false,
-  cables: false,
-  weatherRadar: true,
-  cyclones: true,
-  satellite: false,
-  orbits: false,
-};
-
 export function useMonitorData() {
   const [data, setData] = useState<BootstrapResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -172,16 +130,10 @@ export function useMonitorData() {
   const [freshNewsIds, setFreshNewsIds] = useState<Set<string>>(new Set());
   const [breakingAlerts, setBreakingAlerts] = useState<BreakingAlertItem[]>([]);
   const [alertsMuted, setAlertsMuted] = useState<boolean>(false);
-  const [deadReckoning, setDeadReckoning] = useState<boolean>(true);
-  const [vesselsAnchorMs, setVesselsAnchorMs] = useState<number>(() => Date.now());
 
-  const [activeLayers, setActiveLayers] = useState<Record<MapLayerId, boolean>>(DEFAULT_ACTIVE_LAYERS);
   const [timeWindow, setTimeWindow] = useState<TimeWindow>('24h');
   const [windowTick, setWindowTick] = useState(0);
-  const [radarOpacity, setRadarOpacity] = useState<number>(0.55);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedFeature, setSelectedFeature] = useState<InspectableFeature | null>(null);
-  const [cameraTarget, setCameraTarget] = useState<CameraTarget | null>(null);
 
   const mountedRef = useRef(true);
   const alertsMutedRef = useRef(alertsMuted);
@@ -239,7 +191,6 @@ export function useMonitorData() {
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const json = (await resp.json()) as BootstrapResponse;
       if (!mountedRef.current) return json;
-      const now = Date.now();
       setData((prev) => {
         if (prev && prev.serverTime > json.serverTime) {
           return replayRealtimeEvents({
@@ -257,7 +208,6 @@ export function useMonitorData() {
         }
         return replayRealtimeEvents(json, events);
       });
-      setVesselsAnchorMs(now);
       setError(null);
       return json;
     } catch (err) {
@@ -305,8 +255,6 @@ export function useMonitorData() {
       const fast = (await resp.json()) as LiveFastResponse;
       if (!mountedRef.current) return;
       setFastError(null);
-      const now = Date.now();
-      setVesselsAnchorMs(now);
       setData((prev) => {
         if (!prev) return prev;
         if (prev.serverTime > fast.serverTime) return prev;
@@ -446,7 +394,6 @@ export function useMonitorData() {
           } else if (ev.type === 'price_tick') {
             applyPriceTicks(ev.ticks, ev.ts);
           } else if (ev.type === 'vessels_update') {
-            setVesselsAnchorMs(Date.now());
             setData((prev) =>
               prev
                 ? {
@@ -617,109 +564,25 @@ export function useMonitorData() {
     });
   }, []);
 
-  const toggleLayer = useCallback((layerId: MapLayerId) => {
-    setActiveLayers((prev) => ({ ...prev, [layerId]: !prev[layerId] }));
-  }, []);
-
-  const applyLayerPreset = useCallback((preset: LayerPresetId) => {
-    if (preset === 'clean') {
-      setActiveLayers(DEFAULT_ACTIVE_LAYERS);
-      return;
-    }
-    if (preset === 'cyber') {
-      setActiveLayers({
-        vessels: false,
-        cyberThreats: true,
-        cyberArcs: true,
-        gpsOutages: true,
-        earthquakes: false,
-        natural: false,
-        geopolitics: false,
-        aiDatacenters: true,
-        chokepoints: false,
-        nuclear: false,
-        financeCenters: false,
-        cables: true,
-        weatherRadar: false,
-        cyclones: false,
-        satellite: false,
-        orbits: false,
-      });
-      return;
-    }
-    if (preset === 'maritime') {
-      setActiveLayers({
-        vessels: true,
-        cyberThreats: false,
-        cyberArcs: false,
-        gpsOutages: false,
-        earthquakes: false,
-        natural: false,
-        geopolitics: false,
-        aiDatacenters: false,
-        chokepoints: true,
-        nuclear: false,
-        financeCenters: false,
-        cables: true,
-        weatherRadar: true,
-        cyclones: true,
-        satellite: false,
-        orbits: false,
-      });
-      return;
-    }
-    const enabled = preset === 'all';
-    setActiveLayers({
-      vessels: enabled,
-      cyberThreats: enabled,
-      cyberArcs: enabled,
-      gpsOutages: enabled,
-      earthquakes: enabled,
-      natural: enabled,
-      geopolitics: enabled,
-      aiDatacenters: enabled,
-      chokepoints: enabled,
-      nuclear: enabled,
-      financeCenters: enabled,
-      cables: enabled,
-      weatherRadar: enabled,
-      cyclones: enabled,
-      satellite: enabled,
-      orbits: enabled,
-    });
-  }, []);
-
-  const setAllLayers = useCallback(
-    (enabled: boolean) => {
-      applyLayerPreset(enabled ? 'all' : 'none');
-    },
-    [applyLayerPreset],
-  );
-
-  const flyTo = useCallback((lat: number, lon: number, zoom = 5.5) => {
-    setCameraTarget({ lat, lon, zoom, nonce: Date.now() + Math.random() });
-  }, []);
-
   const layersRef = data?.layers;
-  const staticGeoRef = data?.staticGeo;
   const rawNewsRef = data?.news;
   const rawPredictionsRef = data?.predictions;
   const cyberThreats = useMemo(() => filterTimeWindow(layersRef?.cyberThreats ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.cyberThreats, timeWindow, windowTick]);
   const gpsOutages = useMemo(() => filterTimeWindow(layersRef?.gpsOutages ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.gpsOutages, timeWindow, windowTick]);
   const earthquakes = useMemo(() => filterTimeWindow(layersRef?.earthquakes ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.earthquakes, timeWindow, windowTick]);
-  const natural = useMemo(() => filterTimeWindow(layersRef?.natural ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.natural, timeWindow, windowTick]);
   const geopolitics = useMemo(() => filterTimeWindow(layersRef?.geopolitics ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.geopolitics, timeWindow, windowTick]);
   const news = useMemo(() => filterTimeWindow(rawNewsRef ?? EMPTY_NEWS, timeWindow, newsTime), [rawNewsRef, timeWindow, windowTick]);
 
   const filteredData = useMemo(() => {
-    if (!layersRef || !staticGeoRef) {
+    if (!layersRef) {
       return {
-        vessels: EMPTY_POINTS, cyberThreats: EMPTY_POINTS,
-        gpsOutages: EMPTY_POINTS, earthquakes: EMPTY_POINTS, natural: EMPTY_POINTS,
-        geopolitics: EMPTY_POINTS, aiDatacenters: EMPTY_POINTS,
-        chokepoints: EMPTY_POINTS, nuclear: EMPTY_POINTS, financeCenters: EMPTY_POINTS,
-        cables: EMPTY_LINES, vietnamSovereignty: EMPTY_POINTS, vietnamZones: EMPTY_ZONES,
-        vietnamSeaLabels: EMPTY_SEA_LABELS, news: EMPTY_NEWS, predictions: EMPTY_PREDICTIONS,
+        vessels: EMPTY_POINTS,
+        cyberThreats: EMPTY_POINTS,
+        gpsOutages: EMPTY_POINTS,
+        earthquakes: EMPTY_POINTS,
+        geopolitics: EMPTY_POINTS,
+        news: EMPTY_NEWS,
+        predictions: EMPTY_PREDICTIONS,
       };
     }
 
@@ -728,67 +591,13 @@ export function useMonitorData() {
       cyberThreats,
       gpsOutages,
       earthquakes,
-      natural,
       geopolitics,
-      aiDatacenters: staticGeoRef.aiDatacenters ?? EMPTY_POINTS,
-      chokepoints: staticGeoRef.chokepoints,
-      nuclear: staticGeoRef.nuclear,
-      financeCenters: staticGeoRef.financeCenters,
-      cables: staticGeoRef.cables,
-      vietnamSovereignty: staticGeoRef.vietnamSovereignty ?? EMPTY_POINTS,
-      vietnamZones: staticGeoRef.vietnamZones ?? EMPTY_ZONES,
-      vietnamSeaLabels: staticGeoRef.vietnamSeaLabels ?? EMPTY_SEA_LABELS,
       news,
       predictions: rawPredictionsRef ?? EMPTY_PREDICTIONS,
     };
-  }, [layersRef, staticGeoRef, rawPredictionsRef, cyberThreats, gpsOutages, earthquakes, natural, geopolitics, news]);
-
-  const cyberArcs = useMemo(
-    () => (activeLayers.cyberArcs ? buildCyberAttackArcs(filteredData.cyberThreats) : []),
-    [activeLayers.cyberArcs, filteredData.cyberThreats],
-  );
-
-  const layerCounts = useMemo<Record<MapLayerId, number>>(
-    () => ({
-      vessels: filteredData.vessels.length,
-      cyberThreats: filteredData.cyberThreats.length,
-      cyberArcs: activeLayers.cyberArcs
-        ? cyberArcs.length
-        : Math.min(26, filteredData.cyberThreats.length),
-      gpsOutages: filteredData.gpsOutages.length,
-      earthquakes: filteredData.earthquakes.length,
-      natural: filteredData.natural.length,
-      geopolitics: filteredData.geopolitics.length,
-      aiDatacenters: filteredData.aiDatacenters.length,
-      chokepoints: filteredData.chokepoints.length,
-      nuclear: filteredData.nuclear.length,
-      financeCenters: filteredData.financeCenters.length,
-      cables: filteredData.cables.length,
-      weatherRadar: data?.weatherRadar ? data.weatherRadar.pastFrames.length : 0,
-      cyclones: data?.tropicalCyclones?.cyclones.length ?? 0,
-      satellite: data?.weatherSatellite ? data.weatherSatellite.frames.length : 0,
-      orbits: data?.orbitalSatellites?.satellites.length ?? 0,
-    }),
-    [filteredData, activeLayers.cyberArcs, cyberArcs.length, data?.weatherRadar, data?.tropicalCyclones, data?.weatherSatellite, data?.orbitalSatellites],
-  );
+  }, [layersRef, rawPredictionsRef, cyberThreats, gpsOutages, earthquakes, geopolitics, news]);
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
-  const [orbitalModReady, setOrbitalModReady] = useState<boolean>(() => Boolean(getCachedOrbitalModule()));
-
-  useEffect(() => {
-    if (orbitalModReady) return;
-    if (!deferredSearchQuery.trim() || !data?.orbitalSatellites) return;
-    let active = true;
-    void ensureOrbitalModule().then(() => {
-      if (active) setOrbitalModReady(true);
-    });
-    return () => {
-      active = false;
-    };
-  }, [deferredSearchQuery, data?.orbitalSatellites, orbitalModReady]);
-
-  const orbitalSatellitesRef = data?.orbitalSatellites;
-  const vietnamEnvRef = data?.vietnamEnv;
   const techCyberRef = data?.techCyber;
   const policyLegalRef = data?.policyLegal;
   const hptIntelRef = data?.hptIntel;
@@ -801,68 +610,6 @@ export function useMonitorData() {
 
     const matches = createSearchMatcher(q);
     const hits: SearchHit[] = [];
-
-    const cachedOrbital = getCachedOrbitalModule();
-    const liveOrbitPoints =
-      orbitalSatellitesRef && cachedOrbital
-        ? cachedOrbital.propagateConstellation(orbitalSatellitesRef, Date.now(), false).points
-        : EMPTY_POINTS;
-    const liveWeatherPoints = vietnamEnvRef?.locations
-      ? vietnamWeatherStationsToFeatures(vietnamEnvRef.locations, vietnamEnvRef.updatedAt)
-      : EMPTY_POINTS;
-
-    const allPoints: Array<{ badge: string; list: GeoPointFeature[] }> = [
-      { badge: 'VN', list: filteredData.vietnamSovereignty },
-      { badge: 'WX', list: liveWeatherPoints },
-      { badge: 'SAT', list: liveOrbitPoints },
-      { badge: 'AIS', list: filteredData.vessels },
-      { badge: 'CYBER', list: filteredData.cyberThreats },
-      { badge: 'GPS/BGP', list: filteredData.gpsOutages },
-      { badge: 'AI/DC', list: filteredData.aiDatacenters },
-      { badge: 'EQ', list: filteredData.earthquakes },
-      { badge: 'NAT', list: filteredData.natural },
-      { badge: 'GEO', list: filteredData.geopolitics },
-      { badge: 'SEA', list: filteredData.chokepoints },
-      { badge: 'NUC', list: filteredData.nuclear },
-      { badge: 'FIN', list: filteredData.financeCenters },
-    ];
-
-    for (const group of allPoints) {
-      for (const pt of group.list) {
-        const hay = `${pt.title} ${pt.subtitle ?? ''} ${pt.category} ${Object.values(pt.meta).join(' ')}`;
-        if (matches(hay)) {
-          hits.push({
-            id: `pt:${pt.id}`,
-            kind: 'map_point',
-            badge: group.badge,
-            title: pt.title,
-            subtitle: pt.subtitle ?? pt.source,
-            lat: pt.lat,
-            lon: pt.lon,
-            inspectable: { kind: 'point', feature: pt },
-          });
-          if (hits.length >= 18) break;
-        }
-      }
-      if (hits.length >= 18) break;
-    }
-
-    for (const cable of filteredData.cables) {
-      const hay = `${cable.name} ${cable.owners.join(' ')} ${cable.landingPoints.map((l) => l.city).join(' ')}`;
-      if (matches(hay)) {
-        const firstLanding = cable.landingPoints[0];
-        hits.push({
-          id: `cb:${cable.id}`,
-          kind: 'cable',
-          badge: 'CABLE',
-          title: cable.name,
-          subtitle: cable.landingPoints.map((l) => l.city).join(' · '),
-          lat: firstLanding?.lat ?? 14.5,
-          lon: firstLanding?.lon ?? 111.0,
-          inspectable: { kind: 'cable', feature: cable },
-        });
-      }
-    }
 
     for (const pred of filteredData.predictions) {
       if (matches(pred.title)) {
@@ -888,8 +635,6 @@ export function useMonitorData() {
           badge: 'NEWS',
           title: item.titleVi || item.title,
           subtitle: `${item.source}${item.matchedLocation ? ` · ${item.matchedLocation}` : ''}`,
-          lat: item.matchedLat,
-          lon: item.matchedLon,
           url: item.url,
         });
         if (hits.length >= 32) break;
@@ -906,8 +651,6 @@ export function useMonitorData() {
           badge: item.cveId ?? (item.subCategory === 'cyber' ? 'CYBER' : 'AI/TECH'),
           title: item.titleVi || item.title,
           subtitle: `${item.source}${item.matchedLocation ? ` · ${item.matchedLocation}` : ''}`,
-          lat: item.matchedLat,
-          lon: item.matchedLon,
           url: item.url,
         });
         if (hits.length >= 34) break;
@@ -957,8 +700,6 @@ export function useMonitorData() {
           badge: `TREND ${trend.approxTraffic}`,
           title: trend.query,
           subtitle: `Google Trends ${trend.geo} · ${trend.topNewsTitleVi || trend.topNewsTitle || ''}`,
-          lat: trend.matchedLat,
-          lon: trend.matchedLon,
           url: trend.topNewsUrl ?? trend.trendUrl,
         });
         if (hits.length >= 38) break;
@@ -970,13 +711,10 @@ export function useMonitorData() {
     deferredSearchQuery,
     hasBootstrapped,
     filteredData,
-    orbitalSatellitesRef,
-    vietnamEnvRef,
     techCyberRef,
     policyLegalRef,
     hptIntelRef,
     googleTrendsRef,
-    orbitalModReady,
   ]);
 
   const reloadBootstrap = useCallback(() => loadBootstrap(false), [loadBootstrap]);
@@ -984,8 +722,6 @@ export function useMonitorData() {
   return {
     data,
     filteredData,
-    cyberArcs,
-    layerCounts,
     loading,
     error,
     fastError,
@@ -1001,24 +737,11 @@ export function useMonitorData() {
     dismissAlert,
     alertsMuted,
     setAlertsMuted,
-    deadReckoning,
-    setDeadReckoning,
-    vesselsAnchorMs,
-    activeLayers,
-    toggleLayer,
-    setAllLayers,
-    applyLayerPreset,
     timeWindow,
     setTimeWindow,
-    radarOpacity,
-    setRadarOpacity,
     searchQuery,
     setSearchQuery,
     searchResults,
-    selectedFeature,
-    setSelectedFeature,
-    cameraTarget,
-    flyTo,
     forceRefresh,
     reloadBootstrap,
   };

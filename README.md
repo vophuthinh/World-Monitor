@@ -20,7 +20,6 @@ Backend tự gọi thẳng các nguồn dữ liệu mở, không đi qua `worldm
 
 ## Điểm nổi bật
 
-- **Bản đồ 2D/3D** với 17 lớp dữ liệu bật/tắt độc lập: máy bay quân sự, tàu AIS, động đất, thiên tai, xung đột, radar mưa, cáp quang biển và nhiều lớp nữa.
 - **6 chuyên mục** ở khung bên phải: tình báo tổng hợp, AI và an ninh mạng, tin nóng, chính sách pháp luật, thị trường và vĩ mô, theo dõi riêng cổ phiếu HPT.
 - **Chịu được nguồn lỗi:** mỗi nguồn có cache hai tầng (RAM và đĩa), nên trang mở lên luôn có dữ liệu. Dữ liệu cũ hoặc thiếu bị gắn nhãn hoặc loại khỏi điểm số, không bị thay bằng số giả định.
 - **Một lệnh để chạy:** `npm run dev`. Không cần Docker, cơ sở dữ liệu hay dịch vụ đám mây.
@@ -36,7 +35,7 @@ npm run dev
 
 | Địa chỉ | Thành phần |
 | :--- | :--- |
-| `http://localhost:5174` | Giao diện web (React 19, Vite 6, Tailwind CSS v4, MapLibre GL v5) |
+| `http://localhost:5174` | Giao diện web (React 19, Vite 6, Tailwind CSS v4) |
 | `http://127.0.0.1:8787` | Backend API và bộ lập lịch thu thập dữ liệu (Hono) |
 
 Muốn mở thêm luồng tàu AIS trực tiếp, tóm tắt bằng AI hoặc cảnh báo Telegram, tạo file cấu hình từ bản mẫu rồi điền khóa cần dùng:
@@ -80,7 +79,6 @@ Chỉ tab đầu được tải khi mở trang; 5 tab còn lại nạp khi bạn
 - **Dự báo và rủi ro:** dự báo Việt Nam tự kiểm tra lại kỳ và tải lại định kỳ; dữ liệu quá hạn không được hiển thị như hiện tại. Rủi ro định lượng loại chuỗi không rõ thời điểm hoặc quá 7 ngày (Bitcoin 2 ngày), còn biểu đồ lịch sử vẫn được giữ. Tỷ giá Vietcombank dùng ngày trong XML nguồn, không thay bằng ngày tải.
 - **Giá và thời điểm nguồn:** tỷ giá ER-API giữ riêng thời điểm quan sát và thời điểm tải; thiếu thời điểm hoặc quá 48 giờ được đánh dấu cũ. Giá phiên Yahoo và VN-Index không rõ thời điểm hoặc quá 7 ngày được đánh dấu cũ. Thiếu giá đóng cửa phiên trước thì biến động VN-Index và VN30 hiển thị không rõ. Giá vàng Mi Hồng không rõ hoặc quá 6 giờ được đánh dấu tham khảo cũ và không tạo cảnh báo chênh lệch; Fear & Greed thiếu thời điểm hoặc quá 7 ngày không được coi là mới.
 - **Vị trí AIS:** vị trí Digitraffic quá 30 phút hoặc không rõ thời điểm không được hiển thị; AISStream yêu cầu thời gian gửi hợp lệ trong 25 phút. Thời gian gửi không đảm bảo là thời gian đo vị trí. Tin AIS tĩnh không làm mới vị trí; nội suy tàu chỉ dùng hướng chuyển động và tốc độ khả dụng. Nguồn Digitraffic lỗi được phản ánh trong trạng thái collector, kể cả khi còn dữ liệu lưu tạm.
-- **MapLibre:** `npm audit` có thể vẫn báo GHSA-jrc7-96c5-q579 cho v5.24.1 dù [ghi chú phát hành v5.24.1](https://github.com/maplibre/maplibre-gl-js/releases/tag/v5.24.1) xác nhận đã đưa bản sửa #8189 vào v5. Kiểm thử attribution bao gồm trường hợp các thuộc tính nguy hiểm liền nhau; cảnh báo phụ thuộc vẫn cần được theo dõi.
 - **Số liệu thời gian thực** (giá crypto Binance, xác suất Polymarket, vị trí tàu, luồng tin) đẩy xuống trình duyệt qua SSE tại `/api/stream`.
 - **Tra cứu quốc gia:** đặt `RESTCOUNTRIES_API_KEY` trong `.env` sau khi thu hồi khóa đã lộ. Tra cứu qua server, cache 24 giờ, giới hạn 30 lượt upstream / 24 giờ cho mỗi tiến trình (khởi động lại sẽ đặt lại giới hạn; quota gói miễn phí dùng chung toàn tài khoản). Không đưa khóa vào trình duyệt.
 - **Open-Meteo:** mục Live Intel có nhiệt độ mặt biển, dòng chảy, sóng lừng và dự báo mưa/gió theo giờ; lưu lượng sông là mô phỏng GloFAS tại ô lưới gần trung tâm Hà Nội và TP.HCM, chưa xác minh sông, không phải mực nước hay cảnh báo lũ. Dữ liệu là mô hình tham khảo, không dùng dẫn đường. Gói miễn phí chỉ dành cho phi thương mại và cần ghi nguồn theo [điều khoản Open-Meteo](https://open-meteo.com/en/terms).

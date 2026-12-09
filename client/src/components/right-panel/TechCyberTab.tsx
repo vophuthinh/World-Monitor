@@ -5,7 +5,6 @@ import {
   ArrowSquareOut,
   Brain,
   Cpu,
-  Crosshair,
   Fire,
   GithubLogo,
   MagnifyingGlass,
@@ -47,7 +46,6 @@ export interface TechCyberTabProps {
   cyberThreats: GeoPointFeature[];
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   translateVi: boolean;
   onToggleTranslateVi: () => void;
   jumpPayload: TechCyberJumpPayload | null;
@@ -58,7 +56,6 @@ const TechCyberTab = memo(function TechCyberTab({
   cyberThreats,
   refreshingIds,
   onForceRefresh,
-  onFlyToLocation,
   translateVi,
   onToggleTranslateVi,
   jumpPayload,
@@ -610,15 +607,8 @@ const TechCyberTab = memo(function TechCyberTab({
                   )}
 
                   <div className="mt-1.5 flex items-center justify-between">
-                    {item.matchedLat !== undefined && item.matchedLon !== undefined ? (
-                      <button
-                        type="button"
-                        onClick={() => onFlyToLocation(item.matchedLat!, item.matchedLon!, 5.5)}
-                        className="inline-flex items-center gap-1 rounded border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 font-mono text-xs font-medium text-cyan-300 transition hover:bg-cyan-500/20 active:scale-[0.98]"
-                      >
-                        <Crosshair size={11} />
-                        Bay tới: {item.matchedLocation}
-                      </button>
+                    {item.matchedLocation ? (
+                      <span className="font-mono text-xs text-slate-400">{item.matchedLocation}</span>
                     ) : (
                       <span />
                     )}

@@ -38,7 +38,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   props = {
-    news, onFlyToLocation: vi.fn(), translateVi: false,
+    news, translateVi: false,
     onToggleTranslateVi: vi.fn(), jumpPayload: null,
   };
 });

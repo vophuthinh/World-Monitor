@@ -15,7 +15,6 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { createSearchMatcher } from '@shared/search';
-import type { MapLayerId, TheaterViewPreset } from '@shared/types';
 import type { RightTabId } from './right-panel/shared';
 
 interface PaletteAction {
@@ -30,15 +29,7 @@ interface PaletteAction {
 interface CommandPaletteModalProps {
   open: boolean;
   onClose: () => void;
-  theaters: readonly TheaterViewPreset[];
-  activeLayers: Record<MapLayerId, boolean>;
   onSelectTab: (tab: RightTabId) => void;
-  onFlyTo: (lat: number, lon: number, zoom?: number) => void;
-  onToggleLayer: (id: MapLayerId) => void;
-  onToggleRuler: () => void;
-  onToggleReplay24h: () => void;
-  onToggleGlobe: () => void;
-  onOpenWindy: () => void;
   onCopyViewLink: () => void;
   onExportMarkdown: () => void;
   onPrintBriefing: () => void;
@@ -46,29 +37,10 @@ interface CommandPaletteModalProps {
   onInspectVnStock: (symbol: string) => void;
 }
 
-const LAYER_QUICK_LABELS: ReadonlyArray<{ id: MapLayerId; label: string }> = [
-  { id: 'vessels', label: 'Lớp Tàu hàng & Tàu dầu AIS Live' },
-  { id: 'weatherRadar', label: 'Lớp Radar Mưa & 15 Trạm Khí tượng' },
-  { id: 'cyclones', label: 'Lớp Đường đi Bão & Áp thấp (JTWC)' },
-  { id: 'cables', label: 'Lớp Tuyến Cáp quang Biển kết nối VN' },
-  { id: 'orbits', label: 'Lớp Quỹ đạo Vệ tinh Live (SGP4)' },
-  { id: 'cyberThreats', label: 'Lớp Đe dọa Mạng C2 / APT' },
-  { id: 'gpsOutages', label: 'Lớp Nhiễu GPS/GNSS & Sự cố BGP' },
-  { id: 'earthquakes', label: 'Lớp Động đất USGS' },
-];
-
 export function CommandPaletteModal({
   open,
   onClose,
-  theaters,
-  activeLayers,
   onSelectTab,
-  onFlyTo,
-  onToggleLayer,
-  onToggleRuler,
-  onToggleReplay24h,
-  onToggleGlobe,
-  onOpenWindy,
   onCopyViewLink,
   onExportMarkdown,
   onPrintBriefing,
@@ -122,22 +94,6 @@ export function CommandPaletteModal({
     () => [
       // Tools & Reports
       {
-        id: 'tool-ruler',
-        group: 'Công cụ Chiến thuật & Báo cáo',
-        label: 'Bật/Tắt Thước đo Hải lý (nm/km), ETA & Vòng 200nm EEZ',
-        hint: 'Đo khoảng cách',
-        keywords: 'thuoc do hai ly nm km eta eez ban kinh hoang sa truong sa ruler',
-        run: onToggleRuler,
-      },
-      {
-        id: 'tool-replay',
-        group: 'Công cụ Chiến thuật & Báo cáo',
-        label: 'Bật/Tắt Thanh Tua ngược Diễn biến 24 giờ trên Bản đồ',
-        hint: 'Replay 24h',
-        keywords: 'tua nguoc phat lai 24h lich su timeline replay',
-        run: onToggleReplay24h,
-      },
-      {
         id: 'tool-export-md',
         group: 'Công cụ Chiến thuật & Báo cáo',
         label: 'Tải Báo cáo Tổng hợp Hàng ngày (.md Markdown)',
@@ -156,28 +112,11 @@ export function CommandPaletteModal({
       {
         id: 'tool-copy-link',
         group: 'Công cụ Chiến thuật & Báo cáo',
-        label: 'Sao chép Link Góc nhìn Bản đồ & Chuyên mục hiện tại',
+        label: 'Sao chép Link Chuyên mục hiện tại',
         hint: 'Copy URL',
-        keywords: 'sao chep link chia se url bookmark goc nhin',
+        keywords: 'sao chep link chia se url bookmark',
         run: onCopyViewLink,
       },
-      {
-        id: 'tool-globe',
-        group: 'Công cụ Chiến thuật & Báo cáo',
-        label: 'Chuyển đổi Bản đồ Mercator 2D / Địa cầu 3D',
-        hint: '2D / 3D',
-        keywords: 'dia cau 3d 2d globe map',
-        run: onToggleGlobe,
-      },
-      {
-        id: 'tool-windy',
-        group: 'Công cụ Chiến thuật & Báo cáo',
-        label: 'Mở Bản đồ Dòng chảy Gió & Sóng Biển Đông (Windy)',
-        hint: 'Windy ECMWF',
-        keywords: 'gio bao song bien dong windy thoi tiet',
-        run: onOpenWindy,
-      },
-
       // Tabs
       {
         id: 'tab-intel',
@@ -228,64 +167,8 @@ export function CommandPaletteModal({
         run: () => onSelectTab('hpt'),
       },
 
-      // Strategic Fly-To Locations
-      {
-        id: 'fly-hoang-sa',
-        group: 'Bay nhanh tới Tọa độ',
-        label: 'Bay tới Quần đảo Hoàng Sa (Đà Nẵng, Việt Nam)',
-        hint: '16.53°N, 111.62°E',
-        keywords: 'hoang sa bien dong chu quyen',
-        run: () => onFlyTo(16.53, 111.62, 6.8),
-      },
-      {
-        id: 'fly-truong-sa',
-        group: 'Bay nhanh tới Tọa độ',
-        label: 'Bay tới Quần đảo Trường Sa (Khánh Hòa, Việt Nam)',
-        hint: '8.64°N, 111.92°E',
-        keywords: 'truong sa bien dong chu quyen',
-        run: () => onFlyTo(8.64, 111.92, 6.5),
-      },
-      {
-        id: 'fly-mekong',
-        group: 'Bay nhanh tới Tọa độ',
-        label: 'Bay tới Cần Thơ · Đồng bằng Sông Cửu Long',
-        hint: '10.05°N, 105.75°E',
-        keywords: 'can tho dbscl mien tay tra vinh soc trang',
-        run: () => onFlyTo(10.0452, 105.7469, 8.2),
-      },
-      ...theaters.map((th) => ({
-        id: `theater:${th.id}`,
-        group: 'Bay nhanh tới Tọa độ',
-        label: `Góc nhìn Chiến trường: ${th.label}`,
-        hint: `Zoom ${th.zoom}`,
-        keywords: `${th.label} ${th.shortLabel} ${th.description}`,
-        run: () => onFlyTo(th.lat, th.lon, th.zoom),
-      })),
-
-      // Map Layers
-      ...LAYER_QUICK_LABELS.map((ly) => ({
-        id: `layer:${ly.id}`,
-        group: 'Lớp Dữ liệu Bản đồ',
-        label: `${activeLayers[ly.id] ? 'Tắt' : 'Bật'} ${ly.label}`,
-        hint: activeLayers[ly.id] ? 'ĐANG BẬT' : 'ĐANG TẮT',
-        keywords: `lop layer ${ly.label} ${ly.id}`,
-        run: () => onToggleLayer(ly.id),
-      })),
     ],
-    [
-      activeLayers,
-      onCopyViewLink,
-      onExportMarkdown,
-      onFlyTo,
-      onOpenWindy,
-      onPrintBriefing,
-      onSelectTab,
-      onToggleGlobe,
-      onToggleLayer,
-      onToggleReplay24h,
-      onToggleRuler,
-      theaters,
-    ],
+    [onCopyViewLink, onExportMarkdown, onPrintBriefing, onSelectTab],
   );
 
   const filteredActions = useMemo<PaletteAction[]>(() => {

@@ -4,7 +4,7 @@ Project: `/Users/vophuthinh/Code/worldmonitor` — independent World Monitor. Ca
 
 ## Locked Decisions (do not re-ask)
 - Build independent, call upstream APIs directly. Reference `koala73/worldmonitor` patterns from `docs/reference/koala73-source-refs/` instead of re-fetching from GitHub.
-- Stack: TypeScript monorepo. `Hono` backend (port `8787`, binds `127.0.0.1`), `React 19` + `Vite` + `Tailwind v4` + `MapLibre GL v5` (2D/3D toggle, port `5174`), `Vitest`.
+- Stack: TypeScript monorepo. `Hono` backend (port `8787`, binds `127.0.0.1`), `React 19` + `Vite` + `Tailwind v4` (port `5174`), `Vitest`.
 - One command to run: `npm run dev`. No external cloud services.
 - License: AGPL-3.0.
 
@@ -21,7 +21,7 @@ Project: `/Users/vophuthinh/Code/worldmonitor` — independent World Monitor. Ca
 - `server/realtime/` — SSE hub, Binance / Polymarket / unified news streams.
 - `server/lib/` — Groq/Gemini AI (`groq-intel`), IOC/CVE + Shodan/GreyNoise/FIRST.org EPSS scanner (`ioc-scanner`), point weather (`spot-weather`), Telegram alerter, regime ledger, feed-date parser, translator.
 - `shared/` — types, static registries (`registries/`), `orbital.ts` (SGP4 `satellite.js` propagation), `geodesic.ts` (great-circle ruler, ETA & 12nm/200nm EEZ rings), `vn-stock-quant.ts` (`vnstock-js/indicators` Bollinger/MACD/S-R/O'Neil + VN T+2.5 backtest), `macro-health.ts` barrel over `macro/{calibration,core,inputs,vietnam,us,compass-signals,compass,allocation,quant-risk}.ts`, `intelligence.ts`, catalysts/chokepoints, dead-reckoning.
-- `client/src/` — `App.tsx`, `components/` (`WorldMap.tsx` + `map/{map-utils,weather-and-sovereignty-layers,strategic-and-kinetic-layers,orbital-and-cyber-layers}.ts`, top bar, layer dock, inspector), `components/right-panel/` (6 tabs; first eager, 5 lazy), `hooks/useMonitorData.ts`.
+- `client/src/` — `App.tsx`, `components/` (top bar, command palette, live alert stack, `RightIntelPanel`), `components/right-panel/` (6 tabs; first eager, 5 lazy), `hooks/useMonitorData.ts`. There is no map UI: the dashboard is panel-only (the map was removed Dec 2026; collectors and `shared/geodesic.ts`, `dead-reckoning.ts`, `orbital.ts` are kept for the data panels and tests).
 - `tests/` — 65 Vitest files, 487 tests.
 
 ## Collectors (21 ids in `server/index.ts`)

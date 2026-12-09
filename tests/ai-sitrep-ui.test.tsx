@@ -15,8 +15,7 @@ beforeEach(() => {
   root = createRoot(container);
   props = {
     predictions: [], news: [], vessels: [], earthquakes: [], geopolitics: [], cyberThreats: [],
-    predictionFlashes: {}, streamConnected: false, onFlyToLocation: vi.fn(),
-    translateVi: false, onToggleTranslateVi: vi.fn(), onJumpToTechCyber: vi.fn(), onJumpToNews: vi.fn(),
+    predictionFlashes: {}, streamConnected: false, translateVi: false, onToggleTranslateVi: vi.fn(), onJumpToTechCyber: vi.fn(), onJumpToNews: vi.fn(),
   };
 });
 

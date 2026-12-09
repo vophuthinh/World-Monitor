@@ -66,7 +66,6 @@ export interface MarketsMacroTabProps {
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   streamConnected: boolean;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   translateVi: boolean;
   jumpStockPayload?: { symbol: string; seq: number } | null;
 }
@@ -98,7 +97,6 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   priceFlashes,
   refreshingIds,
   onForceRefresh,
-  onFlyToLocation,
   translateVi,
   jumpStockPayload = null,
 }: MarketsMacroTabProps) {
@@ -423,7 +421,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             <CatalystCalendarSection catalystCalendar={catalystCalendar} />
           )}
           {chokepointImpacts.length > 0 && (
-            <ChokepointImpactSection chokepointImpacts={chokepointImpacts} onFlyToLocation={onFlyToLocation} />
+            <ChokepointImpactSection chokepointImpacts={chokepointImpacts} />
           )}
           {(markets.fred?.length ?? 0) > 0 && (
             <SectionSurface>
@@ -572,7 +570,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
 
           {chokepointImpacts.length > 0 && (
             <FoldedSection title="Eo biển và tác động thị trường">
-              <ChokepointImpactSection chokepointImpacts={chokepointImpacts} onFlyToLocation={onFlyToLocation} embedded />
+              <ChokepointImpactSection chokepointImpacts={chokepointImpacts} embedded />
             </FoldedSection>
           )}
 

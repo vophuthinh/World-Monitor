@@ -63,9 +63,7 @@ async function render(locations: VietnamEnvLocation[]) {
     root.render(
       <VietnamEnvSection
         vietnamEnv={{ locations, updatedAt: 1 } as never}
-        onFlyToLocation={vi.fn()}
         onForceRefresh={vi.fn()}
-        onOpenWindy={vi.fn()}
         refreshingIds={new Set()}
       />,
     ),
@@ -79,7 +77,7 @@ it('shows the multi-model line on a location that has an ensemble, and nothing o
     loc({ id: 'vn-hanoi', name: 'Hà Nội' }),
   ]);
   try {
-    const cards = [...container.querySelectorAll('button')].filter((b) => b.textContent?.includes('TP.HCM') || b.textContent?.includes('Hà Nội'));
+    const cards = [...container.querySelectorAll('section .grid > div')].filter((b) => b.textContent?.includes('TP.HCM') || b.textContent?.includes('Hà Nội'));
     const hcm = cards.find((b) => b.textContent?.includes('TP.HCM'))!;
     const hanoi = cards.find((b) => b.textContent?.includes('Hà Nội'))!;
     expect(hcm.textContent).toContain('6 mô hình');

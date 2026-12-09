@@ -94,7 +94,7 @@ describe('markets tab layout', () => {
       markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: 1,
         vn30: [{ symbol: 'FPT', name: 'FPT', sector: 'x', priceThousandVnd: 45, changePercent: 1, volume: 1, sparkline: [], updatedAt: 1 }] },
       predictions: [], regimeHistory: [], vessels: [], geopolitics: [], priceFlashes: {},
-      streamConnected: true, onFlyToLocation: () => {}, translateVi: true,
+      streamConnected: true, translateVi: true,
     }));
     expect(html.indexOf('Toàn cảnh giá')).toBeLessThan(html.indexOf('Phân tích thị trường'));
     expect(html.indexOf('Phân tích thị trường')).toBeLessThan(html.indexOf('Dữ liệu chi tiết'));

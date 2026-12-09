@@ -541,6 +541,12 @@ export function extractHptContentTokens(text: string): string[] {
   return [...new Set(clean.split(' ').filter((w) => w.length >= 2 && !STORY_STOPWORDS.has(w)))];
 }
 
+function expandHptAbbreviations(norm: string): string {
+  return norm
+    .replace(/(?<![\p{L}\p{N}])hđqt(?![\p{L}\p{N}])/gu, 'hội đồng quản trị')
+    .replace(/(?<![\p{L}\p{N}])đhđcđ(?![\p{L}\p{N}])/gu, 'đại hội đồng cổ đông');
+}
+
 export function areSameHptStory(
   a: { title: string; url: string; publishedAt: number; category: string },
   b: { title: string; url: string; publishedAt: number; category: string },
@@ -556,6 +562,19 @@ export function areSameHptStory(
   // Aggregators prefix the same filing with the relaying agency ("UBCKNN ...", "Công văn của VSDC v/v ...").
   const stripRelay = (t: string) => t.replace(/^(?:ủy ban chứng khoán nhà nước |công văn của \p{L}+ v v )/u, '');
   if (stripRelay(normA) === stripRelay(normB) && Math.abs(a.publishedAt - b.publishedAt) <= 3 * 86_400_000) return true;
+  // A relay's bare headline ("Nghị quyết Hội đồng quản trị") against the exchange's full title ("Nghị quyết HĐQT thông qua ...").
+  if (Math.abs(a.publishedAt - b.publishedAt) <= 86_400_000) {
+    const [short, long] = [expandHptAbbreviations(normA), expandHptAbbreviations(normB)].sort((x, y) => x.length - y.length);
+    const shortNumbers = short.match(/\d+/g) ?? ([] as string[]);
+    const longNumbers = long.match(/\d+/g) ?? ([] as string[]);
+    if (
+      short.split(' ').length <= 6 &&
+      (long === short || long.startsWith(`${short} `)) &&
+      shortNumbers.every((n) => longNumbers.includes(n))
+    ) {
+      return true;
+    }
+  }
   if (a.category === 'exchange_filing' || b.category === 'exchange_filing') return false;
   // Another outlet's headline that only extends this one, even if it was categorised differently.
   if (Math.abs(a.publishedAt - b.publishedAt) <= 2 * 86_400_000) {

@@ -6,9 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandPaletteModal } from '../client/src/components/CommandPaletteModal';
 import { useMonitorData } from '../client/src/hooks/useMonitorData';
-import { ensureOrbitalModule, getCachedOrbitalModule } from '../client/src/lib/lazy-orbital';
 import { scheduleBackgroundTask, yieldToMain } from '../client/src/lib/scheduler';
-import { THEATER_PRESETS } from '../shared/registries/theaters';
 import type { BootstrapResponse } from '../shared/types';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -78,11 +76,7 @@ describe('Modern Web Guidance performance & CRP optimizations', () => {
     expect(css).toContain('@supports not (content-visibility: hidden)');
   });
 
-  it('renders CommandPaletteModal as a native top-layer <dialog closedby="any"> and lazily caches @shared/orbital', async () => {
-    const orbitalMod = await ensureOrbitalModule();
-    expect(typeof orbitalMod.propagateConstellation).toBe('function');
-    expect(getCachedOrbitalModule()).toBe(orbitalMod);
-
+  it('renders CommandPaletteModal as a native top-layer <dialog closedby="any">', async () => {
     const showModalSpy = vi.fn(function (this: HTMLDialogElement) {
       this.setAttribute('open', '');
     });
@@ -98,32 +92,7 @@ describe('Modern Web Guidance performance & CRP optimizations', () => {
           <CommandPaletteModal
             open={true}
             onClose={vi.fn()}
-            theaters={THEATER_PRESETS}
-            activeLayers={{
-              vessels: true,
-              cyberThreats: false,
-              cyberArcs: false,
-              gpsOutages: false,
-              earthquakes: true,
-              natural: false,
-              geopolitics: true,
-              aiDatacenters: false,
-              chokepoints: true,
-              nuclear: false,
-              financeCenters: false,
-              cables: false,
-              weatherRadar: true,
-              cyclones: true,
-              satellite: false,
-              orbits: false,
-            }}
             onSelectTab={vi.fn()}
-            onFlyTo={vi.fn()}
-            onToggleLayer={vi.fn()}
-            onToggleRuler={vi.fn()}
-            onToggleReplay24h={vi.fn()}
-            onToggleGlobe={vi.fn()}
-            onOpenWindy={vi.fn()}
             onCopyViewLink={vi.fn()}
             onExportMarkdown={vi.fn()}
             onPrintBriefing={vi.fn()}
