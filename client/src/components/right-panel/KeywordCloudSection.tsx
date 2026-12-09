@@ -8,14 +8,7 @@ const KIND_LABEL: Record<CloudKind, string> = {
   trend: 'Google Trends VN',
 };
 
-const MAX_WORDS = 24;
-// Rank decides the size, so the eye reads the list from the biggest chip down: top 3, next 7, the rest.
-const tierOf = (rank: number) => (rank < 3 ? 0 : rank < 10 ? 1 : 2);
-const TIER_CLS = [
-  'px-3.5 py-2 text-lg font-semibold',
-  'px-3 py-1.5 text-[15px] font-medium',
-  'px-2.5 py-1 text-[13px] font-medium',
-];
+const MAX_WORDS = 20;
 
 export function KeywordCloudSection({
   words,
@@ -28,9 +21,10 @@ export function KeywordCloudSection({
   const shown = words.slice(0, MAX_WORDS);
   const present = new Set(shown.map((w) => w.kind));
   const anySurging = shown.some((w) => w.surging);
+  const maxDocs = Math.max(1, ...shown.map((w) => w.docs));
 
   return (
-    <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3" aria-labelledby="keyword-cloud-title">
+    <section className="@container rounded-lg border border-slate-800 bg-[#0a1220] p-3" aria-labelledby="keyword-cloud-title">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <h2 id="keyword-cloud-title" className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
           <Hash size={13} weight="bold" aria-hidden="true" className="text-cyan-400" />
@@ -39,40 +33,41 @@ export function KeywordCloudSection({
         <span className="text-[11px] text-slate-400">Thực thể &amp; sự kiện đa nguồn trong 24 giờ qua</span>
       </div>
 
-      <ul className="mt-3 flex flex-wrap items-center gap-2">
+      <ul className="mt-3 gap-x-6 @2xl:columns-2">
         {shown.map((w, rank) => {
-          const tier = tierOf(rank);
           const tooltip =
             w.docs > 0
               ? `${w.docs} bài · ${w.sources} nguồn độc lập trong 24 giờ${w.surging ? ' (đang tăng tốc 6h qua)' : ''}${w.leadHeadline ? `\n— ${w.leadHeadline}` : ''}`
               : KIND_LABEL[w.kind];
           const ariaLabel = `${w.term}${w.context ? `, ${w.context}` : ''} — ${KIND_LABEL[w.kind]}${w.docs > 0 ? `, ${w.docs} bài trong 24 giờ` : ''}${w.surging ? ', đang tăng tốc' : ''}`;
           return (
-            <li key={`${w.kind}:${w.term}`}>
+            <li key={`${w.kind}:${w.term}`} className="break-inside-avoid">
               <button
                 type="button"
                 data-kind={w.kind}
                 onClick={() => onPick(w)}
                 title={tooltip}
                 aria-label={ariaLabel}
-                className={`kw-chip inline-flex items-center gap-1.5 rounded-md font-[family-name:system-ui] leading-tight tracking-normal text-slate-100 transition ${TIER_CLS[tier]}`}
+                className="kw-chip grid w-full grid-cols-[1.5rem_minmax(0,1fr)_4.5rem_1.75rem] items-center gap-x-2 rounded-md px-2 py-1.5 text-left transition"
               >
-                <span>{w.term}</span>
-                {w.context && (
-                  <span className="text-[0.88em] font-normal text-slate-400">· {w.context}</span>
-                )}
-                {w.surging && (
-                  <Fire
-                    data-surging="true"
-                    size={tier === 0 ? 15 : 13}
-                    weight="fill"
-                    aria-hidden="true"
-                    className="kw-surge-flame shrink-0"
-                  />
-                )}
-                {w.docs > 0 && (
-                  <span className="font-mono text-[11px] font-medium text-slate-400 tabular-nums">{w.docs}</span>
-                )}
+                <span className="font-mono text-[11px] tabular-nums text-slate-400">{rank + 1}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-[14px] font-semibold text-slate-100">{w.term}</span>
+                  {w.context && <span className="truncate text-xs text-slate-400">{w.context}</span>}
+                  {w.surging && (
+                    <Fire
+                      data-surging="true"
+                      size={13}
+                      weight="fill"
+                      aria-hidden="true"
+                      className="kw-surge-flame shrink-0"
+                    />
+                  )}
+                </span>
+                <span aria-hidden="true" className="kw-track h-1 overflow-hidden rounded-full">
+                  <span className="kw-bar block h-full rounded-full" style={{ width: `${Math.max(8, (w.docs / maxDocs) * 100)}%` }} />
+                </span>
+                <span className="text-right font-mono text-xs tabular-nums text-slate-300">{w.docs > 0 ? w.docs : ''}</span>
               </button>
             </li>
           );

@@ -491,20 +491,24 @@ dialog.command-palette-dialog::backdrop {
 
 .kw-chip {
   cursor: pointer;
-  background-color: var(--kw-bg);
-  border: 1px solid var(--kw-border);
-  border-left: 3px solid var(--kw-accent);
 }
 
 .kw-chip:hover {
   background-color: var(--kw-bg-hover);
-  border-color: var(--kw-border-hover);
-  border-left-color: var(--kw-accent);
 }
 
 .kw-chip:focus-visible {
   outline: 2px solid var(--kw-accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
+}
+
+.kw-track {
+  background-color: var(--kw-bg-hover);
+}
+
+.kw-bar {
+  background-color: var(--kw-accent);
+  opacity: 0.85;
 }
 
 .kw-legend-pill {
