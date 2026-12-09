@@ -17,6 +17,7 @@ import type {
   GeoPointFeature,
   GoogleTrendGeo,
   GoogleTrendsSnapshot,
+  WorldAttentionSnapshot,
   NewsItem,
   PolicyLegalSnapshot,
   PredictionItem,
@@ -28,7 +29,7 @@ import { ThreatSummaryBar } from './ThreatSummaryBar';
 import { AiSitrepCopilotSection } from './AiSitrepCopilotSection';
 import { TheaterPostureSection } from './TheaterPostureSection';
 import { WatchlistSection } from './WatchlistSection';
-import { type CloudDoc, type ResolvedCloudWord, buildKeywordCloud, resolveCloudWords } from '@shared/keyword-cloud';
+import type { ResolvedCloudWord } from '@shared/keyword-cloud';
 import { KeywordCloudSection } from './KeywordCloudSection';
 import { TrendingSpikesSection } from './TrendingSpikesSection';
 import { InstabilityIndexSection } from './InstabilityIndexSection';
@@ -55,6 +56,7 @@ const LazyNewsByCountrySection = lazy(() =>
 export interface LiveIntelTabProps {
   predictions: PredictionItem[];
   googleTrends?: GoogleTrendsSnapshot;
+  worldAttention?: WorldAttentionSnapshot;
   news: NewsItem[];
   techCyber?: TechCyberSnapshot;
   policyLegal?: PolicyLegalSnapshot;
@@ -82,6 +84,7 @@ export interface LiveIntelTabProps {
 export const LiveIntelTab = memo(function LiveIntelTab({
   predictions,
   googleTrends,
+  worldAttention,
   news,
   techCyber,
   policyLegal,
@@ -244,87 +247,65 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     [news, techItems],
   );
 
-  const policyItems = policyLegal?.items;
   const vnTrends = googleTrends?.vn;
-  const keywordCloud = useMemo(() => {
-    const docs: CloudDoc[] = [
-      ...news.map((n) => ({
-        text: n.titleVi || n.title,
-        rawTitle: n.titleVi ? n.title : undefined,
-        source: n.source,
-        publishedAt: n.publishedAt,
-        kind: 'news' as const,
-      })),
-      ...techItems.map((t) => ({
-        text: t.titleVi || t.title,
-        rawTitle: t.titleVi ? t.title : undefined,
-        source: t.source,
-        publishedAt: t.publishedAt,
-        kind: 'tech' as const,
-      })),
-      ...(policyItems ?? []).map((p) => ({
-        text: `${p.title} ${p.docCode ?? ''}`.trim(),
-        source: p.source,
-        publishedAt: p.publishedAt,
-        kind: 'policy' as const,
-      })),
-    ];
-    // Only Vietnam's list: the global one is mostly sport and entertainment unrelated to this dashboard.
-    const trends = (vnTrends ?? []).slice(0, 10).map((t) => ({ query: t.query, trafficScore: t.trafficScore }));
-    const now = Date.now();
-    const toTarget = (x: { title: string; titleVi?: string; source: string; publishedAt: number }) => ({
-      text: `${x.title} ${x.titleVi ?? ''}`,
-      headline: translateVi ? x.titleVi || x.title : x.title,
-      source: x.source,
-      publishedAt: x.publishedAt,
-    });
-    const toPolicyTarget = (p: {
-      title: string;
-      docCode?: string;
-      typeBadge: string;
-      source: string;
-      publishedAt: number;
-    }) => ({
-      text: `${p.title} ${p.docCode ? `${p.typeBadge} ${p.docCode}` : ''}`.trim(),
-      headline: p.title,
-      source: p.source,
-      publishedAt: p.publishedAt,
-    });
-    // Check every word against the lists a click opens, so the count and the result always agree.
-    const resolved = resolveCloudWords(
-      buildKeywordCloud(docs, trends, now),
-      news.map(toTarget),
-      techItems.map(toTarget),
-      now,
-      onJumpToPolicy ? (policyItems ?? []).map(toPolicyTarget) : [],
-    );
-    // Searches no article repeats still belong in "what is hot": add them as small words that open Google Trends.
-    const have = new Set(resolved.map((w) => w.term.toLowerCase()));
-    const maxScore = Math.max(1, ...trends.map((t) => t.trafficScore));
-    const searchOnly: ResolvedCloudWord[] = trends
-      .filter((t) => !have.has(t.query.trim().toLowerCase()))
-      .map((t) => ({
-        term: t.query.trim(),
-        docs: 0,
-        sources: 0,
-        weight: 0.3 + 0.2 * (t.trafficScore / maxScore),
-        kind: 'trend' as const,
-        target: 'news' as const,
+  const worldTrends = googleTrends?.global;
+  const attentionItems = worldAttention?.items;
+  // "Hot" = what people search, read and talk about online, not what the feeds this app pulls happen to repeat.
+  // Each source gets a quota so none drowns the others.
+  const keywordCloud = useMemo<ResolvedCloudWord[]>(() => {
+    const seen = new Set<string>();
+    const group = (
+      candidates: ReadonlyArray<{ term: string; score: number; url: string; note?: string; headline?: string; tag?: string }>,
+      kind: ResolvedCloudWord['kind'],
+      quota: number,
+    ): ResolvedCloudWord[] => {
+      const out: ResolvedCloudWord[] = [];
+      for (const c of [...candidates].sort((a, b) => b.score - a.score)) {
+        const key = c.term.trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        out.push({
+          term: c.term.trim(),
+          docs: 0,
+          sources: 0,
+          weight: 0.3 + 0.7 * c.score,
+          kind,
+          target: 'news',
+          href: c.url,
+          ...(c.tag ? { context: c.tag } : {}),
+          ...(c.note ? { note: c.note } : {}),
+          ...(c.headline ? { leadHeadline: c.headline } : {}),
+        });
+        if (out.length >= quota) break;
+      }
+      return out;
+    };
+    const trendCandidates = (list: GoogleTrendsSnapshot['vn'] | undefined, tag: string) => {
+      const max = Math.log10(Math.max(1, ...(list ?? []).map((t) => t.trafficScore)) + 1);
+      return (list ?? []).map((t) => ({
+        term: t.query,
+        score: max > 0 ? Math.log10(Math.max(0, t.trafficScore) + 1) / max : 1,
+        url: t.trendUrl,
+        note: `${t.approxTraffic} lượt tìm`,
+        headline: translateVi ? t.topNewsTitleVi || t.topNewsTitle : t.topNewsTitle,
+        tag,
       }));
-    return [...resolved.slice(0, 22), ...searchOnly.slice(0, 6)].sort((a, b) => b.weight - a.weight);
-  }, [news, techItems, policyItems, vnTrends, translateVi, onJumpToPolicy]);
+    };
+    const attention = (source: string[]) => (attentionItems ?? []).filter((i) => source.includes(i.source));
+    // One colour per source (reusing existing kinds, see KIND_LABEL): Google, Wikipedia, GDELT, Mastodon.
+    // Google Trends Vietnam and world share a colour and are told apart by a small tag next to the word.
+    return [
+      ...group(trendCandidates(vnTrends, 'VN'), 'news', 6),
+      ...group(trendCandidates(worldTrends, 'Thế giới'), 'news', 5),
+      ...group(attention(['wikipedia-en', 'wikipedia-vi']), 'tech', 5),
+      ...group(attention(['gdelt']), 'policy', 4),
+      ...group(attention(['mastodon']), 'trend', 4),
+    ].sort((a, b) => b.weight - a.weight);
+  }, [vnTrends, worldTrends, attentionItems, translateVi]);
 
-  const handlePickCloudWord = useCallback(
-    (word: ResolvedCloudWord) => {
-      if (word.kind === 'trend' && word.docs === 0) {
-        const url = vnTrends?.find((t) => t.query.trim() === word.term)?.trendUrl;
-        if (url) window.open(url, '_blank', 'noopener,noreferrer');
-      } else if (word.target === 'tech') onJumpToTechCyber({ query: word.term });
-      else if (word.target === 'policy' && onJumpToPolicy) onJumpToPolicy(word.term);
-      else onJumpToNews(word.term);
-    },
-    [onJumpToNews, onJumpToPolicy, onJumpToTechCyber, vnTrends],
-  );
+  const handlePickCloudWord = useCallback((word: ResolvedCloudWord) => {
+    if (word.href) window.open(word.href, '_blank', 'noopener,noreferrer');
+  }, []);
 
   const watchlistHitsMap = useMemo(() => {
     const out = new Map<

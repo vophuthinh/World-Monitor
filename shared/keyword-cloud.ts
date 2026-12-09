@@ -35,6 +35,10 @@ export interface CloudWord {
   surging?: boolean;
   /** Newest representative headline for tooltip preview. */
   leadHeadline?: string;
+  /** Short extra line for the tooltip, e.g. search volume of a trend. */
+  note?: string;
+  /** External page opened on click, for words that are not backed by items in the app. */
+  href?: string;
 }
 
 /** A cloud word once checked against the lists a click opens; `target` is the tab that holds its items. */

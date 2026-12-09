@@ -3,15 +3,15 @@ import { Fire, Hash } from '@phosphor-icons/react';
 import type { CloudKind, ResolvedCloudWord } from '@shared/keyword-cloud';
 
 const KIND_LABEL: Record<CloudKind, string> = {
-  news: 'Tin tức',
-  tech: 'Công nghệ & an ninh mạng',
-  policy: 'Chính sách',
-  trend: 'Google Trends VN',
+  news: 'Google Trends',
+  tech: 'Wikipedia',
+  policy: 'GDELT (báo chí thế giới)',
+  trend: 'Mastodon',
 };
 
-const MAX_WORDS = 28;
-const MIN_PX = 14;
-const MAX_PX = 38;
+const MAX_WORDS = 24;
+const MIN_PX = 13;
+const MAX_PX = 26;
 
 // Visual order only: biggest words in the middle, smaller ones alternating outward, so the
 // cloud reads as a shape. DOM order stays by rank for keyboard and screen readers.
@@ -37,16 +37,18 @@ export function KeywordCloudSection({
           <Hash size={13} weight="bold" aria-hidden="true" className="text-cyan-400" />
           <span>Chủ đề nóng hôm nay</span>
         </h2>
-        <span className="text-[11px] text-slate-400">Tin đa nguồn trong 24 giờ qua và từ khóa tìm kiếm nhiều</span>
+        <span className="text-[11px] text-slate-400">Đang được tìm kiếm, đọc và bàn tán nhiều nhất trên mạng</span>
       </div>
 
       <ul className="mt-3 flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1 px-1 py-0.5 sm:mt-4 sm:gap-x-5 sm:gap-y-1.5 sm:px-2 sm:py-1">
         {shown.map((w, rank) => {
-          const px = Math.round(MIN_PX + (w.weight / maxWeight) ** 1.4 * (MAX_PX - MIN_PX));
+          // Long phrases would dominate at full size, so cap them by length.
+          const lenCap = w.term.length > 28 ? 15 : w.term.length > 18 ? 19 : MAX_PX;
+          const px = Math.min(lenCap, Math.round(MIN_PX + (w.weight / maxWeight) ** 1.4 * (MAX_PX - MIN_PX)));
           const tooltip =
             w.docs > 0
               ? `${w.docs} bài · ${w.sources} nguồn độc lập trong 24 giờ${w.surging ? ' (đang tăng tốc 6h qua)' : ''}${w.leadHeadline ? `\n— ${w.leadHeadline}` : ''}`
-              : KIND_LABEL[w.kind];
+              : `${KIND_LABEL[w.kind]}${w.note ? ` · ${w.note}` : ''}${w.leadHeadline ? `\n— ${w.leadHeadline}` : ''}`;
           const ariaLabel = `${w.term}${w.context ? `, ${w.context}` : ''} — ${KIND_LABEL[w.kind]}${w.docs > 0 ? `, ${w.docs} bài trong 24 giờ` : ''}${w.surging ? ', đang tăng tốc' : ''}`;
           return (
             <li key={`${w.kind}:${w.term}`} style={{ order: cloudOrder(rank) }}>
@@ -60,7 +62,7 @@ export function KeywordCloudSection({
                 className="kw-chip inline-flex items-baseline gap-1 rounded px-1 py-0.5 font-semibold leading-tight tracking-tight transition sm:px-1.5"
               >
                 <span>{w.term}</span>
-                {w.context && <span className="text-[0.5em] font-normal text-slate-400">{w.context}</span>}
+                {w.context && <span className="text-[11px] font-normal text-slate-400">{w.context}</span>}
                 {w.surging && (
                   <Fire
                     data-surging="true"
@@ -97,7 +99,7 @@ export function KeywordCloudSection({
             Tăng tốc 6h
           </span>
         )}
-        <span className="ml-1">Số là bài trong 24h. Bấm để lọc tin; từ khóa Google Trends mở trang xu hướng.</span>
+        <span className="ml-1">Chữ càng to càng được quan tâm nhiều. Bấm để mở nguồn gốc.</span>
       </div>
     </section>
   );

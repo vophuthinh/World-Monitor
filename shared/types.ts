@@ -28,6 +28,7 @@ export type CollectorId =
   | 'macro-worldbank'
   | 'polymarket'
   | 'google-trends'
+  | 'world-attention'
   | 'rss-news'
   | 'tech-cyber'
   | 'policy-legal'
@@ -923,6 +924,25 @@ export interface GoogleTrendsSnapshot {
   updatedAt: number;
 }
 
+export type WorldAttentionSource = 'wikipedia-en' | 'wikipedia-vi' | 'gdelt' | 'mastodon';
+
+export interface WorldAttentionItem {
+  id: string;
+  term: string;
+  source: WorldAttentionSource;
+  /** 0 < score <= 1, relative to the other items of the same source. */
+  score: number;
+  url: string;
+  /** Short volume note for the tooltip, e.g. "329.428 lượt xem". */
+  note?: string;
+}
+
+/** What people read and talk about online right now: Wikipedia top pages, GDELT most-mentioned people and Mastodon trending. */
+export interface WorldAttentionSnapshot {
+  items: WorldAttentionItem[];
+  updatedAt: number;
+}
+
 export type NewsCategory = 'world' | 'finance' | 'vietnam' | 'tech' | 'osint_live';
 
 export type NewsStreamSource =
@@ -1227,6 +1247,7 @@ export interface BootstrapResponse {
   techCyber?: TechCyberSnapshot;
   policyLegal?: PolicyLegalSnapshot;
   googleTrends?: GoogleTrendsSnapshot;
+  worldAttention?: WorldAttentionSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
   hptIntel?: HptCompanyIntelSnapshot;

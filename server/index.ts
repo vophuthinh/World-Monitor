@@ -8,6 +8,7 @@ import type {
   AiSitrepSnapshot,
   GeoPointFeature,
   GoogleTrendsSnapshot,
+  WorldAttentionSnapshot,
   HptCompanyIntelSnapshot,
   MacroCountryIndicator,
   MarketSnapshot,
@@ -25,6 +26,7 @@ import { fetchCyberThreats } from './collectors/cyber-threats';
 import { fetchEarthquakes } from './collectors/earthquakes';
 import { fetchGeopoliticsGdelt } from './collectors/geopolitics-gdelt';
 import { fetchGoogleTrendsRealtime } from './collectors/google-trends';
+import { fetchWorldAttention } from './collectors/world-attention';
 import { fetchHptCompanyIntelligence } from './collectors/hpt-company-intel';
 import { fetchWorldBankMacro } from './collectors/macro-worldbank';
 import { MaritimeVesselStreamManager } from './collectors/maritime-vessels';
@@ -233,6 +235,15 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     retainMs: 6 * 3_600_000,
     countItems: (snap) => snap.vn.length + snap.global.length,
     fetcher: () => fetchGoogleTrendsRealtime(),
+  });
+
+  scheduler.registerCollector<WorldAttentionSnapshot>({
+    id: 'world-attention',
+    label: 'World Attention (Wikipedia · GDELT · Mastodon · 30p)',
+    intervalMs: 1_800_000,
+    retainMs: 6 * 3_600_000,
+    countItems: (snap) => snap.items.length,
+    fetcher: () => fetchWorldAttention(),
   });
 
   scheduler.registerCollector({

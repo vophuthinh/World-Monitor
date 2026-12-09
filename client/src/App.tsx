@@ -270,6 +270,7 @@ export function App() {
             markets={data?.markets ?? EMPTY_MARKETS}
             predictions={filteredData.predictions}
             googleTrends={data?.googleTrends}
+            worldAttention={data?.worldAttention}
             news={filteredData.news}
             techCyber={data?.techCyber}
             policyLegal={data?.policyLegal}

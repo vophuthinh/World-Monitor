@@ -13,11 +13,11 @@ import {
 } from '../lib/http';
 import { decodeHtmlEntities } from './news/dedup';
 
-const GDELT_BULK_ZIP_MAX_BYTES = 15 * 1024 * 1024;
+export const GDELT_BULK_ZIP_MAX_BYTES = 15 * 1024 * 1024;
 
 const GDELT_GEO_URL =
   'https://api.gdeltproject.org/api/v2/geo/geo?query=(conflict%20OR%20missile%20OR%20military%20OR%20sanctions%20OR%20protest)&mode=pointdata&format=geojson&timespan=1d';
-const GDELT_LASTUPDATE_URL = 'https://data.gdeltproject.org/gdeltv2/lastupdate.txt';
+export const GDELT_LASTUPDATE_URL = 'https://data.gdeltproject.org/gdeltv2/lastupdate.txt';
 const GDELT_SLOT_MS = 15 * 60_000;
 /** How many earlier 15-minute files to try when the newest ones are not available. */
 const GDELT_LOOKBACK_SLOTS = 8;
@@ -233,7 +233,7 @@ export function parseGdeltExportTsv(tsv: string, now = Date.now()): GeoPointFeat
     .map(({ mentions: _m, ...rest }) => rest);
 }
 
-async function unzipFirstFileFromZipBuffer(buf: Buffer): Promise<string> {
+export async function unzipFirstFileFromZipBuffer(buf: Buffer): Promise<string> {
   // Local file header signature = 0x04034b50
   if (buf.length < 30 || buf.readUInt32LE(0) !== 0x04034b50) {
     throw new Error('Invalid GDELT ZIP header');

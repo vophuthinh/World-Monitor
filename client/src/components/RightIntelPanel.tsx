@@ -15,6 +15,7 @@ import type {
   CollectorId,
   GeoPointFeature,
   GoogleTrendsSnapshot,
+  WorldAttentionSnapshot,
   HptCompanyIntelSnapshot,
   MarketSnapshot,
   NewsItem,
@@ -75,6 +76,7 @@ export interface RightIntelPanelProps {
   markets: MarketSnapshot;
   predictions: PredictionItem[];
   googleTrends?: GoogleTrendsSnapshot;
+  worldAttention?: WorldAttentionSnapshot;
   news: NewsItem[];
   techCyber?: TechCyberSnapshot;
   policyLegal?: PolicyLegalSnapshot;
@@ -122,6 +124,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   markets,
   predictions,
   googleTrends,
+  worldAttention,
   news,
   techCyber,
   policyLegal,
@@ -320,6 +323,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
 
   const intelPredictions = useFrozenWhenInactive(predictions, intelActive);
   const intelTrends = useFrozenWhenInactive(googleTrends, intelActive);
+  const intelAttention = useFrozenWhenInactive(worldAttention, intelActive);
   const intelNews = useFrozenWhenInactive(news, intelActive);
   const intelTech = useFrozenWhenInactive(techCyber, intelActive);
   const intelPolicy = useFrozenWhenInactive(policyLegal, intelActive);
@@ -508,6 +512,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
             <LiveIntelTab
               predictions={intelPredictions}
               googleTrends={intelTrends}
+              worldAttention={intelAttention}
               news={intelNews}
               techCyber={intelTech}
               policyLegal={intelPolicy}

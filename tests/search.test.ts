@@ -102,3 +102,27 @@ it('folds one tunnel fire across languages and one acquisition, not articles sha
   );
   expect(tech.map((n) => n.id)).toEqual(['d', 'f', 'g', 'h']);
 });
+
+import { parseGdeltGkgPersons, parseMastodonTags, parseWikipediaMostRead } from '../server/collectors/world-attention';
+
+it('parses world attention sources and drops index and adult pages', () => {
+  const wiki = parseWikipediaMostRead({ mostread: { articles: [
+    { normalizedtitle: 'Deaths in 2026', views: 900 },
+    { normalizedtitle: 'Frank Miller', views: 233, description: 'American comic artist' },
+    { normalizedtitle: 'Việt Nam', views: 100 },
+    { normalizedtitle: 'Tình dục với động vật', views: 90 },
+  ] } }, 'en');
+  expect(wiki.map((w) => w.term)).toEqual(['Frank Miller', 'Việt Nam']);
+  expect(wiki[0].score).toBe(1);
+  expect(wiki[0].note).toContain('American comic artist');
+  const row = (persons: string) => Object.assign(new Array(14).fill(''), { 11: persons }).join('\t');
+  const gdelt = parseGdeltGkgPersons([
+    row('donald trump;los angeles;trump'), row('donald trump;jensen huang'), row('donald trump'), row('jensen huang'),
+  ].join('\n'), 8, 2);
+  expect(gdelt.map((g) => [g.term, g.score === 1])).toEqual([['Donald Trump', true], ['Jensen Huang', false]]);
+  expect(parseMastodonTags([
+    { name: 'a', url: 'https://m/tags/a', history: [{ accounts: '5' }] },
+    { name: 'b', url: 'https://m/tags/b', history: [{ accounts: '50' }] },
+    { name: 'c', url: 'https://m/tags/c', history: [{ accounts: '0' }] },
+  ]).map((t) => t.term)).toEqual(['#b', '#a']);
+});

@@ -155,16 +155,19 @@ describe('KeywordCloudSection v2 & 3-tab policy jump routing', () => {
       ],
     };
 
-    const onJumpToPolicy = vi.fn();
-    const onJumpToNews = vi.fn();
-    const onJumpToTechCyber = vi.fn();
-
+    const open = vi.fn();
+    vi.stubGlobal('open', open);
+    const trend = (id: string, query: string, trafficScore: number) => ({
+      id, rank: 1, query, approxTraffic: `${trafficScore}+`, trafficScore, geo: 'VN' as const,
+      publishedAt: now, trendUrl: `https://trends.google.com/${id}`,
+    });
     await act(async () => {
       root.render(
         <LiveIntelTab
           predictions={[]}
           news={[]}
           policyLegal={policyLegal}
+          googleTrends={{ vn: [trend('a', 'the rules', 2000), trend('b', 'eriksen', 200)], global: [], updatedAt: now }}
           vessels={[]}
           earthquakes={[]}
           geopolitics={[]}
@@ -173,22 +176,19 @@ describe('KeywordCloudSection v2 & 3-tab policy jump routing', () => {
           streamConnected={false}
           translateVi={true}
           onToggleTranslateVi={vi.fn()}
-          onJumpToTechCyber={onJumpToTechCyber}
-          onJumpToNews={onJumpToNews}
-          onJumpToPolicy={onJumpToPolicy}
+          onJumpToTechCyber={vi.fn()}
+          onJumpToNews={vi.fn()}
         />,
       );
     });
-
-    const nq57Btn = [...container.querySelectorAll('#intel-cloud button')].find((b) =>
-      b.textContent?.includes('Nghị quyết 57'),
-    );
-    expect(nq57Btn).toBeDefined();
+    // The cloud shows what people search for, so policy documents never become chips.
+    const chips = [...container.querySelectorAll('#intel-cloud button')];
+    expect(chips.map((b) => b.textContent)).toEqual(['the rulesVN', 'eriksenVN']);
     await act(async () => {
-      nq57Btn!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      chips[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    expect(onJumpToPolicy).toHaveBeenCalledWith('Nghị quyết 57');
-    expect(onJumpToNews).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledWith('https://trends.google.com/a', '_blank', 'noopener,noreferrer');
+    vi.unstubAllGlobals();
 
     // Now render PolicyLegalTab with jumpPayload and verify it filters out unrelated p3
     await act(async () => {
