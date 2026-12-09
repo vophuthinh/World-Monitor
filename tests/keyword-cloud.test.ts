@@ -133,7 +133,7 @@ describe('buildKeywordCloud', () => {
 
   it('adds Google Trends queries as hot words, ranked by traffic', () => {
     const words = buildKeywordCloud(
-      [],
+      [doc('Giá xăng tăng mạnh', 'A'), doc('Lịch thi đấu vòng 5', 'B')],
       [
         { query: 'Giá xăng', trafficScore: 200_000 },
         { query: 'Lịch thi đấu', trafficScore: 2_000 },
@@ -143,6 +143,11 @@ describe('buildKeywordCloud', () => {
     expect(words.map((w) => w.term)).toEqual(['Giá xăng', 'Lịch thi đấu']);
     expect(words[0].kind).toBe('trend');
     expect(words[0].weight).toBeGreaterThan(words[1].weight);
+  });
+
+  it('drops a trend query that no report today mentions', () => {
+    const words = buildKeywordCloud([doc('Giá xăng tăng mạnh', 'A')], [{ query: 'mưa đá', trafficScore: 90_000 }], NOW);
+    expect(words).toEqual([]);
   });
 
   it('shows a trend query once when news mentions it too', () => {
