@@ -1,28 +1,21 @@
 import { Hash } from '@phosphor-icons/react';
-import { hierarchy, pack } from 'd3-hierarchy';
-import { useMemo } from 'react';
 import type { CloudKind, CloudWord } from '@shared/keyword-cloud';
 
-const KIND_STYLE: Record<CloudKind, { bubble: string; dot: string; label: string }> = {
-  news: { bubble: 'border-cyan-400/60 bg-cyan-500/20 text-slate-100', dot: 'bg-cyan-400', label: 'Tin tức' },
-  tech: {
-    bubble: 'border-emerald-400/60 bg-emerald-500/20 text-slate-100',
-    dot: 'bg-emerald-400',
-    label: 'Công nghệ & an ninh mạng',
-  },
-  policy: { bubble: 'border-amber-400/60 bg-amber-500/20 text-slate-100', dot: 'bg-amber-400', label: 'Chính sách' },
-  trend: { bubble: 'border-rose-400/60 bg-rose-500/20 text-slate-100', dot: 'bg-rose-400', label: 'Google Trends VN' },
+const KIND_STYLE: Record<CloudKind, { dot: string; label: string }> = {
+  news: { dot: 'bg-cyan-400', label: 'Tin tức' },
+  tech: { dot: 'bg-emerald-400', label: 'Công nghệ & an ninh mạng' },
+  policy: { dot: 'bg-amber-400', label: 'Chính sách' },
+  trend: { dot: 'bg-rose-400', label: 'Google Trends VN' },
 };
 
-const MAX_WORDS = 15;
-
-/** Circle packing on a 100x100 board: bubble area follows the word's weight, so size alone shows what is hottest. */
-function layout(words: readonly CloudWord[]) {
-  const root = hierarchy<{ w?: CloudWord; children?: { w: CloudWord }[] }>({ children: words.map((w) => ({ w })) })
-    // Flatten a little so the smallest bubbles stay big enough to hold a label.
-    .sum((d) => (d.w ? 0.15 + d.w.weight : 0));
-  return pack<{ w?: CloudWord }>().size([100, 100]).padding(0.8)(root).leaves();
-}
+const MAX_WORDS = 24;
+// Rank decides the size, so the eye reads the list from the biggest chip down: top 3, next 7, the rest.
+const tierOf = (rank: number) => (rank < 3 ? 0 : rank < 10 ? 1 : 2);
+const TIER_CLS = [
+  'px-3 py-1.5 text-lg font-bold',
+  'px-2.5 py-1 text-sm font-semibold',
+  'px-2 py-0.5 text-xs font-medium',
+];
 
 export function KeywordCloudSection({
   words,
@@ -31,9 +24,8 @@ export function KeywordCloudSection({
   words: readonly CloudWord[];
   onPick: (word: CloudWord) => void;
 }) {
-  const shown = useMemo(() => words.slice(0, MAX_WORDS), [words]);
-  const bubbles = useMemo(() => layout(shown), [shown]);
-  if (shown.length === 0) return null;
+  if (words.length === 0) return null;
+  const shown = words.slice(0, MAX_WORDS);
   const present = new Set(shown.map((w) => w.kind));
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3" aria-labelledby="keyword-cloud-title">
@@ -42,38 +34,30 @@ export function KeywordCloudSection({
           <Hash size={13} weight="bold" className="text-cyan-400" />
           <span>Chủ đề nóng hôm nay</span>
         </h2>
-        <span className="text-[11px] text-slate-400">Bong bóng càng to càng nhiều nguồn nhắc trong 24 giờ qua</span>
+        <span className="text-[11px] text-slate-400">Cụm từ nhiều nguồn cùng nhắc trong 24 giờ qua</span>
       </div>
 
-      <div className="mx-auto mt-2 w-full max-w-[560px] [container-type:inline-size]">
-        <div className="relative aspect-square w-full">
-          {bubbles.map((b) => {
-            const w = b.data.w as CloudWord;
-            const longest = Math.max(...w.term.split(' ').map((s) => s.length));
-            // Font in cqw (1% of board width): fit the longest word inside the circle, cap by radius.
-            const font = Math.min(b.r * 0.46, (b.r * 1.6) / (longest * 0.62));
-            return (
+      <ul className="mt-3 flex flex-wrap items-center gap-2">
+        {shown.map((w, rank) => {
+          const tier = tierOf(rank);
+          return (
+            <li key={`${w.kind}:${w.term}`}>
               <button
-                key={`${w.kind}:${w.term}`}
                 type="button"
                 onClick={() => onPick(w)}
-                title={w.docs > 0 ? `${w.term} · ${w.docs} bài · ${w.sources} nguồn` : `${w.term} · ${KIND_STYLE.trend.label}`}
-                className={`absolute flex flex-col items-center justify-center rounded-full border text-center font-semibold leading-[1.1] transition hover:brightness-125 hover:ring-2 hover:ring-white/40 ${KIND_STYLE[w.kind].bubble}`}
-                style={{
-                  left: `${b.x - b.r}%`,
-                  top: `${b.y - b.r}%`,
-                  width: `${b.r * 2}%`,
-                  height: `${b.r * 2}%`,
-                  fontSize: `${font}cqw`,
-                }}
+                title={w.docs > 0 ? `${w.docs} bài · ${w.sources} nguồn` : KIND_STYLE.trend.label}
+                className={`inline-flex items-center gap-1.5 rounded-md border border-slate-700/80 bg-slate-900/70 leading-tight text-slate-100 transition hover:border-cyan-500/55 hover:bg-slate-900 ${TIER_CLS[tier]}`}
               >
-                <span className="[overflow-wrap:anywhere]">{w.term}</span>
-                {w.docs > 0 && b.r > 11 && <span className="mt-0.5 font-mono text-[0.62em] font-medium opacity-70">{w.docs}</span>}
+                <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${KIND_STYLE[w.kind].dot}`} />
+                <span>{w.term}</span>
+                {tier < 2 && w.docs > 0 && (
+                  <span className="font-mono text-[11px] font-medium text-slate-400 tabular-nums">{w.docs}</span>
+                )}
               </button>
-            );
-          })}
-        </div>
-      </div>
+            </li>
+          );
+        })}
+      </ul>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-400">
         {(Object.keys(KIND_STYLE) as CloudKind[])
