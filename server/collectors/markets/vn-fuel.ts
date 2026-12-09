@@ -30,7 +30,8 @@ function canonicalizeFuelProduct(rawName: string): { code: string; name: string 
     .trim();
   const lower = clean.toLowerCase();
 
-  if (!/(?:xăng|dầu)/i.test(clean)) return null;
+  // Diesel rows are listed as "DO 0,05S Mức 2", without the word "Dầu".
+  if (!/(?:xăng|dầu|^do\s)/i.test(clean)) return null;
   // E10 and plain RON 95 are listed side by side: separate codes so dedup keeps both.
   const e10 = /\be10\b/i.test(lower);
   if (/ron\s*95/i.test(lower) && /(?:mức\s*5|-v\b|\bv\b)/i.test(lower)) {

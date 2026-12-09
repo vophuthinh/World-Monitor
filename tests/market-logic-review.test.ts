@@ -76,6 +76,13 @@ describe('market logic review fixes', () => {
     expect(parseGiaXangHomNayHtml(html).map((q) => q.code)).toEqual(['RON95_III', 'E10_RON95_III', 'E5_RON92']);
   });
 
+  it('reads diesel rows listed without the word "Dầu"', () => {
+    const html = `<table class="table-petro"><tbody>
+      <tr><td>DO 0,05S Mức 2</td><td>0</td><td>-180</td><td>24,780</td><td>25,270</td></tr>
+      <tr><td>DO 0,001S Mức 5</td><td>0</td><td>-180</td><td>26,880</td><td>27,410</td></tr></tbody></table>`;
+    expect(parseGiaXangHomNayHtml(html).map((q) => q.code)).toEqual(['DO_005S', 'DO_0001S']);
+  });
+
   it('keeps the newest NSO trade figure when two posts report the same months', () => {
     const post = (date: string, value: string) => ({ date, title: { rendered: 'x' },
       content: { rendered: `Tính chung 11 tháng năm 2026 nhập siêu ${value} tỷ USD.` } });
