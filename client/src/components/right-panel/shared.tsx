@@ -51,7 +51,7 @@ export function sourceBadgeStyle(item: NewsItem): string {
   if (item.category === 'finance') {
     return 'bg-amber-500/15 text-amber-300';
   }
-  return 'bg-slate-800 text-slate-300';
+  return 'border border-sky-500/45 bg-sky-500/18 text-sky-200';
 }
 
 export function techBadgeStyle(item: TechCyberItem): string {
@@ -117,7 +117,7 @@ export function legalBadgeStyle(item: PolicyLegalItem): string {
   if (item.docType === 'quyet_dinh_tt') {
     return 'border border-sky-500/40 bg-sky-500/15 text-sky-200';
   }
-  return 'border border-slate-700 bg-slate-800 text-slate-300';
+  return 'border border-teal-500/45 bg-teal-500/18 text-teal-200';
 }
 
 export const AQI_BADGE_STYLE: Record<AqiBand, { label: string; cls: string }> = {

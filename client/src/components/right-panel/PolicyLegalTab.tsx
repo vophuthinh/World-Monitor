@@ -486,7 +486,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                               ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
                               : doc.effectiveStatus === 'recent_active'
                                 ? 'border-teal-400/50 bg-teal-500/18 text-teal-200'
-                                : 'border-slate-700 bg-slate-800/80 text-slate-300'
+                                : 'border-sky-500/45 bg-sky-500/15 text-sky-200'
                           }`}
                         >
                           {doc.effectiveStatus === 'upcoming' ? (

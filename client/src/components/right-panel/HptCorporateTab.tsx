@@ -459,7 +459,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                 },
                 neutral: {
                   text: 'TRUNG LẬP',
-                  cls: 'border-slate-700 bg-slate-800/90 text-slate-300',
+                  cls: 'border-sky-500/45 bg-sky-500/18 text-sky-200',
                 },
                 negative: {
                   text: 'TIÊU CỰC',
@@ -483,7 +483,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                               ? 'border-emerald-400/50 bg-emerald-500/18 text-emerald-200'
                               : item.category === 'it_press_partner'
                                 ? 'border-violet-500/45 bg-violet-500/15 text-violet-200'
-                                : 'border-slate-700 bg-slate-800 text-slate-300'
+                                : 'border-indigo-400/45 bg-indigo-500/18 text-indigo-200'
                         }`}
                       >
                         {item.badge}
@@ -494,9 +494,9 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     </div>
                     <span className="font-medium text-slate-300 tabular-nums">
                       {item.dateLabel === UNDATED
-                        ? 'chưa rõ ngày'
+                        ? <span className="item-rel !ml-0">chưa rõ ngày</span>
                         : item.dateLabel
-                          ? 'chỉ có ngày'
+                          ? <span className="item-rel !ml-0">chỉ có ngày</span>
                           : <ItemTime ts={item.publishedAt} />}
                     </span>
                   </div>
