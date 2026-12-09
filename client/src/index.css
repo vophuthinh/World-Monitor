@@ -472,10 +472,11 @@ dialog.command-palette-dialog::backdrop {
   --kw-border-hover: rgba(148, 163, 184, 0.45);
   --kw-pill-text: #cbd5e1;
   --kw-accent: #38bdf8;
+  --kw-text: #7dd3fc;
 }
-.kw-chip[data-kind="tech"], .kw-legend-pill[data-kind="tech"] { --kw-accent: #2dd4bf; }
-.kw-chip[data-kind="policy"], .kw-legend-pill[data-kind="policy"] { --kw-accent: #818cf8; }
-.kw-chip[data-kind="trend"], .kw-legend-pill[data-kind="trend"] { --kw-accent: #fb7185; }
+.kw-chip[data-kind="tech"], .kw-legend-pill[data-kind="tech"] { --kw-accent: #2dd4bf; --kw-text: #5eead4; }
+.kw-chip[data-kind="policy"], .kw-legend-pill[data-kind="policy"] { --kw-accent: #818cf8; --kw-text: #a5b4fc; }
+.kw-chip[data-kind="trend"], .kw-legend-pill[data-kind="trend"] { --kw-accent: #fb7185; --kw-text: #fda4af; }
 
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill) {
   --kw-bg: #f1f5f9;
@@ -484,13 +485,15 @@ dialog.command-palette-dialog::backdrop {
   --kw-border-hover: #94a3b8;
   --kw-pill-text: #334155;
   --kw-accent: #0284c7;
+  --kw-text: #0369a1;
 }
-:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="tech"] { --kw-accent: #0d9488; }
-:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="policy"] { --kw-accent: #4f46e5; }
-:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="trend"] { --kw-accent: #e11d48; }
+:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="tech"] { --kw-accent: #0d9488; --kw-text: #0f766e; }
+:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="policy"] { --kw-accent: #4f46e5; --kw-text: #4338ca; }
+:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="trend"] { --kw-accent: #e11d48; --kw-text: #be123c; }
 
 .kw-chip {
   cursor: pointer;
+  color: var(--kw-text);
 }
 
 .kw-chip:hover {
@@ -499,16 +502,7 @@ dialog.command-palette-dialog::backdrop {
 
 .kw-chip:focus-visible {
   outline: 2px solid var(--kw-accent);
-  outline-offset: -2px;
-}
-
-.kw-track {
-  background-color: var(--kw-bg-hover);
-}
-
-.kw-bar {
-  background-color: var(--kw-accent);
-  opacity: 0.85;
+  outline-offset: 1px;
 }
 
 .kw-legend-pill {
