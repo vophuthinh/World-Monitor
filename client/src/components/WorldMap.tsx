@@ -95,6 +95,8 @@ export interface WorldMapProps {
   rulerWaypoints?: readonly GeodesicWaypoint[];
   rangeAnchor?: StrategicRangeAnchor | null;
   cameraTarget: CameraTarget | null;
+  /** Camera to open at when the map is (re)mounted, e.g. after leaving panel-only mode. */
+  initialView?: { lat?: number; lon?: number; zoom?: number };
   onSelectFeature: (item: InspectableFeature) => void;
   onPickSpotWeather?: (lat: number, lon: number) => void;
   onAddRulerWaypoint?: (wp: GeodesicWaypoint) => void;
@@ -158,6 +160,7 @@ export const WorldMap = memo(function WorldMap({
   rulerWaypoints = [],
   rangeAnchor = null,
   cameraTarget,
+  initialView,
   onSelectFeature,
   onPickSpotWeather,
   onAddRulerWaypoint,
@@ -467,8 +470,8 @@ export const WorldMap = memo(function WorldMap({
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: CARTO_STYLE_URLS[basemap],
-      center: [109.5, 14.8],
-      zoom: 4.5,
+      center: [initialView?.lon ?? 109.5, initialView?.lat ?? 14.8],
+      zoom: initialView?.zoom ?? 4.5,
       attributionControl: { compact: true },
     });
 
@@ -773,9 +776,11 @@ export const WorldMap = memo(function WorldMap({
     rangeAnchor,
   ]);
 
+  // A remount restores initialView; do not replay the stale fly target it was mounted with.
+  const mountCameraTargetRef = useRef(initialView?.lat !== undefined ? cameraTarget : null);
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !cameraTarget) return;
+    if (!map || !cameraTarget || cameraTarget === mountCameraTargetRef.current) return;
     const reducedMotion =
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&

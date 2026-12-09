@@ -433,7 +433,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
         </p>
       </div>
 
-      <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
+      <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredHptItems.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             {!hptIntel || hptIntel.items.length === 0
@@ -491,7 +491,8 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     href={safeHref(item.url)}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-1.5 block text-[13px] font-semibold leading-relaxed text-slate-100 hover:text-cyan-300"
+                    title={item.title}
+                    className="mt-1.5 line-clamp-3 text-[13px] font-semibold leading-relaxed text-slate-100 hover:text-cyan-300"
                   >
                     {item.title}
                   </a>

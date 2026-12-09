@@ -18,6 +18,7 @@ import {
   NavigationArrow,
   Pulse,
   Ruler,
+  Rows,
   SidebarSimple,
   Sun,
   Moon,
@@ -70,6 +71,8 @@ interface TopCommandBarProps {
   onToggleLiveTv: () => void;
   desktopIntelOpen?: boolean;
   onToggleDesktopIntel?: () => void;
+  viewMode?: 'map' | 'panel';
+  onToggleViewMode?: () => void;
   rulerOpen?: boolean;
   onToggleRuler?: () => void;
   replayOpen?: boolean;
@@ -146,6 +149,8 @@ export const TopCommandBar = memo(function TopCommandBar({
   onToggleLiveTv,
   desktopIntelOpen = true,
   onToggleDesktopIntel,
+  viewMode = 'map',
+  onToggleViewMode,
   rulerOpen = false,
   onToggleRuler,
   replayOpen = false,
@@ -348,6 +353,9 @@ export const TopCommandBar = memo(function TopCommandBar({
             ))}
           </div>
 
+          {/* Map-only controls: hidden in panel-only view mode */}
+          {viewMode === 'map' && (
+          <>
           {/* Dead-Reckoning Live Motion Toggle */}
           <button
             type="button"
@@ -415,6 +423,8 @@ export const TopCommandBar = memo(function TopCommandBar({
               <span className="hidden xl:inline">Tua 24h</span>
             </button>
           )}
+          </>
+          )}
 
           {onOpenCommandPalette && (
             <button
@@ -429,6 +439,8 @@ export const TopCommandBar = memo(function TopCommandBar({
             </button>
           )}
 
+          {viewMode === 'map' && (
+          <>
           {/* 2D Mercator <-> 3D Globe Toggle */}
           <button
             type="button"
@@ -457,6 +469,8 @@ export const TopCommandBar = memo(function TopCommandBar({
             <option value="voyager">Voyager</option>
             <option value="positron">Positron Light</option>
           </select>
+          </>
+          )}
 
           {/* Application Theme Toggle */}
           <button
@@ -470,8 +484,27 @@ export const TopCommandBar = memo(function TopCommandBar({
             <span className="hidden xl:inline">{theme === 'light' ? 'Tối' : 'Sáng'}</span>
           </button>
 
+          {/* View Mode: Map + Panel vs Panel-only (no map) */}
+          {onToggleViewMode && (
+            <button
+              type="button"
+              onClick={onToggleViewMode}
+              aria-pressed={viewMode === 'panel'}
+              title={viewMode === 'panel' ? 'Quay lại chế độ Bản đồ + Bảng' : 'Chế độ chỉ Bảng (ẩn bản đồ, bảng toàn màn hình)'}
+              aria-label={viewMode === 'panel' ? 'Chế độ bản đồ' : 'Chế độ chỉ bảng'}
+              className={`inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition sm:min-h-7 sm:min-w-0 ${
+                viewMode === 'panel'
+                  ? 'border-cyan-500/50 bg-cyan-500/18 text-cyan-200'
+                  : 'border-slate-800 bg-[#0a1220] text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200'
+              }`}
+            >
+              {viewMode === 'panel' ? <MapTrifold size={14} weight="duotone" /> : <Rows size={14} weight="duotone" />}
+              <span className="hidden xl:inline">{viewMode === 'panel' ? 'Bản đồ' : 'Chỉ bảng'}</span>
+            </button>
+          )}
+
           {/* Desktop Right Intel Panel Collapse/Expand (Full-Map Mode) */}
-          {onToggleDesktopIntel && (
+          {onToggleDesktopIntel && viewMode === 'map' && (
             <button
               type="button"
               onClick={onToggleDesktopIntel}
@@ -596,7 +629,7 @@ export const TopCommandBar = memo(function TopCommandBar({
 
       {/* Row 2: Unified Single-Row Theater Navigation + Live Market Ticker (<= 74px total header height on desktop!) */}
       <div className="flex items-center justify-between gap-2 overflow-x-auto border-t border-slate-800/85 bg-slate-950/60 px-2.5 py-1 sm:px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <nav className="flex shrink-0 items-center gap-1" aria-label="Khung nhìn khu vực">
+        <nav className={`shrink-0 items-center gap-1 ${viewMode === 'map' ? 'flex' : 'hidden'}`} aria-label="Khung nhìn khu vực">
           {theaters.map((preset) => {
             const isActive = activeTheaterId === preset.id;
             return (

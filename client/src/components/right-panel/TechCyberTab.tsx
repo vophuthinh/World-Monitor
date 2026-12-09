@@ -410,7 +410,7 @@ const TechCyberTab = memo(function TechCyberTab({
         </p>
       </div>
 
-      <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
+      <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
         {techFilter === 'cyber' && (
           <IocCyberPanel cyberThreats={cyberThreats} iocQuery={iocQuery} setIocQuery={setIocQuery} iocLoading={iocLoading} iocError={iocError} iocResult={iocResult} setIocResult={setIocResult} runIocScan={runIocScan} translateVi={translateVi} />
         )}
@@ -439,7 +439,7 @@ const TechCyberTab = memo(function TechCyberTab({
         )}
 
         {techFilter === 'all' && !mitreFilter && !techQuery.trim() && ghTrendingDaily.length > 0 && (
-          <div className="bg-slate-900/45 px-3 py-2.5">
+          <div className="@container bg-slate-900/45 px-3 py-2.5">
             <div className="mb-2 flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-100">
                 <Fire size={13} weight="fill" className="text-amber-400" />
@@ -453,7 +453,7 @@ const TechCyberTab = memo(function TechCyberTab({
                 Xem tất cả {ghTrendingDaily.length} repo →
               </button>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 @4xl:grid @4xl:grid-cols-3 @4xl:gap-2 @4xl:space-y-0">
               {ghTrendingDaily.slice(0, 3).map((repo) => (
                 <a
                   key={repo.id}

@@ -341,7 +341,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
         </nav>
       </div>
 
-      <div ref={scrollContainerRef} className="flex-1 space-y-3 overflow-y-auto p-3">
+      <div ref={scrollContainerRef} className="@container flex-1 space-y-3 overflow-y-auto p-3">
 
       {/* WORKSPACE 2: Dedicated Vietnam Equities & Quant Workstation */}
       {workspace === 'vn_stocks' && (
@@ -352,6 +352,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             hose={markets.hoseMicrostructure}
             onPickSymbol={handlePickVnStock}
           />
+          <div className="space-y-3 @5xl:columns-2 @5xl:gap-3 @5xl:*:break-inside-avoid">
           {markets.hoseMicrostructure && (
             <VnMicrostructureSection
               hose={markets.hoseMicrostructure}
@@ -370,12 +371,13 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               <Vn30Section markets={markets} onPickSymbol={handlePickVnStock} />
             </SectionSurface>
           )}
+          </div>
         </>
       )}
 
       {/* WORKSPACE 3: Domestic Gold, FX, Retail Fuel & Global Commodities */}
       {workspace === 'gold_fx' && (
-        <>
+        <div className="space-y-3 @5xl:columns-2 @5xl:gap-3 @5xl:*:break-inside-avoid">
           {(markets.vnGold?.length ?? 0) > 0 && (
             <SectionSurface>
               <VnGoldSection markets={markets} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
@@ -396,12 +398,12 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               <IndicesCommoditiesSection indexAndCommodityQuotes={indexAndCommodityQuotes} priceFlashes={priceFlashes} />
             </SectionSurface>
           )}
-        </>
+        </div>
       )}
 
       {/* WORKSPACE 4: Macro Regimes, Quant Risk, Catalysts & Maritime Chokepoints */}
       {workspace === 'macro_risk' && (
-        <>
+        <div className="space-y-3 @5xl:columns-2 @5xl:gap-3 @5xl:*:break-inside-avoid">
           <VietnamForecastSection now={calendarNow} />
           {activeMacroReport && (
             <MacroHealthSection
@@ -433,12 +435,12 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               <WorldBankSection markets={markets} />
             </SectionSurface>
           )}
-        </>
+        </div>
       )}
 
       {/* WORKSPACE 5: Crypto, Perpetual Derivatives, Stablecoins & Polymarket */}
       {workspace === 'crypto_global' && (
-        <>
+        <div className="space-y-3 @5xl:columns-2 @5xl:gap-3 @5xl:*:break-inside-avoid">
           {(volatileCrypto.length > 0 || markets.fearGreed !== null) && (
             <SectionSurface>
               <CryptoSentimentSection markets={markets} priceFlashes={priceFlashes} volatileCrypto={volatileCrypto} />
@@ -459,7 +461,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               <PredictionOddsSection topMacroGeopoliticsPredictions={topMacroGeopoliticsPredictions} translateVi={translateVi} />
             </SectionSurface>
           )}
-        </>
+        </div>
       )}
 
       {/* WORKSPACE 1 (Default): Clean Executive Overview + Folded Reference Drawer */}
@@ -489,6 +491,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               <ExpiredMacroNotices notices={expiredNotices.us} />
             </div>
           )}
+          <div className="space-y-3 @5xl:columns-2 @5xl:gap-3 @5xl:*:break-inside-avoid">
           {activeMacroReport && (
             <MacroHealthSection
               activeMacroReport={activeMacroReport}
@@ -519,6 +522,8 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
 
           {excludedRiskSeries > 0 && <p className="text-xs text-amber-300">Rủi ro định lượng: đã loại {excludedRiskSeries} chuỗi giá cũ hoặc không rõ thời điểm.</p>}
           {quantRiskReport && <QuantRiskSection report={quantRiskReport} />}
+
+          </div>
 
           <div id="market-details" className="scroll-mt-12 pt-1">
             <h2 className="text-sm font-semibold text-slate-100">Dữ liệu chi tiết</h2>

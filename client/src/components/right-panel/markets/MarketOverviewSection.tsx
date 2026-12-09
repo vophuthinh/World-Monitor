@@ -32,7 +32,7 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
         </div>
         <span className="text-xs text-slate-400">Thời điểm theo từng nguồn</span>
       </div>
-      <div className="mt-2.5 grid grid-cols-2 gap-2">
+      <div className="mt-2.5 grid grid-cols-2 gap-2 @4xl:grid-cols-3">
         {cards.map((card) => {
           const value = card.value;
           const available = value !== undefined && Number.isFinite(value);

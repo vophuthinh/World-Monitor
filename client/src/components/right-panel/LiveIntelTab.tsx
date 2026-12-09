@@ -303,7 +303,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   );
 
   return (
-    <div className="flex-1 space-y-3 overflow-y-auto p-3">
+    <div className="@container flex-1 space-y-3 overflow-y-auto p-3">
       <header className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-100">Tổng quan tình hình</h2>
@@ -319,6 +319,9 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}
       <ThreatSummaryBar globalThreat={globalThreat} vessels={vessels} cyberThreats={cyberThreats} translateVi={translateVi} onToggleTranslateVi={onToggleTranslateVi} />
 
+      {/* Stacked in the side column; two columns when the panel is wide (panel-only view mode). */}
+      <div className="space-y-3 @5xl:grid @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @5xl:items-start @5xl:gap-3 @5xl:space-y-0">
+      <div className="min-w-0 space-y-3">
       {/* 0. Groq LPU AI Executive Sitrep & Interactive "Ask Monitor" Copilot */}
       <div id="intel-briefing" className="scroll-mt-3">
         <AiSitrepCopilotSection effectiveSitrep={effectiveSitrep} sitrepRefreshing={sitrepRefreshing} sitrepError={sitrepError} refreshAiSitrep={refreshAiSitrep} askInput={askInput} setAskInput={setAskInput} askLoading={askLoading} askError={askError} askReply={askReply} setAskReply={setAskReply} submitAiQuestion={submitAiQuestion} />
@@ -355,6 +358,9 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         </div>
       )}
 
+      </div>
+
+      <div className="min-w-0 space-y-3">
       {/* 2. Polymarket Top 5 Hottest Realtime */}
       <div className="perf-section-deferred">
         <PolymarketSection
@@ -407,6 +413,8 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       {/* 7. Country Instability & Strategic Risk Index (CII) */}
       <div className="perf-section-deferred">
         <InstabilityIndexSection ciiScores={ciiScores} onFlyToLocation={onFlyToLocation} />
+      </div>
+      </div>
       </div>
     </div>
   );

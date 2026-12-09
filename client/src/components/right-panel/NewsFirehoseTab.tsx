@@ -311,7 +311,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         </p>
       </div>
 
-      <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
+      <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredNews.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             Không có bản tin nào khớp điều kiện lọc.

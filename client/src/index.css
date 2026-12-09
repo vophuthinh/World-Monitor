@@ -292,6 +292,41 @@ dialog.command-palette-dialog::backdrop {
   }
 }
 
+/* Panel-only view mode: keep tab bar and tab content at a readable width, centered.
+   Padding (not max-width) so the scrollbar stays at the viewport edge. */
+.intel-panel[data-wide] .intel-panel-tabs,
+.intel-panel[data-wide] .spa-tab-active > * {
+  padding-inline: max(0.75rem, calc((100% - 1440px) / 2));
+}
+
+/* Panel-only view mode: the legal graph is drawn at 400 units wide and capped at 720px,
+   so give its scroll box room for more rows instead of the side-column 340px. */
+.intel-panel[data-wide] .legal-graph-scroll {
+  max-height: min(70vh, 760px);
+}
+
+/* Panel-only view mode on desktop: feed lists (news, tech, policy, HPT) become a two-column
+   grid of cards on the panel ground. Non-article children (empty state, "Xem thêm",
+   inline tool panels) span the full row. */
+@media (min-width: 1024px) {
+  .intel-panel[data-wide] .intel-feed-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding-block: 0.75rem;
+    background-color: transparent !important;
+  }
+  /* Zero specificity so per-item utilities (fresh highlight, hover) still win. */
+  :where(.intel-panel[data-wide] .intel-feed-list) > * {
+    border: 1px solid var(--color-slate-800);
+    border-radius: 0.5rem;
+    background-color: var(--bg-elevated);
+  }
+  .intel-panel[data-wide] .intel-feed-list > :not(article) {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Motion accessibility: dampen continuous spin/pulse animations under prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   :where(.animate-spin, .animate-pulse) {
@@ -303,11 +338,13 @@ dialog.command-palette-dialog::backdrop {
    hover: and divide- variants) follows without per-class overrides. */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg-canvas: #e2e8f0;
-  --bg-panel: #f1f5f9;
-  --bg-elevated: #ffffff;
-  --bg-hover: #e8eef6;
-  --border-hairline: #cbd5e1;
+  /* Muted cool-gray ground with soft-white cards: less glare than white-on-white,
+     and each card reads as a distinct block. */
+  --bg-canvas: #d6dde6;
+  --bg-panel: #e3e8ee;
+  --bg-elevated: #f8fafc;
+  --bg-hover: #edf1f6;
+  --border-hairline: #c2cdd9;
   --text-primary: #0f172a;
   --text-secondary: #334155;
   --text-muted: #475569;
@@ -319,10 +356,10 @@ dialog.command-palette-dialog::backdrop {
   --color-slate-400: #334155;
   --color-slate-500: #475569;
   --color-slate-600: #64748b;
-  --color-slate-700: #b6c2d2;
-  --color-slate-800: #d3dce7;
-  --color-slate-900: #f1f5f9;
-  --color-slate-950: #e8edf3;
+  --color-slate-700: #a3b1c2;
+  --color-slate-800: #c2cdd9;
+  --color-slate-900: #e8edf3;
+  --color-slate-950: #dfe5ec;
   --color-cyan-100: #155e75; --color-cyan-200: #155e75; --color-cyan-300: #155e75; --color-cyan-400: #155e75; --color-cyan-950: #cffafe;
   --color-emerald-100: #065f46; --color-emerald-200: #065f46; --color-emerald-300: #065f46; --color-emerald-400: #065f46; --color-emerald-950: #d1fae5;
   --color-sky-100: #075985; --color-sky-200: #075985; --color-sky-300: #075985; --color-sky-400: #075985; --color-sky-950: #e0f2fe;
@@ -336,6 +373,15 @@ dialog.command-palette-dialog::backdrop {
   --color-rose-100: #9f1239; --color-rose-200: #9f1239; --color-rose-300: #9f1239; --color-rose-400: #9f1239; --color-rose-950: #ffe4e6;
   --color-teal-100: #115e59; --color-teal-200: #115e59; --color-teal-300: #0f766e; --color-teal-400: #0f766e; --color-teal-950: #ccfbf1;
   --color-red-100: #991b1b; --color-red-200: #991b1b; --color-red-300: #b91c1c; --color-red-400: #b91c1c; --color-red-950: #fee2e2;
+}
+
+:root .intel-panel .spa-tab-active > :is([class^="bg-[#"], [class*=" bg-[#"]) {
+  /* Tab scroll roots sit on the panel ground so the cards inside them stand out. */
+  background-color: var(--bg-panel) !important;
+}
+
+:root[data-theme="light"] .intel-panel :is(.rounded-lg, .rounded-md).border:is([class^="bg-[#"], [class*=" bg-[#"]) {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 1px rgba(15, 23, 42, 0.04);
 }
 
 :root[data-theme="light"] [class*="from-[#"] {

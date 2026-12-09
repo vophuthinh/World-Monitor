@@ -441,7 +441,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           onRequestAiSummary={requestPolicyAiSummary}
         />
       ) : (
-      <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
+      <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredPolicy.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             {policyItems.length === 0

@@ -121,6 +121,13 @@ export function App() {
   const [mobileIntelOpen, setMobileIntelOpen] = useState<boolean>(false);
   const mobileIntelButtonRef = useRef<HTMLButtonElement>(null);
   const [desktopIntelOpen, setDesktopIntelOpen] = useState<boolean>(true);
+  const [viewMode, setViewMode] = useState<'map' | 'panel'>(() => {
+    try {
+      return window.localStorage?.getItem('world-monitor-view-mode') === 'panel' ? 'panel' : 'map';
+    } catch {
+      return 'map';
+    }
+  });
   const [liveTvOpen, setLiveTvOpen] = useState<boolean>(false);
   const [windyOpen, setWindyOpen] = useState<boolean>(false);
   const [showWindParticles, setShowWindParticles] = useState<boolean>(false);
@@ -433,6 +440,21 @@ export function App() {
     }
   }, [basemap]);
 
+  useEffect(() => {
+    try {
+      window.localStorage?.setItem('world-monitor-view-mode', viewMode);
+    } catch {
+      // Storage can be unavailable in privacy-restricted contexts.
+    }
+  }, [viewMode]);
+  const handleToggleViewMode = useCallback(() => {
+    setMobileIntelOpen(false);
+    // Live TV / Windy PiPs live on the map surface; close them so hidden video does not keep playing.
+    setLiveTvOpen(false);
+    setWindyOpen(false);
+    setViewMode((v) => (v === 'map' ? 'panel' : 'map'));
+  }, []);
+
   const handleToggleTheme = useCallback(() => {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
@@ -568,12 +590,17 @@ export function App() {
         setSelectedFeature(hit.inspectable);
       }
       if (hit.lat !== undefined && hit.lon !== undefined) {
-        flyTo(hit.lat, hit.lon, 6.2);
+        if (viewMode === 'panel') {
+          setViewMode('map');
+          requestAnimationFrame(() => flyTo(hit.lat!, hit.lon!, 6.2));
+        } else {
+          flyTo(hit.lat, hit.lon, 6.2);
+        }
       } else if (safeHref(hit.url)) {
         window.open(safeHref(hit.url), '_blank', 'noopener,noreferrer');
       }
     },
-    [flyTo, setSearchQuery, setSelectedFeature],
+    [flyTo, setSearchQuery, setSelectedFeature, viewMode],
   );
 
   const handleToggleRuler = useCallback(() => {
@@ -616,6 +643,16 @@ export function App() {
     setMobileIntelOpen(false);
     setWindyOpen(true);
   }, []);
+  // Panel-only mode hides the map; switch back first so flyTo runs on a sized canvas.
+  const flyToFromPanel = useCallback((lat: number, lon: number, zoom?: number) => {
+    setViewMode('map');
+    requestAnimationFrame(() => flyTo(lat, lon, zoom));
+  }, [flyTo]);
+  const openWindyFromPanel = useCallback(() => {
+    setViewMode('map');
+    setWindyOpen(true);
+  }, []);
+  const panelOnly = viewMode === 'panel';
 
   return (
     <div className="app-shell fixed inset-0 flex h-[100dvh] w-[100dvw] flex-col overflow-hidden bg-[#070b12] text-slate-100">
@@ -651,6 +688,8 @@ export function App() {
         onToggleLiveTv={handleToggleLiveTv}
         desktopIntelOpen={desktopIntelOpen}
         onToggleDesktopIntel={handleToggleDesktopIntel}
+        viewMode={viewMode}
+        onToggleViewMode={handleToggleViewMode}
         rulerOpen={rulerOpen}
         onToggleRuler={handleToggleRuler}
         replayOpen={replayOpen}
@@ -690,8 +729,10 @@ export function App() {
 
       <div className="relative flex min-h-0 flex-1 overflow-clip">
         {/* Map Canvas Viewport */}
-        <main className="relative min-w-0 flex-1 overflow-hidden">
+        <main className={`relative min-w-0 flex-1 overflow-hidden ${panelOnly ? 'hidden' : ''}`}>
+          {!panelOnly && (
           <WorldMap
+            initialView={mapViewport}
             isGlobe={isGlobe}
             basemap={basemap}
             activeLayers={activeLayers}
@@ -732,6 +773,7 @@ export function App() {
             onAddRulerWaypoint={handleAddRulerWaypoint}
             onViewportMoveEnd={handleViewportMoveEnd}
           />
+          )}
 
           {/* Floating Left Layer Control Dock */}
           <div className="pointer-events-none absolute left-2.5 top-2.5 z-30 flex max-h-[calc(100%-1.25rem)] flex-col gap-2.5 sm:left-3 sm:top-3 sm:z-20 sm:max-h-[calc(100%-1.5rem)]">
@@ -934,9 +976,10 @@ export function App() {
         </main>
 
         {/* Desktop Right Intelligence Column — single-mounted only on lg+ when mobile sheet is closed */}
-        {isDesktopViewport && !mobileIntelOpen && desktopIntelOpen && (
-          <div className="hidden h-full shrink-0 lg:block">
+        {(panelOnly || (isDesktopViewport && !mobileIntelOpen && desktopIntelOpen)) && (
+          <div className={panelOnly ? 'h-full min-w-0 flex-1' : 'hidden h-full shrink-0 lg:block'}>
             <RightIntelPanel
+              fullWidth={panelOnly}
               initialTab={currentRightTab}
               markets={data?.markets ?? EMPTY_MARKETS}
               predictions={filteredData.predictions}
@@ -963,8 +1006,8 @@ export function App() {
               refreshingIds={refreshingIds}
               onForceRefresh={forceRefresh}
               streamConnected={streamConnected}
-              onFlyToLocation={flyTo}
-              onOpenWindy={openWindy}
+              onFlyToLocation={panelOnly ? flyToFromPanel : flyTo}
+              onOpenWindy={panelOnly ? openWindyFromPanel : openWindy}
               externalNavRequest={externalNavRequest}
               onActiveTabChange={setCurrentRightTab}
             />
@@ -972,7 +1015,7 @@ export function App() {
         )}
 
         {/* Mobile Full-Screen / Slide-Over Right Intelligence Sheet */}
-        {mobileIntelOpen && (
+        {mobileIntelOpen && !panelOnly && (
           <div
             id="mobile-intel-panel"
             role="dialog"
