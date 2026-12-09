@@ -488,6 +488,8 @@ export interface TrendingSpikeItem {
   mentions: number;
   sourceCount: number;
   kind: 'cve' | 'flashpoint' | 'tech_ai' | 'macro';
+  searchQuery?: string;
+  targetTab?: 'news' | 'tech';
 }
 
 const WATCHED_SPIKE_ENTITIES: ReadonlyArray<{
@@ -511,15 +513,15 @@ export function detectTrendingSpikes(
   news: readonly NewsItem[],
   techItems: readonly TechCyberItem[],
 ): TrendingSpikeItem[] {
-  const allDocs: Array<{ text: string; source: string }> = [];
+  const allDocs: Array<{ text: string; source: string; tab: 'news' | 'tech' }> = [];
   for (const n of news) {
-    allDocs.push({ text: `${n.title} ${n.titleVi ?? ''}`.normalize('NFC'), source: n.source });
+    allDocs.push({ text: `${n.title} ${n.titleVi ?? ''}`.normalize('NFC'), source: n.source, tab: 'news' });
   }
   for (const t of techItems) {
-    allDocs.push({ text: `${t.title} ${t.titleVi ?? ''} ${t.cveId ?? ''}`.normalize('NFC'), source: t.source });
+    allDocs.push({ text: `${t.title} ${t.titleVi ?? ''} ${t.cveId ?? ''}`.normalize('NFC'), source: t.source, tab: 'tech' });
   }
 
-  const cveMap = new Map<string, { mentions: number; sources: Set<string> }>();
+  const cveMap = new Map<string, { mentions: number; newsHits: number; techHits: number; sources: Set<string> }>();
   for (const doc of allDocs) {
     const matches = doc.text.match(/\bCVE-\d{4}-\d{4,7}\b/gi);
     if (!matches) continue;
@@ -529,8 +531,10 @@ export function detectTrendingSpikes(
       seenInDoc.add(raw.toUpperCase());
     }
     for (const cve of seenInDoc) {
-      const entry = cveMap.get(cve) ?? { mentions: 0, sources: new Set<string>() };
+      const entry = cveMap.get(cve) ?? { mentions: 0, newsHits: 0, techHits: 0, sources: new Set<string>() };
       entry.mentions += 1;
+      if (doc.tab === 'news') entry.newsHits += 1;
+      else entry.techHits += 1;
       entry.sources.add(doc.source);
       cveMap.set(cve, entry);
     }
@@ -545,25 +549,48 @@ export function detectTrendingSpikes(
         mentions: data.mentions,
         sourceCount: data.sources.size,
         kind: 'cve',
+        searchQuery: cve,
+        targetTab: data.newsHits > data.techHits ? 'news' : 'tech',
       });
     }
   }
 
   for (const entity of WATCHED_SPIKE_ENTITIES) {
     let mentions = 0;
+    let newsHits = 0;
+    let techHits = 0;
     const sources = new Set<string>();
+    const tokenHits = { news: new Map<string, { count: number; raw: string }>(), tech: new Map<string, { count: number; raw: string }>() };
     for (const doc of allDocs) {
-      if (entity.pattern.test(doc.text)) {
+      const m = entity.pattern.exec(doc.text);
+      if (m) {
         mentions += 1;
+        if (doc.tab === 'news') newsHits += 1;
+        else techHits += 1;
         sources.add(doc.source);
+        const matched = m[0].trim();
+        if (matched) {
+          const low = matched.toLowerCase();
+          const bucket = tokenHits[doc.tab];
+          const prev = bucket.get(low);
+          bucket.set(low, { count: (prev?.count ?? 0) + 1, raw: prev?.raw ?? matched });
+        }
       }
     }
     if (mentions >= 2) {
+      const defaultTab: 'news' | 'tech' = entity.kind === 'cve' || entity.kind === 'tech_ai' ? 'tech' : 'news';
+      const targetTab: 'news' | 'tech' =
+        techHits > newsHits ? 'tech' : newsHits > techHits ? 'news' : defaultTab;
+      const winningTokens = [...tokenHits[targetTab].values()].sort((a, b) => b.count - a.count);
+      const fallbackTokens = [...tokenHits[targetTab === 'news' ? 'tech' : 'news'].values()].sort((a, b) => b.count - a.count);
+      const bestQuery = winningTokens[0]?.raw ?? fallbackTokens[0]?.raw ?? entity.label.split(' / ')[0];
       out.push({
         term: entity.label,
         mentions,
         sourceCount: sources.size,
         kind: entity.kind,
+        searchQuery: bestQuery,
+        targetTab,
       });
     }
   }

@@ -7,7 +7,7 @@ export function foldSearchText(text: string): string {
   if (text.length <= 512) {
     const cached = foldCache.get(text);
     if (cached !== undefined) return cached;
-    const folded = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/đ/g, 'd');
+    const folded = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[đð]/g, 'd');
     if (foldCache.size >= FOLD_CACHE_MAX) {
       const oldest = foldCache.keys().next().value;
       if (oldest !== undefined) foldCache.delete(oldest);
@@ -15,7 +15,7 @@ export function foldSearchText(text: string): string {
     foldCache.set(text, folded);
     return folded;
   }
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/đ/g, 'd');
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[đð]/g, 'd');
 }
 
 /** Matches only at the start of a word, so "HPT" does not hit "THPT", and tolerates variable whitespace. */

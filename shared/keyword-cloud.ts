@@ -335,6 +335,94 @@ const STOP_PHRASES = new Set([
   'bảo vệ',
   'đào tạo',
   'chiến dịch',
+  'làm việc',
+  'công việc',
+  'công cụ',
+  'vi phạm',
+  'giao dịch',
+  'phần mềm',
+  'tiết kiệm',
+  'giám sát',
+  'trò chơi',
+  'đặc vụ',
+]);
+
+const VN_PROPER_PLACES = new Map<string, string>([
+  ['đà nẵng', 'Đà Nẵng'],
+  ['hà nội', 'Hà Nội'],
+  ['hải phòng', 'Hải Phòng'],
+  ['cần thơ', 'Cần Thơ'],
+  ['tp hcm', 'TP.HCM'],
+  ['tphcm', 'TP.HCM'],
+  ['hồ chí minh', 'Hồ Chí Minh'],
+  ['tp hồ chí minh', 'TP. Hồ Chí Minh'],
+  ['nha trang', 'Nha Trang'],
+  ['đà lạt', 'Đà Lạt'],
+  ['phú quốc', 'Phú Quốc'],
+  ['vũng tàu', 'Vũng Tàu'],
+  ['hội an', 'Hội An'],
+  ['hạ long', 'Hạ Long'],
+  ['quy nhơn', 'Quy Nhơn'],
+  ['quảng ninh', 'Quảng Ninh'],
+  ['thanh hóa', 'Thanh Hóa'],
+  ['nghệ an', 'Nghệ An'],
+  ['hà tĩnh', 'Hà Tĩnh'],
+  ['quảng bình', 'Quảng Bình'],
+  ['quảng trị', 'Quảng Trị'],
+  ['thừa thiên huế', 'Thừa Thiên Huế'],
+  ['quảng nam', 'Quảng Nam'],
+  ['quảng ngãi', 'Quảng Ngãi'],
+  ['bình định', 'Bình Định'],
+  ['phú yên', 'Phú Yên'],
+  ['khánh hòa', 'Khánh Hòa'],
+  ['ninh thuận', 'Ninh Thuận'],
+  ['bình thuận', 'Bình Thuận'],
+  ['lâm đồng', 'Lâm Đồng'],
+  ['đắk lắk', 'Đắk Lắk'],
+  ['đắk nông', 'Đắk Nông'],
+  ['gia lai', 'Gia Lai'],
+  ['kon tum', 'Kon Tum'],
+  ['bình dương', 'Bình Dương'],
+  ['đồng nai', 'Đồng Nai'],
+  ['bình phước', 'Bình Phước'],
+  ['tây ninh', 'Tây Ninh'],
+  ['long an', 'Long An'],
+  ['tiền giang', 'Tiền Giang'],
+  ['bến tre', 'Bến Tre'],
+  ['trà vinh', 'Trà Vinh'],
+  ['vĩnh long', 'Vĩnh Long'],
+  ['đồng tháp', 'Đồng Tháp'],
+  ['an giang', 'An Giang'],
+  ['kiên giang', 'Kiên Giang'],
+  ['hậu giang', 'Hậu Giang'],
+  ['sóc trăng', 'Sóc Trăng'],
+  ['bạc liêu', 'Bạc Liêu'],
+  ['cà mau', 'Cà Mau'],
+  ['bắc ninh', 'Bắc Ninh'],
+  ['bắc giang', 'Bắc Giang'],
+  ['hải dương', 'Hải Dương'],
+  ['hưng yên', 'Hưng Yên'],
+  ['thái bình', 'Thái Bình'],
+  ['nam định', 'Nam Định'],
+  ['ninh bình', 'Ninh Bình'],
+  ['hà nam', 'Hà Nam'],
+  ['vĩnh phúc', 'Vĩnh Phúc'],
+  ['phú thọ', 'Phú Thọ'],
+  ['thái nguyên', 'Thái Nguyên'],
+  ['lạng sơn', 'Lạng Sơn'],
+  ['cao bằng', 'Cao Bằng'],
+  ['bắc kạn', 'Bắc Kạn'],
+  ['tuyên quang', 'Tuyên Quang'],
+  ['hà giang', 'Hà Giang'],
+  ['lào cai', 'Lào Cai'],
+  ['yên bái', 'Yên Bái'],
+  ['sơn la', 'Sơn La'],
+  ['điện biên', 'Điện Biên'],
+  ['lai châu', 'Lai Châu'],
+  ['hòa bình', 'Hòa Bình'],
+  ['biển đông', 'Biển Đông'],
+  ['hoàng sa', 'Hoàng Sa'],
+  ['trường sa', 'Trường Sa'],
 ]);
 
 const OUTLET_FAMILY_RULES: ReadonlyArray<[RegExp, string]> = [
@@ -437,7 +525,10 @@ function extractCandidates(text: string, rawTitle?: string): Candidate[] {
   if (rawTitle) {
     out.push(...extractRawTitleAnchors(rawTitle));
   }
-  let clean = text.normalize('NFC').replace(/https?:\/\/\S+/g, ' ');
+  let clean = text
+    .normalize('NFC')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/&(?:#\d{1,7}|#x[0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]{1,12});/g, ' ');
   const isVi = VI_TONE_RE.test(clean);
 
   const cves = clean.match(/\bCVE-\d{4}-\d{4,7}\b/gi) ?? [];
@@ -739,6 +830,7 @@ export function buildKeywordCloud(
 
   const findStoryContext = (
     t: (typeof kept)[number],
+    blockedContextKeys?: ReadonlySet<string>,
   ): { label: string; key: string; sharedDocs: number } | undefined => {
     const minCoDocs = Math.max(2, Math.ceil(t.docs * 0.6));
     const tTokens = new Set(t.key.split(/\s+/));
@@ -746,6 +838,7 @@ export function buildKeywordCloud(
     let bestCo = 0;
     for (const f of kept) {
       if (f === t) continue;
+      if (blockedContextKeys?.has(f.key)) continue;
       if (f.key.split(/\s+/).some((tok) => tTokens.has(tok))) continue;
       let co = 0;
       const coOutlets = new Set<string>();
@@ -765,20 +858,46 @@ export function buildKeywordCloud(
     return bestFacet ? { label: capitalize(bestFacet.form), key: bestFacet.key, sharedDocs: bestCo } : undefined;
   };
 
-  // Fuse mirror story-cluster chips: when topic A already displays facet B ("Fed · Lãi suất", "CVE-2026-14274 · NemesIIS")
-  // and B has < 2 independent documents outside A, absorb B instead of rendering a redundant mirror chip "B · A".
+  // Fuse mirror story-cluster chips:
+  // 1) When topic A already displays facet B ("Gemini · Google", "Fed · Lãi suất") and B has < 2 independent docs outside A, absorb B.
+  // 2) When an emitted CVE chip already covers a single-word campaign/codename ("NemesIIS") or lowercase concept with < 2 independent docs, absorb it.
+  // 3) Never allow symmetric [A · B] + [B · A] mirror labels even when B has independent stories.
   const absorbedKeys = new Set<string>();
-  const fusedPool: Array<(typeof kept)[number] & { contextLabel?: string }> = [];
+  const fusedPool: Array<(typeof kept)[number] & { contextLabel?: string; contextKey?: string }> = [];
   for (const t of kept) {
     if (absorbedKeys.has(t.key)) continue;
-    const facet = findStoryContext(t);
+
+    // Check if an already-emitted CVE cluster already covers a single-word pure-letter vulnerability codename ("NemesIIS")
+    // or a lowercase descriptor already displayed as context
+    const tRank = anchorRank(t.form, t.key);
+    const isPureLetterSingleProper = tRank === 1 && !t.key.includes(' ') && /^[A-Za-z]+$/.test(t.form);
+    const coveredByEmitted = fusedPool.some((prev) => {
+      if (tRank >= 2 || (tRank === 1 && !isPureLetterSingleProper)) return false;
+      if (isPureLetterSingleProper && !/^cve-\d{4}-/i.test(prev.key)) return false;
+      let overlap = 0;
+      for (const id of t.docIds) {
+        if (prev.docIds.has(id)) overlap += 1;
+      }
+      return overlap >= 2 && t.docs - overlap < 2 && (isPureLetterSingleProper || prev.contextKey === t.key);
+    });
+    if (coveredByEmitted) {
+      absorbedKeys.add(t.key);
+      continue;
+    }
+
+    // Block symmetric mirror context: if an earlier chip `prev` already used `t` as its context, `t` cannot pick `prev` back.
+    const mirrorBlocked = new Set<string>();
+    for (const prev of fusedPool) {
+      if (prev.contextKey === t.key) mirrorBlocked.add(prev.key);
+    }
+
+    const facet = findStoryContext(t, mirrorBlocked);
     if (facet) {
       const targetEntry = kept.find((k) => k.key === facet.key);
       if (targetEntry && !absorbedKeys.has(targetEntry.key) && targetEntry.docs <= t.docs) {
         const targetRank = anchorRank(targetEntry.form, targetEntry.key);
-        const canAbsorb =
-          targetRank === 0 || (/^cve-\d{4}-/i.test(t.key) && !targetEntry.key.includes(' '));
-        if (canAbsorb) {
+        const isMultiWordProper = targetRank >= 1 && targetEntry.key.includes(' ');
+        if (!isMultiWordProper) {
           let overlap = 0;
           for (const id of targetEntry.docIds) {
             if (t.docIds.has(id)) overlap += 1;
@@ -789,15 +908,28 @@ export function buildKeywordCloud(
         }
       }
     }
-    fusedPool.push({ ...t, ...(facet ? { contextLabel: facet.label } : {}) });
+    fusedPool.push({
+      ...t,
+      ...(facet ? { contextLabel: facet.label, contextKey: facet.key } : {}),
+    });
   }
 
+  const keptFormByKey = new Map(kept.map((k) => [k.key, k.form]));
   const trendWords: CloudWord[] = [];
   const maxLog = Math.log10(Math.max(1, ...trends.map((t) => t.trafficScore)) + 1);
   for (const t of trends) {
     const rawTerm = t.query.trim().replace(/\s+/g, ' ');
-    if (!rawTerm || trendWords.some((w) => w.term.toLowerCase() === rawTerm.toLowerCase())) continue;
-    const term = rawTerm === rawTerm.toLowerCase() ? capitalize(rawTerm) : rawTerm;
+    const lowTerm = rawTerm.toLowerCase();
+    if (!rawTerm || trendWords.some((w) => w.term.toLowerCase() === lowTerm)) continue;
+    const corpusForm = keptFormByKey.get(lowTerm);
+    const placeForm = VN_PROPER_PLACES.get(lowTerm);
+    const term =
+      placeForm ??
+      (corpusForm && corpusForm !== corpusForm.toLowerCase()
+        ? capitalize(corpusForm)
+        : rawTerm === lowTerm
+          ? capitalize(rawTerm)
+          : rawTerm);
     const ratio = maxLog > 0 ? Math.log10(Math.max(0, t.trafficScore) + 1) / maxLog : 1;
     trendWords.push({ term, docs: 0, sources: 0, weight: 0.35 + 0.35 * ratio, kind: 'trend' });
   }

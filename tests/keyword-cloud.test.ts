@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type CloudDoc, type CloudWord, buildKeywordCloud, resolveCloudWords } from '../shared/keyword-cloud';
+import { type CloudDoc, type CloudTrend, type CloudWord, buildKeywordCloud, resolveCloudWords } from '../shared/keyword-cloud';
+import { detectTrendingSpikes } from '../shared/intelligence';
+import { createSearchMatcher, foldSearchText } from '../shared/search';
 
 const NOW = Date.parse('2026-12-09T08:00:00Z');
 const HOUR = 3_600_000;
@@ -421,6 +423,62 @@ describe('resolveCloudWords', () => {
       doc('Các hãng hàng không đối mặt chi phí nhiên liệu tăng', 'AFP', 3, 'news'),
     ];
     expect(buildKeywordCloud(facingDocs, [], NOW).map((w) => w.term.toLowerCase())).not.toContain('đối mặt');
+  });
+
+  it('folds Latin Eth (Ð/ð), strips raw HTML entities, deduplicates [Gemini · Google]/[Google · Gemini] & CVE mirror clusters, filters live MT noise, and capitalizes Trends places', () => {
+    // 1. Latin Eth Ð/ð folding in shared/search.ts
+    expect(foldSearchText('Nghị ðịnh số 88 về Biển Ðông')).toBe('nghi dinh so 88 ve bien dong');
+    expect(createSearchMatcher('Nghị định 88')('Chính phủ ban hành Nghị ðịnh số 88/2026/NĐ-CP')).toBe(true);
+
+    // 2. Mirror proper-noun pair [Gemini · Google] + [Google · Gemini] + generic MT noise ("Đặc vụ", "Công việc", "Làm việc")
+    const clusterDocs: CloudDoc[] = [
+      doc('Google ra mắt đặc vụ Gemini mới hỗ trợ công việc văn phòng &nbsp; &middot;', 'The Verge', 1, 'tech'),
+      doc('Google tích hợp Gemini vào phần mềm làm việc nhóm &euro;20', 'TechCrunch', 2, 'tech'),
+      doc('Google nâng cấp công cụ Gemini cho lập trình viên', 'Wired', 2, 'tech'),
+      doc('Gemini giúp tiết kiệm thời gian giao dịch và giám sát hệ thống', 'Ars Technica', 3, 'tech'),
+      // 3-way CVE cluster: CVE-2026-142748 + ASP.NET + NemesIIS on the same 3 articles
+      doc('Lỗ hổng CVE-2026-142748 trên ASP.NET bị nhóm NemesIIS khai thác', 'BleepingComputer', 1, 'tech'),
+      doc('Cảnh báo chiến dịch NemesIIS nhắm vào CVE-2026-142748 của ASP.NET', 'The Hacker News', 2, 'tech'),
+      doc('Bản vá khẩn cấp CVE-2026-142748 cho máy chủ ASP.NET trước NemesIIS', 'SecurityWeek', 2, 'tech'),
+    ];
+    const trends: CloudTrend[] = [
+      { query: 'đà nẵng', trafficScore: 50_000 },
+      { query: 'giá vàng hôm nay', trafficScore: 20_000 },
+    ];
+    const words = buildKeywordCloud(clusterDocs, trends, NOW);
+    const terms = words.map((w) => w.term);
+    const lowerTerms = terms.map((t) => t.toLowerCase());
+
+    // Must not emit both Gemini and Google when Google has 0 independent articles outside Gemini
+    expect(terms.filter((t) => t === 'Gemini' || t === 'Google')).toHaveLength(1);
+    // Must not emit NemesIIS alongside CVE-2026-142748 for the exact same 3 articles
+    expect(terms).toContain('CVE-2026-142748');
+    expect(terms).not.toContain('NemesIIS');
+
+    // Must reject HTML entity names and live generic/MT noise words
+    for (const banned of ['nbsp', 'middot', 'euro', 'đặc vụ', 'công việc', 'làm việc', 'phần mềm', 'công cụ', 'tiết kiệm', 'giao dịch', 'giám sát']) {
+      expect(lowerTerms).not.toContain(banned);
+    }
+
+    // Google Trends Vietnamese place names get proper capitalization ("Đà Nẵng"), while non-place phrases keep sentence case
+    expect(terms).toContain('Đà Nẵng');
+    expect(terms).toContain('Giá vàng hôm nay');
+
+    // 3. detectTrendingSpikes records actual matched searchQuery & winning targetTab so clicking "Thuế quan / Fed" finds "lãi suất"
+    const spikes = detectTrendingSpikes(
+      [
+        { id: '1', title: 'Ngân hàng trung ương giữ nguyên lãi suất cơ bản', source: 'Reuters', url: 'https://a.test/1', publishedAt: NOW - HOUR, category: 'macro' } as never,
+        { id: '2', title: 'Thị trường trái phiếu phản ứng với kỳ vọng lãi suất mới', source: 'Bloomberg', url: 'https://b.test/2', publishedAt: NOW - HOUR, category: 'macro' } as never,
+      ],
+      [
+        { id: 't1', title: 'Nhóm ransomware mới tấn công chuỗi cung ứng', source: 'BleepingComputer', url: 'https://c.test/1', publishedAt: NOW - HOUR, subCategory: 'cyber' } as never,
+        { id: 't2', title: 'Cảnh báo biến thể ransomware mã hóa máy chủ Linux', source: 'The Hacker News', url: 'https://d.test/2', publishedAt: NOW - HOUR, subCategory: 'cyber' } as never,
+      ],
+    );
+    const macroSpike = spikes.find((s) => s.term === 'Thuế quan / Fed');
+    expect(macroSpike).toMatchObject({ targetTab: 'news', searchQuery: 'lãi suất' });
+    const cyberSpike = spikes.find((s) => s.term === 'Zero-Day / Ransomware');
+    expect(cyberSpike).toMatchObject({ targetTab: 'tech', searchQuery: 'ransomware' });
   });
 });
 
