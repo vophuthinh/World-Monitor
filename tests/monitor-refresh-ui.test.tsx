@@ -26,7 +26,6 @@ it('counts and flashes price changes when multiple ticks are batched', async () 
     serverTime: now,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [], natural: [], geopolitics: [] },
     staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
-    weatherRadar: null,
     markets: { quotes: [], crypto: [{ id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', priceUsd: 100, changePercent24h: 0, marketCapUsd: null, volume24hUsd: null, updatedAt: now }], fearGreed: null, macro: [], updatedAt: now },
     predictions: [], news: [], theaters: [], health: [],
   };
@@ -126,7 +125,6 @@ it('preserves unchanged map layer references when realtime data changes', async 
     serverTime: now,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [earthquake], natural: [], geopolitics: [] },
     staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
-    weatherRadar: null,
     markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
     predictions: [], news: [], theaters: [], health: [],
   };
@@ -176,7 +174,6 @@ it('preserves realtime events received while bootstrap or fast polling is in fli
     serverTime: now,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [], natural: [], geopolitics: [] },
     staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
-    weatherRadar: { host: 'test', path: '/test', tileUrlTemplate: 'test', frameTime: 1, generatedAt: now, pastFrames: [] },
     markets: {
       quotes: [], crypto: [{ id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', priceUsd: 100, changePercent24h: 0, marketCapUsd: 0, volume24hUsd: 0, updatedAt: now }],
       vn30: [{ symbol: 'VCB', name: 'VCB', sector: 'bank', priceThousandVnd: 80, changePercent: 0, volume: 1, sparkline: [], updatedAt: now }],
@@ -221,7 +218,7 @@ it('preserves realtime events received while bootstrap or fast polling is in fli
       data: JSON.stringify({ type: 'price_tick', ticks: [{ symbol: 'PAXG', price: 2450, changePercent24h: 1 }], ts: now + 60_001 }),
     } as MessageEvent));
     await act(async () => resolveFast({ ok: true, json: async () => ({
-      serverTime: now + 60_000, vessels: [], earthquakes: [], weatherRadar: null,
+      serverTime: now + 60_000, vessels: [], earthquakes: [],
       quotes: [], crypto: [], vn30: [], vnGold: [], fred: [], health: [{ id: 'markets-crypto', status: 'ok' }], predictions: [], fearGreed: null, googleTrends: null,
     }) }));
     expect(state.data?.layers.vessels[0]?.id).toBe('during-fast');
@@ -231,7 +228,6 @@ it('preserves realtime events received while bootstrap or fast polling is in fli
     expect(state.data?.markets.vnGold).toEqual([]);
     expect(state.data?.predictions).toEqual([]);
     expect(state.data?.googleTrends).toBeUndefined();
-    expect(state.data?.weatherRadar).toBeNull();
   } finally {
     await act(async () => root.unmount());
     vi.useRealTimers();
@@ -253,8 +249,7 @@ it('preserves news received between an older bootstrap and a newer fast snapshot
   const snapshot: BootstrapResponse = {
     serverTime: now,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [], natural: [], geopolitics: [] },
-    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
-    weatherRadar: null, markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
+    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] }, markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
     predictions: [], news: [], theaters: [], health: [],
   };
   let resolveBootstrap!: (value: object) => void;
@@ -267,7 +262,7 @@ it('preserves news received between an older bootstrap and a newer fast snapshot
       return new Promise((resolve) => { resolveBootstrap = resolve; });
     }
     return Promise.resolve({ ok: true, json: async () => ({
-      serverTime: now + 60_000, vessels: [], earthquakes: [], weatherRadar: null,
+      serverTime: now + 60_000, vessels: [], earthquakes: [],
       quotes: [], crypto: [], vn30: [], vnGold: [], fred: [], health: [], predictions: [], fearGreed: null,
     }) });
   }));
@@ -307,8 +302,7 @@ it('retries a coalesced collector refresh after an in-flight bootstrap completes
   const snapshot: BootstrapResponse = {
     serverTime: now,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [], natural: [], geopolitics: [] },
-    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
-    weatherRadar: null, markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
+    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] }, markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
     predictions: [], news: [], theaters: [], health: [],
   };
   let resolveFirst!: (value: { ok: boolean; json: () => Promise<BootstrapResponse> }) => void;
@@ -350,7 +344,6 @@ it('does not replay a pre-snapshot tick over newer data and keeps PAXG separate 
     serverTime: now + 200,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [], natural: [], geopolitics: [] },
     staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
-    weatherRadar: null,
     markets: {
       quotes: [
         { symbol: 'Gold', name: 'COMEX', group: 'commodity', price: 2500, changePercent24h: 0, updatedAt: now + 190, source: 'Yahoo' },

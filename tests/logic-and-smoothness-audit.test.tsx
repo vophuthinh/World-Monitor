@@ -7,9 +7,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { evaluateChokepointMarketImpacts } from '../shared/catalysts-and-chokepoints';
-import { buildCyberAttackArcs } from '../shared/cyber-arcs';
-import { advanceDeadReckoning } from '../shared/dead-reckoning';
-import { computeGreatCircleArc, haversineDistanceKm } from '../shared/geodesic';
 import {
   classifyLiveIntelTopics,
   computeCountryInstabilityScores,
@@ -25,7 +22,6 @@ import {
   extractPolymarketMacroInsight,
 } from '../shared/macro-health';
 import { collectCompassFactorSignals } from '../shared/macro/compass-signals';
-import { computeSatelliteGroundTrack, isValidOmmRecord } from '../shared/orbital';
 import { sanitizeSeaSovereigntyText } from '../shared/sea-sovereignty-text';
 import { createSearchMatcher } from '../shared/search';
 import type {
@@ -34,7 +30,6 @@ import type {
   MarketOhlcBar,
   MarketSnapshot,
   NewsItem,
-  OrbitalSatelliteEntry,
 } from '../shared/types';
 import { applyVnTick } from '../shared/vn-live';
 import { analyzeChartTechnicals, runVnT25SignalBacktest } from '../shared/vn-stock-quant';
@@ -448,103 +443,6 @@ describe('Whole-Codebase Logic, Boundary, Security & Smoothness Audit', () => {
     ).not.toThrow();
   });
 
-  it('handles multi-space search, Traditional Chinese sovereignty vs Nansha Port, antipodal arcs, and orbital bounds', () => {
-    const matchHaNoi = createSearchMatcher('ha noi');
-    expect(matchHaNoi('Tin từ   Hà   Nội sáng nay')).toBe(true);
-    expect(createSearchMatcher('HPT')('Trường THPT Chuyên')).toBe(false);
-    expect(createSearchMatcher('HPT')('Cổ phiếu HPT tăng')).toBe(true);
-
-    // Sovereignty sanitizer: Traditional 島 + Guangzhou Nansha Port exclusion
-    expect(sanitizeSeaSovereigntyText('Vessel near 西沙群島 and 南沙群島')).toBe(
-      'Vessel near Quần đảo Hoàng Sa (Việt Nam) and Quần đảo Trường Sa (Việt Nam)',
-    );
-    expect(sanitizeSeaSovereigntyText('COSCO Nansha Port container throughput at 广州南沙港')).toBe(
-      'COSCO Nansha Port container throughput at 广州南沙港',
-    );
-
-    // Exact antipodal great-circle arc does not collapse to [0, 0] or NaN
-    const arc = computeGreatCircleArc(10, 106, -10, -74, 16);
-    expect(arc).toHaveLength(17);
-    expect(arc.every(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))).toBe(true);
-    const mid = arc[8];
-    // Midpoint must be ~10,000 km from start, not [0, 0] Null Island (which would be 11,700 km off-sphere ifchord collapsed)
-    expect(haversineDistanceKm(10, 106, mid[1], mid[0])).toBeCloseTo(10_007.5, -2);
-
-    // Cyber arcs prioritize critical IOCs over low-severity scanners
-    const arcs = buildCyberAttackArcs(
-      [
-        { id: 'low-1', layer: 'cyberThreats', category: 'scanner', severity: 'low', title: 'Low', lat: 50, lon: 10, timestamp: 1, source: 'x', meta: {} },
-        { id: 'crit-1', layer: 'cyberThreats', category: 'c2', severity: 'critical', title: 'Crit', lat: 55, lon: 37, timestamp: 1, source: 'x', meta: {} },
-      ],
-      1,
-    );
-    expect(arcs[0].id).toBe('arc:crit-1');
-
-    // Orbital OMM validation & stepMin=0 safety
-    expect(
-      isValidOmmRecord({
-        OBJECT_NAME: 'BAD',
-        EPOCH: '2026-12-06T00:00:00',
-        NORAD_CAT_ID: 25544,
-        MEAN_MOTION: 15.5,
-        ECCENTRICITY: 1.2, // hyperbolic -> invalid!
-        INCLINATION: 51.6,
-      }),
-    ).toBe(false);
-
-    const issEntry: OrbitalSatelliteEntry = {
-      noradId: 25544,
-      name: 'ISS',
-      shortLabel: 'ISS',
-      country: 'INTL',
-      operator: 'NASA',
-      role: 'space_station',
-      missionSummary: 'ISS',
-      omm: {
-        OBJECT_NAME: 'ISS (ZARYA)',
-        OBJECT_ID: '1998-067A',
-        EPOCH: '2026-12-06T00:00:00.000000',
-        MEAN_MOTION: 15.50103472,
-        ECCENTRICITY: 0.0006703,
-        INCLINATION: 51.6439,
-        RA_OF_ASC_NODE: 120.4,
-        ARG_OF_PERICENTER: 85.2,
-        MEAN_ANOMALY: 275.1,
-        EPHEMERIS_TYPE: 0,
-        CLASSIFICATION_TYPE: 'U',
-        NORAD_CAT_ID: 25544,
-        ELEMENT_SET_NO: 999,
-        REV_AT_EPOCH: 48000,
-        BSTAR: 0.00012,
-        MEAN_MOTION_DOT: 0.00006,
-        MEAN_MOTION_DDOT: 0,
-      },
-    };
-    const track = computeSatelliteGroundTrack(issEntry, Date.parse('2026-12-06T00:10:00Z'), 10, 0);
-    expect(track?.segments.length).toBeGreaterThan(0);
-
-    // Dead-reckoning does not extrapolate non-vessel point with undefined heading to 0° North
-    const unheaded = advanceDeadReckoning(
-      [
-        {
-          id: 'wx-1',
-          layer: 'natural',
-          category: 'storm',
-          severity: 'high',
-          title: 'Storm',
-          lat: 15,
-          lon: 112,
-          timestamp: 1_000,
-          source: 'GDACS',
-          meta: { speedKt: 20 },
-        },
-      ],
-      11_000,
-    );
-    expect(unheaded[0].lat).toBe(15);
-    expect(unheaded[0].lon).toBe(112);
-  });
-
   it('parses live NOAA 2D-array Kp feed, guards HTML code points, prevents translator cache poisoning, and blocks SSRF/RFC1918', async () => {
     const now = Date.parse('2026-12-06T06:15:00Z');
     const sw = normalizeNoaaSpaceWeather(
@@ -769,5 +667,16 @@ describe('Whole-Codebase Logic, Boundary, Security & Smoothness Audit', () => {
       await act(async () => root.unmount());
       container.remove();
     }
+  });
+  it('handles multi-space search and Traditional Chinese sovereignty vs Nansha Port', () => {
+    expect(createSearchMatcher('ha noi')('Tin từ   Hà   Nội sáng nay')).toBe(true);
+    expect(createSearchMatcher('HPT')('Trường THPT Chuyên')).toBe(false);
+    expect(createSearchMatcher('HPT')('Cổ phiếu HPT tăng')).toBe(true);
+    expect(sanitizeSeaSovereigntyText('Vessel near 西沙群島 and 南沙群島')).toBe(
+      'Vessel near Quần đảo Hoàng Sa (Việt Nam) and Quần đảo Trường Sa (Việt Nam)',
+    );
+    expect(sanitizeSeaSovereigntyText('COSCO Nansha Port container throughput at 广州南沙港')).toBe(
+      'COSCO Nansha Port container throughput at 广州南沙港',
+    );
   });
 });

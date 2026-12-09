@@ -5,38 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TelegramAlertEngine } from '../server/lib/telegram-alerter';
 import { CollectorScheduler } from '../server/cache/scheduler';
 import { SnapshotStore } from '../server/cache/snapshot-store';
-import { advanceDeadReckoning } from '../shared/dead-reckoning';
 import type { GeoPointFeature } from '../shared/types';
-
-const base = (over: Partial<GeoPointFeature> & { meta?: Record<string, unknown> }): GeoPointFeature =>
-  ({
-    id: 'x',
-    layer: 'vessels',
-    title: 't',
-    category: 'cargo',
-    severity: 'info',
-    lat: 10,
-    lon: 100,
-    timestamp: 1_000,
-    source: 's',
-    ...over,
-    meta: { speedKt: 20, courseDeg: over.heading ?? 0, onGround: false, ...(over.meta ?? {}) },
-  }) as GeoPointFeature;
-
-describe('dead-reckoning heading handling', () => {
-  it('does not move a feature whose heading is unknown', () => {
-    const f = base({ heading: 0, meta: { headingKnown: false } });
-    expect(advanceDeadReckoning([f], 21_000)[0]).toEqual(f);
-  });
-
-  it('moves east for heading 90 and north for heading 0 when heading is known', () => {
-    const east = advanceDeadReckoning([base({ heading: 90, meta: { headingKnown: true } })], 21_000)[0];
-    expect(east.lon).toBeGreaterThan(100);
-    expect(Math.abs(east.lat - 10)).toBeLessThan(1e-6);
-    const north = advanceDeadReckoning([base({ heading: 0 })], 21_000)[0];
-    expect(north.lat).toBeGreaterThan(10);
-  });
-});
 
 describe('CollectorScheduler onSync hook', () => {
   it('reports failed refreshes as failures even when returning retained data', async () => {

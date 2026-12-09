@@ -127,7 +127,6 @@ describe('Modern Web Guidance performance & CRP optimizations', () => {
         vietnamZones: [],
         vietnamSeaLabels: [],
       },
-      weatherRadar: null,
       markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
       predictions: [],
       news: [],

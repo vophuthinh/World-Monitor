@@ -10,7 +10,6 @@ import { createApp } from '../server/app';
 import { CollectorScheduler } from '../server/cache/scheduler';
 import { SnapshotStore } from '../server/cache/snapshot-store';
 import { isValidVnStockSymbol, normalizeDnseStockOhlc } from '../server/collectors/markets/vn-stock-chart';
-import { buildGeodesicCircleRing, measureGeodesicPath } from '../shared/geodesic';
 import type { MarketOhlcBar } from '../shared/types';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -19,32 +18,6 @@ describe('Tactical, Market & Workflow Upgrades (#1, #4, #5, #6)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-  });
-
-  it('#1 computes geodesic distance (nm/km), bearing, target-speed ETA & 200nm EEZ ring between Đà Nẵng and QĐ. Hoàng Sa', () => {
-    const res = measureGeodesicPath([
-      { lat: 16.0544, lon: 108.2022, label: 'Đà Nẵng', speedKt: 20 },
-      { lat: 16.53, lon: 111.62, label: 'QĐ. Hoàng Sa' },
-    ]);
-
-    expect(res.totalNm).toBeGreaterThan(190);
-    expect(res.totalNm).toBeLessThan(215);
-    expect(res.totalKm).toBeGreaterThan(350);
-    expect(res.lastCompassVi).toBe('Đ');
-    expect(res.etas[0]).toMatchObject({
-      id: 'live-target',
-      speedLabel: '20 kn',
-    });
-
-    const eezRing = buildGeodesicCircleRing(16.53, 111.62, 200, 48);
-    expect(eezRing).toHaveLength(49);
-    expect(eezRing[0]).toEqual(eezRing[48]);
-
-    // Antimeridian crossing (179.2°E + 200nm) must unwrap smoothly without ±360° jumps
-    const datelineRing = buildGeodesicCircleRing(15, 179.2, 200, 48);
-    for (let i = 1; i < datelineRing.length; i += 1) {
-      expect(Math.abs(datelineRing[i][0] - datelineRing[i - 1][0])).toBeLessThan(30);
-    }
   });
 
   it('#5 normalizes DNSE VN stock OHLCV bars (FPT/HPT), validates GET /api/vn-stock-chart, and computes Wilder RSI(14)', async () => {

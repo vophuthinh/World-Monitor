@@ -1,7 +1,6 @@
-export type MapLayerId =
+export type PointLayerId =
   | 'vessels'
   | 'cyberThreats'
-  | 'cyberArcs'
   | 'gpsOutages'
   | 'earthquakes'
   | 'natural'
@@ -10,22 +9,12 @@ export type MapLayerId =
   | 'chokepoints'
   | 'nuclear'
   | 'financeCenters'
-  | 'cables'
-  | 'weatherRadar'
-  | 'cyclones'
-  | 'satellite'
-  | 'orbits';
-
-export type PointLayerId =
-  | Exclude<MapLayerId, 'cables' | 'cyberArcs' | 'weatherRadar' | 'cyclones' | 'satellite'>
   | 'sovereignty'
   | 'weatherStation';
 
 export type SeverityLevel = 'low' | 'medium' | 'high' | 'critical' | 'info';
 
 export type TimeWindow = '6h' | '24h' | '7d' | 'all';
-
-export type BasemapTheme = 'dark-matter' | 'voyager' | 'positron';
 
 export type CollectorId =
   | 'maritime-vessels'
@@ -34,10 +23,6 @@ export type CollectorId =
   | 'earthquakes'
   | 'natural-events'
   | 'geopolitics-gdelt'
-  | 'weather-radar'
-  | 'tropical-cyclones'
-  | 'weather-satellite'
-  | 'orbital-satellites'
   | 'space-weather'
   | 'vietnam-env'
   | 'markets-crypto'
@@ -121,116 +106,6 @@ export interface StaticGeoBundle {
   vietnamSovereignty: GeoPointFeature[];
   vietnamZones: VietnamArchipelagoZone[];
   vietnamSeaLabels: VietnamSeaLabel[];
-}
-
-export interface WeatherRadarFrame {
-  time: number; // Unix seconds
-  path: string;
-  tileUrlTemplate: string;
-  isForecast?: boolean;
-  /** Part of this frame is erased by the tile proxy (faulty radar graticule). */
-  masked?: boolean;
-}
-
-export interface WeatherRadarSnapshot {
-  host: string;
-  path: string;
-  tileUrlTemplate: string;
-  frameTime: number; // Unix seconds
-  generatedAt: number; // Unix ms
-  pastFrames: WeatherRadarFrame[];
-}
-
-export type TropicalCycloneCategory = 'TD' | 'TS' | 'HU' | 'other';
-
-export interface TropicalCycloneTrackSegment {
-  category: TropicalCycloneCategory;
-  /** [lon, lat] pairs */
-  coordinates: Array<[number, number]>;
-}
-
-/** One active tropical cyclone (JTWC data as published by GDACS: current position, track and forecast cone). */
-export interface TropicalCyclone {
-  id: string;
-  eventId: number;
-  episodeId: number;
-  name: string;
-  alertLevel: 'Green' | 'Orange' | 'Red';
-  windKmh: number | null;
-  intensityText: string | null;
-  lat: number;
-  lon: number;
-  fromDate: string;
-  toDate: string;
-  /** Unix ms of the last update published upstream */
-  updatedAt: number;
-  countries: string;
-  source: string;
-  reportUrl: string;
-  track: TropicalCycloneTrackSegment[];
-  /** Forecast cone polygon rings, [lon, lat] */
-  cone: Array<Array<[number, number]>> | null;
-}
-
-export interface TropicalCycloneSnapshot {
-  cyclones: TropicalCyclone[];
-  updatedAt: number;
-}
-
-export interface WeatherSatelliteFrame {
-  /** Unix seconds (UTC) of the observation */
-  time: number;
-  tileUrlTemplate: string;
-}
-
-/** Himawari-9 infrared (band 13) as published by JMA: 10-minute cadence, tiles up to zoom 5. */
-export interface WeatherSatelliteSnapshot {
-  product: string;
-  maxZoom: number;
-  attribution: string;
-  frameTime: number;
-  tileUrlTemplate: string;
-  generatedAt: number;
-  frames: WeatherSatelliteFrame[];
-}
-
-export type SatelliteMissionRole = 'vietnam' | 'space_station' | 'sar_recon' | 'earth_obs' | 'weather_geo';
-
-/** CelesTrak GP OMM orbital element record used for SGP4 propagation (`satellite.js`). */
-export interface OrbitalOmmRecord {
-  OBJECT_NAME: string;
-  OBJECT_ID: string;
-  EPOCH: string;
-  MEAN_MOTION: number;
-  ECCENTRICITY: number;
-  INCLINATION: number;
-  RA_OF_ASC_NODE: number;
-  ARG_OF_PERICENTER: number;
-  MEAN_ANOMALY: number;
-  EPHEMERIS_TYPE?: number;
-  CLASSIFICATION_TYPE?: string;
-  NORAD_CAT_ID: number;
-  ELEMENT_SET_NO?: number;
-  REV_AT_EPOCH?: number;
-  BSTAR: number;
-  MEAN_MOTION_DOT: number;
-  MEAN_MOTION_DDOT: number;
-}
-
-export interface OrbitalSatelliteEntry {
-  noradId: number;
-  name: string;
-  shortLabel: string;
-  country: string;
-  operator: string;
-  role: SatelliteMissionRole;
-  missionSummary: string;
-  omm: OrbitalOmmRecord;
-}
-
-export interface OrbitalSatelliteSnapshot {
-  satellites: OrbitalSatelliteEntry[];
-  updatedAt: number;
 }
 
 export interface SpaceWeatherKpBar {
@@ -1352,10 +1227,6 @@ export interface BootstrapResponse {
   serverTime: number;
   layers: LiveDynamicLayers;
   staticGeo: StaticGeoBundle;
-  weatherRadar: WeatherRadarSnapshot | null;
-  tropicalCyclones?: TropicalCycloneSnapshot;
-  weatherSatellite?: WeatherSatelliteSnapshot;
-  orbitalSatellites?: OrbitalSatelliteSnapshot;
   markets: MarketSnapshot;
   predictions: PredictionItem[];
   news: NewsItem[];
@@ -1377,10 +1248,6 @@ export interface LiveFastResponse {
   serverTime: number;
   vessels: GeoPointFeature[];
   earthquakes: GeoPointFeature[];
-  weatherRadar: WeatherRadarSnapshot | null;
-  tropicalCyclones?: TropicalCycloneSnapshot;
-  weatherSatellite?: WeatherSatelliteSnapshot;
-  orbitalSatellites?: OrbitalSatelliteSnapshot;
   quotes: MarketQuote[];
   crypto: CryptoQuote[];
   fearGreed: FearGreedSnapshot | null;

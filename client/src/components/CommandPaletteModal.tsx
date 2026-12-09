@@ -269,7 +269,7 @@ export function CommandPaletteModal({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Gõ lệnh, tọa độ, mã CK (FPT, HPT) hoặc IP/CVE..."
+            placeholder="Gõ lệnh, mã CK (FPT, HPT) hoặc IP/CVE..."
             aria-label="Tìm lệnh điều hành nhanh"
             className="min-h-9 min-w-0 flex-1 bg-transparent text-base text-slate-100 placeholder:text-slate-500 focus:outline-none sm:min-h-0 sm:text-sm"
           />

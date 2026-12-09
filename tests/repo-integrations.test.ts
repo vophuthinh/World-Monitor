@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { propagateConstellation } from '../shared/orbital';
 import { parseGiaXangHomNayHtml, parseWebGiaPetrolimexHtml } from '../server/collectors/markets/vn-fuel';
-import { normalizeCelesTrakCatalog } from '../server/collectors/orbital-satellites';
 import { deduplicateNewsItems } from '../server/collectors/polymarket-news';
 import { normalizeNoaaSpaceWeather } from '../server/collectors/space-weather';
 import { normalizeRansomwareLiveVictims } from '../server/collectors/tech-cyber-intel';
@@ -158,66 +156,6 @@ describe('Open-Source Repo Integrations (Multi-Source Velocity, EPSS + Ransomwar
     // E10 and plain RON 95 rows are separate products: both survive dedup.
     expect(fallback.map((q) => q.code)).toEqual(['RON95_III', 'E10_RON95_V', 'E10_RON95_III', 'DO_005S']);
     expect(fallback[1].zone1Vnd).toBe(20880);
-  });
-
-  it('propagates SGP4 orbital positions & antimeridian-safe LEO ground tracks for VNREDSat-1 and VINASAT-2', () => {
-    const snap = normalizeCelesTrakCatalog([
-      [
-        {
-          OBJECT_NAME: 'VNREDSAT 1',
-          OBJECT_ID: '2013-021B',
-          EPOCH: '2026-12-04T20:45:07.225344',
-          MEAN_MOTION: 14.69671284,
-          ECCENTRICITY: 0.0001421,
-          INCLINATION: 98.0342,
-          RA_OF_ASC_NODE: 48.1205,
-          ARG_OF_PERICENTER: 91.4412,
-          MEAN_ANOMALY: 268.6911,
-          EPHEMERIS_TYPE: 0,
-          CLASSIFICATION_TYPE: 'U',
-          NORAD_CAT_ID: 39160,
-          ELEMENT_SET_NO: 999,
-          REV_AT_EPOCH: 72910,
-          BSTAR: 0.0000412,
-          MEAN_MOTION_DOT: 0.0000051,
-          MEAN_MOTION_DDOT: 0,
-        },
-        {
-          OBJECT_NAME: 'VINASAT-2',
-          OBJECT_ID: '2012-023B',
-          EPOCH: '2026-12-04T18:00:00.000000',
-          MEAN_MOTION: 1.00271234,
-          ECCENTRICITY: 0.0002105,
-          INCLINATION: 0.0312,
-          RA_OF_ASC_NODE: 85.112,
-          ARG_OF_PERICENTER: 180.5,
-          MEAN_ANOMALY: 120.2,
-          NORAD_CAT_ID: 38332,
-          BSTAR: 0,
-          MEAN_MOTION_DOT: 0,
-          MEAN_MOTION_DDOT: 0,
-        },
-      ],
-    ]);
-
-    expect(snap.satellites).toHaveLength(2);
-    const propagated = propagateConstellation(snap, Date.parse('2026-12-05T03:00:00Z'), true);
-    expect(propagated.points).toHaveLength(2);
-
-    const vnredsat = propagated.points.find((p) => p.id === 'sat:39160')!;
-    expect(vnredsat.layer).toBe('orbits');
-    expect(vnredsat.meta.isVietnam).toBe(1);
-    expect(Number(vnredsat.meta.altitudeKm)).toBeGreaterThan(550);
-    expect(Number(vnredsat.meta.altitudeKm)).toBeLessThan(780);
-
-    // LEO VNREDSat-1 generates a ground track; GEO VINASAT-2 (~35,786 km) skips ground-track line
-    expect(propagated.tracks).toHaveLength(1);
-    expect(propagated.tracks[0].id).toBe('orbit-track:39160');
-    for (const seg of propagated.tracks[0].segments) {
-      for (let i = 1; i < seg.length; i += 1) {
-        expect(Math.abs(seg[i][0] - seg[i - 1][0])).toBeLessThanOrEqual(170);
-      }
-    }
   });
 
   it('normalizes NOAA SWPC Kp bars, G/R/S storm scales, L1 solar wind, IMF Bz, and omits missing optional feeds without inventing defaults', () => {

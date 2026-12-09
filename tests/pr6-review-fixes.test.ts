@@ -4,8 +4,7 @@ import { scoreBrandDomainCandidate } from '../shared/domain-phishing-radar';
 import { matchThreatActorProfile } from '../shared/registries/misp-galaxy-profiles';
 import { buildVietnamLegalGraph } from '../shared/vn-legal-network';
 import { computeSquarifiedTreemap } from '../shared/vn-stock-quant';
-import { buildCycloneVortexSamples, buildWindVectorSamples } from '../shared/wind-field';
-import type { PolicyLegalItem, TropicalCycloneSnapshot, VietnamEnvLocation } from '../shared/types';
+import type { PolicyLegalItem, VietnamEnvLocation } from '../shared/types';
 
 describe('PR #6 review fixes', () => {
   afterEach(() => {
@@ -57,10 +56,8 @@ describe('PR #6 review fixes', () => {
     expect(buildVietnamLegalGraph(items, { focusNodeId: 'code:GONE' }).edges).toHaveLength(9);
   });
 
-  it('draws tiny treemap tiles and invents no wind data', () => {
+  it('draws tiny treemap tiles', () => {
     const items = [1_000_000, 1, 1].map((weight, i) => ({ id: String(i), weight, data: null }));
     expect(computeSquarifiedTreemap(items, 100, 100)).toHaveLength(3);
-    expect(buildWindVectorSamples([{ lat: 10, lon: 106, windKmh: 20 } as VietnamEnvLocation])).toEqual([]);
-    expect(buildCycloneVortexSamples({ cyclones: [{ lat: 12, lon: 115 }] } as unknown as TropicalCycloneSnapshot)).toEqual([]);
   });
 });

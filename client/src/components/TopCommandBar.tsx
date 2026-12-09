@@ -234,7 +234,7 @@ export const TopCommandBar = memo(function TopCommandBar({
               value={searchQuery}
               onFocus={() => setSearchFocused(true)}
               onChange={(e) => onChangeSearch(e.target.value)}
-              placeholder="Tìm tàu, tin... (/)"
+              placeholder="Tìm tin, văn bản, HPT... (/)"
               aria-label="Tìm kiếm toàn cục"
               className="min-h-8 w-full rounded-md border border-slate-700/85 bg-[#0a1220] py-1 pl-7 pr-6 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-7 sm:text-xs"
             />
@@ -306,7 +306,7 @@ export const TopCommandBar = memo(function TopCommandBar({
               type="button"
               onClick={onOpenCommandPalette}
               aria-label="Mở hộp lệnh nhanh (Cmd+K hoặc Ctrl+K)"
-              title="Mở Hộp lệnh nhanh (⌘K / Ctrl+K) - Tìm nhanh tọa độ, mã CK, quét CVE, xuất báo cáo"
+              title="Mở Hộp lệnh nhanh (⌘K / Ctrl+K) - Tìm nhanh mã CK, quét CVE, xuất báo cáo"
               className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-0.5 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2 py-1 font-mono text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/20 sm:min-h-7 sm:min-w-0"
             >
               <Command size={12} />

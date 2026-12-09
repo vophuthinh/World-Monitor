@@ -64,9 +64,7 @@ export default defineConfig({
     target: 'es2023',
     modulePreload: {
       resolveDependencies(_filename, deps) {
-        return deps.filter(
-          (dep) => !dep.includes('vendor-charts') && !dep.includes('vendor-orbital'),
-        );
+        return deps.filter((dep) => !dep.includes('vendor-charts'));
       },
     },
     rollupOptions: {
@@ -85,7 +83,6 @@ export default defineConfig({
           ) {
             return 'vendor-charts';
           }
-          if (id.includes('node_modules/satellite.js')) return 'vendor-orbital';
           return undefined;
         },
       },

@@ -18,29 +18,23 @@ import type {
   MarketSnapshot,
   NewsItem,
   NewsStreamStats,
-  OrbitalSatelliteSnapshot,
   PolicyLegalSnapshot,
   PredictionItem,
   RealtimeServerEvent,
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
-  TropicalCycloneSnapshot,
   VietnamEnvSnapshot,
-  WeatherRadarSnapshot,
-  WeatherSatelliteSnapshot,
 } from '@shared/types';
 import type { CollectorScheduler } from './cache/scheduler';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
 import { fetchVnStockChartSeries, isValidVnStockSymbol } from './collectors/markets/vn-stock-chart';
 import { fetchVietnamForecasts } from './collectors/vietnam-forecast';
-import { radarTile } from './collectors/weather-radar';
 import { searchCountries } from './collectors/countries';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
 import { answerMonitorQuestion, generateAiSitrep } from './lib/groq-intel';
 import { lookupLiveIocOrCve } from './lib/ioc-scanner';
 import { buildMarketingBrief } from './lib/marketing-brief';
-import { fetchSpotWeather } from './lib/spot-weather';
 import { setBounded } from './lib/bounded-map';
 import type { RegimeHistoryLedger } from './lib/regime-ledger';
 import { RealtimeHub, encodeSseEventFrame } from './realtime/hub';
@@ -302,57 +296,6 @@ export function createApp(
     }
   });
 
-  const radarTileBuckets = new Map<string, number[]>();
-  app.get('/api/radar-tile/v2/radar/:id{[A-Za-z0-9_]+}/:size{256|512}/:z{[0-7]}/:x{[0-9]+}/:file{[0-9]+\\.png}', async (c) => {
-    const { id, size, z, x, file } = c.req.param();
-    const [zoom, col, row] = [Number(z), Number(x), Number.parseInt(file, 10)];
-    if (col >= 2 ** zoom || row >= 2 ** zoom) return c.json({ error: 'Tile out of range' }, 400);
-    const now = Date.now();
-    // Only frames of the current snapshot, so made-up ids cannot drive outbound requests.
-    const radar = store.get<WeatherRadarSnapshot>('weather-radar', now);
-    if (!radar?.pastFrames.some((f) => f.path === `/v2/radar/${id}`)) {
-      return c.json({ error: 'Unknown radar frame' }, 404);
-    }
-    const clientIp = clientIpOf(c);
-    const recent = (radarTileBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
-    if (recent.length >= 240) {
-      return c.json({ error: 'Quá nhiều yêu cầu ảnh radar, vui lòng đợi ít giây.' }, 429);
-    }
-    setBounded(radarTileBuckets, clientIp, [...recent, now], 200);
-    try {
-      const tile = await radarTile(id, Number(size) as 256 | 512, zoom, col, row);
-      c.header('Cache-Control', 'public, max-age=3600');
-      if (tile.png) return c.body(tile.png, 200, { 'Content-Type': 'image/png' });
-      return c.redirect(tile.redirect!, 302);
-    } catch {
-      return c.json({ error: 'Radar tile unavailable' }, 502);
-    }
-  });
-
-  const spotWeatherBuckets = new Map<string, number[]>();
-  app.get('/api/spot-weather', async (c) => {
-    const lat = Number(c.req.query('lat'));
-    const lon = Number(c.req.query('lon'));
-    if (!Number.isFinite(lat) || lat < -85 || lat > 85 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
-      return c.json({ error: 'Tọa độ lat/lon không hợp lệ' }, 400);
-    }
-    const now = Date.now();
-    const clientIp = clientIpOf(c);
-    const recent = (spotWeatherBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
-    if (recent.length >= 30) {
-      return c.json({ error: 'Đo thời tiết điểm quá nhanh, vui lòng đợi ít giây.' }, 429);
-    }
-    setBounded(spotWeatherBuckets, clientIp, [...recent, now], 200);
-    try {
-      return c.json(await fetchSpotWeather(lat, lon, now));
-    } catch (err) {
-      return c.json(
-        { error: err instanceof Error ? err.message : 'Không thể lấy dữ liệu thời tiết điểm này' },
-        502,
-      );
-    }
-  });
-
   const vnStockChartBuckets = new Map<string, number[]>();
   app.get('/api/vn-stock-chart', async (c) => {
     const symbol = (c.req.query('symbol') ?? '').trim().toUpperCase();
@@ -569,10 +512,6 @@ export function createApp(
         geopolitics: store.get<GeoPointFeature[]>('geopolitics-gdelt', now) ?? [],
       },
       staticGeo: STATIC_GEO_BUNDLE,
-      weatherRadar: store.get<WeatherRadarSnapshot>('weather-radar', now),
-      tropicalCyclones: store.get<TropicalCycloneSnapshot>('tropical-cyclones', now) ?? undefined,
-      weatherSatellite: store.get<WeatherSatelliteSnapshot>('weather-satellite', now) ?? undefined,
-      orbitalSatellites: store.get<OrbitalSatelliteSnapshot>('orbital-satellites', now) ?? undefined,
       markets: {
         quotes: rawMarkets?.quotes ?? [],
         crypto: rawMarkets?.crypto ?? [],
@@ -628,10 +567,6 @@ export function createApp(
       serverTime: now,
       vessels: resolvedVessels,
       earthquakes: store.get<GeoPointFeature[]>('earthquakes', now) ?? [],
-      weatherRadar: store.get<WeatherRadarSnapshot>('weather-radar', now),
-      tropicalCyclones: store.get<TropicalCycloneSnapshot>('tropical-cyclones', now) ?? undefined,
-      weatherSatellite: store.get<WeatherSatelliteSnapshot>('weather-satellite', now) ?? undefined,
-      orbitalSatellites: store.get<OrbitalSatelliteSnapshot>('orbital-satellites', now) ?? undefined,
       quotes: rawMarkets?.quotes ?? [],
       crypto: rawMarkets?.crypto ?? [],
       fearGreed: rawMarkets?.fearGreed ?? null,

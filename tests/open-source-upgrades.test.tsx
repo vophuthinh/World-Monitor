@@ -16,13 +16,6 @@ import {
   computeVolumeProfile,
 } from '../shared/vn-stock-quant';
 import {
-  buildCycloneVortexSamples,
-  buildWindVectorSamples,
-  meteorologicalToUvKmh,
-  sampleWindVectorAt,
-} from '../shared/wind-field';
-
-import {
   fetchHptCtBrandRadar,
   resetCtBrandRadarCacheForTest,
 } from '../server/collectors/hpt/ct-radar';
@@ -252,68 +245,6 @@ describe('Open-Source Upgrades Suite (TradingView VPVR/VWAP, HOSE Treemap, Legal
       await act(async () => root.unmount());
       container.remove();
     }
-  });
-
-  it('interpolates meteorological wind vectors accurately and blends counter-clockwise NH cyclone inflow', () => {
-    // North wind (FROM 0°) blows due South (u = 0, v < 0); East wind (FROM 90°) blows due West (u < 0, v = 0)
-    const north = meteorologicalToUvKmh(30, 0);
-    expect(north.uKmh).toBeCloseTo(0, 5);
-    expect(north.vKmh).toBeCloseTo(-30, 5);
-
-    const east = meteorologicalToUvKmh(25, 90);
-    expect(east.uKmh).toBeCloseTo(-25, 5);
-    expect(east.vKmh).toBeCloseTo(0, 5);
-
-    const stations: VietnamEnvLocation[] = [
-      {
-        id: 'vn-hoang-sa',
-        name: 'QĐ. Hoàng Sa',
-        region: 'maritime',
-        lat: 16.53,
-        lon: 111.62,
-        tempC: 28,
-        windKmh: 36,
-        windGustKmh: 48,
-        windDirDeg: 45, // NE monsoon -> blows SW (u < 0, v < 0)
-        beaufortScale: 5,
-        weatherCode: 1,
-        weatherLabel: 'Quang mây',
-        stormWarning: false,
-      },
-    ];
-    const samples = buildWindVectorSamples(stations);
-    const sampled = sampleWindVectorAt(16.5, 111.6, samples);
-    expect(sampled.uKmh).toBeLessThan(-20);
-    expect(sampled.vKmh).toBeLessThan(-20);
-
-    // Active typhoon centered at (15°N, 114°E): point due East (15°N, 114.6°E) must blow Northward (CCW: v > 0)
-    const vortices = buildCycloneVortexSamples({
-      updatedAt: 1,
-      cyclones: [
-        {
-          id: 'tc-1',
-          eventId: 1,
-          episodeId: 1,
-          name: 'TYPHOON TEST',
-          alertLevel: 'Red',
-          windKmh: 140,
-          intensityText: '140 km/h',
-          lat: 15.0,
-          lon: 114.0,
-          fromDate: '2026-12-06',
-          toDate: '2026-12-07',
-          updatedAt: 1,
-          countries: 'VN',
-          source: 'JTWC',
-          reportUrl: 'https://gdacs.org',
-          track: [],
-          cone: null,
-        },
-      ],
-    });
-    const eastWall = sampleWindVectorAt(15.0, 114.65, [], vortices);
-    expect(eastWall.vKmh).toBeGreaterThan(80); // Strong counter-clockwise northward flow on eastern eyewall
-    expect(eastWall.uKmh).toBeLessThan(0); // Inward cross-isobar inflow toward eye (westward)
   });
 
   it('enriches threat actors from MISP Galaxy and detects HPT lookalike certificates in CT Radar', async () => {
