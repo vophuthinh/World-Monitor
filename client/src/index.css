@@ -166,8 +166,11 @@ body,
 }
 
 /* Custom precision scrollbars without global `*` selector overmatching */
-:where(aside, section, div, nav, pre, ul, ol) {
-  scrollbar-width: thin;
+/* In a layer so [scrollbar-width:none] utilities can still hide it. */
+@layer base {
+  :where(aside, section, div, nav, pre, ul, ol) {
+    scrollbar-width: thin;
+  }
 }
 
 ::-webkit-scrollbar {

@@ -360,6 +360,7 @@ export const TopCommandBar = memo(function TopCommandBar({
           <button
             type="button"
             onClick={onToggleDeadReckoning}
+            aria-label="Trượt mượt"
             title="Ngoại suy chuyển động mượt (Dead-Reckoning) cho Tàu hàng & Dầu AIS theo vận tốc thực"
             className={`hidden min-h-7 shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition sm:inline-flex ${
               deadReckoning
@@ -368,7 +369,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             }`}
           >
             <NavigationArrow size={12} weight={deadReckoning ? 'fill' : 'regular'} />
-            <span>Trượt mượt</span>
+            <span className="hidden 2xl:inline">Trượt mượt</span>
           </button>
 
           {/* Live TV PiP Toggle */}
@@ -402,7 +403,7 @@ export const TopCommandBar = memo(function TopCommandBar({
               }`}
             >
               <Ruler size={14} />
-              <span className="hidden xl:inline">Đo hải lý</span>
+              <span className="hidden 2xl:inline">Đo hải lý</span>
             </button>
           )}
 
@@ -420,7 +421,7 @@ export const TopCommandBar = memo(function TopCommandBar({
               }`}
             >
               <ClockCounterClockwise size={14} />
-              <span className="hidden xl:inline">Tua 24h</span>
+              <span className="hidden 2xl:inline">Tua 24h</span>
             </button>
           )}
           </>
@@ -481,7 +482,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 sm:min-h-7 sm:min-w-0"
           >
             {theme === 'light' ? <Moon size={14} weight="duotone" /> : <Sun size={14} weight="duotone" />}
-            <span className="hidden xl:inline">{theme === 'light' ? 'Tối' : 'Sáng'}</span>
+            <span className="hidden 2xl:inline">{theme === 'light' ? 'Tối' : 'Sáng'}</span>
           </button>
 
           {/* View Mode: Map + Panel vs Panel-only (no map) */}
@@ -499,7 +500,7 @@ export const TopCommandBar = memo(function TopCommandBar({
               }`}
             >
               {viewMode === 'panel' ? <MapTrifold size={14} weight="duotone" /> : <Rows size={14} weight="duotone" />}
-              <span className="hidden xl:inline">{viewMode === 'panel' ? 'Bản đồ' : 'Chỉ bảng'}</span>
+              <span className="hidden 2xl:inline">{viewMode === 'panel' ? 'Bản đồ' : 'Chỉ bảng'}</span>
             </button>
           )}
 
@@ -508,6 +509,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             <button
               type="button"
               onClick={onToggleDesktopIntel}
+              aria-label={desktopIntelOpen ? 'Ẩn bảng' : 'Hiện bảng'}
               title={desktopIntelOpen ? 'Thu gọn Bảng Intel để mở rộng Bản đồ toàn khung' : 'Hiện lại Bảng Intel bên phải'}
               className={`hidden min-h-7 shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition lg:inline-flex ${
                 desktopIntelOpen
@@ -516,7 +518,7 @@ export const TopCommandBar = memo(function TopCommandBar({
               }`}
             >
               <SidebarSimple size={14} weight={desktopIntelOpen ? 'duotone' : 'regular'} />
-              <span className="hidden xl:inline">{desktopIntelOpen ? 'Ẩn bảng' : 'Hiện bảng'}</span>
+              <span className="hidden 2xl:inline">{desktopIntelOpen ? 'Ẩn bảng' : 'Hiện bảng'}</span>
             </button>
           )}
 
