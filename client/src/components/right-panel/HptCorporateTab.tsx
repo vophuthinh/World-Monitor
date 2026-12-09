@@ -1,4 +1,4 @@
-import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Fragment, memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { createSearchMatcher } from '@shared/search';
 import {
   ArrowsClockwise,
@@ -27,6 +27,27 @@ import { MiniSparkline, formatRelativeTime, renderInlineMarkdown } from './share
 import { safeHref } from '../../lib/safe-href';
 
 const viDate = (iso: string) => iso.split('-').reverse().join('/');
+
+const VN_TZ = 'Asia/Ho_Chi_Minh';
+const dayKeyFmt = new Intl.DateTimeFormat('en-CA', { timeZone: VN_TZ });
+const clockFmt = new Intl.DateTimeFormat('vi-VN', { timeZone: VN_TZ, hour: '2-digit', minute: '2-digit', hour12: false });
+const WEEKDAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+
+/** Calendar day of an item in Vietnam time, "yyyy-mm-dd"; '' when the item has no date. */
+const dayKeyOf = (ts: number) => (ts > 0 ? dayKeyFmt.format(ts) : '');
+/** The collector stamps undated items with the time it fetched them, so their timestamp must not be trusted. */
+const UNDATED = 'Không rõ ngày';
+const dayKeyOfItem = (item: { publishedAt: number; dateLabel?: string }) =>
+  item.dateLabel === UNDATED ? '' : dayKeyOf(item.publishedAt);
+
+/** "Hôm nay", "Hôm qua" or "Thứ hai, 08/12/2026", so a reader sees at once which day a block belongs to. */
+function dayHeading(key: string, now = Date.now()): string {
+  if (!key) return 'Không rõ ngày';
+  if (key === dayKeyOf(now)) return `Hôm nay, ${viDate(key)}`;
+  if (key === dayKeyOf(now - 86_400_000)) return `Hôm qua, ${viDate(key)}`;
+  const weekday = WEEKDAYS[new Date(`${key}T12:00:00Z`).getUTCDay()];
+  return `${weekday}, ${viDate(key)}`;
+}
 
 export interface HptCorporateTabProps {
   hptIntel?: HptCompanyIntelSnapshot;
@@ -60,7 +81,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
   const filteredHptItems = useMemo(() => {
     const list = hptIntel?.items ?? [];
     const matcher = deferredHptQuery.trim() ? createSearchMatcher(deferredHptQuery) : null;
-    return list.filter((item) => {
+    const filtered = list.filter((item) => {
       if (hptFilter === 'filings' && item.category !== 'exchange_filing') return false;
       if (hptFilter === 'negative' && item.sentiment !== 'negative') return false;
       if (
@@ -76,6 +97,9 @@ const HptCorporateTab = memo(function HptCorporateTab({
       }
       return true;
     });
+    // Newest first with undated items last; Array.sort is stable, so equal times keep the server order.
+    const rank = (i: { publishedAt: number; dateLabel?: string }) => (i.dateLabel === UNDATED ? -Infinity : i.publishedAt);
+    return filtered.sort((a, b) => rank(b) - rank(a));
   }, [hptIntel?.items, hptFilter, deferredHptQuery]);
 
   return (
@@ -442,7 +466,9 @@ const HptCorporateTab = memo(function HptCorporateTab({
           </div>
         ) : (
           <>
-            {filteredHptItems.slice(0, visibleLimit).map((item) => {
+            {filteredHptItems.slice(0, visibleLimit).map((item, index, shown) => {
+              const dayKey = dayKeyOfItem(item);
+              const newDay = index === 0 || dayKey !== dayKeyOfItem(shown[index - 1]);
               const sentBadge: Record<HptSentiment, { text: string; cls: string }> = {
                 positive: {
                   text: 'TÍCH CỰC',
@@ -459,8 +485,13 @@ const HptCorporateTab = memo(function HptCorporateTab({
               };
               const sb = sentBadge[item.sentiment];
               return (
+                <Fragment key={item.id}>
+                {newDay && (
+                  <h3 className="sticky top-0 z-10 !border-0 !bg-[#0a1220] px-3 py-1.5 text-xs font-semibold text-cyan-200">
+                    {dayHeading(dayKey)}
+                  </h3>
+                )}
                 <article
-                  key={item.id}
                   className="perf-card px-3 py-2.5 transition hover:bg-slate-900/65"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
@@ -482,8 +513,14 @@ const HptCorporateTab = memo(function HptCorporateTab({
                         {sb.text}
                       </span>
                     </div>
-                    <span className="text-slate-500 tabular-nums">
-                      {item.dateLabel ?? formatRelativeTime(item.publishedAt)}
+                    <span className="text-slate-400 tabular-nums">
+                      {item.dateLabel === UNDATED
+                        ? 'chưa rõ ngày'
+                        : item.dateLabel
+                        ? 'chỉ có ngày'
+                        : dayKey === dayKeyOf(Date.now())
+                          ? `${clockFmt.format(item.publishedAt)} · ${formatRelativeTime(item.publishedAt)}`
+                          : clockFmt.format(item.publishedAt)}
                     </span>
                   </div>
 
@@ -529,6 +566,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     </div>
                   </div>
                 </article>
+                </Fragment>
               );
             })}
             {filteredHptItems.length > visibleLimit && (
