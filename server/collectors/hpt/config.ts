@@ -556,6 +556,15 @@ export function areSameHptStory(
   // Aggregators prefix the same filing with the relaying agency ("UBCKNN ...", "Công văn của VSDC v/v ...").
   const stripRelay = (t: string) => t.replace(/^(?:ủy ban chứng khoán nhà nước |công văn của \p{L}+ v v )/u, '');
   if (stripRelay(normA) === stripRelay(normB) && Math.abs(a.publishedAt - b.publishedAt) <= 3 * 86_400_000) return true;
+  if (a.category === 'exchange_filing' && b.category === 'exchange_filing' && Math.abs(a.publishedAt - b.publishedAt) <= 86_400_000) {
+    // One outlet titles a filing by its type only ("Nghị quyết Hội đồng quản trị"); another adds the subject.
+    const expand = (t: string) =>
+      stripRelay(t)
+        .replace(/(?<![\p{L}\p{N}])hđqt(?![\p{L}\p{N}])/gu, 'hội đồng quản trị')
+        .replace(/(?<![\p{L}\p{N}])đhđcđ(?![\p{L}\p{N}])/gu, 'đại hội đồng cổ đông');
+    const [short, long] = [expand(normA), expand(normB)].sort((x, y) => x.length - y.length);
+    if (short.split(' ').length <= 6 && `${long} `.startsWith(`${short} `)) return true;
+  }
   if (a.category === 'exchange_filing' || b.category === 'exchange_filing') return false;
   // Another outlet's headline that only extends this one, even if it was categorised differently.
   if (Math.abs(a.publishedAt - b.publishedAt) <= 2 * 86_400_000) {
