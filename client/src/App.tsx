@@ -16,7 +16,7 @@ import type {
 } from '@shared/types';
 import { FeatureInspector } from './components/FeatureInspector';
 import { LayerControlDock } from './components/LayerControlDock';
-import { LiveAlertStack, LiveTvPipWindow, WindyWeatherWindow } from './components/LiveOverlays';
+import { LiveAlertStack, WindyWeatherWindow } from './components/LiveOverlays';
 import { RightIntelPanel } from './components/RightIntelPanel';
 import type { RightTabId } from './components/right-panel/shared';
 import { TopCommandBar } from './components/TopCommandBar';
@@ -121,14 +121,8 @@ export function App() {
   const [mobileIntelOpen, setMobileIntelOpen] = useState<boolean>(false);
   const mobileIntelButtonRef = useRef<HTMLButtonElement>(null);
   const [desktopIntelOpen, setDesktopIntelOpen] = useState<boolean>(true);
-  const [viewMode, setViewMode] = useState<'map' | 'panel'>(() => {
-    try {
-      return window.localStorage?.getItem('world-monitor-view-mode') === 'panel' ? 'panel' : 'map';
-    } catch {
-      return 'map';
-    }
-  });
-  const [liveTvOpen, setLiveTvOpen] = useState<boolean>(false);
+  // Panel-only is the default; the map only opens from in-context actions (fly-to, search hit).
+  const [viewMode, setViewMode] = useState<'map' | 'panel'>('panel');
   const [windyOpen, setWindyOpen] = useState<boolean>(false);
   const [showWindParticles, setShowWindParticles] = useState<boolean>(false);
   const [showNightLights, setShowNightLights] = useState<boolean>(false);
@@ -440,17 +434,9 @@ export function App() {
     }
   }, [basemap]);
 
-  useEffect(() => {
-    try {
-      window.localStorage?.setItem('world-monitor-view-mode', viewMode);
-    } catch {
-      // Storage can be unavailable in privacy-restricted contexts.
-    }
-  }, [viewMode]);
   const handleToggleViewMode = useCallback(() => {
     setMobileIntelOpen(false);
-    // Live TV / Windy PiPs live on the map surface; close them so hidden video does not keep playing.
-    setLiveTvOpen(false);
+    // The Windy PiP lives on the map surface; close it so the hidden video does not keep playing.
     setWindyOpen(false);
     setViewMode((v) => (v === 'map' ? 'panel' : 'map'));
   }, []);
@@ -467,7 +453,6 @@ export function App() {
     setTheme(nextBasemap === 'dark-matter' ? 'dark' : 'light');
   }, []);
   const handleToggleDeadReckoning = useCallback(() => setDeadReckoning((v) => !v), [setDeadReckoning]);
-  const handleToggleLiveTv = useCallback(() => setLiveTvOpen((v) => !v), []);
   const handleToggleDesktopIntel = useCallback(() => setDesktopIntelOpen((v) => !v), []);
   const handleOpenCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
   const handleCloseCommandPalette = useCallback(() => setCommandPaletteOpen(false), []);
@@ -538,10 +523,6 @@ export function App() {
           setWindyOpen(false);
           return;
         }
-        if (liveTvOpen) {
-          setLiveTvOpen(false);
-          return;
-        }
         spotAbortRef.current?.abort();
         setSpotWeatherCoords(null);
         setSelectedFeature(null);
@@ -566,7 +547,6 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [
     commandPaletteOpen,
-    liveTvOpen,
     mobileIntelOpen,
     replayOpen,
     rulerOpen,
@@ -684,8 +664,6 @@ export function App() {
         priceFlashes={priceFlashes}
         deadReckoning={deadReckoning}
         onToggleDeadReckoning={handleToggleDeadReckoning}
-        liveTvOpen={liveTvOpen}
-        onToggleLiveTv={handleToggleLiveTv}
         desktopIntelOpen={desktopIntelOpen}
         onToggleDesktopIntel={handleToggleDesktopIntel}
         viewMode={viewMode}
@@ -945,10 +923,9 @@ export function App() {
             </div>
           )}
 
-          {/* Floating Bottom-Right Live News TV & Windy Weather Streamlines PiP */}
+          {/* Floating Bottom-Right Windy Weather Streamlines PiP */}
           <div className="pointer-events-none absolute bottom-10 right-2.5 z-30 flex max-h-[calc(100%-4rem)] flex-col items-end gap-2.5 overflow-y-auto sm:right-12 sm:z-20 sm:max-h-[calc(100%-3.5rem)]">
             <WindyWeatherWindow open={windyOpen} onClose={() => setWindyOpen(false)} />
-            <LiveTvPipWindow open={liveTvOpen} onClose={() => setLiveTvOpen(false)} />
           </div>
 
           {/* Initial Boot Loading Skeleton Badge */}

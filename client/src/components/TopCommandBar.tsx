@@ -22,7 +22,6 @@ import {
   SidebarSimple,
   Sun,
   Moon,
-  Television,
   WarningCircle,
   X,
 } from '@phosphor-icons/react';
@@ -67,8 +66,6 @@ interface TopCommandBarProps {
   priceFlashes: Record<string, FlashDirection>;
   deadReckoning: boolean;
   onToggleDeadReckoning: () => void;
-  liveTvOpen: boolean;
-  onToggleLiveTv: () => void;
   desktopIntelOpen?: boolean;
   onToggleDesktopIntel?: () => void;
   viewMode?: 'map' | 'panel';
@@ -145,8 +142,6 @@ export const TopCommandBar = memo(function TopCommandBar({
   priceFlashes,
   deadReckoning,
   onToggleDeadReckoning,
-  liveTvOpen,
-  onToggleLiveTv,
   desktopIntelOpen = true,
   onToggleDesktopIntel,
   viewMode = 'map',
@@ -372,23 +367,6 @@ export const TopCommandBar = memo(function TopCommandBar({
             <span className="hidden 2xl:inline">Trượt mượt</span>
           </button>
 
-          {/* Live TV PiP Toggle */}
-          <button
-            type="button"
-            onClick={onToggleLiveTv}
-            aria-pressed={liveTvOpen}
-            aria-label="Mở hoặc đóng truyền hình trực tiếp Live TV"
-            title="Mở cửa sổ truyền hình tin tức quốc tế trực tiếp (DW / France24 / Al Jazeera)"
-            className={`inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition sm:min-h-7 sm:min-w-0 ${
-              liveTvOpen
-                ? 'border-cyan-500/50 bg-cyan-500/18 text-cyan-200'
-                : 'border-slate-800 bg-[#0a1220] text-slate-300 hover:border-slate-700'
-            }`}
-          >
-            <Television size={14} />
-            <span className="hidden md:inline">Live TV</span>
-          </button>
-
           {onToggleRuler && (
             <button
               type="button"
@@ -485,22 +463,17 @@ export const TopCommandBar = memo(function TopCommandBar({
             <span className="hidden 2xl:inline">{theme === 'light' ? 'Tối' : 'Sáng'}</span>
           </button>
 
-          {/* View Mode: Map + Panel vs Panel-only (no map) */}
-          {onToggleViewMode && (
+          {/* Way back to panel-only; hidden in panel mode, where the map is not offered */}
+          {onToggleViewMode && viewMode === 'map' && (
             <button
               type="button"
               onClick={onToggleViewMode}
-              aria-pressed={viewMode === 'panel'}
-              title={viewMode === 'panel' ? 'Quay lại chế độ Bản đồ + Bảng' : 'Chế độ chỉ Bảng (ẩn bản đồ, bảng toàn màn hình)'}
-              aria-label={viewMode === 'panel' ? 'Chế độ bản đồ' : 'Chế độ chỉ bảng'}
-              className={`inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition sm:min-h-7 sm:min-w-0 ${
-                viewMode === 'panel'
-                  ? 'border-cyan-500/50 bg-cyan-500/18 text-cyan-200'
-                  : 'border-slate-800 bg-[#0a1220] text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200'
-              }`}
+              title="Chế độ chỉ Bảng (ẩn bản đồ, bảng toàn màn hình)"
+              aria-label="Chế độ chỉ bảng"
+              className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 sm:min-h-7 sm:min-w-0"
             >
-              {viewMode === 'panel' ? <MapTrifold size={14} weight="duotone" /> : <Rows size={14} weight="duotone" />}
-              <span className="hidden 2xl:inline">{viewMode === 'panel' ? 'Bản đồ' : 'Chỉ bảng'}</span>
+              <Rows size={14} weight="duotone" />
+              <span className="hidden 2xl:inline">Chỉ bảng</span>
             </button>
           )}
 

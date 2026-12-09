@@ -11,11 +11,16 @@ vi.mock('../client/src/components/TopCommandBar', () => ({ TopCommandBar: (props
 vi.mock('../client/src/components/LayerControlDock', () => ({ LayerControlDock: () => null }));
 vi.mock('../client/src/components/FeatureInspector', () => ({ FeatureInspector: () => null }));
 vi.mock('../client/src/components/LiveOverlays', () => ({
-  LiveAlertStack: () => null, LiveTvPipWindow: () => null, WindyWeatherWindow: () => null,
+  LiveAlertStack: () => null, WindyWeatherWindow: () => null,
 }));
 vi.mock('../client/src/components/right-panel/LiveIntelTab', () => ({
   LiveIntelTab: memo((props: unknown) => { intelRender(props); return null; }),
 }));
+
+// Panel-only is the default view; these tests exercise the map view, so switch to it first.
+async function enterMapView() {
+  await act(async () => topRender.mock.lastCall?.[0].onToggleViewMode());
+}
 
 it('does not rerender Live Intel for price ticks but still updates it for new map data', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -89,6 +94,7 @@ it('opens and closes the mobile drawer with Escape and restores focus', async ()
   const root = createRoot(container);
   try {
     await act(async () => root.render(<App />));
+    await enterMapView();
     const open = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Bảng Intel'));
     expect(open).toBeDefined();
     await act(async () => open?.click());
@@ -123,6 +129,7 @@ it('keeps the active radar snapshot stable across unrelated UI changes', async (
   const root = createRoot(container);
   try {
     await act(async () => root.render(<App />));
+    await enterMapView();
     const before = mapRender.mock.lastCall?.[0].weatherRadar;
     expect(before?.path).toBe('/frame');
     expect(topRender.mock.lastCall?.[0].theaters).toEqual(bootstrap.theaters);

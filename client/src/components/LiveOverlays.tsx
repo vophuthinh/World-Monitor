@@ -2,11 +2,9 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {
   BellSlash,
-  Broadcast,
   CloudLightning,
   Crosshair,
   Hurricane,
-  Television,
   WarningOctagon,
   Waves,
   Wind,
@@ -91,102 +89,6 @@ export function LiveAlertStack({ alerts, onDismiss, onMuteAll, onFlyTo }: LiveAl
           </div>
         );
       })}
-    </div>
-  );
-}
-
-interface LiveTvChannel {
-  id: string;
-  label: string;
-  embedUrl: string;
-}
-
-const LIVE_TV_CHANNELS: readonly LiveTvChannel[] = [
-  {
-    id: 'sky',
-    label: 'Sky News World',
-    embedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCoMdktPbSTixAyNGwb-UYkQ&autoplay=1&mute=1',
-  },
-  {
-    id: 'dw',
-    label: 'DW News Live',
-    embedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCknLrEdhRCp1aegoMqRaCZg&autoplay=1&mute=1',
-  },
-  {
-    id: 'france24',
-    label: 'France 24 EN',
-    embedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCQfwfsi5VrQ8yKZ-UWmAEFg&autoplay=1&mute=1',
-  },
-  {
-    id: 'aljazeera',
-    label: 'Al Jazeera Live',
-    embedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCNye-wNBqNL5ZzHSJj3l8Bg&autoplay=1&mute=1',
-  },
-  {
-    id: 'euronews',
-    label: 'Euronews Live',
-    embedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCSrZ3UV4jOidv8ppoVuvW9Q&autoplay=1&mute=1',
-  },
-];
-
-export function LiveTvPipWindow({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [channelId, setChannelId] = useState<string>('dw');
-
-  if (!open) return null;
-  const current = LIVE_TV_CHANNELS.find((c) => c.id === channelId) ?? LIVE_TV_CHANNELS[0];
-
-  return (
-    <div className="pointer-events-auto w-[336px] overflow-hidden rounded-lg border border-slate-800 bg-[#0a1220]/96 shadow-xl backdrop-blur-md">
-      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-slate-800 px-2.5 py-1.5">
-        <div className="flex items-center gap-1.5">
-          <Broadcast size={14} className="text-rose-400" />
-          <span className="text-xs font-semibold text-slate-200">Truyền hình trực tiếp</span>
-        </div>
-        <div className="flex items-center gap-1">
-          {LIVE_TV_CHANNELS.map((ch) => (
-            <button
-              key={ch.id}
-              type="button"
-              onClick={() => setChannelId(ch.id)}
-              className={`rounded px-1.5 py-0.5 font-mono text-[11px] transition ${
-                channelId === ch.id
-                  ? 'bg-cyan-500/20 font-semibold text-cyan-200'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {ch.label.replace(/ (News World|News Live|Live|EN)$/, '')}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng Live TV"
-            className="ml-1 rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-          >
-            <X size={13} />
-          </button>
-        </div>
-      </div>
-
-      <div className="relative aspect-video w-full bg-black">
-        <iframe
-          key={current.id}
-          src={current.embedUrl}
-          title={current.label}
-          loading="lazy"
-          referrerPolicy="strict-origin-when-cross-origin"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-          className="h-full w-full border-0"
-        />
-      </div>
-      <div className="flex items-center justify-between px-2.5 py-1 font-mono text-[11px] text-slate-400">
-        <span className="inline-flex items-center gap-1">
-          <Television size={11} className="text-cyan-400" />
-          {current.label}
-        </span>
-        <span>24/7 STREAM</span>
-      </div>
     </div>
   );
 }
