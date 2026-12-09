@@ -355,7 +355,7 @@ export interface CloudTarget {
 /**
  * Makes each word agree with what a click shows: the term is searched with the same matcher the tabs use,
  * in the news list and the tech list. The word opens the list with more hits, its count is that list's
- * 24-hour hit count, and a word with no hit (policy-only wording, a Trends query nobody wrote about) is dropped.
+ * 24-hour whole-word hit count (a click may list a few more prefix hits), and a word with no hit (policy-only wording, a Trends query nobody wrote about) is dropped.
  */
 export function resolveCloudWords(
   words: readonly CloudWord[],
@@ -368,7 +368,7 @@ export function resolveCloudWords(
   const lists = { news: recent(news), tech: recent(tech) };
   const out: ResolvedCloudWord[] = [];
   for (const w of words) {
-    const matches = createSearchMatcher(w.term);
+    const matches = createSearchMatcher(w.term, { wholeWord: true });
     const hits = {
       news: lists.news.filter((d) => matches(d.text)),
       tech: lists.tech.filter((d) => matches(d.text)),

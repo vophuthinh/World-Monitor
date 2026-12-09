@@ -197,6 +197,11 @@ describe('resolveCloudWords', () => {
     expect(resolveCloudWords([word('Lãi suất')], news, [], NOW)).toEqual([]);
   });
 
+  it('counts whole words only, so CLI does not count client', () => {
+    const news = [item('Chrome client cập nhật', 'A'), item('Client mới của Firefox', 'B')];
+    expect(resolveCloudWords([word('CLI')], news, [], NOW)).toEqual([]);
+  });
+
   it('ignores reports older than 24 hours', () => {
     const news = [item('Lãi suất giảm', 'A', 30), item('Lãi suất tăng', 'B', 30)];
     expect(resolveCloudWords([word('Lãi suất')], news, [], NOW)).toEqual([]);

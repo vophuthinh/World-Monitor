@@ -19,12 +19,13 @@ export function foldSearchText(text: string): string {
 }
 
 /** Matches only at the start of a word, so "HPT" does not hit "THPT", and tolerates variable whitespace. */
-export function createSearchMatcher(query: string): (haystack: string) => boolean {
+export function createSearchMatcher(query: string, opts: { wholeWord?: boolean } = {}): (haystack: string) => boolean {
   const normalized = foldSearchText(query).trim().replace(/\s+/g, ' ');
   if (!normalized) return () => false;
   const firstToken = normalized.split(' ')[0];
   const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}`, 'u');
+  // wholeWord also closes the end, so "CLI" no longer hits "client".
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}${opts.wholeWord ? '(?![\\p{L}\\p{N}])' : ''}`, 'u');
   return (haystack) => {
     if (!haystack) return false;
     const folded = foldSearchText(haystack);
