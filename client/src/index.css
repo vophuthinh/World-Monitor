@@ -503,7 +503,7 @@ dialog.command-palette-dialog::backdrop {
   --kw-accent: #0284c7;
   --kw-text: #0369a1;
 }
-:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="tech"] { --kw-accent: #0d9488; --kw-text: #0f766e; }
+:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="tech"] { --kw-accent: #0d9488; --kw-text: #115e59; }
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="policy"] { --kw-accent: #7e22ce; --kw-text: #6b21a8; }
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="trend"] { --kw-accent: #e11d48; --kw-text: #be123c; }
 
