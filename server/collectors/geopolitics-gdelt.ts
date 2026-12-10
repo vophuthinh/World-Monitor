@@ -353,6 +353,7 @@ export async function fetchGeopoliticsGdelt(): Promise<GeoPointFeature[]> {
     const { text } = await fetchTextWithTimeout(GDELT_GEO_URL, {
       timeoutMs: 6_500,
       retries: 0,
+      maxBytes: 25 * 1024 * 1024,
       userAgent: DEFAULT_BROWSER_UA,
       headers: { Accept: 'application/json' },
     });

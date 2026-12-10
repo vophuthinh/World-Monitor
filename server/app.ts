@@ -4,7 +4,6 @@ import type { Context } from 'hono';
 import { compress } from 'hono/compress';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
-import { THEATER_PRESETS, buildStaticGeoBundle } from '@shared/registries/index';
 import { collectExpiredMacroNotices } from '@shared/macro-health';
 import { resolveFreshVessels } from '@shared/maritime-freshness';
 import type {
@@ -27,6 +26,7 @@ import type {
   VietnamEnvSnapshot,
 } from '@shared/types';
 import type { CollectorScheduler } from './cache/scheduler';
+import { sanitizeSourceError } from './cache/snapshot-store';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
 import { fetchVnStockChartSeries, isValidVnStockSymbol } from './collectors/markets/vn-stock-chart';
 import { fetchVietnamForecasts } from './collectors/vietnam-forecast';
@@ -43,7 +43,6 @@ import { setBounded } from './lib/bounded-map';
 import type { RegimeHistoryLedger } from './lib/regime-ledger';
 import { RealtimeHub, encodeSseEventFrame } from './realtime/hub';
 
-const STATIC_GEO_BUNDLE = buildStaticGeoBundle();
 /** Cap on simultaneous live (SSE) connections; the API has no login, so anyone on the network can open one. */
 export const MAX_SSE_CLIENTS = 200;
 /** A client that lets this many frames pile up unread is dropped instead of buffered without bound. */
@@ -109,11 +108,9 @@ export function isAllowedRequestHost(reqUrl: string, rawHostHeader?: string): bo
 
 const RATE_LIMIT_MAP_MAX = 5_000;
 
-/** Socket address by default; X-Real-IP or rightmost X-Forwarded-For only when TRUST_PROXY=1. */
+/** Socket address by default; rightmost X-Forwarded-For (or X-Real-IP fallback) only when TRUST_PROXY=1. */
 function clientIpOf(c: Context): string {
   if (process.env.TRUST_PROXY === '1') {
-    const realIp = c.req.header('x-real-ip')?.trim();
-    if (realIp) return realIp;
     const xffParts = (c.req.header('x-forwarded-for') ?? '')
       .split(',')
       .map((part) => part.trim())
@@ -121,6 +118,8 @@ function clientIpOf(c: Context): string {
     if (xffParts.length > 0) {
       return xffParts[xffParts.length - 1];
     }
+    const realIp = c.req.header('x-real-ip')?.trim();
+    if (realIp) return realIp;
   }
   try {
     return getConnInfo(c).remote.address ?? 'local';
@@ -165,16 +164,18 @@ export function createApp(
     await next();
   });
 
-  // Anti CSRF: browsers always send Origin on cross-origin writes. CORS only hides responses,
-  // it does not stop a simple POST from executing, so reject untrusted write origins here.
+  // Anti CSRF & cross-site SSE/API exhaustion: block cross-site browser requests across all /api/*
+  // endpoints (including GET /api/stream) unless Origin is explicitly allowlisted, and reject
+  // untrusted Origin headers on state-mutating methods.
   app.use('/api/*', async (c, next) => {
+    const origin = c.req.header('origin');
+    const secFetchSite = c.req.header('sec-fetch-site')?.trim().toLowerCase();
+    if (secFetchSite === 'cross-site' && (!origin || !resolveAllowedOrigin(origin))) {
+      return c.json({ error: 'Cross-site request blocked' }, 403);
+    }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
-      const origin = c.req.header('origin');
       if (origin && !resolveAllowedOrigin(origin)) {
         return c.json({ error: 'Origin not allowed' }, 403);
-      }
-      if (c.req.header('sec-fetch-site') === 'cross-site') {
-        return c.json({ error: 'Cross-site request blocked' }, 403);
       }
     }
     await next();
@@ -274,24 +275,56 @@ export function createApp(
     return c.json(store.getAllHealth());
   });
 
+  const vietnamForecastBuckets = new Map<string, number[]>();
+  let vietnamForecastFailedAt = 0;
+  const VIETNAM_FORECAST_FAIL_COOLDOWN_MS = 10_000;
   app.get('/api/vietnam-forecast', async (c) => {
+    const now = Date.now();
+    const clientIp = clientIpOf(c);
+    const recent = (vietnamForecastBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= 15) {
+      return c.json({ error: 'Tra cứu dự báo Việt Nam quá nhanh, vui lòng đợi ít giây.' }, 429);
+    }
+    setBounded(vietnamForecastBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
+
+    const currentMonth = new Date(now + 7 * 3_600_000).toISOString().slice(0, 7);
+    const cachedMonth = vietnamForecastCache
+      ? new Date(vietnamForecastCache.generatedAt + 7 * 3_600_000).toISOString().slice(0, 7)
+      : '';
+    const isFresh =
+      Boolean(vietnamForecastCache) &&
+      now - vietnamForecastCache!.generatedAt < 6 * 3_600_000 &&
+      currentMonth === cachedMonth;
+
+    if (isFresh && vietnamForecastCache) {
+      return c.json(vietnamForecastCache);
+    }
+
+    if (
+      vietnamForecastFailedAt > 0 &&
+      now - vietnamForecastFailedAt < VIETNAM_FORECAST_FAIL_COOLDOWN_MS
+    ) {
+      if (vietnamForecastCache) {
+        return c.json(vietnamForecastCache);
+      }
+      return c.json({ error: 'Không thể tải dữ liệu dự báo Việt Nam từ World Bank' }, 503);
+    }
+
     try {
-      const now = Date.now();
-      const currentMonth = new Date(now + 7 * 3_600_000).toISOString().slice(0, 7);
-      const cachedMonth = vietnamForecastCache
-        ? new Date(vietnamForecastCache.generatedAt + 7 * 3_600_000).toISOString().slice(0, 7)
-        : '';
-      if (!vietnamForecastCache || now - vietnamForecastCache.generatedAt >= 6 * 3_600_000 || currentMonth !== cachedMonth) {
-        vietnamForecastRequest ??= fetchVietnamForecasts();
-        try {
-          vietnamForecastCache = await vietnamForecastRequest;
-        } finally {
-          vietnamForecastRequest = undefined;
-        }
+      vietnamForecastRequest ??= fetchVietnamForecasts(new Date(now));
+      try {
+        vietnamForecastCache = await vietnamForecastRequest;
+        vietnamForecastFailedAt = 0;
+      } finally {
+        vietnamForecastRequest = undefined;
       }
       return c.json(vietnamForecastCache);
     } catch (error) {
-      console.error('[vietnam-forecast]', error);
+      vietnamForecastFailedAt = Date.now();
+      console.error('[vietnam-forecast]', sanitizeSourceError(error));
+      if (vietnamForecastCache) {
+        return c.json(vietnamForecastCache);
+      }
       return c.json({ error: 'Không thể tải dữ liệu dự báo Việt Nam từ World Bank' }, 503);
     }
   });
@@ -328,9 +361,10 @@ export function createApp(
       const result = await lookupLiveIocOrCve(q);
       return c.json(result);
     } catch (err) {
+      const status = (err as { status?: number })?.status === 503 ? 503 : 400;
       return c.json(
         { error: err instanceof Error ? err.message : 'Không thể tra cứu IOC/CVE' },
-        400,
+        status,
       );
     }
   });
@@ -537,7 +571,6 @@ export function createApp(
         natural: store.get<GeoPointFeature[]>('natural-events', now) ?? [],
         geopolitics: store.get<GeoPointFeature[]>('geopolitics-gdelt', now) ?? [],
       },
-      staticGeo: STATIC_GEO_BUNDLE,
       markets: {
         quotes: rawMarkets?.quotes ?? [],
         crypto: rawMarkets?.crypto ?? [],
@@ -557,7 +590,6 @@ export function createApp(
       },
       predictions: predictionsPayload,
       news: resolvedNews,
-      theaters: [...THEATER_PRESETS],
       health: store.getAllHealth(now),
       aisStreamConfigured: Boolean(options.aisStreamConfigured),
       newsStreamStats: options.getNewsStreamStats?.(),

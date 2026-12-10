@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { NewsItem } from '@shared/types';
 import { groupNewsByCountry } from '@shared/intelligence';
+import { safeHref } from '../../lib/safe-href';
 import { formatRelativeTime } from './shared';
 
 const MAX_HEADLINES = 5;
@@ -33,22 +34,29 @@ export function NewsByCountrySection({ news }: { news: readonly NewsItem[] }) {
                     : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-700 hover:text-slate-100'
                 }`}
               >
-                {g.name} <span className="font-mono text-slate-400">{g.items.length}</span>
+                {g.name}{' '}
+                <span
+                  className={`font-mono tabular-nums ${
+                    g.code === active.code ? 'text-cyan-300' : 'text-slate-400'
+                  }`}
+                >
+                  {g.items.length}
+                </span>
               </button>
             ))}
           </div>
           <ul className="mt-2 divide-y divide-slate-800/80 rounded-md border border-slate-800/80 bg-slate-900/70">
             {active.items.slice(0, MAX_HEADLINES).map((item) => (
-              <li key={item.id} className="px-2.5 py-2">
+              <li key={item.id} className="px-2.5 py-2 transition-colors hover:bg-slate-800/45">
                 <a
-                  href={item.url}
+                  href={safeHref(item.url)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs leading-snug text-slate-100 hover:text-cyan-200"
+                  className="block text-xs font-medium leading-snug text-slate-100 transition hover:text-cyan-300"
                 >
-                  {item.titleVi ?? item.title}
+                  {item.titleVi || item.title}
                 </a>
-                <div className="mt-0.5 font-mono text-[11px] text-slate-400">
+                <div className="mt-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
                   {item.source} · {formatRelativeTime(item.publishedAt)}
                 </div>
               </li>

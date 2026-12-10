@@ -84,17 +84,18 @@ describe('Tactical, Market & Workflow Upgrades (#1, #4, #5, #6)', () => {
         );
       });
 
-      // Type "HPT" in CommandPaletteModal and press Enter -> dispatches onInspectVnStock('HPT')
+      // Type "FPT" in CommandPaletteModal and press Enter -> dispatches onInspectVnStock('FPT');
+      // Type "HPT" -> matched tab-hpt ranks #1 and dyn-stock:HPT ranks #2
       const cmdInput = container.querySelector('input[placeholder*="Gõ lệnh"]') as HTMLInputElement;
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
       await act(async () => {
-        setter.call(cmdInput, 'hpt');
+        setter.call(cmdInput, 'fpt');
         cmdInput.dispatchEvent(new Event('input', { bubbles: true }));
       });
       await act(async () => {
         cmdInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       });
-      expect(inspectStockSpy).toHaveBeenCalledWith('HPT');
+      expect(inspectStockSpy).toHaveBeenCalledWith('FPT');
 
       const md = buildExecutiveBriefingMarkdown(null);
       expect(md).toContain('# BÁO CÁO TỔNG HỢP TRẠM TIN');

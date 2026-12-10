@@ -128,12 +128,20 @@ function extractEntryUrl(rawLink: unknown): string {
   return '';
 }
 
+export function normalizeBsiAdvisoryTags(raw: string): string {
+  return raw
+    .replace(/\[\s*kritisch\s*\]/gi, '[Nghiêm trọng]')
+    .replace(/\[\s*hoch\s*\]/gi, '[Cao]')
+    .replace(/\[\s*mittel\s*\]/gi, '[Trung bình]')
+    .replace(/\[\s*niedrig\s*\]/gi, '[Thấp]');
+}
+
 function inferTechSeverity(title: string, subCategory: TechSubCategory): SeverityLevel | undefined {
   if (
     subCategory === 'cyber' &&
-    /\b(zero-day|0-day|actively exploited|ransomware|critical|rce|remote code execution|cve-\d{4}-\d+|backdoor|apt\d*)\b/i.test(
+    (/(?:\[(?:kritisch|nghiêm trọng)\])|\b(zero-day|0-day|actively exploited|ransomware|critical|rce|remote code execution|cve-\d{4}-\d+|backdoor|apt\d*)\b/i.test(
       title,
-    )
+    ))
   ) {
     return 'critical';
   }
@@ -226,6 +234,7 @@ export function parseTechFeedXml(
     if (isYouTubeFeed) {
       title = title.replace(/(?:\s+#[\p{L}\p{N}_-]+)+\s*$/u, '').trim();
     }
+    title = normalizeBsiAdvisoryTags(title);
     const url =
       sanitizeHttpUrl(extractEntryUrl(entry?.link)) ??
       sanitizeHttpUrl(cleanNodeText(entry?.id)) ??
@@ -235,8 +244,11 @@ export function parseTechFeedXml(
     if (feed.msTopic === 'ms_learn' && isMsLearnNoiseTitle(title)) continue;
     if (isMicrosoftFeedNoise(title, url, feed)) continue;
 
+    const isVnDayFirstFeed =
+      (feed.subCategory === 'vn_tech' || /[?&]hl=vi\b/i.test(feed.url)) &&
+      !/tuoitre\.vn/i.test(feed.url);
     const rawDate = cleanNodeText(entry?.pubDate ?? entry?.published ?? entry?.updated);
-    const parsedTs = rawDate ? parseFeedDate(rawDate) : Number.NaN;
+    const parsedTs = rawDate ? parseFeedDate(rawDate, { preferDayFirst: isVnDayFirstFeed }) : Number.NaN;
     if (isMsLearnSearchRss && !Number.isFinite(parsedTs)) continue;
     // Deduplicate companion "Video: <Same Title>" posts within MVP blogs so every slot holds a distinct topic
     const baseStoryKey = title
@@ -478,7 +490,8 @@ export const AD_TITLE_RE =
   /coupon|promo codes?|discount codes?|\d+% off\b|\bsave\s+\d+%|\bpre-order\s+now\b|\bin-person\s+courses?\b|mã giảm giá|mã khuyến mãi|named (a )?leader|magic quadrant|frost radar|\bwebinar\b/i;
 
 /** General-interest outlets: their "technology" feeds carry curiosities too, so require a tech keyword. */
-const GENERAL_PRESS_RE = /^(GenK|Dân Trí|Tuổi Trẻ|Thanh Niên|VietnamPlus|VnExpress|Tạp chí Tia Sáng|BBC |Nature |Wired$|The Verge$|Ars Technica)/;
+const GENERAL_PRESS_RE =
+  /^(GenK|Dân Trí|Tuổi Trẻ|Thanh Niên|VietnamPlus|VnExpress|Tạp chí Tia Sáng|BBC |Nature |Wired$|The Verge$|The Verge · Microsoft$|Neowin · Microsoft$|Microsoft tại Việt Nam$|Ars Technica)/;
 const TECH_KEYWORD_RE = new RegExp(
   '(?<![\\p{L}\\p{N}])(trí tuệ nhân tạo|machine learning|chatbot|llm|gpt[\\w.-]*|openai|anthropic|claude|gemini|google|microsoft|nvidia|apple|meta|samsung|tsmc|' +
     'robots?|chips?|bán dẫn|semiconductors?|phần mềm|software|mã nguồn|open source|lập trình|developers?|api|thuật toán|algorithms?|mô hình ngôn ngữ|' +
@@ -494,18 +507,21 @@ export const canClusterTechStory = (item: {
   subCategory?: TechSubCategory;
 }): boolean => !item.cveId && !item.source.startsWith('Release ·');
 
-/** Curated Microsoft/Learn feeds are also on topic by construction, skipping narrow AI/chip LLM filtering. */
+/** Curated Microsoft/Learn/MVP feeds are on topic by construction; press outlets still go through relevance judging. */
 const needsRelevanceJudging = (item: {
   source: string;
   cveId?: string;
   subCategory?: TechSubCategory;
-}): boolean => canClusterTechStory(item) && item.subCategory !== 'microsoft';
+  msOrigin?: TechFeedDefinition['msOrigin'];
+}): boolean =>
+  canClusterTechStory(item) && (item.subCategory !== 'microsoft' || GENERAL_PRESS_RE.test(item.source));
 
 export function isTechArticle(item: {
   source: string;
   title: string;
   cveId?: string;
   subCategory?: TechSubCategory;
+  msOrigin?: TechFeedDefinition['msOrigin'];
 }): boolean {
   if (AD_TITLE_RE.test(item.title)) return false;
   if (!needsRelevanceJudging(item)) return true;
@@ -545,7 +561,9 @@ async function loadTechFeed(definition: TechFeedDefinition, now: number): Promis
   return parseTechFeedXml(text, feed, now);
 }
 
-export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
+export async function fetchTechCyberIntelligence(
+  previous?: TechCyberSnapshot | null,
+): Promise<TechCyberSnapshot> {
   const now = Date.now();
 
   const [
@@ -686,7 +704,7 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
     }
   }
 
-  if (rawItems.length === 0 && ghDailyRepos.length === 0) {
+  if (rawItems.length === 0 && ghDailyRepos.length === 0 && ghWeeklyRepos.length === 0) {
     throw new Error('All Tech/AI/Cyber intelligence feeds timed out');
   }
 
@@ -728,25 +746,39 @@ export async function fetchTechCyberIntelligence(): Promise<TechCyberSnapshot> {
   const translatedAll = await globalViTranslator.translateBatch(allTextsToTranslate);
 
   const enrichedItems: TechCyberItem[] = balanced.map((item, idx) => {
-    const cleanTitle = sanitizeSeaSovereigntyText(item.title);
+    const cleanTitle = normalizeBsiAdvisoryTags(sanitizeSeaSovereigntyText(item.title));
     return {
       ...item,
       title: cleanTitle,
-      titleVi: sanitizeSeaSovereigntyText(translatedAll[idx] || item.titleVi || cleanTitle),
+      titleVi: normalizeBsiAdvisoryTags(
+        sanitizeSeaSovereigntyText(translatedAll[idx] || item.titleVi || cleanTitle),
+      ),
     };
   });
 
   const dailyOffset = balanced.length;
-  const enrichedDaily: GitHubTrendingRepo[] = ghDailyRepos.map((repo, idx) => ({
+  const freshDaily: GitHubTrendingRepo[] = ghDailyRepos.map((repo, idx) => ({
     ...repo,
     descriptionVi: translatedAll[dailyOffset + idx] || repo.description,
   }));
+  const enrichedDaily =
+    freshDaily.length > 0
+      ? freshDaily
+      : previous?.githubTrending?.daily && previous.githubTrending.daily.length > 0
+        ? previous.githubTrending.daily
+        : freshDaily;
 
   const weeklyOffset = dailyOffset + ghDailyRepos.length;
-  const enrichedWeekly: GitHubTrendingRepo[] = ghWeeklyRepos.map((repo, idx) => ({
+  const freshWeekly: GitHubTrendingRepo[] = ghWeeklyRepos.map((repo, idx) => ({
     ...repo,
     descriptionVi: translatedAll[weeklyOffset + idx] || repo.description,
   }));
+  const enrichedWeekly =
+    freshWeekly.length > 0
+      ? freshWeekly
+      : previous?.githubTrending?.weekly && previous.githubTrending.weekly.length > 0
+        ? previous.githubTrending.weekly
+        : freshWeekly;
 
   const infraStatus: TechInfraStatus[] = [];
   if (azureStatusResult) {

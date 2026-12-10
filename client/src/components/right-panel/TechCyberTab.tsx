@@ -542,9 +542,15 @@ const TechCyberTab = memo(function TechCyberTab({
                         {item.source}
                       </span>
                       {item.subCategory === 'microsoft' && item.msOrigin === 'community' && (
-                        <span className="shrink-0 rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-200">
-                          MVP · ĐỘC LẬP
-                        </span>
+                        /\b(The Verge|Neowin|Microsoft tại Việt Nam)\b/i.test(item.source) ? (
+                          <span className="shrink-0 rounded border border-sky-500/40 bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-bold text-sky-200">
+                            BÁO CHÍ · MS
+                          </span>
+                        ) : (
+                          <span className="shrink-0 rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-200">
+                            MVP · ĐỘC LẬP
+                          </span>
+                        )
                       )}
                       {item.cveId && (
                         <button

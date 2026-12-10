@@ -187,7 +187,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     intervalMs: 300_000,
     retainMs: 6 * 3_600_000,
     countItems: (snap) => snap.kpHistory24h.length || 1,
-    fetcher: () => fetchSpaceWeather(),
+    fetcher: (prev) => fetchSpaceWeather(prev),
   });
 
   scheduler.registerCollector<VietnamEnvSnapshot>({
@@ -196,7 +196,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     intervalMs: 300_000,
     retainMs: 4 * 3_600_000,
     countItems: (snap) => snap.locations.length + (snap.alerts?.length ?? 0),
-    fetcher: () => fetchVietnamEnvironment(),
+    fetcher: (prev) => fetchVietnamEnvironment(prev),
   });
 
   scheduler.registerCollector<MarketSnapshot>({
@@ -207,7 +207,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     retainExpiredForDiagnostics: true,
     countItems: (snap) =>
       snap.quotes.length + snap.crypto.length + (snap.vnGold?.length ?? 0) + (snap.vn30?.length ?? 0),
-    fetcher: (prev) => fetchMarketsAndCrypto(prev),
+    fetcher: (prev, getLatest) => fetchMarketsAndCrypto(prev, getLatest),
   });
 
   scheduler.registerCollector({
@@ -219,13 +219,13 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     fetcher: () => fetchWorldBankMacro(),
   });
 
-  scheduler.registerCollector({
+  scheduler.registerCollector<PredictionItem[]>({
     id: 'polymarket',
     label: 'Polymarket Top Hot (+ CLOB Live WS · 90s)',
     intervalMs: 90_000,
     retainMs: 6 * 3_600_000,
     countItems: (items) => items.length,
-    fetcher: () => fetchPolymarketPredictions(),
+    fetcher: (prev, getLatest) => fetchPolymarketPredictions(prev, getLatest),
   });
 
   scheduler.registerCollector<GoogleTrendsSnapshot>({
@@ -243,7 +243,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     intervalMs: 1_800_000,
     retainMs: 6 * 3_600_000,
     countItems: (snap) => snap.items.length,
-    fetcher: () => fetchWorldAttention(),
+    fetcher: (prev) => fetchWorldAttention(prev),
   });
 
   scheduler.registerCollector({
@@ -262,7 +262,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     retainMs: 8 * 3_600_000,
     countItems: (snap) =>
       snap.items.length + (snap.githubTrending?.daily.length ?? 0),
-    fetcher: () => fetchTechCyberIntelligence(),
+    fetcher: (prev) => fetchTechCyberIntelligence(prev),
   });
 
   scheduler.registerCollector<PolicyLegalSnapshot>({
@@ -280,7 +280,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     intervalMs: 300_000,
     retainMs: 12 * 3_600_000,
     countItems: (snap) => snap.items.length + (snap.stock ? 1 : 0),
-    fetcher: (prev) => fetchHptCompanyIntelligence(prev),
+    fetcher: (prev, getLatest) => fetchHptCompanyIntelligence(prev, getLatest),
   });
 
   scheduler.registerCollector<AiSitrepSnapshot>({

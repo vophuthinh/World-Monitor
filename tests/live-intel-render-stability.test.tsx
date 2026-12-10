@@ -29,9 +29,8 @@ it('does not rerender Live Intel for price ticks but still updates it for new ve
   const bootstrap: BootstrapResponse = {
     serverTime: now,
     layers: { vessels: [], cyberThreats: [], earthquakes: [], natural: [], geopolitics: [] },
-    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
     markets: { quotes: [], crypto: [{ id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', priceUsd: 100, changePercent24h: 0, marketCapUsd: null, volume24hUsd: null, updatedAt: now }], fearGreed: null, macro: [], updatedAt: now },
-    predictions: [], news: [], theaters: [], health: [],
+    predictions: [], news: [], health: [],
   };
   vi.stubGlobal('EventSource', MockEventSource);
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => bootstrap })));

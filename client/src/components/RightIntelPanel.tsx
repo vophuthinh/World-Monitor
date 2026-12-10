@@ -171,6 +171,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const [techJumpPayload, setTechJumpPayload] = useState<TechCyberJumpPayload | null>(null);
   const [newsJumpPayload, setNewsJumpPayload] = useState<NewsJumpPayload | null>(null);
   const [policyJumpPayload, setPolicyJumpPayload] = useState<PolicyJumpPayload | null>(null);
+  const [policyGraphActive, setPolicyGraphActive] = useState<boolean>(false);
   const [stockJumpPayload, setStockJumpPayload] = useState<{ symbol: string; seq: number } | null>(null);
   const lastExternalSeqRef = useRef<number>(0);
   const jumpSeqRef = useRef<number>(0);
@@ -185,6 +186,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
 
   const handleConsumePolicyJump = useCallback((seq: number) => {
     setPolicyJumpPayload((prev) => (prev?.seq === seq ? null : prev));
+  }, []);
+
+  const handlePolicySubViewChange = useCallback((mode: 'list' | 'graph') => {
+    setPolicyGraphActive(mode === 'graph');
   }, []);
 
   const handleConsumeStockJump = useCallback((seq: number) => {
@@ -354,9 +359,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
 
   const hptSnapshot = useFrozenWhenInactive(hptIntel, hptActive);
   const hptFrozenStats = useFrozenWhenInactive(hptSentimentStats, hptActive);
+  const ContainerTag = fullWidth ? 'main' : 'aside';
 
   return (
-    <aside
+    <ContainerTag
       data-wide={fullWidth || undefined}
       data-feed-view={feedView}
       className={`intel-panel flex h-full w-full flex-col bg-[#090e18] ${
@@ -466,7 +472,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           ) : null}
         </button>
         </nav>
-        {fullWidth && ['news', 'techCyber', 'policy', 'hpt'].includes(activeTab) && (
+        {fullWidth &&
+          ['news', 'techCyber', 'policy', 'hpt'].includes(activeTab) &&
+          !(activeTab === 'policy' && policyGraphActive) && (
           <div role="group" aria-label="Kiểu hiển thị tin" className="hidden shrink-0 items-center gap-0.5 border-l border-slate-800 px-2 lg:flex">
             {(
               [
@@ -590,6 +598,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 onForceRefresh={onForceRefresh}
                 jumpPayload={policyJumpPayload}
                 onConsumeJump={handleConsumePolicyJump}
+                onSubViewChange={handlePolicySubViewChange}
               />
             </Suspense>
           </div>
@@ -637,6 +646,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           </div>
         )}
       </div>
-    </aside>
+    </ContainerTag>
   );
 });

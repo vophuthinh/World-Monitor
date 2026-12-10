@@ -34,13 +34,27 @@ export function isCurrentAnnualPeriod(period: number | null | undefined, now: nu
  * Cumulative "nT/yyyy" figures of the current year, or last year's full-year "12T" figure until the
  * current year's first cumulative release (2T, early March) replaces it.
  */
-export function isUsableVnYtdPeriod(period: string | undefined, now: number): boolean {
+export function isUsableVnYtdPeriod(
+  period: string | undefined,
+  now: number,
+  options?: { allowEarlyJan11T?: boolean },
+): boolean {
   const match = period?.match(/^(\d{1,2})T\/(20\d{2})$/);
   if (!match) return false;
+  const month = Number(match[1]);
+  const year = Number(match[2]);
+  if (month < 1 || month > 12) return false;
   const vnNow = new Date(now + 7 * 3_600_000);
-  const year = vnNow.getUTCFullYear();
-  if (Number(match[2]) === year) return true;
-  return Number(match[2]) === year - 1 && match[1] === '12' && vnNow.getUTCMonth() <= 2;
+  const nowYear = vnNow.getUTCFullYear();
+  if (year === nowYear) return true;
+  if (year === nowYear - 1 && month === 12 && vnNow.getUTCMonth() <= 2) return true;
+  return Boolean(
+    options?.allowEarlyJan11T &&
+      year === nowYear - 1 &&
+      month === 11 &&
+      vnNow.getUTCMonth() === 0 &&
+      vnNow.getUTCDate() <= VN_RELEASE_DAY,
+  );
 }
 
 export function usableWorldBankIndicators(rows: readonly MacroCountryIndicator[], now: number): MacroCountryIndicator[] {

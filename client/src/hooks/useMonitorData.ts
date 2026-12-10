@@ -542,9 +542,24 @@ export function useMonitorData() {
             );
           } else if (ev.type === 'collector_sync') {
             setData((prev) => (prev ? { ...prev, health: ev.health } : prev));
-            // Ignore fast/realtime collectors covered by SSE or /api/live-fast; coalesce slower snapshots
-            if (!LIVE_FAST_OR_STREAM_COLLECTORS.has(ev.collectorId)) {
-              scheduleCoalescedBootstrap();
+            // Skip refetch when collector run failed; route markets-crypto to lightweight /api/live-fast (~15 KB vs ~250 KB)
+            const synced =
+              ev.health.length > 0 ? ev.health.find((h) => h.id === ev.collectorId) : undefined;
+            const syncFailedOrUnchanged =
+              Boolean(synced) &&
+              (synced!.status === 'error' ||
+                synced!.lastSuccessAt === null ||
+                synced!.lastSuccessAt < ev.ts - 5_000);
+            if (!syncFailedOrUnchanged && !LIVE_FAST_OR_STREAM_COLLECTORS.has(ev.collectorId)) {
+              if (ev.collectorId === 'markets-crypto') {
+                if (typeof document === 'undefined' || !document.hidden) {
+                  void loadLiveFast();
+                } else {
+                  missedHiddenBootstrapRef.current = true;
+                }
+              } else {
+                scheduleCoalescedBootstrap();
+              }
             }
           } else if (ev.type === 'breaking_alert' && !alertsMutedRef.current) {
             const alertId = ev.alert.id;

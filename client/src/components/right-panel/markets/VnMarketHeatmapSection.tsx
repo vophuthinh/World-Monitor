@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { SquaresFour } from '@phosphor-icons/react';
 import { computeSquarifiedTreemap, type TreemapRect } from '@shared/vn-stock-quant';
 import type { HoseMicrostructureSnapshot, Vn30StockQuote } from '@shared/types';
@@ -82,6 +82,13 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
   const hasVn30 = (vn30?.length ?? 0) >= 4;
   const [scope, setScope] = useState<HeatmapScope | null>(null); // null = not picked yet, VN30 first
   const [colorMetric, setColorMetric] = useState<HeatmapColorMetric>('change');
+  const treemapRef = useRef<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(() =>
+    typeof window !== 'undefined' && window.innerWidth > 0
+      ? Math.max(240, window.innerWidth - 48)
+      : 640,
+  );
+  const isNarrowMobile = containerWidth < 460;
 
   const activeScope: HeatmapScope = scope !== 'sectors' && hasVn30 ? 'vn30' : hasSectors ? 'sectors' : 'vn30';
   const hasForeignData =
@@ -106,7 +113,8 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
         foreignBySym.set(leader.symbol, leader.netValueBillionVnd);
       }
 
-      const items = vn30.slice(0, 24).map((st) => {
+      const maxVn30Symbols = isNarrowMobile ? 16 : 24;
+      const items = vn30.slice(0, maxVn30Symbols).map((st) => {
         const priceK = st.closeThousandVnd ?? st.priceThousandVnd;
         const estBillionVnd =
           tradedBySym.get(st.symbol) ??
@@ -145,9 +153,27 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
     }
 
     return [];
-  }, [activeScope, vn30, hose]);
+  }, [activeScope, vn30, hose, isNarrowMobile]);
 
-  if (layoutRects.length === 0) return null;
+  const hasRects = layoutRects.length > 0;
+  useEffect(() => {
+    const el = treemapRef.current;
+    if (!el || !hasRects) return;
+    const syncWidth = () => {
+      if (el.clientWidth > 0) {
+        setContainerWidth(el.clientWidth);
+      } else if (typeof window !== 'undefined' && window.innerWidth > 0) {
+        setContainerWidth(Math.max(240, window.innerWidth - 48));
+      }
+    };
+    syncWidth();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasRects]);
+
+  if (!hasRects) return null;
 
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
@@ -210,6 +236,7 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
       </p>
 
       <div
+        ref={treemapRef}
         role="group"
         aria-label="Bản đồ nhiệt thanh khoản và biến động cổ phiếu Việt Nam"
         className="relative mt-2.5 h-[224px] w-full overflow-hidden rounded-md border border-slate-800/90 bg-slate-950/70"
@@ -218,8 +245,13 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
           const d = rect.data;
           const missing = activeMetric === 'foreign' ? d.foreignNetBillionVnd === undefined : d.changePct === null;
           const tone = tileTone(activeMetric, d.changePct ?? 0, d.foreignNetBillionVnd ?? 0);
-          const isCompact = rect.w < 13 || rect.h < 15;
-          const isTiny = rect.w < 9 || rect.h < 10.5;
+          const tilePxW = (rect.w / 100) * containerWidth;
+          const tilePxH = (rect.h / 100) * 224;
+          const isShortTicker = d.label.length <= 3;
+          const showLabel = tilePxW >= 24 && tilePxH >= 16;
+          const isNarrowTile = tilePxW < 38;
+          const isCompact = rect.w < 13 || rect.h < 15 || tilePxW < 54;
+          const isTiny = rect.w < 9 || rect.h < 10.5 || tilePxW < 42 || tilePxH < 28;
           const metricLabel = missing
             ? '—'
             : activeMetric === 'foreign'
@@ -249,14 +281,25 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
                 key={rect.id}
                 type="button"
                 title={tooltip}
+                aria-label={!showLabel ? tooltip : undefined}
                 onClick={() => onPickSymbol(d.clickableSymbol!)}
                 style={commonStyle}
-                className="absolute flex flex-col items-center justify-center overflow-hidden border p-0.5 text-center font-mono transition hover:z-10 hover:ring-1 hover:ring-cyan-400/60 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:outline-none"
+                className={`absolute flex flex-col items-center justify-center overflow-hidden border ${
+                  isNarrowTile ? 'px-0 py-0.5' : 'p-0.5'
+                } text-center font-mono transition hover:z-10 hover:ring-1 hover:ring-cyan-400/60 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:outline-none`}
               >
-                <span className={`max-w-full truncate text-[11px] font-bold leading-tight ${tone.text}`}>
-                  {d.label}
-                </span>
-                {!isTiny && (
+                {showLabel && (
+                  <span
+                    className={
+                      isNarrowTile && isShortTicker
+                        ? `whitespace-nowrap text-[10px] font-bold leading-tight tracking-tighter ${tone.text}`
+                        : `max-w-full truncate text-[11px] font-bold leading-tight ${tone.text}`
+                    }
+                  >
+                    {d.label}
+                  </span>
+                )}
+                {showLabel && !isTiny && (
                   <span className={`max-w-full truncate text-[11px] leading-tight tabular-nums ${tone.sub}`}>
                     {metricLabel}
                   </span>
@@ -270,17 +313,27 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
               key={rect.id}
               title={tooltip}
               style={commonStyle}
-              className="absolute flex flex-col items-center justify-center overflow-hidden border p-1 text-center font-mono"
+              className={`absolute flex flex-col items-center justify-center overflow-hidden border ${
+                isNarrowTile ? 'px-0.5 py-0.5' : 'p-1'
+              } text-center font-mono`}
             >
-              <span className={`max-w-full truncate text-[11px] font-semibold leading-tight ${tone.text}`}>
-                {d.label}
-              </span>
-              {!isTiny && (
+              {showLabel && (
+                <span
+                  className={
+                    isNarrowTile && isShortTicker
+                      ? `whitespace-nowrap text-[10px] font-semibold leading-tight tracking-tighter ${tone.text}`
+                      : `max-w-full truncate text-[11px] font-semibold leading-tight ${tone.text}`
+                  }
+                >
+                  {d.label}
+                </span>
+              )}
+              {showLabel && !isTiny && (
                 <span className={`max-w-full truncate text-[11px] leading-tight tabular-nums ${tone.sub}`}>
                   {metricLabel}
                 </span>
               )}
-              {!isCompact && (
+              {showLabel && !isCompact && (
                 <span className={`max-w-full truncate text-[11px] tabular-nums ${tone.sub}`}>
                   {d.sublabel}
                 </span>

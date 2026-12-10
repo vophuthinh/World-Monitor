@@ -537,7 +537,7 @@ export function parseCongBaoOrLegalRss(
     if (!title || title.length < 12 || !url) continue;
 
     const rawDate = readXmlText(entry?.pubDate ?? entry?.published ?? entry?.updated);
-    const parsedTs = rawDate ? parseFeedDate(rawDate) : Number.NaN;
+    const parsedTs = rawDate ? parseFeedDate(rawDate, { preferDayFirst: true }) : Number.NaN;
     const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
 
     const cleanDesc = cleanLegalNodeSubtitle(rawDesc);

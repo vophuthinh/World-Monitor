@@ -44,7 +44,7 @@ function readStockWatchlist(): string[] {
     if (Array.isArray(parsed)) {
       const cleaned = parsed
         .map((x) => String(x).trim().toUpperCase())
-        .filter((s) => /^[A-Z0-9]{3,5}$/.test(s));
+        .filter((s) => /^[A-Z0-9]{3,8}$/.test(s));
       if (cleaned.length > 0) return [...new Set(cleaned)].slice(0, 12);
     }
   } catch {
@@ -170,8 +170,8 @@ export function InteractiveChartSection({
 
   const loadCustomStock = useCallback(async (rawSym: string) => {
     const sym = rawSym.trim().toUpperCase();
-    if (!/^[A-Z0-9]{3,5}$/.test(sym)) {
-      setTickerError('Nhập mã 3-5 ký tự (ví dụ: FPT, VCB, HPG, HPT)');
+    if (!/^[A-Z0-9]{3,8}$/.test(sym)) {
+      setTickerError('Nhập mã 3-8 ký tự (ví dụ: FPT, VCB, HPG, HPT)');
       return;
     }
     stockAbortRef.current?.abort();
@@ -221,7 +221,7 @@ export function InteractiveChartSection({
 
   const toggleWatchlistSymbol = (sym: string) => {
     const upper = sym.trim().toUpperCase();
-    if (!/^[A-Z0-9]{3,5}$/.test(upper)) return;
+    if (!/^[A-Z0-9]{3,8}$/.test(upper)) return;
     setWatchlist((prev) => {
       const next = prev.includes(upper)
         ? prev.filter((x) => x !== upper)
@@ -632,8 +632,8 @@ export function InteractiveChartSection({
         </div>
       </div>
 
-      {/* Row 2: Single-Row Benchmark Asset Strip */}
-      <div className="mt-2 flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* Row 2: Benchmark Asset Strip (wraps cleanly on mobile so SOX Semi & BTC are never clipped) */}
+      <div className="mt-2 flex flex-wrap items-center gap-1 pb-0.5">
         {chartSeries.slice(0, 6).map((s) => {
           const active = s.symbol === activeSeries.symbol;
           return (
@@ -645,7 +645,7 @@ export function InteractiveChartSection({
                 setTickerLoading(false);
                 setSelectedSymbol(s.symbol);
               }}
-              className={`min-h-7 shrink-0 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition sm:min-h-0 ${
+              className={`min-h-7 shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition sm:min-h-0 ${
                 active
                   ? 'border-cyan-500/55 bg-cyan-500/15 text-cyan-200'
                   : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200'
@@ -673,20 +673,20 @@ export function InteractiveChartSection({
               type="text"
               value={tickerInput}
               onChange={(e) => setTickerInput(e.target.value.toUpperCase())}
-              placeholder="Mã CK VN (FPT, HPT...)"
-              maxLength={5}
+              placeholder="Mã CK (FPT, HPT...)"
+              maxLength={8}
               aria-label="Nhập mã cổ phiếu Việt Nam để xem biểu đồ nến"
-              className="min-h-8 w-[132px] rounded border border-slate-700/90 bg-[#0a1220] px-2 py-0.5 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-6 sm:w-[130px] sm:text-[11px]"
+              className="min-h-8 w-[148px] rounded border border-slate-700/90 bg-[#0a1220] px-2 py-0.5 font-mono text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-6 sm:w-[132px] sm:text-xs"
             />
             <button
               type="submit"
               disabled={tickerLoading}
-              className="inline-flex min-h-8 items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-60 sm:min-h-6"
+              className="inline-flex min-h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-60 sm:min-h-6"
             >
               {tickerLoading ? <ArrowsClockwise size={11} className="animate-spin" /> : <MagnifyingGlass size={11} />}
               <span>Soi mã</span>
             </button>
-            {/^[A-Z0-9]{3,5}$/.test(activeSeries.symbol) && (
+            {/^[A-Z0-9]{3,8}$/.test(activeSeries.symbol) && (
               <button
                 type="button"
                 onClick={() => toggleWatchlistSymbol(activeSeries.symbol)}
@@ -744,12 +744,12 @@ export function InteractiveChartSection({
           {activeSeries.retained && <span className="text-amber-300">· lưu tạm</span>}
         </div>
 
-        <div className="flex items-center gap-1 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1 text-[11px]">
           <button
             type="button"
             aria-pressed={viewMode === 'price_ma'}
             onClick={() => setViewMode('price_ma')}
-            className={`rounded border px-1.5 py-0.5 transition ${
+            className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
               viewMode === 'price_ma'
                 ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
                 : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
@@ -761,7 +761,7 @@ export function InteractiveChartSection({
             type="button"
             aria-pressed={viewMode === 'macd'}
             onClick={() => setViewMode('macd')}
-            className={`rounded border px-1.5 py-0.5 transition ${
+            className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
               viewMode === 'macd'
                 ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
                 : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
@@ -773,7 +773,7 @@ export function InteractiveChartSection({
             type="button"
             aria-pressed={viewMode === 'drawdown'}
             onClick={() => setViewMode('drawdown')}
-            className={`rounded border px-1.5 py-0.5 transition ${
+            className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
               viewMode === 'drawdown'
                 ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
                 : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
@@ -788,7 +788,7 @@ export function InteractiveChartSection({
                 aria-pressed={showBollinger}
                 onClick={() => setShowBollinger((v) => !v)}
                 title="Bật/tắt dải Bollinger Bands (20, 2)"
-                className={`rounded border px-1.5 py-0.5 transition ${
+                className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
                   showBollinger
                     ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
                     : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
@@ -802,7 +802,7 @@ export function InteractiveChartSection({
                   aria-pressed={showVolumeProfile}
                   onClick={() => setShowVolumeProfile((v) => !v)}
                   title="Bật/tắt Volume Profile (VPVR) · Vùng tích lũy POC & Value Area 70%"
-                  className={`rounded border px-1.5 py-0.5 transition ${
+                  className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
                     showVolumeProfile
                       ? 'border-amber-400/55 bg-amber-500/15 font-semibold text-amber-200'
                       : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
@@ -817,7 +817,7 @@ export function InteractiveChartSection({
                   aria-pressed={showAnchoredVwap}
                   onClick={() => setShowAnchoredVwap((v) => !v)}
                   title="Bật/tắt đường Anchored VWAP neo từ đáy nhịp"
-                  className={`rounded border px-1.5 py-0.5 transition ${
+                  className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
                     showAnchoredVwap
                       ? 'border-fuchsia-400/55 bg-fuchsia-500/15 font-semibold text-fuchsia-200'
                       : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'

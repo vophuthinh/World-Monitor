@@ -52,62 +52,6 @@ export interface GeoPointFeature {
   meta: Record<string, string | number | boolean | null>;
 }
 
-export interface CableLandingPoint {
-  city: string;
-  country: string;
-  lat: number;
-  lon: number;
-}
-
-export interface GeoLineFeature {
-  id: string;
-  layer: 'cables';
-  name: string;
-  category: string;
-  severity: SeverityLevel;
-  /** Antimeridian-safe MultiLineString segments: array of [lon, lat][] polylines */
-  coordinates: [number, number][][];
-  rfsYear?: number;
-  owners: string[];
-  landingPoints: CableLandingPoint[];
-  vietnamConnected: boolean;
-  source: string;
-}
-
-export type InspectableFeature =
-  | { kind: 'point'; feature: GeoPointFeature }
-  | { kind: 'cable'; feature: GeoLineFeature };
-
-export interface VietnamArchipelagoZone {
-  id: string;
-  name: string;
-  province: string;
-  labelLat: number;
-  labelLon: number;
-  /** Closed [lon, lat][] polygon ring */
-  polygon: [number, number][];
-}
-
-export interface VietnamSeaLabel {
-  id: string;
-  name: string;
-  subtitle?: string;
-  lat: number;
-  lon: number;
-  minZoom: number;
-}
-
-export interface StaticGeoBundle {
-  chokepoints: GeoPointFeature[];
-  nuclear: GeoPointFeature[];
-  financeCenters: GeoPointFeature[];
-  aiDatacenters: GeoPointFeature[];
-  cables: GeoLineFeature[];
-  vietnamSovereignty: GeoPointFeature[];
-  vietnamZones: VietnamArchipelagoZone[];
-  vietnamSeaLabels: VietnamSeaLabel[];
-}
-
 export interface SpaceWeatherKpBar {
   timeTag: string;
   kp: number;
@@ -1168,17 +1112,6 @@ export interface SourceHealth {
   lastError: string | null;
 }
 
-export interface TheaterViewPreset {
-  id: string;
-  label: string;
-  shortLabel: string;
-  lat: number;
-  lon: number;
-  zoom: number;
-  highlight?: boolean;
-  description: string;
-}
-
 export interface RegimeHistoryPoint {
   date: string;
   vnMacroScore?: number;
@@ -1236,11 +1169,9 @@ export interface LiveDynamicLayers {
 export interface BootstrapResponse {
   serverTime: number;
   layers: LiveDynamicLayers;
-  staticGeo: StaticGeoBundle;
   markets: MarketSnapshot;
   predictions: PredictionItem[];
   news: NewsItem[];
-  theaters: TheaterViewPreset[];
   health: SourceHealth[];
   aisStreamConfigured?: boolean;
   newsStreamStats?: NewsStreamStats;

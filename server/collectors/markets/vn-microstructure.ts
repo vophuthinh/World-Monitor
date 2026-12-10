@@ -81,14 +81,14 @@ const VN_SECTOR_BUCKETS: readonly SectorBucketDef[] = [
     name: 'Ngân hàng',
     symbols: new Set([
       'VCB', 'BID', 'CTG', 'TCB', 'MBB', 'VPB', 'ACB', 'STB', 'HDB', 'LPB',
-      'SHB', 'VIB', 'SSB', 'TPB', 'MSB', 'OCB', 'EIB', 'NAB',
+      'SHB', 'VIB', 'SSB', 'TPB', 'MSB', 'OCB', 'EIB', 'NAB', 'VAB', 'BVB',
     ]),
   },
   {
     id: 'securities',
     name: 'Chứng khoán',
     symbols: new Set([
-      'SSI', 'VND', 'VCI', 'HCM', 'VIX', 'FTS', 'BSI', 'CTS', 'AGR', 'ORS', 'VDS', 'TCX',
+      'SSI', 'VND', 'VCI', 'HCM', 'VIX', 'FTS', 'BSI', 'CTS', 'AGR', 'ORS', 'VDS', 'TCX', 'EVF', 'APG',
     ]),
   },
   {
@@ -96,14 +96,16 @@ const VN_SECTOR_BUCKETS: readonly SectorBucketDef[] = [
     name: 'Bất động sản & KCN',
     symbols: new Set([
       'VHM', 'VIC', 'VRE', 'NVL', 'KDH', 'NLG', 'DIG', 'DXG', 'PDR', 'HDC',
-      'BCM', 'KBC', 'SZC', 'VGC', 'ITA', 'PHR', 'GVR', 'HDG', 'TCH',
+      'BCM', 'KBC', 'SZC', 'VGC', 'ITA', 'PHR', 'GVR', 'HDG', 'TCH', 'SIP',
+      'NTL', 'AGG', 'SCR', 'DXS', 'IJC', 'DPG',
     ]),
   },
   {
     id: 'steel_materials',
     name: 'Thép · VLXD & Đầu tư công',
     symbols: new Set([
-      'HPG', 'HSG', 'NKG', 'TLH', 'SMC', 'BMP', 'HT1', 'PC1', 'VCG', 'HHV', 'CTD', 'FCN', 'LCG', 'CII',
+      'HPG', 'HSG', 'NKG', 'TLH', 'SMC', 'BMP', 'HT1', 'PC1', 'VCG', 'HHV',
+      'CTD', 'FCN', 'LCG', 'CII', 'KSB', 'PTB',
     ]),
   },
   {
@@ -115,26 +117,29 @@ const VN_SECTOR_BUCKETS: readonly SectorBucketDef[] = [
     id: 'retail_consumer',
     name: 'Bán lẻ · Tiêu dùng & Thực phẩm',
     symbols: new Set([
-      'MWG', 'PNJ', 'FRT', 'MSN', 'VNM', 'SAB', 'MCH', 'DBC', 'VHC', 'ANV', 'PAN', 'BAF', 'KDC', 'VPL',
+      'MWG', 'PNJ', 'FRT', 'MSN', 'VNM', 'SAB', 'MCH', 'DBC', 'HAG', 'VHC',
+      'ANV', 'PAN', 'BAF', 'KDC', 'VPL', 'TNG', 'MSH', 'GIL',
     ]),
   },
   {
     id: 'energy_utilities',
     name: 'Dầu khí · Điện & Năng lượng',
     symbols: new Set([
-      'GAS', 'PLX', 'PVD', 'PVT', 'BSR', 'POW', 'REE', 'NT2', 'GEG', 'PGV', 'BWE',
+      'GAS', 'PLX', 'PVD', 'PVS', 'PVT', 'BSR', 'POW', 'REE', 'NT2', 'GEG',
+      'GEE', 'GEX', 'PGV', 'BWE',
     ]),
   },
   {
     id: 'chem_logistics',
     name: 'Hóa chất · Phân bón & Cảng biển',
     symbols: new Set([
-      'DGC', 'DPM', 'DCM', 'BFC', 'CSV', 'GMD', 'HAH', 'VSC', 'VOS', 'VJC', 'HVN',
+      'DGC', 'DPM', 'DCM', 'BFC', 'CSV', 'AAA', 'DRC', 'CSM',
+      'GMD', 'HAH', 'VSC', 'VOS', 'VTP', 'SCS', 'VJC', 'HVN',
     ]),
   },
 ];
 
-const SYMBOL_TO_SECTOR = new Map<string, { id: string; name: string }>();
+export const SYMBOL_TO_SECTOR = new Map<string, { id: string; name: string }>();
 for (const sec of VN_SECTOR_BUCKETS) {
   for (const sym of sec.symbols) {
     if (!SYMBOL_TO_SECTOR.has(sym)) {

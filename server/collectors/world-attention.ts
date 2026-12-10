@@ -1,8 +1,9 @@
 import type { WorldAttentionItem, WorldAttentionSnapshot } from '@shared/types';
-import { NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout, readResponseBytesWithLimit } from '../lib/http';
-import { GDELT_BULK_ZIP_MAX_BYTES, GDELT_LASTUPDATE_URL, unzipFirstFileFromZipBuffer } from './geopolitics-gdelt';
+import { NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout, readResponseBytesWithLimit, sanitizeHttpUrl } from '../lib/http';
+import { GDELT_LASTUPDATE_URL, unzipFirstFileFromZipBuffer } from './geopolitics-gdelt';
 
 const APP_UA = 'TramTin/1.0 (news dashboard)';
+const GDELT_GKG_ZIP_MAX_BYTES = 30 * 1024 * 1024;
 /** The featured feed's "mostread" is Wikipedia's own cleaned list: no front page or search pages, and it carries a short description. */
 const WIKI_FEATURED = (lang: 'en' | 'vi', d: Date) =>
   `https://api.wikimedia.org/feed/v1/wikipedia/${lang}/featured/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCDate()).padStart(2, '0')}`;
@@ -45,7 +46,9 @@ export function parseWikipediaMostRead(json: unknown, lang: 'en' | 'vi', limit =
       term: title,
       source: lang === 'en' ? ('wikipedia-en' as const) : ('wikipedia-vi' as const),
       score: logScore(r.views!, max),
-      url: r.content_urls?.desktop?.page ?? `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`,
+      url:
+        sanitizeHttpUrl(r.content_urls?.desktop?.page) ??
+        `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`,
       note: `${fmt(r.views!)} lượt xem trong ngày${r.description ? `: ${r.description}` : ''}`,
     };
   });
@@ -91,24 +94,24 @@ async function fetchGdeltPersons(): Promise<WorldAttentionItem[]> {
     signal: AbortSignal.any([AbortSignal.timeout(15_000), abort.signal]),
   });
   if (!resp.ok) throw new Error(`GDELT gkg HTTP ${resp.status}`);
-  const bytes = await readResponseBytesWithLimit(resp, GDELT_BULK_ZIP_MAX_BYTES, 'data.gdeltproject.org', () => abort.abort());
+  const bytes = await readResponseBytesWithLimit(resp, GDELT_GKG_ZIP_MAX_BYTES, 'data.gdeltproject.org', () => abort.abort());
   return parseGdeltGkgPersons(await unzipFirstFileFromZipBuffer(Buffer.from(bytes)));
 }
 
 export function parseMastodonTags(json: unknown, limit = 8): WorldAttentionItem[] {
   const tags = Array.isArray(json) ? (json as Array<{ name?: string; url?: string; history?: Array<{ accounts?: string; uses?: string }> }>) : [];
   const rows = tags
-    .map((t) => ({ t, accounts: Number(t.history?.[0]?.accounts ?? 0) }))
-    .filter(({ t, accounts }) => t.name && t.url?.startsWith('https://') && accounts > 0)
+    .map((t) => ({ t, safeUrl: sanitizeHttpUrl(t.url), accounts: Number(t.history?.[0]?.accounts ?? 0) }))
+    .filter(({ t, safeUrl, accounts }) => t.name && safeUrl?.startsWith('https://') && accounts > 0)
     .sort((a, b) => b.accounts - a.accounts)
     .slice(0, limit);
   const max = Math.max(1, ...rows.map((r) => r.accounts));
-  return rows.map(({ t, accounts }) => ({
+  return rows.map(({ t, safeUrl, accounts }) => ({
     id: `mastodon:${t.name}`,
     term: `#${t.name}`,
     source: 'mastodon' as const,
     score: logScore(accounts, max),
-    url: t.url!,
+    url: safeUrl!,
     note: `${fmt(accounts)} người đăng hôm nay`,
   }));
 }
@@ -131,15 +134,31 @@ async function fetchWikipediaTop(lang: 'en' | 'vi'): Promise<WorldAttentionItem[
   return [];
 }
 
-export async function fetchWorldAttention(): Promise<WorldAttentionSnapshot> {
+export async function fetchWorldAttention(
+  previous?: WorldAttentionSnapshot | null,
+): Promise<WorldAttentionSnapshot> {
   const get = (url: string) => fetchJsonWithTimeout<unknown>(url, { timeoutMs: 8_000, retries: 1, userAgent: APP_UA });
+  const prevBySource = (src: WorldAttentionItem['source']) =>
+    (previous?.items ?? []).filter((item) => item.source === src);
   const [wikiEn, wikiVi, gdelt, mastodon] = await Promise.allSettled([
     fetchWikipediaTop('en'),
     fetchWikipediaTop('vi'),
     fetchGdeltPersons(),
     get(MASTODON_TAGS).then((j) => parseMastodonTags(j)),
   ]);
-  const items = [wikiEn, wikiVi, gdelt, mastodon].flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
-  if (items.length === 0) throw new Error('World attention sources all failed');
+  const freshCount = [wikiEn, wikiVi, gdelt, mastodon].filter(
+    (r) => r.status === 'fulfilled' && r.value.length > 0,
+  ).length;
+  if (freshCount === 0) throw new Error('World attention sources all failed');
+  const resolveOrRetain = (
+    res: PromiseSettledResult<WorldAttentionItem[]>,
+    src: WorldAttentionItem['source'],
+  ) => (res.status === 'fulfilled' && res.value.length > 0 ? res.value : prevBySource(src));
+  const items = [
+    ...resolveOrRetain(wikiEn, 'wikipedia-en'),
+    ...resolveOrRetain(wikiVi, 'wikipedia-vi'),
+    ...resolveOrRetain(gdelt, 'gdelt'),
+    ...resolveOrRetain(mastodon, 'mastodon'),
+  ];
   return { items, updatedAt: Date.now() };
 }

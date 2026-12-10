@@ -18,11 +18,69 @@ export interface HttpFetchOptions {
   userAgent?: string;
   headers?: Record<string, string>;
   maxBytes?: number;
+  allowedHosts?: readonly string[];
 }
 
 export type FetchRetryOptions = HttpFetchOptions;
 
 const DANGEROUS_URL_SCHEME_RE = /^(?:javascript|data|vbscript|mailto)\s*:/i;
+const MAX_REDIRECT_HOPS = 5;
+
+export function isLinkLocalOrMetadataHost(rawHost: string): boolean {
+  const host = rawHost.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!host) return true;
+  if (
+    host === 'metadata.google.internal' ||
+    host === 'metadata' ||
+    host.endsWith('.internal') ||
+    /^169\.254\./.test(host) ||
+    /^::ffff:(?:169\.254\.|a9fe:)/i.test(host) ||
+    /^fe[89ab][0-9a-f]:/i.test(host)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function isPrivateOrReservedHost(rawHost: string): boolean {
+  const host = rawHost.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!host || isLinkLocalOrMetadataHost(host)) return true;
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host === '::1' ||
+    host === '::' ||
+    host === '0:0:0:0:0:0:0:1' ||
+    host === '0:0:0:0:0:0:0:0' ||
+    /^f[cd][0-9a-f]{2}:/i.test(host)
+  ) {
+    return true;
+  }
+
+  const ipv4Candidate = host.startsWith('::ffff:') ? host.slice(7) : host;
+  if (/^\d+(?:\.\d+){3}$/.test(ipv4Candidate)) {
+    const parts = ipv4Candidate.split('.').map(Number);
+    if (parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+  }
+  // Numeric/hex/octal single-integer or IPv6 mapped loopback representations
+  if (/^(?:0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+
+  return false;
+}
+
+const CREDENTIAL_HEADER_RE = /^(?:authorization|proxy-authorization|cookie|x-api-key|x-goog-api-key|x-auth-token)$/i;
+
+/** Like fetch's own redirect handling: never forward credentials to another origin. */
+export function stripCredentialHeaders(headers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(headers).filter(([k]) => !CREDENTIAL_HEADER_RE.test(k)));
+}
 
 export function sanitizeHttpUrl(raw: unknown, baseOrigin?: string): string | undefined {
   if (typeof raw !== 'string') return undefined;
@@ -137,15 +195,17 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
     userAgent = NAMED_APP_UA,
     headers = {},
     maxBytes = DEFAULT_MAX_BYTES,
+    allowedHosts,
   } = options;
 
-  const hostLabel = (() => {
+  const hostLabelOf = (targetUrl: string): string => {
     try {
-      return new URL(url).hostname;
+      return new URL(targetUrl).hostname;
     } catch {
       return 'upstream';
     }
-  })();
+  };
+  const normalizedAllowedHosts = allowedHosts?.map((h) => h.trim().toLowerCase()).filter(Boolean);
 
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -158,15 +218,90 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
         ? AbortSignal.any([AbortSignal.timeout(timeoutMs), byteAbort.signal])
         : AbortSignal.timeout(timeoutMs);
     try {
-      const response = await fetch(url, {
-        method,
-        body,
-        headers: {
-          'User-Agent': userAgent,
-          ...headers,
-        },
-        signal,
-      });
+      let currentUrl = url;
+      let currentMethod: 'GET' | 'POST' = method;
+      let currentBody = body;
+      let response: Response | null = null;
+      let hostLabel = hostLabelOf(currentUrl);
+
+      if (normalizedAllowedHosts && normalizedAllowedHosts.length > 0) {
+        const initialHost = hostLabel.toLowerCase();
+        if (isLinkLocalOrMetadataHost(initialHost) || !normalizedAllowedHosts.includes(initialHost)) {
+          throw Object.assign(
+            new Error(`Request host "${initialHost}" is not permitted by allowedHosts`),
+            { noRetry: true },
+          );
+        }
+      }
+
+      const originUrl = new URL(url).origin;
+      for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
+        const crossOrigin = new URL(currentUrl).origin !== originUrl;
+        hostLabel = hostLabelOf(currentUrl);
+        const hopResp = await fetch(currentUrl, {
+          method: currentMethod,
+          body: currentBody,
+          redirect: 'manual',
+          headers: {
+            'User-Agent': userAgent,
+            ...(crossOrigin ? stripCredentialHeaders(headers) : headers),
+          },
+          signal,
+        });
+
+        if (hopResp.status >= 300 && hopResp.status < 400) {
+          const rawLocation = hopResp.headers?.get?.('location');
+          if (hopResp.body && typeof hopResp.body.cancel === 'function') {
+            await hopResp.body.cancel().catch(() => {});
+          }
+          if (hop === MAX_REDIRECT_HOPS) {
+            throw Object.assign(new Error(`Too many redirects from ${hostLabel}`), { noRetry: true });
+          }
+          const nextUrl = sanitizeHttpUrl(rawLocation, currentUrl);
+          if (!nextUrl) {
+            throw Object.assign(
+              new Error(`Blocked unsafe or missing redirect Location from ${hostLabel}`),
+              { noRetry: true },
+            );
+          }
+          const nextHost = new URL(nextUrl).hostname.toLowerCase();
+          if (isLinkLocalOrMetadataHost(nextHost)) {
+            throw Object.assign(
+              new Error(`Blocked SSRF redirect to link-local/metadata host "${nextHost}"`),
+              { noRetry: true },
+            );
+          }
+          if (normalizedAllowedHosts && normalizedAllowedHosts.length > 0) {
+            if (!normalizedAllowedHosts.includes(nextHost)) {
+              throw Object.assign(
+                new Error(`Blocked redirect to untrusted host "${nextHost}"`),
+                { noRetry: true },
+              );
+            }
+          } else if (isPrivateOrReservedHost(nextHost)) {
+            throw Object.assign(
+              new Error(`Blocked SSRF redirect to private/reserved host "${nextHost}"`),
+              { noRetry: true },
+            );
+          }
+          if (
+            (hopResp.status === 301 || hopResp.status === 302 || hopResp.status === 303) &&
+            currentMethod === 'POST'
+          ) {
+            currentMethod = 'GET';
+            currentBody = undefined;
+          }
+          currentUrl = nextUrl;
+          continue;
+        }
+
+        response = hopResp;
+        break;
+      }
+
+      if (!response) {
+        throw Object.assign(new Error(`Too many redirects from ${hostLabel}`), { noRetry: true });
+      }
 
       if (!response.ok) {
         const errBytes = await readResponseBytesWithLimit(response, Math.min(maxBytes, 16_384), hostLabel).catch(

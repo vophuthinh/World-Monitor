@@ -25,9 +25,8 @@ it('counts and flashes price changes when multiple ticks are batched', async () 
   const bootstrap: BootstrapResponse = {
     serverTime: now,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [], natural: [], geopolitics: [] },
-    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
     markets: { quotes: [], crypto: [{ id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', priceUsd: 100, changePercent24h: 0, marketCapUsd: null, volume24hUsd: null, updatedAt: now }], fearGreed: null, macro: [], updatedAt: now },
-    predictions: [], news: [], theaters: [], health: [],
+    predictions: [], news: [], health: [],
   };
   vi.stubGlobal('EventSource', MockEventSource);
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => bootstrap })));
@@ -124,9 +123,8 @@ it('preserves unchanged map layer references when realtime data changes', async 
   const bootstrap: BootstrapResponse = {
     serverTime: now,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [earthquake], natural: [], geopolitics: [] },
-    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
     markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
-    predictions: [], news: [], theaters: [], health: [],
+    predictions: [], news: [], health: [],
   };
   vi.stubGlobal('EventSource', MockEventSource);
   vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/live-fast'
@@ -167,14 +165,13 @@ it('preserves realtime events received while bootstrap or fast polling is in fli
   const bootstrap: BootstrapResponse = {
     serverTime: now,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [], natural: [], geopolitics: [] },
-    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
     markets: {
       quotes: [], crypto: [{ id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', priceUsd: 100, changePercent24h: 0, marketCapUsd: 0, volume24hUsd: 0, updatedAt: now }],
       vn30: [{ symbol: 'VCB', name: 'VCB', sector: 'bank', priceThousandVnd: 80, changePercent: 0, volume: 1, sparkline: [], updatedAt: now }],
       vnGold: [{ code: 'SJC', name: 'SJC', buyPerLuongMillionVnd: 80, sellPerLuongMillionVnd: 81, spreadMillionVnd: 1, changeBuyPercent: 0, changeSellPercent: 0, updatedAt: now, source: 'test' }],
       fearGreed: null, macro: [], updatedAt: now,
     },
-    predictions: [{ id: 'old', title: 'old', category: 'finance', yesPercent: 50, volumeUsd: 1, liquidityUsd: 1, endDate: null, url: 'https://example.com' }], news: [], theaters: [], health: [],
+    predictions: [{ id: 'old', title: 'old', category: 'finance', yesPercent: 50, volumeUsd: 1, liquidityUsd: 1, endDate: null, url: 'https://example.com' }], news: [], health: [],
     googleTrends: { vn: [], global: [], updatedAt: now },
   };
   let resolveBootstrap!: (value: { ok: boolean; json: () => Promise<BootstrapResponse> }) => void;
@@ -243,8 +240,8 @@ it('preserves news received between an older bootstrap and a newer fast snapshot
   const snapshot: BootstrapResponse = {
     serverTime: now,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [], natural: [], geopolitics: [] },
-    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] }, markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
-    predictions: [], news: [], theaters: [], health: [],
+    markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
+    predictions: [], news: [], health: [],
   };
   let resolveBootstrap!: (value: object) => void;
   let bootCount = 0;
@@ -296,8 +293,8 @@ it('retries a coalesced collector refresh after an in-flight bootstrap completes
   const snapshot: BootstrapResponse = {
     serverTime: now,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [], natural: [], geopolitics: [] },
-    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] }, markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
-    predictions: [], news: [], theaters: [], health: [],
+    markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
+    predictions: [], news: [], health: [],
   };
   let resolveFirst!: (value: { ok: boolean; json: () => Promise<BootstrapResponse> }) => void;
   const fetchMock = vi.fn()
@@ -337,7 +334,6 @@ it('does not replay a pre-snapshot tick over newer data and keeps PAXG separate 
   const snapshot: BootstrapResponse = {
     serverTime: now + 200,
     layers: { vessels: [], cyberThreats: [], gpsOutages: [], earthquakes: [], natural: [], geopolitics: [] },
-    staticGeo: { chokepoints: [], nuclear: [], financeCenters: [], aiDatacenters: [], cables: [], vietnamSovereignty: [], vietnamZones: [], vietnamSeaLabels: [] },
     markets: {
       quotes: [
         { symbol: 'Gold', name: 'COMEX', group: 'commodity', price: 2500, changePercent24h: 0, updatedAt: now + 190, source: 'Yahoo' },
@@ -346,7 +342,7 @@ it('does not replay a pre-snapshot tick over newer data and keeps PAXG separate 
       crypto: [{ id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', priceUsd: 200, changePercent24h: 0, marketCapUsd: 0, volume24hUsd: 0, updatedAt: now + 190 }],
       fearGreed: null, macro: [], updatedAt: now + 190,
     },
-    predictions: [], news: [], theaters: [], health: [],
+    predictions: [], news: [], health: [],
   };
   let resolve!: (value: { ok: boolean; json: () => Promise<BootstrapResponse> }) => void;
   vi.stubGlobal('EventSource', MockEventSource);

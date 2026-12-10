@@ -1,5 +1,6 @@
 import { analyzeCtCertificateEntries, type RawCtLogCertificate } from '@shared/domain-phishing-radar';
 import type { HptBrandRadarSummary, HptCtDomainEntry } from '@shared/types';
+import { sanitizeSourceError } from '../../cache/snapshot-store';
 import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout } from '../../lib/http';
 
 const CT_CACHE_TTL_MS = 6 * 3_600_000; // Polite 6h cadence for public crt.sh logs
@@ -49,6 +50,7 @@ export async function fetchHptCtBrandRadar(
       const value = await fetchJsonWithTimeout<RawCtLogCertificate[]>(url, {
         timeoutMs: CT_TIMEOUT_MS,
         retries: 0,
+        maxBytes: 25 * 1024 * 1024,
         userAgent: DEFAULT_BROWSER_UA,
       });
       if (!Array.isArray(value)) continue;
@@ -95,7 +97,7 @@ export function getHptCtBrandRadar(
 ): HptBrandRadarSummary | undefined {
   const current = cachedRadar ?? previous;
   void fetchHptCtBrandRadar(now, previous).catch((err) => {
-    console.warn(`[hpt] CT radar refresh failed: ${err instanceof Error ? err.message : err}`);
+    console.warn(`[hpt] CT radar refresh failed: ${sanitizeSourceError(err)}`);
   });
   return current;
 }

@@ -12,7 +12,6 @@ import {
 import type {
   AiAskResponse,
   AiSitrepSnapshot,
-  BootstrapResponse,
   CollectorId,
   GeoPointFeature,
   GoogleTrendGeo,
@@ -37,14 +36,8 @@ import { GoogleTrendsSection } from './GoogleTrendsSection';
 import { IntelFeedsSection } from './IntelFeedsSection';
 import { PolymarketSection } from './PolymarketSection';
 import { VietnamEnvSection } from './VietnamEnvSection';
+import { safeHref } from '../../lib/safe-href';
 import { type FlashDirection, notifyAiSitrepUpdated } from '../../hooks/useMonitorData';
-
-export function withEffectiveSitrep(
-  data: BootstrapResponse | null,
-  effectiveSitrep: AiSitrepSnapshot | null,
-): BootstrapResponse | null {
-  return data ? { ...data, aiSitrep: effectiveSitrep ?? data.aiSitrep } : null;
-}
 
 const LazySpaceWeatherSection = lazy(() =>
   import('./SpaceWeatherSection').then((m) => ({ default: m.SpaceWeatherSection })),
@@ -261,7 +254,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     ): ResolvedCloudWord[] => {
       const out: ResolvedCloudWord[] = [];
       for (const c of [...candidates].sort((a, b) => b.score - a.score)) {
-        const key = c.term.trim().toLowerCase();
+        const key = c.term.replace(/^#+/, '').trim().toLowerCase();
         if (!key || seen.has(key)) continue;
         seen.add(key);
         out.push({
@@ -304,7 +297,8 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   }, [vnTrends, worldTrends, attentionItems, translateVi]);
 
   const handlePickCloudWord = useCallback((word: ResolvedCloudWord) => {
-    if (word.href) window.open(word.href, '_blank', 'noopener,noreferrer');
+    const safeUrl = safeHref(word.href);
+    if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
   }, []);
 
   const watchlistHitsMap = useMemo(() => {

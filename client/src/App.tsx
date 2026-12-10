@@ -146,11 +146,17 @@ export function App() {
   }, [data, showTemporaryToast]);
 
   const handlePrintBriefingPdf = useCallback(async () => {
-    const { buildExecutiveBriefingMarkdown, printExecutiveBriefing } = await import(
-      './lib/briefing-export'
-    );
-    const md = buildExecutiveBriefingMarkdown(data);
-    printExecutiveBriefing(md);
+    const popup =
+      typeof window !== 'undefined' ? window.open('', '_blank', 'width=900,height=760') : null;
+    try {
+      const { buildExecutiveBriefingMarkdown, printExecutiveBriefing } = await import(
+        './lib/briefing-export'
+      );
+      const md = buildExecutiveBriefingMarkdown(data);
+      printExecutiveBriefing(md, popup);
+    } catch {
+      popup?.close();
+    }
   }, [data]);
 
   useEffect(() => {

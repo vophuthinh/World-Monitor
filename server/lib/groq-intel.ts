@@ -23,10 +23,10 @@ import { verdictFor } from './news-verdicts';
 import { setBounded } from './bounded-map';
 import {
   GEMINI_FALLBACK_MODEL,
-  canUseGeminiFallback,
   canUseModel,
   coolDownModel,
   recordUsage,
+  tryReserveGeminiFallback,
 } from './groq-budget';
 import { getRetainedMarketSnapshot } from '../collectors/markets-crypto';
 
@@ -135,11 +135,12 @@ export async function callGroqChatCompletion(
     }
   }
 
-  if (
-    geminiKey &&
-    options.allowGeminiFallback !== false &&
-    canUseGeminiFallback(estimate, options.budgetShare ?? 1)
-  ) {
+  const releaseGeminiReservation =
+    geminiKey && options.allowGeminiFallback !== false
+      ? tryReserveGeminiFallback(estimate, options.budgetShare ?? 1)
+      : null;
+
+  if (releaseGeminiReservation) {
     const t0 = Date.now();
     try {
       const sysParts = messages.filter((m) => m.role === 'system').map((m) => m.content);
@@ -191,6 +192,8 @@ export async function callGroqChatCompletion(
       }
     } catch {
       // Fall through to null
+    } finally {
+      releaseGeminiReservation();
     }
   }
 
@@ -635,7 +638,10 @@ export function buildDeterministicSitrep(store: SnapshotStore, now = Date.now())
   };
 }
 
-let cachedSitrep: { snapshot: AiSitrepSnapshot; populatedCount: number } | null = null;
+const cachedSitrepByStore = new WeakMap<
+  SnapshotStore,
+  { snapshot: AiSitrepSnapshot; populatedCount: number }
+>();
 const SITREP_TTL_MS = 10 * 60_000;
 
 function countPopulatedCollectors(store: SnapshotStore, now: number): number {
@@ -649,10 +655,12 @@ export async function generateAiSitrep(
   const now = Date.now();
   const populated = countPopulatedCollectors(store, now);
 
+  let cachedSitrep = cachedSitrepByStore.get(store);
   if (!cachedSitrep) {
     const hydrated = store.get<AiSitrepSnapshot>('ai-sitrep', now);
     if (hydrated && typeof hydrated.generatedAt === 'number' && now - hydrated.generatedAt < SITREP_TTL_MS) {
       cachedSitrep = { snapshot: hydrated, populatedCount: populated };
+      cachedSitrepByStore.set(store, cachedSitrep);
     }
   }
 
@@ -702,13 +710,13 @@ export async function generateAiSitrep(
         latencyMs: llm.latencyMs,
         generatedAt: now,
       };
-      cachedSitrep = { snapshot: snap, populatedCount: populated };
+      cachedSitrepByStore.set(store, { snapshot: snap, populatedCount: populated });
       return snap;
     }
   }
 
   const fallback = buildDeterministicSitrep(store, now);
-  cachedSitrep = { snapshot: fallback, populatedCount: populated };
+  cachedSitrepByStore.set(store, { snapshot: fallback, populatedCount: populated });
   return fallback;
 }
 

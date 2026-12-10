@@ -48,18 +48,38 @@ function isFreshMarketSession(observedAt: number | undefined, now: number): bool
  * backwards at the same price, which confirms the held quote: keep the newer stamp.
  */
 function acceptYahooQuote(fresh: MarketQuote, held: MarketQuote | undefined): MarketQuote | null {
+  const now = Date.now();
+  // Preserve fresher intraday VnLiveStream ticks (e.g. VN-Index) when DChart daily bar observedAt is older
+  if (
+    held?.liveAt &&
+    held.liveAt <= now &&
+    now - held.liveAt <= 6 * 3_600_000 &&
+    held.liveAt > (fresh.observedAt ?? 0)
+  ) {
+    const bestObservedAt =
+      Math.max(fresh.observedAt ?? 0, held.observedAt ?? 0) || fresh.observedAt;
+    return {
+      ...fresh,
+      price: held.price,
+      changePercent24h: held.changePercent24h,
+      ...(bestObservedAt ? { observedAt: bestObservedAt } : {}),
+      liveAt: held.liveAt,
+      updatedAt: Math.max(fresh.updatedAt, held.updatedAt, held.liveAt),
+      retained: false,
+    };
+  }
   // Yahoo sometimes answers a closed session with a different price under the same stamp, which made
   // the figure jump back and forth: the first answer stands until the market trades again.
   if (fresh.source === 'Yahoo Finance Chart v8' && held?.observedAt && fresh.observedAt === held.observedAt &&
-    fresh.price !== held.price && Date.now() - held.observedAt > 3_600_000) {
-    return { ...held, updatedAt: fresh.updatedAt, retained: !isFreshMarketSession(held.observedAt, Date.now()) };
+    fresh.price !== held.price && now - held.observedAt > 3_600_000) {
+    return { ...held, updatedAt: fresh.updatedAt, retained: !isFreshMarketSession(held.observedAt, now) };
   }
   let observedAt = fresh.observedAt;
   if (held?.observedAt && (!observedAt || observedAt < held.observedAt)) {
     if (!observedAt || fresh.price !== held.price) return null;
     observedAt = held.observedAt;
   }
-  return { ...fresh, ...(observedAt ? { observedAt } : {}), retained: !isFreshMarketSession(observedAt, Date.now()) };
+  return { ...fresh, ...(observedAt ? { observedAt } : {}), retained: !isFreshMarketSession(observedAt, now) };
 }
 
 interface YahooTarget {
@@ -550,7 +570,101 @@ async function fetchYahooUsdVnd(): Promise<MarketQuote | null> {
   return null;
 }
 
-export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): Promise<MarketSnapshot> {
+/**
+ * Re-merges fresher intraday `VnLiveStream` ticks (`liveAt > fresh.observedAt` for `VN-Index` & `vn30`)
+ * and `BinanceRealtimeStream` ticks (`updatedAt > fetchStartedAt` for `crypto` & `PAXG`) onto a freshly
+ * collected `MarketSnapshot`.
+ */
+export function mergeLiveMarketFields(
+  fresh: MarketSnapshot,
+  held: MarketSnapshot | null | undefined,
+  fetchStartedAt: number,
+  now = Date.now(),
+): MarketSnapshot {
+  if (!held) return fresh;
+  const quoteRetentionMs = 6 * 3_600_000;
+  const isRecent = (ts?: number) =>
+    typeof ts === 'number' && Number.isFinite(ts) && ts > 0 && ts <= now && now - ts <= quoteRetentionMs;
+
+  const quotes = [...fresh.quotes];
+  for (const heldQuote of held.quotes ?? []) {
+    if (!isRecent(heldQuote.liveAt)) continue;
+    const idx = quotes.findIndex((q) => q.symbol === heldQuote.symbol);
+    if (idx >= 0 && heldQuote.liveAt! > (quotes[idx].observedAt ?? 0)) {
+      const bestObservedAt =
+        Math.max(quotes[idx].observedAt ?? 0, heldQuote.observedAt ?? 0) || quotes[idx].observedAt;
+      quotes[idx] = {
+        ...quotes[idx],
+        price: heldQuote.price,
+        changePercent24h: heldQuote.changePercent24h,
+        ...(bestObservedAt ? { observedAt: bestObservedAt } : {}),
+        liveAt: heldQuote.liveAt,
+        updatedAt: Math.max(quotes[idx].updatedAt, heldQuote.updatedAt, heldQuote.liveAt!),
+        retained: false,
+      };
+    }
+  }
+
+  const livePaxg = held.quotes?.find((q) => q.symbol === 'PAXG');
+  if (livePaxg && livePaxg.updatedAt > fetchStartedAt && isRecent(livePaxg.updatedAt)) {
+    const idx = quotes.findIndex((q) => q.symbol === 'PAXG');
+    const nextPaxg = { ...livePaxg, retained: false };
+    if (idx >= 0) quotes[idx] = nextPaxg;
+    else quotes.push(nextPaxg);
+  }
+
+  const crypto = [...fresh.crypto];
+  for (const liveCoin of held.crypto ?? []) {
+    if (liveCoin.updatedAt <= fetchStartedAt || !isRecent(liveCoin.updatedAt)) continue;
+    const idx = crypto.findIndex((c) => c.symbol === liveCoin.symbol);
+    if (idx >= 0) {
+      crypto[idx] = {
+        ...crypto[idx],
+        priceUsd: liveCoin.priceUsd,
+        changePercent24h: liveCoin.changePercent24h,
+        updatedAt: liveCoin.updatedAt,
+        retained: false,
+      };
+    } else {
+      crypto.push({ ...expireCryptoMarketData(liveCoin, now), retained: false });
+    }
+  }
+
+  let vn30 = fresh.vn30 ? [...fresh.vn30] : undefined;
+  if (vn30 && held.vn30 && held.vn30.length > 0) {
+    for (const heldStock of held.vn30) {
+      if (!isRecent(heldStock.liveAt)) continue;
+      const idx = vn30.findIndex((s) => s.symbol === heldStock.symbol);
+      if (idx >= 0 && heldStock.liveAt! > (vn30[idx].observedAt ?? 0)) {
+        const bestObservedAt =
+          Math.max(vn30[idx].observedAt ?? 0, heldStock.observedAt ?? 0) || vn30[idx].observedAt;
+        vn30[idx] = {
+          ...vn30[idx],
+          priceThousandVnd: heldStock.priceThousandVnd,
+          closeThousandVnd: heldStock.closeThousandVnd ?? heldStock.priceThousandVnd,
+          changePercent: heldStock.changePercent,
+          volume: heldStock.volume ?? vn30[idx].volume,
+          ...(bestObservedAt ? { observedAt: bestObservedAt } : {}),
+          liveAt: heldStock.liveAt,
+          updatedAt: Math.max(vn30[idx].updatedAt, heldStock.updatedAt, heldStock.liveAt!),
+          retained: false,
+        };
+      }
+    }
+  }
+
+  return {
+    ...fresh,
+    quotes,
+    crypto,
+    ...(vn30 ? { vn30 } : {}),
+  };
+}
+
+export async function fetchMarketsAndCrypto(
+  previous?: MarketSnapshot | null,
+  getLatest?: () => MarketSnapshot | null,
+): Promise<MarketSnapshot> {
   const now = Date.now();
   const recent = (updatedAt: number, maxAgeMs: number) => {
     const checkedAt = Date.now();
@@ -752,8 +866,23 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
   for (const quote of previous?.vn30 ?? []) {
     if (!recent(quote.updatedAt, quoteRetentionMs)) continue;
     const index = vn30.findIndex((fresh) => fresh.symbol === quote.symbol);
-    if (index < 0) vn30.push({ ...quote, retained: true });
-    else if (quote.observedAt && (!vn30[index].observedAt || vn30[index].observedAt! < quote.observedAt)) {
+    if (index < 0) {
+      vn30.push({ ...quote, retained: true });
+    } else if (quote.liveAt && recent(quote.liveAt, quoteRetentionMs) && quote.liveAt > (vn30[index].observedAt ?? 0)) {
+      const bestObservedAt =
+        Math.max(vn30[index].observedAt ?? 0, quote.observedAt ?? 0) || vn30[index].observedAt;
+      vn30[index] = {
+        ...vn30[index],
+        priceThousandVnd: quote.priceThousandVnd,
+        closeThousandVnd: quote.closeThousandVnd ?? quote.priceThousandVnd,
+        changePercent: quote.changePercent,
+        volume: quote.volume ?? vn30[index].volume,
+        ...(bestObservedAt ? { observedAt: bestObservedAt } : {}),
+        liveAt: quote.liveAt,
+        updatedAt: Math.max(vn30[index].updatedAt, quote.updatedAt, quote.liveAt),
+        retained: false,
+      };
+    } else if (quote.observedAt && (!vn30[index].observedAt || vn30[index].observedAt! < quote.observedAt)) {
       vn30[index] = { ...quote, retained: true };
     }
   }
@@ -826,29 +955,7 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
     throw new Error('All market and macro upstream endpoints failed or returned stale data');
   }
 
-  for (const live of previous?.crypto ?? []) {
-    if (live.updatedAt <= now || !recent(live.updatedAt, quoteRetentionMs)) continue;
-    const index = crypto.findIndex((coin) => coin.symbol === live.symbol);
-    if (index >= 0) {
-      crypto[index] = {
-        ...crypto[index],
-        priceUsd: live.priceUsd,
-        changePercent24h: live.changePercent24h,
-        updatedAt: live.updatedAt,
-        retained: false,
-      };
-    } else {
-      crypto.push({ ...expireCryptoMarketData(live, Date.now()), retained: false });
-    }
-  }
-  const livePaxg = previous?.quotes.find((quote) => quote.symbol === 'PAXG');
-  if (livePaxg && livePaxg.updatedAt > now && recent(livePaxg.updatedAt, quoteRetentionMs)) {
-    const index = quotes.findIndex((quote) => quote.symbol === 'PAXG');
-    if (index >= 0) quotes[index] = { ...livePaxg };
-    else quotes.push({ ...livePaxg });
-  }
-
-  return {
+  const freshSnapshot: MarketSnapshot = {
     quotes,
     ...(crossChecks.length > 0 ? { crossChecks } : {}),
     crypto,
@@ -864,5 +971,7 @@ export async function fetchMarketsAndCrypto(previous?: MarketSnapshot | null): P
     ...(vnMacroPulse ? { vnMacroPulse } : {}),
     updatedAt: now,
   };
+
+  return mergeLiveMarketFields(freshSnapshot, getLatest?.() ?? previous, now, Date.now());
 }
 

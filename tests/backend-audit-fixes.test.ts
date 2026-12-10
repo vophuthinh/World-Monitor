@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +12,7 @@ import type {
 } from '../shared/types';
 import { createApp } from '../server/app';
 import { CollectorScheduler } from '../server/cache/scheduler';
-import { SnapshotStore } from '../server/cache/snapshot-store';
+import { SnapshotStore, sanitizeSourceError } from '../server/cache/snapshot-store';
 import {
   parseC2IntelCsv,
   parseFeodoBlocklist,
@@ -23,9 +23,12 @@ import { normalizeUsgsEarthquakes } from '../server/collectors/earthquakes';
 import { fetchGeopoliticsGdelt, normalizeGdeltGeoJson } from '../server/collectors/geopolitics-gdelt';
 import { parseGoogleTrendsRss } from '../server/collectors/google-trends';
 import {
+  fetchOptionalMetaPageMentions,
   mergeDuplicateHptItems,
+  mergeLiveHptStock,
   resolveSearxngBaseUrl,
 } from '../server/collectors/hpt-company-intel';
+import { isHptSelfSocialPost } from '../server/collectors/hpt/config';
 import {
   parseApifyFacebookPostsJson,
   parseApifyLinkedinPostsJson,
@@ -36,7 +39,9 @@ import {
   evictShipStatic,
   type CachedShipStatic,
 } from '../server/collectors/maritime-vessels';
+import { SYMBOL_TO_SECTOR } from '../server/collectors/markets/vn-microstructure';
 import { parseVietnamOfficialYtdContext } from '../server/collectors/markets/vn-valuation-macro';
+import { mergeLiveMarketFields } from '../server/collectors/markets-crypto';
 import {
   normalizeEonetEvents,
   normalizeGdacsEvents,
@@ -44,9 +49,22 @@ import {
   parseNoaaNhcCycloneRss,
 } from '../server/collectors/natural-events';
 import { decodeHtmlEntities, deduplicateNewsItems } from '../server/collectors/news/dedup';
+import {
+  mergeLivePolymarketPredictions,
+  normalizePolymarketEvents,
+} from '../server/collectors/polymarket-news';
+import { normalizeNoaaSpaceWeather } from '../server/collectors/space-weather';
+import {
+  TECH_CYBER_FEEDS,
+  fetchTechCyberIntelligence,
+  isTechArticle,
+  normalizeBsiAdvisoryTags,
+  parseTechFeedXml,
+} from '../server/collectors/tech-cyber-intel';
 import { azureUpdatesToRss } from '../server/collectors/tech/release-comms';
 import {
   fetchVietnamEnvironment,
+  normalizeVietnamEnvLocations,
   parseCloudflareOutageFeed,
 } from '../server/collectors/vietnam-env-outages';
 import {
@@ -63,6 +81,8 @@ import { parseFeedDate } from '../server/lib/feed-date';
 import {
   GEMINI_CALLS_PER_DAY,
   GEMINI_FALLBACK_MODEL,
+  flushGroqUsageWrites,
+  loadGroqUsage,
   recordUsage,
   resetGroqUsage,
 } from '../server/lib/groq-budget';
@@ -70,10 +90,13 @@ import {
   answerMonitorQuestion,
   buildDeterministicSitrep,
   callGroqChatCompletion,
+  generateAiSitrep,
   resetAiAskRateLimits,
 } from '../server/lib/groq-intel';
 import { fetchTextWithTimeout, sanitizeHttpUrl } from '../server/lib/http';
+import { lookupLiveIocOrCve, resetIocLookupCacheForTest } from '../server/lib/ioc-scanner';
 import { TelegramAlertEngine } from '../server/lib/telegram-alerter';
+import { VietnamTranslator } from '../server/lib/translator';
 import { BinanceRealtimeStream } from '../server/realtime/binance-stream';
 import { RealtimeHub } from '../server/realtime/hub';
 import {
@@ -81,7 +104,10 @@ import {
   normalizeHackerNewsItems,
   normalizeRedditPosts,
 } from '../server/realtime/news-stream';
-import { PolymarketRealtimeStream } from '../server/realtime/polymarket-stream';
+import {
+  PolymarketRealtimeStream,
+  parsePolymarketWsMessage,
+} from '../server/realtime/polymarket-stream';
 import { VnLiveStream } from '../server/realtime/vn-live-stream';
 
 vi.mock('../server/collectors/hpt/ct-radar', () => ({
@@ -96,6 +122,7 @@ afterEach(() => {
   resetGroqUsage();
   resetAiAskRateLimits?.();
   resetPolicySubSourceCacheForTest?.();
+  resetIocLookupCacheForTest?.();
 });
 
 describe('Slice 2C — Task 1: Streaming maxBytes Cap & Shared sanitizeHttpUrl', () => {
@@ -1019,11 +1046,35 @@ describe('Slice 2C — Task 3: Realtime Cloning, WebSocket Watchdogs & Bounded C
 });
 
 describe('Slice 2C — Task 4: Collector Data Quality Fixes', () => {
-  it('parses Vietnamese DD/MM/YYYY slash dates in UTC+7 instead of returning NaN', () => {
+  it('parses international MM/DD/YYYY vs Vietnamese preferDayFirst DD/MM/YYYY slash dates and never shifts GMT/UTC by +7h', () => {
+    // Unambiguous DD/MM/YYYY (first > 12)
     expect(new Date(parseFeedDate('25/12/2026')).toISOString()).toBe('2026-12-24T17:00:00.000Z');
     expect(new Date(parseFeedDate('25/12/2026 14:30')).toISOString()).toBe('2026-12-25T07:30:00.000Z');
     expect(new Date(parseFeedDate('25/12/2026 02:30:00 PM')).toISOString()).toBe('2026-12-25T07:30:00.000Z');
-    expect(new Date(parseFeedDate('05/12/2026 09:00:00')).toISOString()).toBe('2026-12-05T02:00:00.000Z');
+
+    // Ambiguous 05/12/2026: international default = May 12 UTC; Vietnamese preferDayFirst = Dec 5 UTC+7
+    expect(new Date(parseFeedDate('05/12/2026')).toISOString()).toBe('2026-05-12T00:00:00.000Z');
+    expect(new Date(parseFeedDate('05/12/2026', { preferDayFirst: true })).toISOString()).toBe(
+      '2026-12-04T17:00:00.000Z',
+    );
+    expect(new Date(parseFeedDate('05/12/2026 09:00:00', { preferDayFirst: true })).toISOString()).toBe(
+      '2026-12-05T02:00:00.000Z',
+    );
+    // Vietnamese portal with AM/PM and preferDayFirst = Dec 5 14:30 UTC+7 (NOT May 12!)
+    expect(new Date(parseFeedDate('05/12/2026 02:30:00 PM', { preferDayFirst: true })).toISOString()).toBe(
+      '2026-12-05T07:30:00.000Z',
+    );
+
+    // Explicit GMT / UTC / Z must ALWAYS resolve to UTC ('Z'), never +07:00
+    expect(new Date(parseFeedDate('05/12/2026 14:00:00 GMT')).toISOString()).toBe(
+      '2026-05-12T14:00:00.000Z',
+    );
+    expect(new Date(parseFeedDate('05/12/2026 14:00:00 GMT', { preferDayFirst: true })).toISOString()).toBe(
+      '2026-12-05T14:00:00.000Z',
+    );
+    expect(new Date(parseFeedDate('25/12/2026 14:00:00 utc')).toISOString()).toBe(
+      '2026-12-25T14:00:00.000Z',
+    );
   });
 
   it('replaces HTML tags with spaces, decodes extended symbols, strips decoded HTML tags, and refreshes outPrep in deduplicateNewsItems', () => {
@@ -1336,5 +1387,869 @@ describe('Slice 2C — Task 4: Collector Data Quality Fixes', () => {
     expect(parseC2IntelCsv('192.168.1.1,Private\n100.64.0.1,CGNAT\n8.8.4.4,Public C2\n')).toHaveLength(1);
     expect(parseSansTopAttackers([{ ip: '169.254.169.254', count: 5000 }, { ip: '1.1.1.1', count: 5000 }])).toHaveLength(1);
     expect(parseFireholNetset('172.20.0.1\n100.64.1.1\n91.214.124.10\n')).toHaveLength(1);
+  });
+});
+
+describe('Server & Collector Hardening Regression Suite (R1, R4, R5, R6 & Polishing)', () => {
+  it('sanitizes colon-path URLs, IPv6 queries, Telegram bot tokens, snake_case secrets, orphan closing HTML tags, and Meta Bearer header', async () => {
+    const geminiErr = sanitizeSourceError(
+      'HTTP 403 https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyGEMINI_SECRET',
+    );
+    expect(geminiErr).not.toContain('AIzaSyGEMINI_SECRET');
+    expect(geminiErr).toContain(':generateContent');
+
+    const ipv6Err = sanitizeSourceError('Failed http://[::1]:8888/search?key=IPV6_SECRET&q=hpt');
+    expect(ipv6Err).not.toContain('IPV6_SECRET');
+    expect(ipv6Err).toContain('http://[::1]:8888/search');
+
+    const tgPathErr = sanitizeSourceError(
+      'POST https://api.telegram.org/bot987654321:AAH_super-secret_Token99/sendMessage failed',
+    );
+    expect(tgPathErr).not.toContain('AAH_super-secret_Token99');
+    expect(tgPathErr).toContain('/bot[redacted]');
+
+    const snakeErr = sanitizeSourceError(
+      'Auth failed: bot_token=bt_111 page_access_token=pat_222 api_token=at_333 app_secret=as_444 private_key=pk_555 cse_key=ck_666',
+    );
+    for (const secret of ['bt_111', 'pat_222', 'at_333', 'as_444', 'pk_555', 'ck_666']) {
+      expect(snakeErr).not.toContain(secret);
+    }
+
+    const orphanHtmlErr = sanitizeSourceError('HTTP 502 from upstream: gateway fault </div></body></html>');
+    expect(orphanHtmlErr).not.toContain('</div>');
+    expect(orphanHtmlErr).not.toContain('</body>');
+    expect(orphanHtmlErr).not.toContain('</html>');
+
+    // TelegramAlertEngine sanitizes lastError before persisting
+    const dir = mkdtempSync(join(tmpdir(), 'wm-tg-sanitize-'));
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          throw new Error('Network error on https://api.telegram.org/bot111222:SECRET_TG_TOK/sendMessage?api_token=LEAK99');
+        }),
+      );
+      const tg = new TelegramAlertEngine(dir, { botToken: '111222:SECRET_TG_TOK', chatId: '123' });
+      await tg.sendMessageHtml('<b>Test</b>');
+      const persisted = readFileSync(join(dir, 'telegram-alerts.json'), 'utf8');
+      expect(persisted).not.toContain('SECRET_TG_TOK');
+      expect(persisted).not.toContain('LEAK99');
+
+      // Meta Graph API uses Authorization: Bearer header instead of ?access_token= query parameter
+      const capturedCalls: Array<{ url: string; authHeader?: string }> = [];
+      vi.stubEnv('META_PAGE_ID', '123456789');
+      vi.stubEnv('META_PAGE_ACCESS_TOKEN', 'EAAB_SECRET_META_TOKEN');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const headers = new Headers(init?.headers);
+          capturedCalls.push({
+            url: String(input),
+            authHeader: headers.get('authorization') ?? undefined,
+          });
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }),
+      );
+      await fetchOptionalMetaPageMentions(Date.now());
+      expect(capturedCalls.length).toBe(2);
+      for (const call of capturedCalls) {
+        expect(call.url).not.toContain('access_token=');
+        expect(call.url).not.toContain('EAAB_SECRET_META_TOKEN');
+        expect(call.authHeader).toBe('Bearer EAAB_SECRET_META_TOKEN');
+      }
+
+      // Serialized disk writes in SnapshotStore and groq-budget
+      const store = new SnapshotStore(dir);
+      store.register<string[]>({
+        id: 'earthquakes',
+        label: 'Quakes',
+        intervalMs: 60_000,
+        retainMs: 3_600_000,
+        countItems: (d) => d.length,
+      });
+      await store.refresh('earthquakes', async () => ['v0']);
+      await Promise.all([
+        store.patchData<string[]>('earthquakes', () => ['v1']),
+        store.patchData<string[]>('earthquakes', () => ['v2']),
+        store.patchData<string[]>('earthquakes', () => ['v3']),
+      ]);
+      const diskSnap = JSON.parse(readFileSync(join(dir, 'earthquakes.json'), 'utf8')) as { data: string[] };
+      expect(diskSnap.data).toEqual(['v3']);
+
+      loadGroqUsage(dir);
+      recordUsage('qwen/qwen3.8-27b', 100, 1_000_000);
+      recordUsage('qwen/qwen3.8-27b', 250, 1_000_100);
+      await flushGroqUsageWrites();
+      const usageDisk = JSON.parse(readFileSync(join(dir, 'groq-usage.json'), 'utf8')) as Array<{ tokens: number }>;
+      expect(usageDisk.map((u) => u.tokens)).toEqual([100, 250]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores ch.price delta on Polymarket price_change, detaches half-open CLOSING sockets, and selects Yes outcome index', async () => {
+    // 1. price_change must NEVER fall back to ch.price (orderbook delta), while last_trade_price keeps directPrice
+    expect(
+      parsePolymarketWsMessage(
+        JSON.stringify({
+          event_type: 'price_change',
+          price_changes: [
+            { asset_id: 'a1', price: '0.99' }, // no bid/ask -> ignore!
+            { asset_id: 'a2', price: '0.02', best_bid: '0', best_ask: '0.85' }, // bestBid=0, ask>0.15 -> ignore!
+            { asset_id: 'a3', price: '0.95', best_bid: '0', best_ask: '0.10' }, // bestBid=0, ask<=0.15 -> 0.05 (5%)
+            { asset_id: 'a4', price: '0.01', best_bid: '0.60', best_ask: '0.64' }, // mid -> 0.62 (62%)
+          ],
+        }),
+      ),
+    ).toEqual([
+      { assetId: 'a3', yesPercent: 5 },
+      { assetId: 'a4', yesPercent: 62 },
+    ]);
+
+    expect(
+      parsePolymarketWsMessage(
+        JSON.stringify({ event_type: 'last_trade_price', asset_id: 'a1', price: '0.73' }),
+      ),
+    ).toEqual([{ assetId: 'a1', yesPercent: 73 }]);
+
+    // Empty bids with lone high ask 0.98 must be skipped; low ask <= 0.15 is allowed
+    expect(
+      parsePolymarketWsMessage(
+        JSON.stringify({ asset_id: 'book-hi', bids: [], asks: [{ price: '0.98', size: '10' }] }),
+      ),
+    ).toEqual([]);
+    expect(
+      parsePolymarketWsMessage(
+        JSON.stringify({ asset_id: 'book-lo', bids: [], asks: [{ price: '0.12', size: '10' }] }),
+      ),
+    ).toEqual([{ assetId: 'book-lo', yesPercent: 12 }]);
+
+    // 2. Half-open CLOSING socket detachment in syncTokens() & stale Blob message guard
+    const createdSockets: Array<{
+      readyState: number;
+      onmessage: ((ev: { data: unknown }) => Promise<void> | void) | null;
+      close: () => void;
+    }> = [];
+    class HalfOpenWs {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSING = 2;
+      static CLOSED = 3;
+      readyState = 1;
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: unknown }) => Promise<void> | void) | null = null;
+      onerror: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      constructor() {
+        createdSockets.push(this);
+      }
+      send() {}
+      close() {
+        // Simulate half-open TCP socket stuck in CLOSING without firing onclose
+        this.readyState = 2;
+      }
+    }
+    vi.stubGlobal('WebSocket', HalfOpenWs);
+
+    vi.useFakeTimers();
+    const store = new SnapshotStore('/tmp/wm-poly-sync-unused');
+    const hub = new RealtimeHub();
+    const stream = new PolymarketRealtimeStream(hub, store);
+    const pred1: PredictionItem = {
+      id: 'p1',
+      title: 'Fed cut?',
+      category: 'finance',
+      yesPercent: 50,
+      clobTokenId: 'tok-1',
+      volumeUsd: 1000,
+      liquidityUsd: 500,
+      endDate: null,
+      url: 'https://polymarket.com/event/p1',
+    };
+    stream.syncTokens([pred1]);
+    expect(createdSockets).toHaveLength(1);
+
+    let resolveLateBlob!: (text: string) => void;
+    const lateBlobPromise = new Promise<string>((r) => {
+      resolveLateBlob = r;
+    });
+    const staleMsgTask = createdSockets[0].onmessage?.({
+      data: { text: () => lateBlobPromise },
+    });
+
+    // Token set changes -> closes socket[0] without opening duplicate synchronously while CLOSING,
+    // and recovers automatically after the 5s closing watchdog if onclose never fires!
+    stream.syncTokens([{ ...pred1, clobTokenId: 'tok-2' }]);
+    expect(createdSockets).toHaveLength(1);
+
+    resolveLateBlob(JSON.stringify({ event_type: 'last_trade_price', asset_id: 'tok-1', price: '0.91' }));
+    await staleMsgTask;
+    expect((stream as unknown as { pendingTicks: Map<string, number> }).pendingTicks.has('tok-1')).toBe(false);
+
+    vi.advanceTimersByTime(5_100);
+    expect(createdSockets).toHaveLength(2);
+    stream.stop();
+    vi.useRealTimers();
+
+    // 3. Inverted ["No", "Yes"] outcomes & non-binary ["Up", "Down"] outcomeLabel + <60s live WS preservation
+    const normalized = normalizePolymarketEvents([
+      {
+        id: 'inv-1',
+        slug: 'fed-rate-cut-inverted',
+        title: 'Will the Fed cut rates at the next FOMC?',
+        volume24hr: 500_000,
+        markets: [
+          {
+            outcomes: '["No", "Yes"]',
+            outcomePrices: '["0.28", "0.72"]',
+            clobTokenIds: '["tok-no", "tok-yes"]',
+          },
+        ],
+      },
+      {
+        id: 'dir-1',
+        slug: 'bitcoin-direction-friday',
+        title: 'Bitcoin weekly direction?',
+        volume24hr: 300_000,
+        markets: [
+          {
+            outcomes: '["Up", "Down"]',
+            outcomePrices: '["0.64", "0.36"]',
+            clobTokenIds: '["tok-up", "tok-down"]',
+          },
+        ],
+      },
+    ]);
+    const inv = normalized.find((p) => p.id === 'fed-rate-cut-inverted')!;
+    expect(inv.yesPercent).toBe(72);
+    expect(inv.clobTokenId).toBe('tok-yes');
+
+    const dirItem = normalized.find((p) => p.id === 'bitcoin-direction-friday')!;
+    expect(dirItem.yesPercent).toBe(64);
+    expect(dirItem.outcomeLabel).toBe('Up');
+    expect(dirItem.clobTokenId).toBe('tok-up');
+
+    const now = Date.now();
+    const mergedLive = mergeLivePolymarketPredictions(
+      [{ ...inv, yesPercent: 60, updatedAt: now }],
+      [{ ...inv, yesPercent: 78, updatedAt: now - 15_000 }],
+      now,
+    );
+    expect(mergedLive[0].yesPercent).toBe(78);
+  });
+
+  it('blocks SSRF redirects & off-domain CafeF links, prioritizes rightmost X-Forwarded-For over X-Real-IP, blocks cross-site GET/SSE, and rate-limits /api/vietnam-forecast with stale fallback', async () => {
+    // 1. SSRF redirect Location validation in http.ts
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(null, {
+          status: 302,
+          headers: { Location: 'http://169.254.169.254/latest/meta-data/' },
+        }),
+      ),
+    );
+    await expect(
+      fetchTextWithTimeout('https://example.com/feed.xml', { retries: 0 }),
+    ).rejects.toThrow(/Blocked|SSRF|redirect/i);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(null, {
+          status: 302,
+          headers: { Location: 'https://evil.example/search.json' },
+        }),
+      ),
+    );
+    await expect(
+      fetchTextWithTimeout('http://127.0.0.1:8888/search?q=HPT', {
+        retries: 0,
+        allowedHosts: ['127.0.0.1'],
+      }),
+    ).rejects.toThrow(/untrusted host|allowedHosts/i);
+
+    // 2. parseCafeFHptDisclosuresHtml rejects off-domain //evil.example links
+    const cafefFiltered = parseCafeFHptDisclosuresHtml(`
+      <ul>
+        <li><span class="timeTitle">09/12/2026</span><a href="//evil.example/phish.chn">HPT: Thông báo giả mạo ngoài tên miền</a></li>
+        <li><span class="timeTitle">09/12/2026</span><a href="https://evil.example/phish2.chn">HPT: Thông báo giả mạo thứ hai</a></li>
+        <li><span class="timeTitle">09/12/2026</span><a href="https://s.cafef.vn/du-lieu/HPT-100/hop-le.chn">HPT: Công bố thông tin hợp lệ trên CafeF</a></li>
+      </ul>
+    `);
+    expect(cafefFiltered).toHaveLength(1);
+    expect(cafefFiltered[0].url).toBe('https://s.cafef.vn/du-lieu/HPT-100/hop-le.chn');
+
+    // 3. TRUST_PROXY=1 prioritizes rightmost X-Forwarded-For over forged X-Real-IP, and blocks cross-site GET /api/stream
+    const dir = mkdtempSync(join(tmpdir(), 'wm-app-hardening-'));
+    try {
+      const store = new SnapshotStore(dir);
+      const scheduler = new CollectorScheduler(store);
+      const app = createApp(scheduler);
+
+      // Cross-site GET /api/stream and GET /api/health blocked when Origin is absent or untrusted
+      const crossStream = await app.request('/api/stream', {
+        headers: { 'Sec-Fetch-Site': 'cross-site' },
+      });
+      expect(crossStream.status).toBe(403);
+
+      const crossEvilOrigin = await app.request('/api/health', {
+        headers: { 'Sec-Fetch-Site': 'cross-site', Origin: 'https://evil.example' },
+      });
+      expect(crossEvilOrigin.status).toBe(403);
+
+      const sameOriginStream = await app.request('/api/health', {
+        headers: { 'Sec-Fetch-Site': 'same-origin' },
+      });
+      expect(sameOriginStream.status).toBe(200);
+
+      // Forged rotating X-Real-IP MUST NOT bypass rate limit when rightmost X-Forwarded-For is constant
+      vi.stubEnv('TRUST_PROXY', '1');
+      for (let i = 0; i < 6; i += 1) {
+        const res = await app.request('/api/policy-summarize', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-real-ip': `198.51.100.${i + 1}`,
+            'x-forwarded-for': `10.0.0.${i}, 198.51.100.250`,
+          },
+          body: JSON.stringify({ id: `missing-${i}` }),
+        });
+        expect(res.status).toBe(404);
+      }
+      const blockedByXff = await app.request('/api/policy-summarize', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-real-ip': '198.51.100.99',
+          'x-forwarded-for': '10.0.0.99, 198.51.100.250',
+        },
+        body: JSON.stringify({ id: 'missing-overflow' }),
+      });
+      expect(blockedByXff.status).toBe(429);
+
+      // 4. GET /api/vietnam-forecast: serves stale cache on upstream failure + enforces 15/min per-IP rate limit
+      let fakeNow = Date.parse('2026-12-09T04:00:00Z');
+      vi.spyOn(Date, 'now').mockImplementation(() => fakeNow);
+
+      const wbGdpRows = Array.from({ length: 40 }, (_, idx) => {
+        const year = 2017 + Math.floor(idx / 4);
+        const q = (idx % 4) + 1;
+        return { date: `${year}Q${q}`, value: 1_000_000 * Math.pow(1.015, idx) };
+      });
+      const wbCpiRows = Array.from({ length: 60 }, (_, idx) => {
+        const year = 2022 + Math.floor(idx / 12);
+        const m = String((idx % 12) + 1).padStart(2, '0');
+        return { date: `${year}M${m}`, value: 3.2 + (idx % 5) * 0.1 };
+      });
+
+      let failWb = false;
+      let wbFetchCount = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          wbFetchCount += 1;
+          if (failWb) return new Response('bad request', { status: 400 });
+          const u = String(input);
+          const rows = u.includes('NYGDPMKTPSAKN') ? wbGdpRows : wbCpiRows;
+          return new Response(JSON.stringify([{}, rows]), { status: 200 });
+        }),
+      );
+
+      const okForecast = await app.request('/api/vietnam-forecast', {
+        headers: { 'x-forwarded-for': '203.0.113.10' },
+      });
+      expect(okForecast.status).toBe(200);
+
+      // Advance >6h so cache becomes stale, then fail upstream -> serves stale cached data + 10s failure cooldown
+      fakeNow += 7 * 3_600_000;
+      failWb = true;
+      const callsBeforeFail = wbFetchCount;
+      const staleRes1 = await app.request('/api/vietnam-forecast', {
+        headers: { 'x-forwarded-for': '203.0.113.11' },
+      });
+      expect(staleRes1.status).toBe(200);
+      const callsAfterFirstFail = wbFetchCount;
+      expect(callsAfterFirstFail).toBeGreaterThan(callsBeforeFail);
+
+      // Within 10s failure cooldown -> serves stale cache without hammering World Bank again
+      const staleRes2 = await app.request('/api/vietnam-forecast', {
+        headers: { 'x-forwarded-for': '203.0.113.11' },
+      });
+      expect(staleRes2.status).toBe(200);
+      expect(wbFetchCount).toBe(callsAfterFirstFail);
+
+      // Exceed 15 requests/min from a single IP -> 429
+      for (let i = 0; i < 15; i += 1) {
+        const r = await app.request('/api/vietnam-forecast', {
+          headers: { 'x-forwarded-for': '203.0.113.77' },
+        });
+        expect(r.status).toBe(200);
+      }
+      const rateLimitedForecast = await app.request('/api/vietnam-forecast', {
+        headers: { 'x-forwarded-for': '203.0.113.77' },
+      });
+      expect(rateLimitedForecast.status).toBe(429);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('polishes VietnamEnv null temp/river retention, SpaceWeather sScale/kp retention, IOC 503 vs 404, HPT handle boundaries, Tech BSI/press/trending, Translator proper nouns, Gemini concurrent reservation, and live market/sector merges', async () => {
+    // 1. VietnamEnv: null temperature_2m falls back to hourly / previous tempC (never 0°C), and riverDischarge retains previous
+    const envLocs = normalizeVietnamEnvLocations(
+      [
+        {
+          current: { temperature_2m: null as unknown as number, wind_speed_10m: 12, weather_code: null as unknown as number },
+          hourly: { time: ['2026-12-09T10:00'], temperature_2m: [29.4] },
+        },
+        {
+          current: { temperature_2m: null as unknown as number, wind_speed_10m: 9 },
+        },
+      ],
+      [],
+      [],
+      [
+        {
+          id: 'vn-hanoi',
+          name: 'Hà Nội',
+          region: 'mainland',
+          lat: 21.0285,
+          lon: 105.8542,
+          tempC: 23.6,
+          windKmh: 8,
+          windGustKmh: 12,
+          beaufortScale: 2,
+          weatherCode: 3,
+          weatherLabel: 'Nhiều mây',
+          stormWarning: false,
+        },
+      ],
+      '2026-12-09T10',
+    );
+    expect(envLocs.find((l) => l.id === 'vn-hcmc')?.tempC).toBe(29.4);
+    expect(envLocs.find((l) => l.id === 'vn-hcmc')?.weatherCode).toBe(1);
+    expect(envLocs.find((l) => l.id === 'vn-hanoi')?.tempC).toBe(23.6);
+    expect(envLocs.find((l) => l.id === 'vn-hanoi')?.weatherCode).toBe(3);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const u = String(input);
+        if (u.includes('api.open-meteo.com/v1/forecast') && !u.includes('models=')) {
+          return new Response(
+            JSON.stringify(Array.from({ length: 15 }, () => ({ current: { temperature_2m: 27, wind_speed_10m: 10 } }))),
+            { status: 200 },
+          );
+        }
+        return new Response('unavailable', { status: 503 });
+      }),
+    );
+    const prevRiver = [
+      { city: 'Hà Nội', latitude: 20.975, longitude: 105.875, forecast: [{ date: '2026-12-09', dischargeM3s: 1620 }] },
+    ];
+    const retainedEnv = await fetchVietnamEnvironment({
+      locations: envLocs,
+      riverDischarge: prevRiver,
+      maxSeaGustKmh: 20,
+      updatedAt: Date.now() - 60_000,
+    });
+    expect(retainedEnv.riverDischarge).toEqual(prevRiver);
+
+    // 2. SpaceWeather: sScale alone is valid, and empty kp bars preserve previous.kpHistory24h
+    const prevKp = [{ timeTag: '2026-12-09 03:00:00', kp: 3.33 }];
+    const sw = normalizeNoaaSpaceWeather(
+      { scales: { '0': { S: { Scale: '2' } } }, kp: [] },
+      Date.now(),
+      {
+        kpCurrent: 3.33,
+        kpMax24h: 3.33,
+        kpHistory24h: prevKp,
+        gScale: 0,
+        rScale: 0,
+        sScale: 0,
+        observedAt: Date.now() - 60_000,
+        updatedAt: Date.now() - 60_000,
+      },
+    );
+    expect(sw.sScale).toBe(2);
+    expect(sw.kpHistory24h).toEqual(prevKp);
+
+    // 3. IOC Scanner: all 3 IP sources failing throws 503 without caching; Shodan 404 with GeoIP succeeds as clean 'low'
+    resetIocLookupCacheForTest();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('upstream down', { status: 503 })),
+    );
+    await expect(lookupLiveIocOrCve('8.8.8.8')).rejects.toThrow(/tạm thời không phản hồi/i);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const u = String(input);
+        if (u.includes('internetdb.shodan.io')) {
+          return new Response('not indexed', { status: 404 });
+        }
+        if (u.includes('ipwho.is')) {
+          return new Response(JSON.stringify({ success: true, country: 'Vietnam', org: 'VNPT' }), { status: 200 });
+        }
+        return new Response('rate limit', { status: 429 });
+      }),
+    );
+    const cleanIp = await lookupLiveIocOrCve('8.8.8.8');
+    expect(cleanIp.riskLevel).toBe('low');
+    expect(cleanIp.ports).toEqual([]);
+    expect(cleanIp.country).toBe('Vietnam');
+
+    // 4. HPT self-social URL boundaries: third-party handles hpthao, hptran, hpthanh are NOT dropped
+    expect(isHptSelfSocialPost('https://www.facebook.com/hpthao/posts/123456789', 'Đối tác HPT')).toBe(false);
+    expect(isHptSelfSocialPost('https://www.facebook.com/hptran/posts/123456789', 'Đối tác HPT')).toBe(false);
+    expect(isHptSelfSocialPost('https://www.facebook.com/hpthanh/posts/123456789', 'Đối tác HPT')).toBe(false);
+    expect(isHptSelfSocialPost('https://www.linkedin.com/company/hpthao/', 'HPThao Co')).toBe(false);
+    expect(isHptSelfSocialPost('https://www.facebook.com/hpt/posts/123456789', 'HPT')).toBe(true);
+    expect(isHptSelfSocialPost('https://www.facebook.com/Hpt.RPAsolution/posts/123', 'HPT RPA')).toBe(true);
+    expect(isHptSelfSocialPost('https://www.facebook.com/HPTVietnamCorp/posts/123', 'HPT')).toBe(true);
+    expect(isHptSelfSocialPost('https://www.linkedin.com/company/hpt-vietnam-corporation/', 'HPT')).toBe(true);
+
+    // 5. Tech feeds press relevance judging, BSI German tags, and GitHub Trending retention
+    for (const pressName of ['Neowin · Microsoft', 'The Verge · Microsoft', 'Microsoft tại Việt Nam']) {
+      const feed = TECH_CYBER_FEEDS.find((f) => f.name === pressName)!;
+      expect(feed).toBeDefined();
+      expect(feed.msOrigin).toBe('community');
+    }
+    expect(
+      isTechArticle({
+        source: 'The Verge · Microsoft',
+        title: 'Best holiday gift baskets for kitchen lovers',
+        subCategory: 'microsoft',
+      }),
+    ).toBe(false);
+
+    expect(
+      normalizeBsiAdvisoryTags('[kritisch] A [hoch] B [mittel] C [niedrig] D'),
+    ).toBe('[Nghiêm trọng] A [Cao] B [Trung bình] C [Thấp] D');
+
+    const bsiFeed = TECH_CYBER_FEEDS.find((f) => f.name === 'BSI / CERT-Bund (Đức)')!;
+    const bsiParsed = parseTechFeedXml(
+      `<rss><channel><item>
+        <title>[kritisch] OpenSSH Remote Code Execution</title>
+        <link>https://wid.cert-bund.de/portal/wid/securityadvisory?name=WID-SEC-2026-0001</link>
+      </item></channel></rss>`,
+      bsiFeed,
+    );
+    expect(bsiParsed[0].title).toBe('[Nghiêm trọng] OpenSSH Remote Code Execution');
+    expect(bsiParsed[0].severity).toBe('critical');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const u = String(input);
+        if (u.includes('openai.com/news/rss.xml')) {
+          return new Response(
+            `<rss><channel><item><title>OpenAI frontier reasoning update</title><link>https://openai.com/news/1</link></item></channel></rss>`,
+            { status: 200 },
+          );
+        }
+        return new Response('timeout', { status: 504 });
+      }),
+    );
+    const prevTrending = {
+      daily: [
+        {
+          id: 'daily:microsoft/autogen',
+          rank: 1,
+          fullName: 'microsoft/autogen',
+          owner: 'microsoft',
+          repoName: 'autogen',
+          description: 'Multi-agent framework',
+          totalStars: 40_000,
+          forks: 5_000,
+          periodStars: 500,
+          period: 'daily' as const,
+          url: 'https://github.com/microsoft/autogen',
+        },
+      ],
+      weekly: [
+        {
+          id: 'weekly:anthropics/claude-code',
+          rank: 1,
+          fullName: 'anthropics/claude-code',
+          owner: 'anthropics',
+          repoName: 'claude-code',
+          description: 'Agentic coding tool',
+          totalStars: 30_000,
+          forks: 2_000,
+          periodStars: 2_500,
+          period: 'weekly' as const,
+          url: 'https://github.com/anthropics/claude-code',
+        },
+      ],
+    };
+    const techSnap = await fetchTechCyberIntelligence({
+      items: [],
+      infraStatus: [],
+      githubTrending: prevTrending,
+      activeSourceCount: 1,
+      updatedAt: Date.now() - 60_000,
+    });
+    expect(techSnap.githubTrending).toEqual(prevTrending);
+
+    // 6. Translator proper-noun protection (Bicep, Visual Studio Code, Claude Code, Power Apps/Automate/BI, OneLake, Copilot Studio)
+    const translator = new VietnamTranslator(async (maskedLines) =>
+      maskedLines.map((line) =>
+        line
+          .replace(/^What is (.+)\?$/, '$1 là gì?')
+          .replace('Bicep', 'Bắp tay')
+          .replace('Visual Studio Code', 'Mã Visual Studio')
+          .replace('Claude Code', 'Mã Claude')
+          .replace('Power BI', 'Điện BI')
+          .replace('OneLake', 'Một Hồ'),
+      ),
+    );
+    const translatedNouns = await translator.translateBatch([
+      'What is Bicep?',
+      'Visual Studio Code 1.150',
+      'What is Claude Code?',
+      'What is Power BI and OneLake?',
+    ]);
+    expect(translatedNouns[0]).toBe('Bicep là gì?');
+    expect(translatedNouns[1]).toBe('Visual Studio Code 1.150');
+    expect(translatedNouns[2]).toBe('Claude Code là gì?');
+    expect(translatedNouns[3]).toContain('Power BI');
+    expect(translatedNouns[3]).toContain('OneLake');
+
+    // 7. Concurrent Gemini fallback reservation never overshoots GEMINI_CALLS_PER_DAY, and cachedSitrep is isolated per SnapshotStore
+    resetGroqUsage();
+    vi.stubEnv('GROQ_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-test-key');
+    const now = Date.now();
+    for (let i = 0; i < GEMINI_CALLS_PER_DAY - 1; i += 1) {
+      recordUsage(GEMINI_FALLBACK_MODEL, 100, now);
+    }
+    let geminiInFlightFetchCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        geminiInFlightFetchCalls += 1;
+        await new Promise((r) => setTimeout(r, 15));
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'Phản hồi hợp lệ từ Gemini trong hạn mức ngày.' }] } }],
+            usageMetadata: { totalTokenCount: 200 },
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+    const concurrentResults = await Promise.all([
+      callGroqChatCompletion([{ role: 'user', content: 'Yêu cầu 1' }]),
+      callGroqChatCompletion([{ role: 'user', content: 'Yêu cầu 2' }]),
+      callGroqChatCompletion([{ role: 'user', content: 'Yêu cầu 3' }]),
+    ]);
+    expect(geminiInFlightFetchCalls).toBe(1);
+    expect(concurrentResults.filter(Boolean)).toHaveLength(1);
+
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const storeA = new SnapshotStore('/tmp/wm-sitrep-a');
+    const storeB = new SnapshotStore('/tmp/wm-sitrep-b');
+    storeA.set(
+      'ai-sitrep',
+      {
+        format: 'daily-v2',
+        headline: 'Headline Store A',
+        bullets: [{ tag: 'HPT', text: 'A' }],
+        provider: 'groq-lpu',
+        model: 'qwen/qwen3.8-27b',
+        latencyMs: 10,
+        generatedAt: now,
+      },
+      3_600_000,
+      1,
+      now,
+    );
+    const sitrepA = await generateAiSitrep(storeA, false);
+    const sitrepB = await generateAiSitrep(storeB, false);
+    expect(sitrepA.headline).toBe('Headline Store A');
+    expect(sitrepB.headline).not.toBe('Headline Store A');
+
+    // 8. Live tick preservation on VN-Index, vn30, HPT, and Binance crypto/PAXG + HOSE midcap sector tags
+    const dayBarTs = now - 3 * 3_600_000;
+    const fetchStartedAt = now - 5_000;
+    const liveTickTs = now - 1_000;
+    const mergedMarket = mergeLiveMarketFields(
+      {
+        quotes: [
+          {
+            symbol: 'VN-Index',
+            name: 'VN-Index',
+            group: 'index',
+            price: 1250,
+            changePercent24h: 0.2,
+            ma50: 1240,
+            observedAt: dayBarTs,
+            updatedAt: now,
+            source: 'HOSE / VNDirect Feed',
+          },
+        ],
+        crypto: [
+          {
+            id: 'bitcoin',
+            symbol: 'BTC',
+            name: 'Bitcoin',
+            priceUsd: 91_000,
+            changePercent24h: 1.0,
+            marketCapUsd: 1_800_000_000_000,
+            volume24hUsd: 40_000_000_000,
+            updatedAt: fetchStartedAt,
+          },
+        ],
+        vn30: [
+          {
+            symbol: 'FPT',
+            name: 'FPT',
+            sector: 'Công nghệ',
+            priceThousandVnd: 135,
+            closeThousandVnd: 135,
+            changePercent: 0.5,
+            volume: 2_000_000,
+            sparkline: [134, 135],
+            ma50: 130,
+            observedAt: dayBarTs,
+            updatedAt: now,
+          },
+        ],
+        fearGreed: null,
+        macro: [],
+        updatedAt: now,
+      },
+      {
+        quotes: [
+          {
+            symbol: 'VN-Index',
+            name: 'VN-Index',
+            group: 'index',
+            price: 1268.4,
+            changePercent24h: 1.65,
+            observedAt: dayBarTs,
+            liveAt: liveTickTs,
+            updatedAt: liveTickTs,
+            source: 'HOSE / VNDirect Feed',
+          },
+          {
+            symbol: 'PAXG',
+            name: 'PAX Gold / USDT',
+            group: 'commodity',
+            price: 2688.5,
+            changePercent24h: 0.9,
+            updatedAt: liveTickTs,
+            source: 'Binance PAXG/USDT Realtime',
+          },
+        ],
+        crypto: [
+          {
+            id: 'bitcoin',
+            symbol: 'BTC',
+            name: 'Bitcoin',
+            priceUsd: 93_400,
+            changePercent24h: 3.6,
+            marketCapUsd: 1_800_000_000_000,
+            volume24hUsd: 40_000_000_000,
+            updatedAt: liveTickTs,
+          },
+        ],
+        vn30: [
+          {
+            symbol: 'FPT',
+            name: 'FPT',
+            sector: 'Công nghệ',
+            priceThousandVnd: 139.2,
+            closeThousandVnd: 139.2,
+            changePercent: 3.6,
+            volume: 4_800_000,
+            sparkline: [134, 135],
+            observedAt: dayBarTs,
+            liveAt: liveTickTs,
+            updatedAt: liveTickTs,
+          },
+        ],
+        fearGreed: null,
+        macro: [],
+        updatedAt: liveTickTs,
+      },
+      fetchStartedAt,
+      now,
+    );
+    expect(mergedMarket.quotes.find((q) => q.symbol === 'VN-Index')?.price).toBe(1268.4);
+    expect(mergedMarket.quotes.find((q) => q.symbol === 'VN-Index')?.ma50).toBe(1240);
+    expect(mergedMarket.quotes.find((q) => q.symbol === 'VN-Index')?.liveAt).toBe(liveTickTs);
+    expect(mergedMarket.quotes.find((q) => q.symbol === 'PAXG')?.price).toBe(2688.5);
+    expect(mergedMarket.crypto[0].priceUsd).toBe(93_400);
+    expect(mergedMarket.vn30?.[0].priceThousandVnd).toBe(139.2);
+    expect(mergedMarket.vn30?.[0].ma50).toBe(130);
+
+    const mergedHpt = mergeLiveHptStock(
+      {
+        symbol: 'HPT',
+        exchange: 'UPCoM · HNX',
+        companyName: 'HPT',
+        priceThousandVnd: 20.4,
+        changePercent: 0.5,
+        sparkline: [20.1, 20.4],
+        hqLat: 10.8,
+        hqLon: 106.8,
+        updatedAt: now,
+      },
+      dayBarTs,
+      {
+        symbol: 'HPT',
+        exchange: 'UPCoM · HNX',
+        companyName: 'HPT',
+        priceThousandVnd: 21.8,
+        changePercent: 7.4,
+        sparkline: [20.1],
+        hqLat: 10.8,
+        hqLon: 106.8,
+        updatedAt: liveTickTs,
+        ...({ liveAt: liveTickTs } as Record<string, unknown>),
+      },
+      now,
+    );
+    expect(mergedHpt?.priceThousandVnd).toBe(21.8);
+    expect(mergedHpt?.sparkline).toEqual([20.1, 20.4]);
+
+    for (const sym of [
+      'GEE', 'HAG', 'DBC', 'DIG', 'DXG', 'PDR', 'NLG', 'KDH', 'VIX', 'VND', 'HCM', 'VCI', 'FTS', 'BSI',
+      'CTS', 'KBC', 'SZC', 'GMD', 'HAH', 'VSC', 'PVD', 'PVS', 'PVT', 'DCM', 'DPM', 'FRT', 'DGW', 'PNJ',
+      'CTR', 'VTP', 'ANV', 'VHC', 'PC1', 'REE', 'HHV', 'VCG', 'LCG', 'CII', 'EIB', 'MSB', 'OCB', 'NAB',
+    ]) {
+      expect(SYMBOL_TO_SECTOR.get(sym)?.name).toBeTruthy();
+    }
+  });
+});
+
+describe('fetchTextWithTimeout redirect credentials', () => {
+  it('drops Authorization on cross-origin redirect but keeps it same-origin', async () => {
+    const seen: Array<Record<string, string>> = [];
+    const respond = (urls: string[]) =>
+      vi.fn(async (url: string, init: RequestInit) => {
+        seen.push(init.headers as Record<string, string>);
+        const i = seen.length - 1;
+        return i < urls.length
+          ? new Response(null, { status: 302, headers: { Location: urls[i] } })
+          : new Response('ok', { status: 200 });
+      });
+    const headers = { Authorization: 'Bearer secret', 'X-Api-Key': 'k' };
+
+    vi.stubGlobal('fetch', respond(['https://other.example.org/x']));
+    await fetchTextWithTimeout('https://example.com/a', { retries: 0, headers });
+    expect(seen[0].Authorization).toBe('Bearer secret');
+    expect(seen[1].Authorization).toBeUndefined();
+    expect(seen[1]['X-Api-Key']).toBeUndefined();
+
+    seen.length = 0;
+    vi.stubGlobal('fetch', respond(['https://example.com/b']));
+    await fetchTextWithTimeout('https://example.com/a', { retries: 0, headers });
+    expect(seen[1].Authorization).toBe('Bearer secret');
+    vi.unstubAllGlobals();
   });
 });

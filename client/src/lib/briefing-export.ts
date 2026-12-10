@@ -127,7 +127,7 @@ export function downloadBriefingMarkdown(markdown: string, now = Date.now()): vo
   setTimeout(() => URL.revokeObjectURL(url), 2_000);
 }
 
-export function printExecutiveBriefing(markdown: string): void {
+export function printExecutiveBriefing(markdown: string, preOpenedWin?: Window | null): void {
   if (typeof window === 'undefined') return;
   const htmlParts: string[] = [];
   let listItems: string[] = [];
@@ -156,7 +156,10 @@ export function printExecutiveBriefing(markdown: string): void {
   flushList();
   const htmlBody = htmlParts.join('\n');
 
-  const win = window.open('', '_blank', 'width=900,height=760');
+  const win =
+    preOpenedWin === undefined
+      ? window.open('', '_blank', 'width=900,height=760')
+      : preOpenedWin;
   if (!win) return;
   win.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Báo cáo Trạm tin</title>
     <style>

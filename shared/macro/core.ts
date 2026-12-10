@@ -53,7 +53,7 @@ export function isFreshGoldComparison(
 
 export function isFreshVietnamMonthlyPeriod(period: string | undefined, now: number): boolean {
   const monthPeriod = period?.match(/^T(1[0-2]|[1-9])\/(20\d{2})$/);
-  const dayPeriod = period?.match(/^(\d{2})\/(\d{2})\/(20\d{2})$/);
+  const dayPeriod = period?.match(/^(\d{1,2})\/(\d{1,2})\/(20\d{2})$/);
   if (!monthPeriod && !dayPeriod) return false;
   const month = Number(monthPeriod ? monthPeriod[1] : dayPeriod![2]);
   const year = Number(monthPeriod ? monthPeriod[2] : dayPeriod![3]);
@@ -332,7 +332,9 @@ export function extractPolymarketMacroInsight(
       (p) =>
         !NON_US_MACRO_RE.test(p.title) &&
         (/\b(fed\b|federal reserve|fomc)\b/i.test(p.title) || /\binterest rates?\b/i.test(p.title)) &&
-        /\b(fed decision|fed rate|interest rates?|fomc|rate cuts?|rate hikes?)\b/i.test(p.title),
+        /\b(fed decision|fed rate|interest rates?|fomc|rate cuts?|rate hikes?|(?:cuts?|hikes?|decreases?|increases?)\s+(?:interest\s+)?rates?)\b/i.test(
+          p.title,
+        ),
     )
     .sort((a, b) => {
       const aNextMeeting = /\bfed decision in\b/i.test(a.title);
@@ -348,35 +350,44 @@ export function extractPolymarketMacroInsight(
   const topFed = fedCandidates[0];
   if (!topFed) return null;
 
-  const rawOutcome = (topFed.outcomeLabel ?? topFed.title).trim();
+  const rawOutcome = (topFed.outcomeLabel ?? '').trim();
+  const effectiveOutcome = !rawOutcome || /^yes$/i.test(rawOutcome) ? topFed.title.trim() : rawOutcome;
   const prob = topFed.yesPercent;
   let bias: PolymarketMacroSignal['bias'] = 'neutral_hold';
   let fedActionLabel = `${prob}% Giữ lãi suất`;
 
-  if (/\b(increase|hike)\b/i.test(rawOutcome)) {
+  const negatedCutRe =
+    /\b(?:no\s+(?:fed\s+)?(?:interest\s+)?(?:rate\s+)?(?:cuts?|decreases?)|0\s+(?:fed\s+)?(?:rate\s+)?cuts?|0\s*\(0\s*bps\))\b/i;
+  const negatedHikeRe =
+    /\b(?:no\s+(?:fed\s+)?(?:interest\s+)?(?:rate\s+)?(?:hikes?|increases?)|0\s+(?:fed\s+)?(?:rate\s+)?hikes?)\b/i;
+
+  if (negatedCutRe.test(effectiveOutcome) || negatedCutRe.test(topFed.title)) {
+    // "No rate cut" / "No Fed rate cuts" means rates stay put (higher for longer), not a cut or hike.
+    bias = 'neutral_hold';
+    fedActionLabel = `${prob}% Không hạ lãi`;
+  } else if (negatedHikeRe.test(effectiveOutcome) || negatedHikeRe.test(topFed.title)) {
+    bias = 'neutral_hold';
+    fedActionLabel = `${prob}% Không tăng lãi`;
+  } else if (/\b(no\s+change|unchanged|pause|hold(?:\s+rates?)?)\b/i.test(effectiveOutcome)) {
+    bias = 'neutral_hold';
+    fedActionLabel = `${prob}% Giữ nguyên lãi`;
+  } else if (/\b(increases?|hikes?)\b/i.test(effectiveOutcome)) {
     if (prob >= 45) {
       bias = 'hawkish_hike';
-      const bpsMatch = rawOutcome.match(/(\d+\+?)\s*bps/i);
+      const bpsMatch = effectiveOutcome.match(/(\d+\+?)\s*bps/i);
       fedActionLabel = bpsMatch ? `${prob}% Tăng +${bpsMatch[1]}bps` : `${prob}% Tăng lãi suất`;
     } else {
       bias = 'neutral_hold';
       fedActionLabel = `${100 - prob}% Không tăng lãi`;
     }
-  } else if (/\b(decrease|cut)\b/i.test(rawOutcome) && !/\bno\s+fed\s+rate\s+cuts?\b/i.test(topFed.title)) {
+  } else if (/\b(decreases?|cuts?)\b/i.test(effectiveOutcome)) {
     if (prob >= 45) {
       bias = 'dovish_cut';
-      const bpsMatch = rawOutcome.match(/(\d+\+?)\s*bps/i);
+      const bpsMatch = effectiveOutcome.match(/(\d+\+?)\s*bps/i);
       fedActionLabel = bpsMatch ? `${prob}% Hạ -${bpsMatch[1]}bps` : `${prob}% Hạ lãi suất`;
     } else {
       fedActionLabel = `Chỉ ${prob}% cược hạ lãi`;
     }
-  } else if (/\b(no\s+fed\s+rate\s+cuts?|0\s*\(0\s*bps\))\b/i.test(`${topFed.title} ${rawOutcome}`)) {
-    // "No cuts" means rates stay put (higher for longer), not that the Fed hikes.
-    bias = 'neutral_hold';
-    fedActionLabel = `${prob}% Không hạ lãi`;
-  } else if (/\b(no change|unchanged|pause)\b/i.test(rawOutcome)) {
-    bias = 'neutral_hold';
-    fedActionLabel = `${prob}% Giữ nguyên lãi`;
   }
 
   const recInverted = recMarket ? /\b(avoid|no)\s+(?:a\s+)?(?:us\s+)?recession\b/i.test(recMarket.title) : false;

@@ -117,20 +117,9 @@ describe('Modern Web Guidance performance & CRP optimizations', () => {
     const bootstrap: BootstrapResponse = {
       serverTime: now,
       layers: { vessels: [], cyberThreats: [], earthquakes: [], natural: [], geopolitics: [] },
-      staticGeo: {
-        chokepoints: [],
-        nuclear: [],
-        financeCenters: [],
-        aiDatacenters: [],
-        cables: [],
-        vietnamSovereignty: [],
-        vietnamZones: [],
-        vietnamSeaLabels: [],
-      },
       markets: { quotes: [], crypto: [], fearGreed: null, macro: [], updatedAt: now },
       predictions: [],
       news: [],
-      theaters: [],
       health: [],
     };
 

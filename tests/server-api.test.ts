@@ -76,17 +76,17 @@ describe('Hono Backend API Routes', () => {
     await rm(cacheDir, { recursive: true, force: true });
   });
 
-  it('serves GET /api/bootstrap with hydrated layers, staticGeo, macro, theaters, and health', async () => {
+  it('serves GET /api/bootstrap with hydrated layers, macro, and health without dead staticGeo bloat', async () => {
     const app = createApp(scheduler);
     const res = await app.request('/api/bootstrap');
     expect(res.status).toBe(200);
 
-    const body = (await res.json()) as BootstrapResponse;
+    const body = (await res.json()) as BootstrapResponse & Record<string, unknown>;
     expect(body.layers.earthquakes).toHaveLength(1);
-    expect(body.staticGeo.chokepoints).toHaveLength(13);
+    expect('staticGeo' in body).toBe(false);
+    expect('theaters' in body).toBe(false);
     expect(body.markets.macro).toHaveLength(1);
     expect(body.markets.macro[0].countryCode).toBe('VNM');
-    expect(body.theaters.some((t) => t.id === 'east-sea-vn')).toBe(true);
     expect(body.health.length).toBeGreaterThanOrEqual(2);
   });
 

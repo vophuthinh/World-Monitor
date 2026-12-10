@@ -77,6 +77,7 @@ export interface PolicyLegalTabProps {
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   jumpPayload?: PolicyJumpPayload | null;
   onConsumeJump?: (seq: number) => void;
+  onSubViewChange?: (mode: 'list' | 'graph') => void;
 }
 
 const PolicyLegalTab = memo(function PolicyLegalTab({
@@ -85,6 +86,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   onForceRefresh,
   jumpPayload,
   onConsumeJump,
+  onSubViewChange,
 }: PolicyLegalTabProps) {
   const [legalFilter, setLegalFilter] = useState<
     'all' | 'most' | 'effective_watch' | 'ai_only' | LegalDocType
@@ -100,6 +102,10 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   const deferredLegalQuery = useDeferredValue(legalQuery);
   const summaryAbortMapRef = useRef(new Map<string, AbortController>());
   const lastJumpSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    onSubViewChange?.(viewMode);
+  }, [viewMode, onSubViewChange]);
 
   useEffect(() => {
     if (!jumpPayload || jumpPayload.seq === lastJumpSeqRef.current) return;

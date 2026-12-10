@@ -13,8 +13,11 @@ const DAY_MS = 24 * 3_600_000;
 // Counts this server only: anything else using the same key is covered by the 429 cooldown.
 let spent: Array<{ at: number; model: string; tokens: number }> = [];
 const cooldownUntil = new Map<string, number>();
+let inFlightGeminiCalls = 0;
+let inFlightGeminiTokens = 0;
 let dir: string | null = null;
 let tmpSeq = 0;
+let writeChain: Promise<void> = Promise.resolve();
 
 export function loadGroqUsage(cacheDir: string): void {
   dir = cacheDir;
@@ -43,10 +46,38 @@ export const tokensUsedWithin = (model: string, windowMs: number, now = Date.now
 export function canUseGeminiFallback(estimate: number, share = 1, now = Date.now()): boolean {
   if ((cooldownUntil.get(GEMINI_FALLBACK_MODEL) ?? 0) > now) return false;
   const boundedShare = Math.min(1, Math.max(0.05, share));
-  if (callsUsedToday(GEMINI_FALLBACK_MODEL, now) >= Math.floor(GEMINI_CALLS_PER_DAY * boundedShare)) {
+  if (
+    callsUsedToday(GEMINI_FALLBACK_MODEL, now) + inFlightGeminiCalls >=
+    Math.floor(GEMINI_CALLS_PER_DAY * boundedShare)
+  ) {
     return false;
   }
-  return tokensUsedToday(GEMINI_FALLBACK_MODEL, now) + estimate <= GEMINI_TOKENS_PER_DAY * boundedShare;
+  return (
+    tokensUsedToday(GEMINI_FALLBACK_MODEL, now) + inFlightGeminiTokens + estimate <=
+    GEMINI_TOKENS_PER_DAY * boundedShare
+  );
+}
+
+/**
+ * Synchronously reserves 1 Gemini fallback call + `estimate` tokens before `await fetch(...)`
+ * so concurrent requests cannot overshoot `GEMINI_CALLS_PER_DAY` / `GEMINI_TOKENS_PER_DAY`.
+ */
+export function tryReserveGeminiFallback(
+  estimate: number,
+  share = 1,
+  now = Date.now(),
+): (() => void) | null {
+  if (!canUseGeminiFallback(estimate, share, now)) return null;
+  const reservedTokens = Math.max(0, estimate);
+  inFlightGeminiCalls += 1;
+  inFlightGeminiTokens += reservedTokens;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    inFlightGeminiCalls = Math.max(0, inFlightGeminiCalls - 1);
+    inFlightGeminiTokens = Math.max(0, inFlightGeminiTokens - reservedTokens);
+  };
 }
 
 /** `share` is the part of the daily quota this caller may fill the model up to. */
@@ -63,13 +94,22 @@ export function recordUsage(model: string, tokens: number, now = Date.now()): vo
   const target = dir;
   if (target) {
     const file = join(target, 'groq-usage.json');
-    const tmp = `${file}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
     const payload = JSON.stringify(spent);
-    void mkdir(target, { recursive: true })
-      .then(() => writeFile(tmp, payload, 'utf8'))
-      .then(() => rename(tmp, file))
+    const nextWrite = writeChain
+      .catch(() => {})
+      .then(async () => {
+        const tmp = `${file}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
+        await mkdir(target, { recursive: true });
+        await writeFile(tmp, payload, 'utf8');
+        await rename(tmp, file);
+      })
       .catch(() => {});
+    writeChain = nextWrite;
   }
+}
+
+export function flushGroqUsageWrites(): Promise<void> {
+  return writeChain;
 }
 
 export function coolDownModel(model: string, retryAfterSeconds: number, now = Date.now()): void {
@@ -79,4 +119,6 @@ export function coolDownModel(model: string, retryAfterSeconds: number, now = Da
 export function resetGroqUsage(): void {
   spent = [];
   cooldownUntil.clear();
+  inFlightGeminiCalls = 0;
+  inFlightGeminiTokens = 0;
 }

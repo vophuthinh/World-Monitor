@@ -1,7 +1,7 @@
 import { parseFeedDate } from '../../lib/feed-date';
 import { XMLParser } from 'fast-xml-parser';
 import type { HptCompanyItem, HptFundamentals } from '@shared/types';
-import { DEFAULT_BROWSER_UA, fetchTextWithTimeout, sanitizeHttpUrl } from '../../lib/http';
+import { DEFAULT_BROWSER_UA, fetchTextWithTimeout, isPrivateOrReservedHost, sanitizeHttpUrl } from '../../lib/http';
 import { decodeHtmlEntities } from '../polymarket-news';
 import { setBounded } from '../../lib/bounded-map';
 import { ExternalRssFeedDef, HPT_RECRUITMENT_DOMAIN_RE, HPT_SELF_SOCIAL_URL_RE, HPT_TAX_CODE, classifyHptExternalItem, isAuthenticHptMention, isHptSelfSocialPost } from './config';
@@ -215,7 +215,15 @@ export function parseCafeFHptDisclosuresHtml(
     if (!title || title.length < 10) continue;
 
     const fullUrl = sanitizeHttpUrl(rawHref, 'https://cafef.vn');
-    if (!fullUrl || fullUrl.toLowerCase().includes('hpt.vn')) continue;
+    if (!fullUrl) continue;
+    let isCafeFHost = false;
+    try {
+      const parsedHost = new URL(fullUrl).hostname.toLowerCase();
+      isCafeFHost = parsedHost === 'cafef.vn' || parsedHost.endsWith('.cafef.vn');
+    } catch {
+      isCafeFHost = false;
+    }
+    if (!isCafeFHost) continue;
 
     const { ts, dateLabel } = parseVnDateString(timeMatch?.[1] ?? '', fallbackNow);
     const classified = classifyHptExternalItem(title, 'HNX / UBCKNN', fullUrl, 'exchange_filing');
@@ -384,7 +392,7 @@ export function parseHptExternalRss(
     }
 
     const rawDate = String(entry?.pubDate ?? entry?.published ?? entry?.updated ?? '');
-    const parsedTs = rawDate ? parseFeedDate(rawDate) : Number.NaN;
+    const parsedTs = rawDate ? parseFeedDate(rawDate, { preferDayFirst: true }) : Number.NaN;
     const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
 
     const classified = classifyHptExternalItem(
@@ -435,7 +443,7 @@ function parseSearxngResultTimestamp(
   fallbackNow: number,
 ): { publishedAt: number; dateLabel?: string } {
   if (rawDate) {
-    const parsed = parseFeedDate(rawDate);
+    const parsed = parseFeedDate(rawDate, { preferDayFirst: true });
     if (Number.isFinite(parsed) && parsed > 946_684_800_000 && parsed <= fallbackNow + 86_400_000) {
       return { publishedAt: parsed };
     }
@@ -556,7 +564,10 @@ function isValidSearxngResultUrl(rawUrl: string): boolean {
   if (/\/no-name-\d+\.pdf$/i.test(sanitized)) return false;
   try {
     const parsed = new URL(sanitized);
-    return parsed.hostname.includes('.');
+    if (!parsed.hostname.includes('.') || isPrivateOrReservedHost(parsed.hostname)) {
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }
@@ -937,7 +948,7 @@ function normalizeApifyTimestamp(
     if (/^\d{10,13}$/.test(trimmed)) {
       return normalizeApifyTimestamp(Number(trimmed), fallbackNow);
     }
-    const parsed = parseFeedDate(trimmed);
+    const parsed = parseFeedDate(trimmed, { preferDayFirst: true });
     if (Number.isFinite(parsed) && parsed > minEpochMs && parsed <= maxEpochMs) {
       return { publishedAt: parsed };
     }

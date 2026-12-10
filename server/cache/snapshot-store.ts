@@ -43,27 +43,27 @@ let snapshotTmpSeq = 0;
 export function sanitizeSourceError(rawError: unknown): string {
   const raw = rawError instanceof Error ? rawError.message : String(rawError ?? 'Unknown error');
   let cleaned = raw
-    // Strip embedded credentials and query/hash strings from HTTP(S) URLs
+    // Redact Telegram bot path tokens before general URL stripping
+    .replace(/\/bot\d+:[A-Za-z0-9_-]+/gi, '/bot[redacted]')
+    // Strip embedded credentials and ?query / #fragment strings from HTTP(S) URLs
+    // (supports IPv6 hosts like http://[::1]:8888 and colons in paths like :generateContent)
     .replace(
-      /\b(https?:\/\/)(?:[^/@\s]+@)?([^\s/?#:]+(?::\d+)?(?:\/[^\s?#:]*)?)(?:\?[^\s"'>)]*)?(?:#[^\s"'>)]*)?/gi,
+      /\b(https?:\/\/)(?:[^/?#@\s]+@)?((?:\[[^\]]+\]|[^\s/?#:]+)(?::\d+)?(?:\/[^\s?#]*)?)(?:\?[^\s"'<>)]*)?(?:#[^\s"'<>)]*)?/gi,
       '$1$2',
     )
-    // Redact Telegram bot path tokens
-    .replace(/\/bot\d+:[A-Za-z0-9_-]+/gi, '/bot[REDACTED]')
-    // Redact Bearer tokens
-    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
-    // Redact key=..., access_token=..., api_key: ..., password=..., secret=...
+    // Redact Bearer / Basic tokens
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, '$1 [redacted]')
+    // Redact snake_case & standalone secret keys (bot_token=, page_access_token=, private_key=, cse_key=, etc.)
     .replace(
-      /\b(api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|token|secret|password|passwd|key|auth)\s*[:=]\s*[^\s&;,)"']+/gi,
-      '$1=[REDACTED]',
+      /\b([a-z0-9_-]*?(?:token|secret|password|passwd|api[_-]?key|[_-]key|key|auth|sig))\s*([:=])\s*[^\s&"',;)]+/gi,
+      '$1$2[redacted]',
     );
 
-  // Strip raw HTML error pages / stack dumps
+  // Strip raw HTML error pages / stack dumps (including snippets with only orphan closing tags like </div></body></html>)
   if (/<!doctype|<html\b|<body\b|<head\b|<script\b|<\/\w+>/i.test(cleaned)) {
-    cleaned = cleaned.replace(/<(?:!doctype|\w+)[\s\S]*$/i, '[upstream HTML body redacted]');
-  } else {
-    cleaned = cleaned.replace(/<\/?[a-zA-Z!?][^>]*>/g, ' ');
+    cleaned = cleaned.replace(/<(?:!doctype|\/?[a-zA-Z]\w*\b)[\s\S]*$/i, '[upstream HTML body redacted]');
   }
+  cleaned = cleaned.replace(/<\/?[a-zA-Z!?][^>]*>/g, ' ');
 
   // Redact large raw JSON body dumps
   cleaned = cleaned.replace(/\{[\s\S]{100,}\}$/g, '[upstream body redacted]');
@@ -82,6 +82,7 @@ export class SnapshotStore {
   private readonly bareFailures = new Map<CollectorId, FailureRecord>();
   private readonly inFlight = new Map<CollectorId, Promise<any>>();
   private readonly lastForceRefreshAt = new Map<CollectorId, number>();
+  private readonly writeChains = new Map<string, Promise<void>>();
 
   constructor(private readonly cacheDir: string) {}
 
@@ -398,9 +399,8 @@ export class SnapshotStore {
       return value;
     } catch (error) {
       const now = nowOverride ?? Date.now();
-      const errMessage = error instanceof Error ? error.message : String(error);
-      console.warn(`[snapshot-store] Collector "${reg.id}" refresh failed:`, errMessage);
-      const sanitizedError = sanitizeSourceError(errMessage);
+      const sanitizedError = sanitizeSourceError(error);
+      console.warn(`[snapshot-store] Collector "${reg.id}" refresh failed:`, sanitizedError);
 
       // selectSourceSnapshot invariant: retain previous valid snapshot without renewing fetchedAt/retainedUntil
       const usablePrevious =
@@ -456,15 +456,28 @@ export class SnapshotStore {
     return join(this.cacheDir, `${id}.json`);
   }
 
-  private async persistAtomically(id: CollectorId, envelope: SnapshotEnvelope<any>): Promise<void> {
-    try {
-      await mkdir(this.cacheDir, { recursive: true });
-      const finalPath = this.filePathFor(id);
-      const tmpPath = `${finalPath}.${process.pid}.${Date.now()}.${++snapshotTmpSeq}.tmp`;
-      await writeFile(tmpPath, JSON.stringify(envelope), 'utf8');
-      await rename(tmpPath, finalPath);
-    } catch (err) {
-      console.warn(`[snapshot-store] Failed to persist ${id}:`, (err as Error)?.message);
-    }
+  private persistAtomically(id: CollectorId, envelope: SnapshotEnvelope<any>): Promise<void> {
+    const payload = JSON.stringify(envelope);
+    const prev = this.writeChains.get(id) ?? Promise.resolve();
+    const next = prev
+      .catch(() => {})
+      .then(async () => {
+        try {
+          await mkdir(this.cacheDir, { recursive: true });
+          const finalPath = this.filePathFor(id);
+          const tmpPath = `${finalPath}.${process.pid}.${Date.now()}.${++snapshotTmpSeq}.tmp`;
+          await writeFile(tmpPath, payload, 'utf8');
+          await rename(tmpPath, finalPath);
+        } catch (err) {
+          console.warn(`[snapshot-store] Failed to persist ${id}:`, sanitizeSourceError(err));
+        }
+      });
+    const tracked = next.finally(() => {
+      if (this.writeChains.get(id) === tracked) {
+        this.writeChains.delete(id);
+      }
+    });
+    this.writeChains.set(id, tracked);
+    return tracked;
   }
 }

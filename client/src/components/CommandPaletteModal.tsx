@@ -2,10 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChartLineUp,
   Command,
-  DownloadSimple,
-  LinkSimple,
   MagnifyingGlass,
-  Printer,
   ShieldWarning,
   X,
 } from '@phosphor-icons/react';
@@ -30,6 +27,24 @@ interface CommandPaletteModalProps {
   onPrintBriefing: () => void;
   onScanIoc: (iocOrCve: string) => void;
   onInspectVnStock: (symbol: string) => void;
+}
+
+const NON_TICKER_UI_KEYWORDS = new Set([
+  'pdf',
+  'csv',
+  'rss',
+  'api',
+  'tab',
+  'all',
+  'new',
+  'hot',
+]);
+
+function isCandidateVnTicker(raw: string): boolean {
+  if (NON_TICKER_UI_KEYWORDS.has(raw.toLowerCase())) return false;
+  if (/^[A-Za-z]{3}$/.test(raw)) return true;
+  if (/^FUE[A-Za-z0-9]{5}$/i.test(raw)) return true;
+  return /^[A-Za-z](?=[A-Za-z0-9]*\d)[A-Za-z0-9]{2,7}$/.test(raw);
 }
 
 export function CommandPaletteModal({
@@ -79,11 +94,6 @@ export function CommandPaletteModal({
       }
     }
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    activeOptionRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [activeIndex, open]);
 
   const baseActions = useMemo<PaletteAction[]>(
     () => [
@@ -168,10 +178,11 @@ export function CommandPaletteModal({
 
   const filteredActions = useMemo<PaletteAction[]>(() => {
     const trimmed = query.trim();
-    const dynamic: PaletteAction[] = [];
+    const iocDynamic: PaletteAction[] = [];
+    const stockDynamic: PaletteAction[] = [];
 
     if (/^(\d{1,3}\.){3}\d{1,3}$/.test(trimmed) || /^CVE-\d{4}-\d{4,}$/i.test(trimmed)) {
-      dynamic.push({
+      iocDynamic.push({
         id: `dyn-ioc:${trimmed}`,
         group: 'Tác vụ Thông minh',
         label: `Quét trực tiếp IOC / CVE "${trimmed.toUpperCase()}" (Shodan + GreyNoise + NVD + EPSS)`,
@@ -179,9 +190,9 @@ export function CommandPaletteModal({
         keywords: trimmed,
         run: () => onScanIoc(trimmed),
       });
-    } else if (/^[A-Za-z0-9]{3,5}$/.test(trimmed)) {
+    } else if (isCandidateVnTicker(trimmed)) {
       const upper = trimmed.toUpperCase();
-      dynamic.push({
+      stockDynamic.push({
         id: `dyn-stock:${upper}`,
         group: 'Tác vụ Thông minh',
         label: `Mở biểu đồ nến & RSI(14) mã cổ phiếu Việt Nam "${upper}"`,
@@ -191,15 +202,21 @@ export function CommandPaletteModal({
       });
     }
 
+    const dynamic = [...iocDynamic, ...stockDynamic];
     if (!trimmed) return [...dynamic, ...baseActions].slice(0, 18);
     const matcher = createSearchMatcher(trimmed);
     const matched = baseActions.filter((a) => matcher(`${a.label} ${a.group} ${a.keywords}`));
-    return [...dynamic, ...matched].slice(0, 18);
+    const ordered = matched.length > 0 ? [...iocDynamic, ...matched, ...stockDynamic] : dynamic;
+    return ordered.slice(0, 18);
   }, [baseActions, onInspectVnStock, onScanIoc, query]);
 
+  const safeActiveIndex =
+    filteredActions.length > 0 ? Math.min(activeIndex, filteredActions.length - 1) : -1;
+
   useEffect(() => {
-    setActiveIndex(0);
-  }, [query]);
+    if (!open || safeActiveIndex < 0) return;
+    activeOptionRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [safeActiveIndex, open]);
 
   if (!open) return null;
 
@@ -210,9 +227,10 @@ export function CommandPaletteModal({
   };
 
   const getOptionId = (id: string) => `cmd-opt-${id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
-  const activeOptionId = filteredActions[activeIndex]
-    ? getOptionId(filteredActions[activeIndex].id)
-    : undefined;
+  const activeOptionId =
+    safeActiveIndex >= 0 && filteredActions[safeActiveIndex]
+      ? getOptionId(filteredActions[safeActiveIndex].id)
+      : undefined;
 
   return (
     <dialog
@@ -246,15 +264,19 @@ export function CommandPaletteModal({
           onClose();
         } else if (e.key === 'ArrowDown') {
           e.preventDefault();
-          setActiveIndex((prev) => (filteredActions.length ? (prev + 1) % filteredActions.length : 0));
+          setActiveIndex(() =>
+            filteredActions.length ? (safeActiveIndex + 1) % filteredActions.length : 0,
+          );
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
-          setActiveIndex((prev) =>
-            filteredActions.length ? (prev - 1 + filteredActions.length) % filteredActions.length : 0,
+          setActiveIndex(() =>
+            filteredActions.length
+              ? (safeActiveIndex - 1 + filteredActions.length) % filteredActions.length
+              : 0,
           );
         } else if (e.key === 'Enter') {
           e.preventDefault();
-          executeItem(filteredActions[activeIndex]);
+          executeItem(safeActiveIndex >= 0 ? filteredActions[safeActiveIndex] : undefined);
         }
       }}
       className="command-palette-dialog m-0 mt-3 mx-auto w-[min(580px,calc(100vw-1rem))] max-w-[580px] overflow-hidden rounded-lg border border-slate-800 bg-[#0a1220] p-0 text-slate-100 shadow-2xl sm:mt-[10vh] sm:w-[min(580px,calc(100vw-1.5rem))]"
@@ -273,7 +295,10 @@ export function CommandPaletteModal({
             aria-controls="command-palette-listbox"
             aria-activedescendant={activeOptionId}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIndex(0);
+            }}
             placeholder="Gõ lệnh, mã CK (FPT, HPT) hoặc IP/CVE..."
             aria-label="Tìm lệnh điều hành nhanh"
             className="min-h-9 min-w-0 flex-1 bg-transparent text-base text-slate-100 placeholder:text-slate-500 focus:outline-none sm:min-h-0 sm:text-sm"
@@ -293,8 +318,8 @@ export function CommandPaletteModal({
 
         <div
           id="command-palette-listbox"
-          role="listbox"
-          aria-label="Danh sách lệnh điều hành"
+          role={filteredActions.length > 0 ? 'listbox' : undefined}
+          aria-label={filteredActions.length > 0 ? 'Danh sách lệnh điều hành' : undefined}
           className="max-h-[42dvh] divide-y divide-slate-800/70 overflow-y-auto sm:max-h-[56vh]"
         >
           {filteredActions.length === 0 ? (
@@ -304,7 +329,7 @@ export function CommandPaletteModal({
             </div>
           ) : (
             filteredActions.map((act, idx) => {
-              const selected = idx === activeIndex;
+              const selected = idx === safeActiveIndex;
               return (
                 <button
                   key={act.id}
@@ -345,11 +370,6 @@ export function CommandPaletteModal({
             <span className="hidden md:inline-flex items-center gap-1">
               <ShieldWarning size={11} aria-hidden="true" className="text-rose-400" /> Gõ IP/CVE để quét
             </span>
-          </div>
-          <div aria-hidden="true" className="flex items-center gap-2">
-            <LinkSimple size={11} aria-hidden="true" />
-            <DownloadSimple size={11} aria-hidden="true" />
-            <Printer size={11} aria-hidden="true" />
           </div>
         </div>
       </div>

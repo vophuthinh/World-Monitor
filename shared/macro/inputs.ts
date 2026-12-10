@@ -188,7 +188,7 @@ export function usableMacroInputs(markets: MarketSnapshot, now: number): MarketS
 
     // Cumulative YTD figures need a verified period: current year, or last year's full year until 2T is out.
     const cpiPeriod = fm?.ytdAvgCpiPct?.period;
-    if (!isUsableVnYtdPeriod(cpiPeriod, now)) {
+    if (!isUsableVnYtdPeriod(cpiPeriod, now, { allowEarlyJan11T: true })) {
       delete pulse.ytdAvgCpiPct;
       delete pulse.ytdCoreCpiPct;
       delete pulse.ytdCpiMonths;

@@ -142,9 +142,9 @@ export const HPT_VALID_CONTEXT_RE =
 export const HPT_SELF_SOCIAL_URL_RE = new RegExp(
   [
     // Facebook official pages, sub-brand pages (e.g. HPTVietnamCorp, Hpt.RPAsolution, LifeAtHPT), & legacy /pages/...HPT/<id>
-    '(?:facebook\\.com|fb\\.com)\\/(?:pages\\/[^/?#]*\\bhpt\\b[^/?#]*(?:\\/\\d+)?|(?:pg\\/|people\\/[^/?#]*\\bhpt\\b[^/?#]*\\/)?(?:hpt(?:[._-]?[a-z0-9._-]+)?|life[._-]?at[._-]?hpt|tuyen[._-]?dung[._-]?hpt|hsoc(?:[._-]?vietnam)?|cong[._-]?nghe[._-]?tin[._-]?hoc[._-]?hpt))(?:[/?#]|$)',
+    '(?:facebook\\.com|fb\\.com)\\/(?:pages\\/[^/?#]*\\bhpt\\b[^/?#]*(?:\\/\\d+)?|(?:pg\\/|people\\/[^/?#]*\\bhpt\\b[^/?#]*\\/)?(?:hpt(?:[._-][a-z0-9._-]+|(?:vietnam(?:[._-]?corp(?:oration)?)?|vn|corp(?:oration)?|cyber(?:[._-]?security)?|careers?|group|jsc|rpa[._-]?solution))?|life[._-]?at[._-]?hpt|tuyen[._-]?dung[._-]?hpt|hsoc(?:[._-]?vietnam)?|cong[._-]?nghe[._-]?tin[._-]?hoc[._-]?hpt))(?:[/?#]|$)',
     // LinkedIn company page
-    'linkedin\\.com\\/company\\/(?:hpt[-_a-z0-9]*|life-at-hpt[-_a-z0-9]*|hsoc[-_a-z0-9]*|cong-nghe-tin-hoc-hpt[-_a-z0-9]*)(?:[/?#]|$)',
+    'linkedin\\.com\\/company\\/(?:hpt(?:[-_][a-z0-9_-]+|(?:vietnam(?:[-_]?corp(?:oration)?)?|vn|corp(?:oration)?|cyber(?:[-_]?security)?|careers?|group|jsc))?|life-at-hpt(?:[-_][a-z0-9_-]+)?|hsoc(?:[-_][a-z0-9_-]+)?|cong-nghe-tin-hoc-hpt(?:[-_][a-z0-9_-]+)?)(?:[/?#]|$)',
     // LinkedIn /posts/ authored by HPT accounts (author slug immediately follows /posts/ before '_')
     'linkedin\\.com\\/posts\\/(?:hpt(?:-(?:vietnam(?:-corporation)?|corp(?:oration)?|cyber(?:-security)?|group|jsc|it|tech|careers?|tuyen-dung))?|life-at-hpt|hsoc(?:-vietnam|-hpt)?|cong-nghe-tin-hoc-hpt)(?:_|[-_]?activity[-_]|[/?#]|$)',
     // LinkedIn /pulse/ articles authored by HPT accounts (author slug at end of article slug before optional short ID)

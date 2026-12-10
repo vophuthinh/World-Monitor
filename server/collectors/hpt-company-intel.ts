@@ -1,8 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { DataCrossCheckSide, HptCompanyIntelSnapshot, HptCompanyItem, HptFundamentals, HptStockSnapshot } from '@shared/types';
+import { sanitizeSourceError } from '../cache/snapshot-store';
 import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
 import { fetchVndRatios } from './markets/cross-check';
+import { dchartObservationTime, type VndDchartPayload } from './markets/vn-gold-stocks';
 import { maybeEnrichHptWithGroqSentiment } from './hpt/ai';
 import { getOptionalApifySocialMentions } from './hpt/apify-social';
 import { getHptCtBrandRadar } from './hpt/ct-radar';
@@ -41,13 +43,15 @@ export function applyHptValuation(
   };
 }
 
-async function fetchHptUpcomStockAndFundamentals(now: number): Promise<HptStockSnapshot | null> {
+async function fetchHptUpcomStockAndFundamentals(
+  now: number,
+): Promise<{ stock: HptStockSnapshot | null; observedAt?: number }> {
   const toSec = Math.floor(now / 1000);
   const fromSec = toSec - 45 * 86_400;
   const dchartUrl = `https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=HPT&from=${fromSec}&to=${toSec}`;
 
   const [dchartRes, simpRes] = await Promise.allSettled([
-    fetchJsonWithTimeout<{ c?: number[]; v?: number[]; h?: number[]; l?: number[] }>(dchartUrl, {
+    fetchJsonWithTimeout<VndDchartPayload>(dchartUrl, {
       timeoutMs: 7_000,
       retries: 1,
       userAgent: DEFAULT_BROWSER_UA,
@@ -75,42 +79,79 @@ async function fetchHptUpcomStockAndFundamentals(now: number): Promise<HptStockS
       const vols = dchart?.v ?? [];
       const highs = dchart?.h ?? [];
       const lows = dchart?.l ?? [];
+      const observedAt = dchartObservationTime(dchart, 0, now);
 
       return {
-        symbol: 'HPT',
-        exchange: 'UPCoM · HNX',
-        companyName: 'CTCP Dịch vụ Công nghệ Tin học HPT',
-        priceThousandVnd: Number(latest.toFixed(2)),
-        priceKind: 'trade',
-        changePercent: Number(changePct.toFixed(2)),
-        volume: Number(vols[vols.length - 1] ?? 0) || 0,
-        highThousandVnd: highs.length > 0 ? Number(Number(highs[highs.length - 1]).toFixed(2)) : undefined,
-        lowThousandVnd: lows.length > 0 ? Number(Number(lows[lows.length - 1]).toFixed(2)) : undefined,
-        sparkline: closes.slice(-20).map((c) => Number(c.toFixed(2))),
-        fundamentals,
-        hqLat: HPT_HQ_LAT,
-        hqLon: HPT_HQ_LON,
-        updatedAt: now,
+        stock: {
+          symbol: 'HPT',
+          exchange: 'UPCoM · HNX',
+          companyName: 'CTCP Dịch vụ Công nghệ Tin học HPT',
+          priceThousandVnd: Number(latest.toFixed(2)),
+          priceKind: 'trade',
+          changePercent: Number(changePct.toFixed(2)),
+          volume: Number(vols[vols.length - 1] ?? 0) || 0,
+          highThousandVnd: highs.length > 0 ? Number(Number(highs[highs.length - 1]).toFixed(2)) : undefined,
+          lowThousandVnd: lows.length > 0 ? Number(Number(lows[lows.length - 1]).toFixed(2)) : undefined,
+          sparkline: closes.slice(-20).map((c) => Number(c.toFixed(2))),
+          fundamentals,
+          hqLat: HPT_HQ_LAT,
+          hqLon: HPT_HQ_LON,
+          updatedAt: now,
+        },
+        observedAt,
       };
     }
   }
 
   if (fundamentals?.refThousandVnd) {
     return {
-      symbol: 'HPT',
-      exchange: 'UPCoM · HNX',
-      companyName: 'CTCP Dịch vụ Công nghệ Tin học HPT',
-      priceThousandVnd: fundamentals.refThousandVnd,
-      priceKind: 'reference',
-      sparkline: [fundamentals.refThousandVnd],
-      fundamentals,
-      hqLat: HPT_HQ_LAT,
-      hqLon: HPT_HQ_LON,
-      updatedAt: now,
+      stock: {
+        symbol: 'HPT',
+        exchange: 'UPCoM · HNX',
+        companyName: 'CTCP Dịch vụ Công nghệ Tin học HPT',
+        priceThousandVnd: fundamentals.refThousandVnd,
+        priceKind: 'reference',
+        sparkline: [fundamentals.refThousandVnd],
+        fundamentals,
+        hqLat: HPT_HQ_LAT,
+        hqLon: HPT_HQ_LON,
+        updatedAt: now,
+      },
     };
   }
 
-  return null;
+  return { stock: null };
+}
+
+export function mergeLiveHptStock(
+  freshStock: HptStockSnapshot | null,
+  freshObservedAt: number | undefined,
+  heldStock: HptStockSnapshot | null | undefined,
+  now = Date.now(),
+): HptStockSnapshot | null {
+  const heldWithLive = heldStock as (HptStockSnapshot & { liveAt?: number }) | null | undefined;
+  const heldLiveAt = heldWithLive?.liveAt;
+  if (
+    heldWithLive &&
+    typeof heldLiveAt === 'number' &&
+    Number.isFinite(heldLiveAt) &&
+    heldLiveAt <= now &&
+    now - heldLiveAt <= 6 * 3_600_000 &&
+    heldLiveAt > (freshObservedAt ?? 0)
+  ) {
+    const base = freshStock ?? heldWithLive;
+    const merged: HptStockSnapshot & { liveAt?: number } = {
+      ...base,
+      priceThousandVnd: heldWithLive.priceThousandVnd,
+      changePercent: heldWithLive.changePercent ?? base.changePercent,
+      volume: heldWithLive.volume ?? base.volume,
+      priceKind: 'trade',
+      updatedAt: Math.max(base.updatedAt, heldWithLive.updatedAt, heldLiveAt),
+      liveAt: heldLiveAt,
+    };
+    return merged;
+  }
+  return freshStock ?? heldStock ?? null;
 }
 
 // Optional Serper.dev Google SERP JSON API (`SERPER_API_KEY`)
@@ -164,7 +205,7 @@ function saveSerperCacheState(state: SerperDiskCacheState): void {
     writeFileSync(tmp, JSON.stringify(state), 'utf8');
     renameSync(tmp, SERPER_CACHE_PATH);
   } catch (error) {
-    console.warn('[hpt] Cannot persist Serper throttle state:', error instanceof Error ? error.message : String(error));
+    console.warn('[hpt] Cannot persist Serper throttle state:', sanitizeSourceError(error));
   }
 }
 
@@ -227,7 +268,7 @@ async function fetchOptionalSerperMentions(now: number): Promise<OptionalSearchR
     state.slotFetchedAt[String(slot)] = now;
     saveSerperCacheState(state);
   } catch (error) {
-    console.warn('[hpt] Serper search failed:', error instanceof Error ? error.message : String(error));
+    console.warn('[hpt] Serper search failed:', sanitizeSourceError(error));
   }
 
   return { items: flattenSerperSlots(state), freshItems: flattenSerperSlots(state, now - SERPER_MIN_INTERVAL_MS) };
@@ -302,10 +343,12 @@ async function fetchOptionalSearxngMentions(now: number): Promise<OptionalSearch
 
   lastSearxngFetchAt = now;
   try {
+    const searxHost = new URL(baseUrl).hostname;
     const payload = await fetchJsonWithTimeout<SearxngSearchPayload>(url, {
       timeoutMs: 8_500,
       retries: 0,
       userAgent: DEFAULT_BROWSER_UA,
+      allowedHosts: [searxHost],
     });
     const parsed = parseSearxngHptSearchJson(payload, now);
     // Keep previous good results for this slot if upstream engines are temporarily in cooldown
@@ -353,10 +396,7 @@ async function fetchOptionalGoogleCseSocial(now: number): Promise<OptionalSearch
     lastGoogleCseSuccessAt = now;
     return { items: cachedGoogleCseItems, freshItems: cachedGoogleCseItems };
   } catch (error) {
-    console.warn(
-      '[hpt] Google CSE search failed:',
-      error instanceof Error ? error.message : String(error),
-    );
+    console.warn('[hpt] Google CSE search failed:', sanitizeSourceError(error));
     return {
       items: cachedGoogleCseItems,
       freshItems:
@@ -367,22 +407,22 @@ async function fetchOptionalGoogleCseSocial(now: number): Promise<OptionalSearch
   }
 }
 
-async function fetchOptionalMetaPageMentions(now: number): Promise<HptCompanyItem[]> {
+export async function fetchOptionalMetaPageMentions(now = Date.now()): Promise<HptCompanyItem[]> {
   const pageId = process.env.META_PAGE_ID?.trim();
-  const token = process.env.META_PAGE_ACCESS_TOKEN?.trim();
-  if (!pageId || !token) return [];
+  const pageAccessToken = process.env.META_PAGE_ACCESS_TOKEN?.trim();
+  if (!pageId || !pageAccessToken) return [];
 
   const fields = 'id,message,story,created_time,permalink_url,from';
   const base = `https://graph.facebook.com/v21.0/${encodeURIComponent(pageId)}`;
+  const reqOpts = {
+    timeoutMs: 7_000,
+    retries: 0,
+    userAgent: DEFAULT_BROWSER_UA,
+    headers: { Authorization: `Bearer ${pageAccessToken}` },
+  };
   const [taggedRes, visitorRes] = await Promise.allSettled([
-    fetchJsonWithTimeout<MetaGraphPostsPayload>(
-      `${base}/tagged?fields=${fields}&limit=15&access_token=${encodeURIComponent(token)}`,
-      { timeoutMs: 7_000, retries: 0, userAgent: DEFAULT_BROWSER_UA },
-    ),
-    fetchJsonWithTimeout<MetaGraphPostsPayload>(
-      `${base}/visitor_posts?fields=${fields}&limit=15&access_token=${encodeURIComponent(token)}`,
-      { timeoutMs: 7_000, retries: 0, userAgent: DEFAULT_BROWSER_UA },
-    ),
+    fetchJsonWithTimeout<MetaGraphPostsPayload>(`${base}/tagged?fields=${fields}&limit=15`, reqOpts),
+    fetchJsonWithTimeout<MetaGraphPostsPayload>(`${base}/visitor_posts?fields=${fields}&limit=15`, reqOpts),
   ]);
 
   const out: HptCompanyItem[] = [];
@@ -537,6 +577,7 @@ export function deduplicateHptItems(items: readonly HptCompanyItem[]): HptCompan
 
 export async function fetchHptCompanyIntelligence(
   previous?: HptCompanyIntelSnapshot | null,
+  getLatest?: () => HptCompanyIntelSnapshot | null,
 ): Promise<HptCompanyIntelSnapshot> {
   const now = Date.now();
   const tgChannels = resolvePublicTelegramChannels();
@@ -657,7 +698,8 @@ export async function fetchHptCompanyIntelligence(
   // Final safety guard: never allow hpt.vn, HPT self-authored social posts, static directories, or recruitment links into the stream
   const cleanExternalOnly = rawCollected.filter(isCleanHptItem);
   let deduped = mergeRetainedHptItems(cleanExternalOnly, previous?.items.filter(isCleanHptItem) ?? [], now);
-  const freshStock = stockRes.status === 'fulfilled' ? stockRes.value : null;
+  const freshStockOutcome = stockRes.status === 'fulfilled' ? stockRes.value : { stock: null };
+  const freshStock = freshStockOutcome.stock;
   const hasFreshItems = freshCollected.some(
     (it) => isCleanHptItem(it) && now - it.publishedAt <= HPT_ITEM_RETENTION_MS,
   );
@@ -672,13 +714,20 @@ export async function fetchHptCompanyIntelligence(
   const enriched = await maybeEnrichHptWithGroqSentiment(deduped);
   const brandRadar = getHptCtBrandRadar(now, previous?.brandRadar);
 
-  const stock = freshStock ?? previous?.stock ?? null;
+  const latestHeld = getLatest?.() ?? previous;
+  const stock = mergeLiveHptStock(
+    freshStock,
+    freshStockOutcome.observedAt,
+    latestHeld?.stock ?? previous?.stock,
+    Date.now(),
+  );
+  const hasLiveStock = Boolean((stock as (HptStockSnapshot & { liveAt?: number }) | null)?.liveAt);
 
   return {
     stock,
     items: enriched.items,
     sourceCount,
-    stockRetained: !freshStock && Boolean(stock),
+    stockRetained: !freshStock && !hasLiveStock && Boolean(stock),
     itemsRetained,
     aiSentimentEnabled: enriched.aiEnabled,
     ...(brandRadar ? { brandRadar } : {}),

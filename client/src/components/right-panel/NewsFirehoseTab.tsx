@@ -39,6 +39,8 @@ const STREAM_LABELS: Record<NewsStreamSource, string> = {
   reddit: 'Reddit',
 };
 
+const normalizeSourceOption = (s: string) => s.replace(/\s*\(▲\d+\)\s*$/, '').trim();
+
 const NewsFirehoseTab = memo(function NewsFirehoseTab({
   news,
   newsStreamStats,
@@ -84,8 +86,10 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
   }, [jumpPayload, onConsumeJump]);
 
   const sources = useMemo(() => {
-    const values = new Set(news.map((item) => item.source).filter(Boolean));
-    if (sourceFilter) values.add(sourceFilter);
+    const values = new Set(
+      news.map((item) => normalizeSourceOption(item.source)).filter(Boolean),
+    );
+    if (sourceFilter) values.add(normalizeSourceOption(sourceFilter));
     return [...values].sort((a, b) => a.localeCompare(b, 'vi'));
   }, [news, sourceFilter]);
 
@@ -122,7 +126,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
       } else if (newsFilter !== 'all' && item.category !== newsFilter) {
         return false;
       }
-      if (sourceFilter && item.source !== sourceFilter) return false;
+      if (sourceFilter && normalizeSourceOption(item.source) !== normalizeSourceOption(sourceFilter)) return false;
       if (locationFilter && item.matchedLocation !== locationFilter) return false;
       if (streamFilter && item.streamSource !== streamFilter) return false;
       if (hoursFilter && (!Number.isFinite(item.publishedAt) || item.publishedAt <= 0 ||
@@ -145,7 +149,13 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
     }
     return matched;
   }, [news, newsFilter, deferredNewsQuery, sourceFilter, locationFilter, streamFilter, hoursFilter, now]);
-  const sortedNews = useMemo(() => sortNewestFirst([...filteredNews], (x) => x.publishedAt), [filteredNews]);
+  const sortedNews = useMemo(
+    () =>
+      newsFilter === 'hot_multi'
+        ? filteredNews
+        : sortNewestFirst([...filteredNews], (x) => x.publishedAt),
+    [filteredNews, newsFilter],
+  );
 
   const extraFilterCount = [sourceFilter, locationFilter, streamFilter, hoursFilter].filter(Boolean).length;
 

@@ -61,7 +61,12 @@ const NCHMF_WEATHER_RSS_URL =
   'https://news.google.com/rss/search?q=(site:nchmf.gov.vn+OR+%22Trung+t%C3%A2m+D%E1%BB%B1+b%C3%A1o+Kh%C3%AD+t%C6%B0%E1%BB%A3ng+Th%E1%BB%A7y+v%C4%83n+Qu%E1%BB%91c+gia%22+OR+%22%C3%A1p+th%E1%BA%A5p+nhi%E1%BB%87t+%C4%91%E1%BB%9Bi%22+OR+%22b%C3%A3o+tr%C3%AAn+Bi%E1%BB%83n+%C4%90%C3%B4ng%22+OR+%22c%E1%BA%A3nh+b%C3%A1o+l%C5%A9+qu%C3%A9t%22+OR+%22kh%C3%B4ng+kh%C3%AD+l%E1%BA%A1nh+t%C4%83ng+c%C6%B0%E1%BB%9Dng%22)+when:7d&hl=vi&gl=VN&ceid=VN:vi';
 
 export interface OpenMeteoForecastEntry {
-  hourly?: { time?: string[]; precipitation?: Array<number | null>; wind_speed_10m?: Array<number | null> };
+  hourly?: {
+    time?: string[];
+    temperature_2m?: Array<number | null>;
+    precipitation?: Array<number | null>;
+    wind_speed_10m?: Array<number | null>;
+  };
   current?: {
     temperature_2m?: number;
     relative_humidity_2m?: number;
@@ -167,12 +172,39 @@ function classifyUsAqiBand(aqi: number): AqiBand {
   return 'hazardous';
 }
 
+function findNearestFiniteHourlyTemp(
+  hourly?: OpenMeteoForecastEntry['hourly'],
+  localHourPrefix?: string,
+): number | undefined {
+  const temps = hourly?.temperature_2m;
+  if (!Array.isArray(temps) || temps.length === 0) return undefined;
+  const anchorRaw =
+    localHourPrefix && Array.isArray(hourly?.time)
+      ? hourly!.time!.findIndex((t) => typeof t === 'string' && t.startsWith(localHourPrefix))
+      : -1;
+  const anchor = anchorRaw >= 0 ? anchorRaw : 0;
+  for (let dist = 0; dist < temps.length; dist += 1) {
+    for (const candidateIdx of [anchor + dist, anchor - dist]) {
+      if (candidateIdx >= 0 && candidateIdx < temps.length) {
+        const val = temps[candidateIdx];
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          return val;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
 export function normalizeVietnamEnvLocations(
   forecasts: OpenMeteoForecastEntry[],
   aqis: OpenMeteoAqiEntry[],
   marines: OpenMeteoMarineEntry[] = [],
+  previousLocations: readonly VietnamEnvLocation[] = [],
+  localHourPrefix?: string,
 ): VietnamEnvLocation[] {
   const out: VietnamEnvLocation[] = [];
+  const prevById = new Map(previousLocations.map((loc) => [loc.id, loc]));
   let mainlandIdx = 0;
   let maritimeIdx = 0;
 
@@ -180,13 +212,23 @@ export function normalizeVietnamEnvLocations(
     const st = VIETNAM_STATIONS[idx];
     const entry = forecasts[idx];
     const fc = entry?.current;
+    const prevLoc = prevById.get(st.id);
     if (!fc) {
       if (st.region === 'mainland') mainlandIdx += 1;
       else maritimeIdx += 1;
       continue;
     }
 
-    const tempC = Number((Number(fc.temperature_2m) || 0).toFixed(1));
+    const directTemp = fc.temperature_2m != null ? Number(fc.temperature_2m) : Number.NaN;
+    const fallbackTemp = Number.isFinite(directTemp)
+      ? directTemp
+      : (findNearestFiniteHourlyTemp(entry?.hourly, localHourPrefix) ?? prevLoc?.tempC);
+    if (fallbackTemp === undefined || !Number.isFinite(fallbackTemp)) {
+      if (st.region === 'mainland') mainlandIdx += 1;
+      else maritimeIdx += 1;
+      continue;
+    }
+    const tempC = Number(fallbackTemp.toFixed(1));
     const humidityRaw = Number(fc.relative_humidity_2m);
     const humidityPct = Number.isFinite(humidityRaw) ? Math.round(humidityRaw) : undefined;
     const precipRaw = Number(fc.precipitation);
@@ -207,7 +249,8 @@ export function normalizeVietnamEnvLocations(
     const windDirDeg = Number.isFinite(windDirRaw) ? Math.round(windDirRaw) : undefined;
     const windDirLabel = degToCompassVi(windDirDeg);
 
-    const weatherCode = Number(fc.weather_code ?? 1);
+    const rawWeatherCode = fc.weather_code != null ? Number(fc.weather_code) : Number.NaN;
+    const weatherCode = Number.isFinite(rawWeatherCode) ? rawWeatherCode : (prevLoc?.weatherCode ?? 1);
     const beaufortScale = kmhToBeaufort(Math.max(windKmh, windGustKmh * 0.8));
 
     let usAqi: number | undefined;
@@ -363,7 +406,7 @@ export function parseNchmfWeatherRss(xml: string, fallbackNow = Date.now()): Vie
       }
 
       const rawPub = String(entry?.pubDate ?? '');
-      const parsedTs = rawPub ? parseFeedDate(rawPub) : Number.NaN;
+      const parsedTs = rawPub ? parseFeedDate(rawPub, { preferDayFirst: true }) : Number.NaN;
       const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
 
       out.push({
@@ -385,7 +428,9 @@ export function parseNchmfWeatherRss(xml: string, fallbackNow = Date.now()): Vie
   }
 }
 
-export async function fetchVietnamEnvironment(): Promise<VietnamEnvSnapshot> {
+export async function fetchVietnamEnvironment(
+  previous?: VietnamEnvSnapshot | null,
+): Promise<VietnamEnvSnapshot> {
   const now = Date.now();
   const lats = VIETNAM_STATIONS.map((s) => s.lat).join(',');
   const lons = VIETNAM_STATIONS.map((s) => s.lon).join(',');
@@ -398,7 +443,7 @@ export async function fetchVietnamEnvironment(): Promise<VietnamEnvSnapshot> {
   const sLats = seaStations.map((s) => s.lat).join(',');
   const sLons = seaStations.map((s) => s.lon).join(',');
 
-  const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,relative_humidity_2m,precipitation,uv_index,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code&hourly=precipitation,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&forecast_days=2&wind_speed_unit=kmh&timezone=Asia%2FHo_Chi_Minh`;
+  const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,relative_humidity_2m,precipitation,uv_index,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code&hourly=temperature_2m,precipitation,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&forecast_days=2&wind_speed_unit=kmh&timezone=Asia%2FHo_Chi_Minh`;
   const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${mLats}&longitude=${mLons}&current=us_aqi,pm2_5`;
   const marineUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${sLats}&longitude=${sLons}&current=wave_height,wave_direction,wave_period,sea_surface_temperature,ocean_current_velocity,ocean_current_direction,swell_wave_height`;
   const hcmcRiverLat = VIETNAM_STATIONS[0].riverLat ?? VIETNAM_STATIONS[0].lat;
@@ -444,7 +489,7 @@ export async function fetchVietnamEnvironment(): Promise<VietnamEnvSnapshot> {
 
   const localHour = new Date(now + 7 * 3_600_000).toISOString().slice(0, 13);
   const locations = attachEnsembles(
-    normalizeVietnamEnvLocations(fcArray, aqiArray, marineArray),
+    normalizeVietnamEnvLocations(fcArray, aqiArray, marineArray, previous?.locations ?? [], localHour),
     VIETNAM_STATIONS.map((s) => s.id),
     ensembles,
   ).map((location) => {
@@ -457,7 +502,13 @@ export async function fetchVietnamEnvironment(): Promise<VietnamEnvSnapshot> {
     })).filter((hour) => hour.rainMm !== null || hour.windKmh !== null);
     return hourlyForecast.length ? { ...location, hourlyForecast } : location;
   });
-  const riverDischarge = normalizeRiverDischarge(riverRaw);
+  const freshRiverDischarge = normalizeRiverDischarge(riverRaw);
+  const riverDischarge =
+    freshRiverDischarge.length > 0
+      ? freshRiverDischarge
+      : previous?.riverDischarge && previous.riverDischarge.length > 0
+        ? previous.riverDischarge
+        : freshRiverDischarge;
   if (locations.length === 0) {
     throw new Error('Open-Meteo Vietnam environment feed returned no stations');
   }

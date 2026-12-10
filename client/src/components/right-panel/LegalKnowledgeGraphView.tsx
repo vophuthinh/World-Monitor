@@ -5,7 +5,11 @@ import {
   Graph,
   Sparkle,
 } from '@phosphor-icons/react';
-import { buildVietnamLegalGraph, type LegalGraphNode } from '@shared/vn-legal-network';
+import {
+  buildVietnamLegalGraph,
+  formatLegalNodeSubtitle,
+  type LegalGraphNode,
+} from '@shared/vn-legal-network';
 import type { LegalRelationKind, PolicyLegalItem } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
 import { renderInlineMarkdown } from './shared';
@@ -243,12 +247,13 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
         </div>
       ) : (
       /* Interactive Directed Legal Graph SVG Canvas */
-      <div className="legal-graph-scroll max-h-[340px] overflow-y-auto rounded-md border border-slate-800 bg-slate-950/80 p-1.5">
+      <>
+      <div className="legal-graph-scroll max-h-[340px] overflow-x-auto overflow-y-auto rounded-md border border-slate-800 bg-slate-950/80 p-1.5">
         <svg
           viewBox={`0 0 400 ${layout.svgHeight}`}
           role="group"
           aria-label="Đồ thị quan hệ sửa đổi, thay thế, bãi bỏ, hướng dẫn và hợp nhất văn bản pháp luật Việt Nam"
-          className="mx-auto block w-full max-w-[720px] select-none"
+          className="mx-auto block w-full min-w-[440px] max-w-[720px] select-none"
         >
           <defs>
             {(['amends', 'guides', 'replaces', 'repeals', 'consolidates'] as const).map((k) => (
@@ -268,10 +273,10 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
           </defs>
 
           {/* Column Headers */}
-          <text x="16" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="9.5" fontFamily="var(--font-sans)" fontWeight="600">
+          <text x="16" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="10" fontFamily="var(--font-sans)" fontWeight="600">
             VĂN BẢN MỚI / DẪN CHIẾU
           </text>
-          <text x="244" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="9.5" fontFamily="var(--font-sans)" fontWeight="600">
+          <text x="244" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="10" fontFamily="var(--font-sans)" fontWeight="600">
             LUẬT · NQ · VĂN BẢN GỐC
           </text>
 
@@ -331,7 +336,9 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                 : 'var(--bg-elevated)';
 
             const shortCode = node.code.length > 18 ? `${node.code.slice(0, 17)}…` : node.code;
-            const shortTitle = node.title.length > 22 ? `${node.title.slice(0, 21)}…` : node.title;
+            const cleanSubtitle = formatLegalNodeSubtitle(node.code, node.title);
+            const shortTitle =
+              cleanSubtitle.length > 21 ? `${cleanSubtitle.slice(0, 20)}…` : cleanSubtitle;
 
             return (
               <g
@@ -361,7 +368,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                   x={7}
                   y={13.5}
                   style={{ fill: `var(--color-${isSelected ? 'cyan' : node.role === 'hub' ? 'amber' : 'slate'}-200)` }}
-                  fontSize="9.5"
+                  fontSize="10"
                   fontFamily="var(--font-mono)"
                   fontWeight="700"
                 >
@@ -373,7 +380,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                     y={13.5}
                     textAnchor="end"
                     style={{ fill: 'var(--color-sky-300)' }}
-                    fontSize="8.5"
+                    fontSize="9.6"
                     fontFamily="var(--font-mono)"
                   >
                     ×{node.degree}
@@ -383,7 +390,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                   x={7}
                   y={26.5}
                   style={{ fill: 'var(--color-slate-400)' }}
-                  fontSize="8.5"
+                  fontSize="9.6"
                   fontFamily="var(--font-sans)"
                 >
                   {shortTitle}
@@ -393,6 +400,12 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
           })}
         </svg>
       </div>
+      {layout.svgHeight > 340 && (
+        <p className="text-center font-mono text-[11px] text-slate-400">
+          Cuộn để xem toàn bộ nút
+        </p>
+      )}
+      </>
       )}
 
       {/* Selected Node Inspector & AI Summary Action Card */}

@@ -285,7 +285,7 @@ describe('buildKeywordCloud', () => {
     expect(cloud.some((w) => /nhắm|lừa|Dùng tiền/i.test(`${w.term} ${w.context ?? ''}`))).toBe(false);
   });
 
-  it('handles "Tổng thống Donald Trump", "Hoa Kỳ"/"Khoa học" rimes, unshattered "Ukraine"/"Nvidia" proper unigrams, unshown third topics, rawTitle anchors, and "GPT-4o." punctuation', () => {
+  it('handles "Tổng thống Donald Trump", "Hoa Kỳ"/"Khoa học" rimes, unshattered "Ukraine"/"Nvidia" proper unigrams, independent co-occurring topics, rawTitle anchors, and "GPT-4o." punctuation', () => {
     const docs: CloudDoc[] = [
       {
         text: 'Tổng thống Donald Trump ký sắc lệnh thuế quan và kiểm soát bán dẫn đối với Trung Quốc',
@@ -301,6 +301,10 @@ describe('buildKeywordCloud', () => {
         publishedAt: NOW - 2 * HOUR,
         kind: 'news',
       },
+      doc('Nhật Bản điều chỉnh thuế quan nhập khẩu thiết bị công nghiệp', 'Nikkei'),
+      doc('Châu Âu thảo luận lộ trình thuế quan carbon đối với thép nhập khẩu', 'AFP'),
+      doc('Hàn Quốc công bố gói tín dụng ưu đãi cho nhà máy bán dẫn nội địa', 'Yonhap'),
+      doc('Singapore thu hút thêm dây chuyền đóng gói bán dẫn tiên tiến', 'CNA'),
       doc('Hoa Kỳ tăng cường hợp tác khoa học lượng tử', 'VnExpress'),
       doc('Khoa học dữ liệu tại Hoa Kỳ thu hút đầu tư', 'Tuổi Trẻ'),
       doc('Giao tranh tại biên giới Ukraine leo thang đêm qua', 'Al Jazeera'),
@@ -316,7 +320,7 @@ describe('buildKeywordCloud', () => {
     expect(names).not.toContain('Khoa');
     // "Ukraine" (3 docs) must NOT be shattered/subsumed by lowercase modifier "biên giới Ukraine" (2 docs)
     expect(cloud.find((w) => w.term === 'Ukraine')?.docs).toBe(3);
-    // Unshown 3rd co-occurring topic ("Thuế quan" vs "Bán dẫn") must NOT be silently erased when not shown as context
+    // Co-occurring topics with >= 2 independent articles ("Thuế quan", "Bán dẫn") survive alongside Donald Trump
     const shownTermsAndContexts = cloud.flatMap((w) => [w.term, ...(w.context ? [w.context] : [])]);
     expect(shownTermsAndContexts).toContain('Bán dẫn');
     expect(shownTermsAndContexts).toContain('Thuế quan');
@@ -479,6 +483,262 @@ describe('resolveCloudWords', () => {
     expect(macroSpike).toMatchObject({ targetTab: 'news', searchQuery: 'lãi suất' });
     const cyberSpike = spikes.find((s) => s.term === 'Zero-Day / Ransomware');
     expect(cyberSpike).toMatchObject({ targetTab: 'tech', searchQuery: 'ransomware' });
+  });
+
+  it('preserves compound entities ("Trợ lý AI", "Pháp lý AI", "Phần mềm độc hại", "Vi phạm dữ liệu", "Trí tuệ nhân tạo", "Luật An ninh mạng"), splits "Tổng thống Mỹ Donald Trump", and drops generic fragments', () => {
+    const docs: CloudDoc[] = [
+      doc('Doanh nghiệp tích hợp trợ lý AI vào quy trình chăm sóc khách hàng', 'VnExpress', 1, 'tech'),
+      doc('Cuộc đua trợ lý AI cho lập trình viên bước sang giai đoạn mới', 'Tuổi Trẻ', 2, 'tech'),
+      doc('Châu Âu hoàn tất khung pháp lý AI cho mô hình nền tảng', 'Reuters', 1, 'policy'),
+      doc('Doanh nghiệp công nghệ rà soát pháp lý AI trước thời hạn tuân thủ', 'VietnamPlus', 2, 'policy'),
+      doc('Phát hiện phần mềm độc hại ngụy trang tiện ích trình duyệt', 'BleepingComputer', 1, 'tech'),
+      doc('Cài đặt phần mềm độc hại qua quảng cáo giả mạo tìm kiếm', 'The Hacker News', 2, 'tech'),
+      doc('Cáo buộc vi phạm dữ liệu nghiêm trọng tại hãng viễn thông', 'BBC', 1, 'tech'),
+      doc('Báo cáo vi phạm dữ liệu ảnh hưởng hàng triệu tài khoản', 'SecurityWeek', 2, 'tech'),
+      doc('Đầu tư trí tuệ nhân tạo tại khu vực tư nhân tăng tốc', 'Nikkei', 1, 'tech'),
+      doc('Ứng dụng trí tuệ nhân tạo cải thiện năng suất chẩn đoán y tế', 'CNA', 2, 'tech'),
+      doc('Quốc hội thảo luận sửa đổi Luật An ninh mạng trong kỳ họp cuối năm', 'Chính phủ', 1, 'policy'),
+      doc('Đề xuất đồng bộ Luật An ninh mạng với quy định bảo vệ dữ liệu', 'Thanh Niên', 2, 'policy'),
+      doc('Tổng thống Mỹ Donald Trump điện đàm về thương mại song phương', 'Reuters', 1, 'news'),
+      doc('Tổng thống Mỹ Donald Trump công bố nhân sự hội đồng kinh tế', 'AP', 2, 'news'),
+      // Standalone generic verbs/truncations across unrelated articles must NOT surface
+      doc('Giới thiệu phần mềm kế toán cho hộ cá thể nước ngoài', 'CafeF', 1, 'news'),
+      doc('Cải thiện cài đặt trợ lý giọng nói giúp giảm gián đoạn dịch vụ', 'Vietstock', 2, 'news'),
+      doc('Báo cáo phát hiện vi phạm quy chế xuất nhập hàng hóa nước ngoài', 'VnEconomy', 2, 'news'),
+      doc('Cáo buộc hóa chất độc hại gây gián đoạn hoạt động xuất nhập kho', 'Báo Đầu Tư', 3, 'news'),
+    ];
+    const names = terms(docs);
+    expect(names).toContain('Trợ lý AI');
+    expect(names.some((n) => n === 'Pháp lý AI' || n === 'Khung pháp lý AI')).toBe(true);
+    expect(names).toContain('Phần mềm độc hại');
+    expect(names).toContain('Vi phạm dữ liệu');
+    expect(names).toContain('Trí tuệ nhân tạo');
+    expect(names).toContain('Luật An ninh mạng');
+    expect(names).toContain('Donald Trump');
+    expect(names).not.toContain('Mỹ Donald Trump');
+    expect(names).not.toContain('Luật An');
+
+    const lower = names.map((n) => n.toLowerCase());
+    for (const rejected of [
+      'phần mềm',
+      'trợ lý',
+      'độc hại',
+      'vi phạm',
+      'xuất nhập',
+      'nước ngoài',
+      'gián đoạn',
+      'cáo buộc',
+      'phát hiện',
+      'báo cáo',
+      'giới thiệu',
+      'cải thiện',
+      'cài đặt',
+      'lý ai',
+      'trợ',
+    ]) {
+      expect(lower).not.toContain(rejected);
+    }
+  });
+
+  it('extracts valid thanh-ngang compounds ("Thanh khoản", "Cáp quang", "Linh kiện", "Phong tỏa", "Tai nạn") and preserves 1-char "ở" boundary and "Á" in "Đông Nam Á" / "Châu Á Thái Bình Dương"', () => {
+    const docs: CloudDoc[] = [
+      doc('Thanh khoản hệ thống liên ngân hàng dồi dào cuối quý', 'CafeF'),
+      doc('Thanh khoản cổ phiếu vốn hóa lớn tăng trở lại', 'Vietstock'),
+      doc('Tuyến cáp quang biển quốc tế khôi phục dung lượng truyền dẫn', 'VnExpress', 1, 'tech'),
+      doc('Sự cố cáp quang làm chậm kết nối đi quốc tế giờ cao điểm', 'Tuổi Trẻ', 2, 'tech'),
+      doc('Chuỗi cung linh kiện điện tử dịch chuyển về khu công nghiệp phía Bắc', 'Nikkei'),
+      doc('Doanh nghiệp nội địa hóa linh kiện cho ngành ô tô điện', 'VnEconomy'),
+      doc('Lực lượng cứu hộ phong tỏa hiện trường rò rỉ khí đốt', 'Thanh Niên'),
+      doc('Lệnh phong tỏa cảng hàng hóa được gỡ bỏ sau kiểm tra an toàn', 'Reuters'),
+      doc('Điều tra nguyên nhân tai nạn đường sắt cao tốc tại châu Âu', 'BBC'),
+      doc('Cảnh sát khắc phục sự cố tai nạn liên hoàn trên quốc lộ', 'VietnamPlus'),
+      doc('Khẩn trương dập đám cháy rừng ở miền núi phía Bắc', 'VnExpress'),
+      doc('Nguy cơ cháy rừng ở miền núi tăng cao do khô hạn', 'Tuổi Trẻ'),
+      doc('Dòng vốn FDI chảy mạnh vào khu vực Đông Nam Á năm nay', 'Bloomberg'),
+      doc('Kinh tế số Đông Nam Á duy trì tốc độ bứt phá ấn tượng', 'CNA'),
+      doc('Hàng không Châu Á Thái Bình Dương tăng trưởng hành khách quốc tế', 'Reuters'),
+      doc('Diễn đàn an ninh Châu Á Thái Bình Dương nhóm họp tuần này', 'Nikkei'),
+    ];
+    const names = terms(docs);
+    for (const compound of [
+      'Thanh khoản',
+      'Cáp quang',
+      'Linh kiện',
+      'Phong tỏa',
+      'Tai nạn',
+      'Đông Nam Á',
+      'Châu Á Thái Bình Dương',
+    ]) {
+      expect(names).toContain(compound);
+    }
+    expect(names).not.toContain('Rừng miền');
+    expect(names).not.toContain('Á');
+    expect(names).not.toContain('Ở');
+  });
+
+  it('protects CVE/tech tokens under broader orgs, deduplicates >=75% overlapping story clusters ("Iran" vs "Mối đe dọa · Iran", "ASP.NET · NemesIIS"), and protects "Biển Đông" & "Giá vàng" in C-Value', () => {
+    const docs: CloudDoc[] = [
+      // Microsoft has 5 articles across multiple topics; 3 of them cover CVE-2026-55555 & ASP.NET -> neither CVE nor ASP.NET may be swallowed!
+      doc('Microsoft công bố doanh thu đám mây vượt kỳ vọng quý 4', 'Reuters', 1, 'tech'),
+      doc('Microsoft mở rộng trung tâm nghiên cứu bán dẫn tại châu Á', 'Bloomberg', 2, 'tech'),
+      doc('Microsoft phát hành bản vá CVE-2026-55555 cho khung ASP.NET', 'BleepingComputer', 1, 'tech'),
+      doc('Khẩn cấp khắc phục CVE-2026-55555 trên nền tảng ASP.NET của Microsoft', 'The Hacker News', 1.5, 'tech'),
+      doc('Cảnh báo khai thác CVE-2026-55555 nhắm vào ứng dụng Microsoft', 'SecurityWeek', 2, 'tech'),
+      // OpenAI (4 docs) + GPT-4o (3 docs) -> GPT-4o must not be swallowed into OpenAI context
+      doc('OpenAI huy động vòng vốn mới từ các quỹ đầu tư toàn cầu', 'CNBC', 1, 'tech'),
+      doc('OpenAI nâng cấp tốc độ phản hồi giọng nói cho GPT-4o', 'The Verge', 1, 'tech'),
+      doc('OpenAI giảm phí suy luận mô hình GPT-4o cho nhà phát triển', 'TechCrunch', 2, 'tech'),
+      doc('Đánh giá hiệu năng đa phương thức của GPT-4o từ OpenAI', 'Ars Technica', 2, 'tech'),
+      // Iran (4 docs) + "Mối đe dọa" (3 of those 4 docs) -> "Mối đe dọa · Iran" must be suppressed!
+      doc('Iran tuyên bố nối lại đàm phán ngoại giao khu vực', 'Al Jazeera', 1, 'news'),
+      doc('Mỹ cảnh báo mối đe dọa tên lửa đạn đạo từ Iran', 'Reuters', 1, 'news'),
+      doc('Châu Âu họp khẩn về mối đe dọa hàng hải liên quan Iran', 'BBC', 2, 'news'),
+      doc('Israel nâng mức báo động trước mối đe dọa từ Iran', 'AFP', 2, 'news'),
+      // Biển Đông across two modifier phrases ("Căng thẳng Biển Đông" x2 + "Khu vực Biển Đông" x2) must preserve "Biển Đông" (4 docs)
+      doc('Căng thẳng Biển Đông thu hút sự chú ý tại hội nghị ngoại trưởng', 'Reuters', 1, 'news'),
+      doc('Đối thoại giảm căng thẳng Biển Đông theo luật pháp quốc tế', 'CNA', 2, 'news'),
+      doc('Áp thấp nhiệt đới hình thành trên khu vực Biển Đông sáng nay', 'VnExpress', 1, 'news'),
+      doc('Tàu cá chủ động tránh gió mạnh ở khu vực Biển Đông', 'Tuổi Trẻ', 2, 'news'),
+      // Giá vàng across "Giá vàng SJC" x2 + "Giá vàng thế giới" x2 must preserve parent "Giá vàng" (4 docs)
+      doc('Giá vàng SJC tăng vọt đầu phiên giao dịch sáng', 'CafeF', 1, 'news'),
+      doc('Giá vàng SJC thu hẹp chênh lệch vào cuối chiều', 'Vietstock', 2, 'news'),
+      doc('Giá vàng thế giới neo ở vùng đỉnh lịch sử', 'VnEconomy', 1, 'news'),
+      doc('Giá vàng thế giới biến động theo lợi suất trái phiếu', 'Thanh Niên', 2, 'news'),
+    ];
+
+    const cloud = buildKeywordCloud(docs, [], NOW, 40);
+    const names = cloud.map((w) => w.term);
+    expect(names).toContain('Microsoft');
+    expect(names).toContain('CVE-2026-55555');
+    expect(names).toContain('GPT-4o');
+    expect(names).toContain('Iran');
+    expect(names).not.toContain('Mối đe dọa');
+    expect(cloud.find((w) => w.term === 'Biển Đông')?.docs).toBe(4);
+    expect(cloud.find((w) => w.term === 'Giá vàng')?.docs).toBe(4);
+  });
+
+  it('calibrates surging (🔥) against corpus6hShare so <6h-heavy buffers only mark top ~25% high-velocity multi-outlet clusters', () => {
+    // All 28 articles are < 3 hours old (corpus6hShare = 1.0 >= 0.75) across 8 distinct topics:
+    // Top 2 clusters have 5-6 docs across 5-6 outlets; remaining 6 clusters have 2-3 docs each.
+    const outlets = ['Reuters', 'BBC', 'VnExpress', 'Tuổi Trẻ', 'Thanh Niên', 'CNA'];
+    const docs: CloudDoc[] = [
+      ...outlets.map((s, i) => doc(`Nvidia ra mắt kiến trúc bán dẫn thế hệ ${i + 1}`, s, 1, 'tech')),
+      ...outlets.slice(0, 5).map((s, i) => doc(`Ukraine tăng cường lưới phòng không đợt ${i + 1}`, s, 1.5, 'news')),
+      ...outlets.slice(0, 3).map((s) => doc('Indonesia điều chỉnh thuế xuất khẩu khoáng sản', s, 2, 'news')),
+      ...outlets.slice(0, 3).map((s) => doc('Singapore công bố khung thanh toán xuyên biên giới', s, 2, 'news')),
+      ...outlets.slice(0, 3).map((s) => doc('Malaysia thu hút nhà máy lắp ráp pin điện', s, 2, 'news')),
+      ...outlets.slice(0, 3).map((s) => doc('Philippines nâng cấp hạ tầng cảng container', s, 2, 'news')),
+      ...outlets.slice(0, 3).map((s) => doc('Australia hợp tác khai thác đất hiếm chiến lược', s, 2.5, 'news')),
+      ...outlets.slice(0, 2).map((s) => doc('Brazil mở rộng xuất khẩu nông sản sang châu Á', s, 2.5, 'news')),
+    ];
+
+    const cloud = buildKeywordCloud(docs, [], NOW);
+    const surgingTerms = cloud.filter((w) => w.surging).map((w) => w.term);
+    expect(cloud.length).toBeGreaterThanOrEqual(8);
+    expect(surgingTerms.length).toBeGreaterThanOrEqual(1);
+    expect(surgingTerms.length).toBeLessThanOrEqual(Math.ceil(cloud.length * 0.3));
+    expect(surgingTerms).toContain('Nvidia');
+    expect(surgingTerms).not.toContain('Brazil');
+  });
+
+  it('merges Google Trends with matching news clusters without clobbering metadata, capitalizes place substrings, matches TP.HCM variants, and improves detectTrendingSpikes', () => {
+    const newsDocs: CloudDoc[] = [
+      doc('Giá vàng SJC vượt mốc kỷ lục trong phiên sáng nay', 'VnExpress', 1, 'news'),
+      doc('Giá vàng SJC duy trì đà giao dịch sôi động tại các tiệm lớn', 'CafeF', 1.5, 'news'),
+      doc('Giá vàng thế giới hỗ trợ xu hướng kim loại quý trong nước', 'Vietstock', 2, 'news'),
+      doc('Mưa lớn diện rộng gây ngập cục bộ tại TPHCM chiều tối', 'Tuổi Trẻ', 1, 'news'),
+      doc('Dự báo triều cường kết hợp mưa to ở TP HCM cuối tuần', 'Thanh Niên', 2, 'news'),
+    ];
+    const trends: CloudTrend[] = [
+      { query: 'giá vàng', trafficScore: 500_000 },
+      { query: 'thời tiết đà nẵng', trafficScore: 80_000 },
+      { query: 'u23 việt nam', trafficScore: 60_000 },
+      { query: 'tp.hcm', trafficScore: 40_000 },
+    ];
+
+    const built = buildKeywordCloud(newsDocs, trends, NOW);
+    const giaVang = built.find((w) => w.term === 'Giá vàng');
+    expect(giaVang).toBeDefined();
+    // Preserves rich news cluster metadata instead of replacing with docs: 0, kind: 'trend'
+    expect(giaVang!.kind).toBe('news');
+    expect(giaVang!.docs).toBe(3);
+    expect(giaVang!.sources).toBe(3);
+    expect(giaVang!.context).toBe('SJC');
+    expect(giaVang!.leadHeadline).toContain('Giá vàng');
+    expect(giaVang!.weight).toBeGreaterThanOrEqual(0.7);
+
+    // Multi-word Trends queries capitalize embedded Vietnamese places & acronyms
+    expect(built.map((w) => w.term)).toContain('Thời tiết Đà Nẵng');
+    expect(built.map((w) => w.term)).toContain('U23 Việt Nam');
+
+    // resolveCloudWords matches dotted "TP.HCM" & "TP. Hồ Chí Minh" against period-less/spaced text ("TPHCM", "TP HCM", "TP Hồ Chí Minh")
+    const newsTargets = [
+      { text: 'Mưa lớn gây ngập nhiều tuyến đường TPHCM chiều nay', source: 'Tuổi Trẻ', publishedAt: NOW - HOUR },
+      { text: 'Giao thông TP HCM ùn ứ giờ tan tầm do mưa dông', source: 'Thanh Niên', publishedAt: NOW - 2 * HOUR },
+      { text: 'UBND TP Hồ Chí Minh chỉ đạo đẩy nhanh giải ngân đầu tư công', source: 'VnExpress', publishedAt: NOW - HOUR },
+    ];
+    const resolvedTp = resolveCloudWords(
+      [
+        { term: 'TP.HCM', docs: 2, sources: 2, weight: 0.8, kind: 'news' },
+        { term: 'TP. Hồ Chí Minh', docs: 0, sources: 0, weight: 0.6, kind: 'trend' },
+      ],
+      newsTargets,
+      [],
+      NOW,
+    );
+    expect(resolvedTp.find((w) => w.term === 'TP.HCM')?.docs).toBe(2);
+    expect(resolvedTp.find((w) => w.term === 'TP. Hồ Chí Minh')?.docs).toBe(1);
+
+    // detectTrendingSpikes matches "GPT-4o" and scans all matches per bilingual doc to pick highest-coverage searchQuery
+    const spikes = detectTrendingSpikes(
+      [
+        {
+          id: 'n1',
+          title: 'US imposes new tariffs on steel imports',
+          titleVi: 'Mỹ áp thuế quan mới lên thép nhập khẩu',
+          source: 'Reuters',
+          url: 'https://a.test/n1',
+          publishedAt: NOW - HOUR,
+          category: 'macro',
+        } as never,
+        {
+          id: 'n2',
+          title: 'Doanh nghiệp xuất khẩu chủ động ứng phó thuế quan của Mỹ',
+          source: 'VnExpress',
+          url: 'https://b.test/n2',
+          publishedAt: NOW - HOUR,
+          category: 'macro',
+        } as never,
+      ],
+      [
+        {
+          id: 'g1',
+          title: 'Developers benchmark GPT-4o latency on realtime audio',
+          source: 'The Verge',
+          url: 'https://c.test/g1',
+          publishedAt: NOW - HOUR,
+          subCategory: 'ai',
+        } as never,
+        {
+          id: 'g2',
+          title: 'Enterprise rollout of GPT-4o expands across cloud regions',
+          source: 'TechCrunch',
+          url: 'https://d.test/g2',
+          publishedAt: NOW - HOUR,
+          subCategory: 'ai',
+        } as never,
+      ],
+    );
+    expect(spikes.find((s) => s.term === 'OpenAI / GPT')).toMatchObject({
+      mentions: 2,
+      targetTab: 'tech',
+      searchQuery: 'GPT-4o',
+    });
+    expect(spikes.find((s) => s.term === 'Thuế quan / Fed')).toMatchObject({
+      mentions: 2,
+      targetTab: 'news',
+      searchQuery: 'thuế quan',
+    });
   });
 });
 

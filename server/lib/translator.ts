@@ -4,9 +4,11 @@ import { NAMED_APP_UA, fetchJsonWithTimeout } from './http';
 
 const VIETNAMESE_DIACRITIC_RE =
   /[ăâđêôơưảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+const LEADING_VI_SEVERITY_TAG_RE =
+  /^\s*\[(?:Nghiêm trọng|Mức cao|Cao|Trung bình|Mức thấp|Thấp)\]\s*/i;
 
 export function isLikelyVietnamese(text: string): boolean {
-  return VIETNAMESE_DIACRITIC_RE.test(text);
+  return VIETNAMESE_DIACRITIC_RE.test(text.replace(LEADING_VI_SEVERITY_TAG_RE, ''));
 }
 
 export function parseGoogleGtxResponse(payload: unknown): string {
@@ -65,9 +67,13 @@ async function defaultBatchTranslateToVi(lines: string[]): Promise<string[]> {
   );
 }
 
-/** Product and company names the machine translator reads as common words ("Anthropic" → "nhân loại"). */
+/**
+ * Product and developer proper nouns the machine translator reads as common words
+ * ("Bicep" → "Bắp tay", "Visual Studio Code" → "Mã Visual Studio", "Claude Code" → "Mã Claude",
+ * "Anthropic" → "nhân loại"). Longer multi-word phrases MUST precede single-word prefixes.
+ */
 const KEEP_NAMES_RE =
-  /\b(Copilot Studio|Power Platform|Power Apps|Power Automate|Power BI|Power Pages|Power Fx|Dynamics 365|Azure Arc|Key Vault|Dataverse|Kusto|KQL|SPFx|Anthropic|Claude|Gemini|Copilot|Cursor|Mistral|Llama|Grok|Meta|Apple|Windows|Azure|Foundry|Entra|Teams|Fabric|Sentinel|Defender|Purview|Intune|Playwright|SharePoint|Ignite|OneLake|PowerShell)\b/g;
+  /\[(?:Nghiêm trọng|Mức cao|Cao|Trung bình|Mức thấp|Thấp)\]|\b(Visual Studio Code|Visual Studio|VS Code|Claude Code|GitHub Copilot|Security Copilot|Copilot Studio|Power Platform|Power Apps|Power Automate|Power BI|Power Pages|Power Fx|Power Query|Dynamics 365|Microsoft 365|Azure OpenAI|Azure DevOps|Azure Arc|Semantic Kernel|Key Vault|Cosmos DB|Direct Lake|OneLake|OneDrive|SharePoint|Dataverse|PowerShell|TypeScript|JavaScript|Playwright|Bicep|Kusto|KQL|SPFx|Anthropic|OpenAI|DeepMind|Claude|Gemini|Copilot|Cursor|Mistral|Llama|Grok|Meta|Apple|Windows|Azure|Foundry|Entra|Teams|Fabric|Sentinel|Defender|Purview|Intune|Ignite)\b/g;
 
 /** Swaps names for tokens the translator leaves alone; `restore` returns null if any token got lost. */
 function maskNames(text: string): { masked: string; restore: (translated: string) => string | null } {

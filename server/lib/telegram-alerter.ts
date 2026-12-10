@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { HptCompanyIntelSnapshot, HptCompanyItem } from '@shared/types';
-import type { SnapshotStore } from '../cache/snapshot-store';
+import { sanitizeSourceError, type SnapshotStore } from '../cache/snapshot-store';
 import { buildHptStoryFingerprint, canonicalizeHptUrl } from '../collectors/hpt/config';
 import { sanitizeHttpUrl } from './http';
 
@@ -71,7 +71,7 @@ export class TelegramAlertEngine {
         baselineDone:
           typeof parsed.baselineDone === 'boolean' ? parsed.baselineDone : seenIds.length > 0,
         ...(typeof parsed.lastSentAt === 'number' ? { lastSentAt: parsed.lastSentAt } : {}),
-        ...(typeof parsed.lastError === 'string' ? { lastError: parsed.lastError } : {}),
+        ...(typeof parsed.lastError === 'string' ? { lastError: sanitizeSourceError(parsed.lastError) } : {}),
         seenIds,
       };
     } catch {
@@ -157,7 +157,7 @@ export class TelegramAlertEngine {
       });
       const json = (await resp.json()) as { ok?: boolean; description?: string; error_code?: number };
       if (!resp.ok || !json.ok) {
-        this.state.lastError = json.description || `HTTP ${resp.status}`;
+        this.state.lastError = sanitizeSourceError(json.description || `HTTP ${resp.status}`);
         await this.saveToDisk();
         const status = json.error_code ?? resp.status;
         const invalidMessage = status === 400 && /can't parse entities|message is too long|message text is empty/i.test(json.description ?? '');
@@ -172,7 +172,7 @@ export class TelegramAlertEngine {
       await this.saveToDisk();
       return 'sent';
     } catch (err) {
-      this.state.lastError = err instanceof Error ? err.message : 'Lỗi kết nối Telegram API';
+      this.state.lastError = sanitizeSourceError(err instanceof Error ? err.message : 'Lỗi kết nối Telegram API');
       await this.saveToDisk();
       return 'retryable_failure';
     }
@@ -193,7 +193,7 @@ export class TelegramAlertEngine {
         try {
           await this.evaluateHptUpdate(nextStore);
         } catch (err) {
-          console.error('[telegram] HPT alert evaluation failed:', err);
+          console.error('[telegram] HPT alert evaluation failed:', sanitizeSourceError(err));
         }
         nextStore = this.pendingStore;
       }

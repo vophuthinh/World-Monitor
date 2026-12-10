@@ -68,20 +68,9 @@ function makeBaseBootstrap(overrides: Partial<BootstrapResponse> = {}): Bootstra
       natural: [],
       geopolitics: [],
     },
-    staticGeo: {
-      chokepoints: [],
-      nuclear: [],
-      financeCenters: [],
-      aiDatacenters: [],
-      cables: [],
-      vietnamSovereignty: [],
-      vietnamZones: [],
-      vietnamSeaLabels: [],
-    },
     markets: makeEmptyMarkets(),
     predictions: [],
     news: [],
-    theaters: [],
     health: [],
     ...overrides,
   };
@@ -516,7 +505,7 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
     expect(onPickSearchHit).toHaveBeenCalledWith(hits[0]);
 
     // Upstream Health popover: aria-expanded, aria-label on close, font-sans on "mục", Vietnamese error translation, outside pointerdown close
-    const healthBtn = container.querySelector<HTMLButtonElement>('button[aria-label^="Trạng thái nguồn dữ liệu"]');
+    const healthBtn = container.querySelector<HTMLButtonElement>('button[aria-label$="nguồn dữ liệu hoạt động tốt"]');
     expect(healthBtn?.getAttribute('aria-expanded')).toBe('false');
 
     await act(async () => {

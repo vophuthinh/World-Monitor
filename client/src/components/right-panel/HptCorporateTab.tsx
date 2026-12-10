@@ -54,6 +54,8 @@ const HptCorporateTab = memo(function HptCorporateTab({
   const [sentimentFilter, setSentimentFilter] = useState<HptSentiment | null>(null);
   const [hptQuery, setHptQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(25);
+  const [showAllVerifiedDomains, setShowAllVerifiedDomains] = useState(false);
+  const [showAllLookalikes, setShowAllLookalikes] = useState(false);
 
   const deferredHptQuery = useDeferredValue(hptQuery);
 
@@ -279,7 +281,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     </span>
                   </span>
                   <span
-                    className={`rounded border px-1.5 py-0.5 text-[11px] tabular-nums ${
+                    className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] tabular-nums ${
                       hptIntel.brandRadar.suspiciousLookalikes.length > 0
                         ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
                         : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
@@ -297,7 +299,10 @@ const HptCorporateTab = memo(function HptCorporateTab({
                       <div className="font-semibold text-amber-200">
                         Cảnh báo tên miền giống hpt.vn trên sổ cái Certificate Transparency:
                       </div>
-                      {hptIntel.brandRadar.suspiciousLookalikes.slice(0, 5).map((entry) => (
+                      {(showAllLookalikes
+                        ? hptIntel.brandRadar.suspiciousLookalikes
+                        : hptIntel.brandRadar.suspiciousLookalikes.slice(0, 5)
+                      ).map((entry) => (
                         <div key={entry.domain} className="flex flex-wrap items-center justify-between gap-1 text-slate-200">
                           <span className="font-semibold text-amber-300">{entry.domain}</span>
                           <span className="text-[11px] text-amber-200/90">
@@ -305,6 +310,18 @@ const HptCorporateTab = memo(function HptCorporateTab({
                           </span>
                         </div>
                       ))}
+                      {hptIntel.brandRadar.suspiciousLookalikes.length > 5 && (
+                        <button
+                          type="button"
+                          aria-expanded={showAllLookalikes}
+                          onClick={() => setShowAllLookalikes((v) => !v)}
+                          className="mt-1 rounded border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/25"
+                        >
+                          {showAllLookalikes
+                            ? 'Thu gọn'
+                            : `+${hptIntel.brandRadar.suspiciousLookalikes.length - 5} miền khác`}
+                        </button>
+                      )}
                     </div>
                   ) : hptIntel.brandRadar.partial ? (
                     <p className="text-amber-300">
@@ -321,8 +338,11 @@ const HptCorporateTab = memo(function HptCorporateTab({
                       <div className="text-slate-400">
                         Bề mặt subdomain chính thức đã cấp chứng chỉ ({hptIntel.brandRadar.verifiedAssets.length}):
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {hptIntel.brandRadar.verifiedAssets.slice(0, 10).map((asset) => (
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        {(showAllVerifiedDomains
+                          ? hptIntel.brandRadar.verifiedAssets
+                          : hptIntel.brandRadar.verifiedAssets.slice(0, 10)
+                        ).map((asset) => (
                           <span
                             key={asset.domain}
                             title={asset.issuer ? `CA: ${asset.issuer}${asset.loggedAt ? ` · ${asset.loggedAt}` : ''}` : asset.domain}
@@ -331,6 +351,18 @@ const HptCorporateTab = memo(function HptCorporateTab({
                             {asset.domain}
                           </span>
                         ))}
+                        {hptIntel.brandRadar.verifiedAssets.length > 10 && (
+                          <button
+                            type="button"
+                            aria-expanded={showAllVerifiedDomains}
+                            onClick={() => setShowAllVerifiedDomains((v) => !v)}
+                            className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+                          >
+                            {showAllVerifiedDomains
+                              ? 'Thu gọn'
+                              : `+${hptIntel.brandRadar.verifiedAssets.length - 10} miền khác`}
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
@@ -539,7 +571,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     target="_blank"
                     rel="noreferrer"
                     title={item.title}
-                    className="mt-1.5 line-clamp-3 text-[13px] font-semibold leading-relaxed text-slate-100 hover:text-cyan-300"
+                    className="mt-1.5 line-clamp-3 break-words text-[13px] font-semibold leading-relaxed text-slate-100 hover:text-cyan-300"
                   >
                     {item.title}
                   </a>

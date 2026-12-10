@@ -128,6 +128,7 @@ export const TopCommandBar = memo(function TopCommandBar({
   const [activeSearchIndex, setActiveSearchIndex] = useState(-1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchKeyboardNavRef = useRef(false);
   const healthContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -214,6 +215,15 @@ export const TopCommandBar = memo(function TopCommandBar({
   const safeActiveIndex =
     activeSearchIndex >= 0 && activeSearchIndex < searchResults.length ? activeSearchIndex : -1;
 
+  useEffect(() => {
+    if (!searchKeyboardNavRef.current || !dropdownOpen || safeActiveIndex < 0) return;
+    searchKeyboardNavRef.current = false;
+    const optEl =
+      document.getElementById(`global-search-opt-${safeActiveIndex}`) ??
+      searchInputRef.current?.parentElement?.querySelector(`#global-search-opt-${safeActiveIndex}`);
+    optEl?.scrollIntoView?.({ block: 'nearest' });
+  }, [dropdownOpen, safeActiveIndex]);
+
   return (
     <header className="top-command-bar relative z-30 shrink-0 border-b border-slate-800 bg-[#090e18]/98 select-none">
       {/* Row 1: Brand + Unified Search + Controls (wraps cleanly into 2 compact rows at 390px with zero clipping) */}
@@ -280,6 +290,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             }
             value={searchQuery}
             onFocus={() => setSearchFocused(true)}
+            onClick={() => setSearchFocused(true)}
             onChange={(e) => {
               onChangeSearch(e.target.value);
               setSearchFocused(true);
@@ -300,6 +311,7 @@ export const TopCommandBar = memo(function TopCommandBar({
                 e.preventDefault();
                 setSearchFocused(true);
                 if (searchResults.length > 0) {
+                  searchKeyboardNavRef.current = true;
                   setActiveSearchIndex((prev) =>
                     prev < 0 || prev >= searchResults.length - 1 ? 0 : prev + 1,
                   );
@@ -308,6 +320,7 @@ export const TopCommandBar = memo(function TopCommandBar({
                 e.preventDefault();
                 setSearchFocused(true);
                 if (searchResults.length > 0) {
+                  searchKeyboardNavRef.current = true;
                   setActiveSearchIndex((prev) =>
                     prev <= 0 || prev >= searchResults.length ? searchResults.length - 1 : prev - 1,
                   );
@@ -322,7 +335,7 @@ export const TopCommandBar = memo(function TopCommandBar({
                 }
               }
             }}
-            placeholder="Tìm tin, văn bản, HPT... (/)"
+            placeholder="Tìm tin, mã CK, văn bản..."
             aria-label="Tìm kiếm toàn cục"
             className="min-h-8 w-full rounded-md border border-slate-700/85 bg-[#0a1220] py-1 pl-7 pr-6 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-7 sm:text-xs"
           />
@@ -440,7 +453,7 @@ export const TopCommandBar = memo(function TopCommandBar({
               setHealthOpen((v) => !v);
             }}
             aria-expanded={healthOpen}
-            aria-label={`Trạng thái nguồn dữ liệu: ${okCount} trên ${health.length || 10} hoạt động tốt`}
+            aria-label={`${okCount}/${health.length || 18} nguồn dữ liệu hoạt động tốt`}
             className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 font-mono text-[11px] text-slate-200 transition hover:border-cyan-500/40 sm:min-h-7"
           >
             <span
@@ -453,7 +466,7 @@ export const TopCommandBar = memo(function TopCommandBar({
               }`}
             />
             <span className="tabular-nums">
-              {okCount}/{health.length || 10}
+              {okCount}/{health.length || 18}
             </span>
           </button>
 

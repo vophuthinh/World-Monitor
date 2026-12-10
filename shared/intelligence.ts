@@ -1,3 +1,4 @@
+import { createSearchMatcher } from './search';
 import type {
   GeoPointFeature,
   MitreTechniqueTag,
@@ -522,7 +523,7 @@ const WATCHED_SPIKE_ENTITIES: ReadonlyArray<{
   { label: 'Đài Loan / TSMC', kind: 'flashpoint', pattern: uWordRegex('taiwan|đài loan|tsmc') },
   { label: 'Biển Đỏ / Levant', kind: 'flashpoint', pattern: uWordRegex('red sea|biển đỏ|israel|gaza|lebanon') },
   { label: 'Zero-Day / Ransomware', kind: 'cve', pattern: uWordRegex('zero-day|0-day|ransomware|exploit') },
-  { label: 'OpenAI / GPT', kind: 'tech_ai', pattern: uWordRegex('openai|chatgpt|gpt-\\d|stargate') },
+  { label: 'OpenAI / GPT', kind: 'tech_ai', pattern: uWordRegex('openai|chatgpt|gpt-\\d(?:[a-z0-9.-]*[a-z0-9])?|stargate') },
   { label: 'Gemini / DeepMind', kind: 'tech_ai', pattern: uWordRegex('gemini|deepmind|alphafold|alphagenome') },
   { label: 'NVIDIA / Chip AI', kind: 'tech_ai', pattern: uWordRegex('nvidia|blackwell|gpu|semiconductor|bán dẫn') },
   { label: 'Thuế quan / Fed', kind: 'macro', pattern: uWordRegex('tariffs?|thuế quan|federal reserve|fed|lãi suất') },
@@ -574,25 +575,64 @@ export function detectTrendingSpikes(
     }
   }
 
+  const viDiacriticRe =
+    /[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/i;
+
   for (const entity of WATCHED_SPIKE_ENTITIES) {
+    const globalPattern = new RegExp(entity.pattern.source, 'giu');
     let mentions = 0;
     let newsHits = 0;
     let techHits = 0;
     const sources = new Set<string>();
-    const tokenHits = { news: new Map<string, { count: number; raw: string }>(), tech: new Map<string, { count: number; raw: string }>() };
+    const matchedTexts = { news: [] as string[], tech: [] as string[] };
+    const tokenHits = {
+      news: new Map<string, { count: number; raw: string; observed: boolean }>(),
+      tech: new Map<string, { count: number; raw: string; observed: boolean }>(),
+    };
+    const registerCandidate = (
+      tab: 'news' | 'tech',
+      rawToken: string,
+      observed: boolean,
+    ) => {
+      const low = rawToken.toLowerCase();
+      const bucket = tokenHits[tab];
+      const prev = bucket.get(low);
+      bucket.set(low, {
+        count: (prev?.count ?? 0) + (observed ? 1 : 0),
+        raw: prev?.observed ? prev.raw : rawToken,
+        observed: Boolean(prev?.observed || observed),
+      });
+    };
+
     for (const doc of allDocs) {
-      const m = entity.pattern.exec(doc.text);
-      if (m) {
-        mentions += 1;
-        if (doc.tab === 'news') newsHits += 1;
-        else techHits += 1;
-        sources.add(doc.source);
+      const matches = [...doc.text.matchAll(globalPattern)];
+      if (matches.length === 0) continue;
+      mentions += 1;
+      if (doc.tab === 'news') newsHits += 1;
+      else techHits += 1;
+      sources.add(doc.source);
+      matchedTexts[doc.tab].push(doc.text);
+
+      const seenInDoc = new Set<string>();
+      for (const m of matches) {
         const matched = m[0].trim();
-        if (matched) {
-          const low = matched.toLowerCase();
-          const bucket = tokenHits[doc.tab];
-          const prev = bucket.get(low);
-          bucket.set(low, { count: (prev?.count ?? 0) + 1, raw: prev?.raw ?? matched });
+        if (!matched) continue;
+        const low = matched.toLowerCase();
+        if (seenInDoc.has(low)) continue;
+        seenInDoc.add(low);
+        registerCandidate(doc.tab, matched, true);
+
+        // Register base singular / model-family stems when valid so prefix search matches maximum articles
+        if (/s$/i.test(matched) && matched.length >= 5) {
+          const singular = matched.slice(0, -1);
+          if (entity.pattern.test(singular)) {
+            registerCandidate(doc.tab, singular, false);
+          }
+        } else if (/^gpt-\d[a-z0-9.-]+$/i.test(matched)) {
+          const baseGpt = matched.slice(0, 5);
+          if (entity.pattern.test(baseGpt)) {
+            registerCandidate(doc.tab, baseGpt, false);
+          }
         }
       }
     }
@@ -600,8 +640,37 @@ export function detectTrendingSpikes(
       const defaultTab: 'news' | 'tech' = entity.kind === 'cve' || entity.kind === 'tech_ai' ? 'tech' : 'news';
       const targetTab: 'news' | 'tech' =
         techHits > newsHits ? 'tech' : newsHits > techHits ? 'news' : defaultTab;
-      const winningTokens = [...tokenHits[targetTab].values()].sort((a, b) => b.count - a.count);
-      const fallbackTokens = [...tokenHits[targetTab === 'news' ? 'tech' : 'news'].values()].sort((a, b) => b.count - a.count);
+      const rankCandidatesForTab = (tab: 'news' | 'tech') => {
+        const docsInTab = matchedTexts[tab];
+        const bucket = tokenHits[tab];
+        return [...bucket.entries()]
+          .map(([low, entry]) => {
+            const matcher = createSearchMatcher(entry.raw);
+            let docCoverage = 0;
+            for (const txt of docsInTab) {
+              if (matcher(txt)) docCoverage += 1;
+            }
+            const hasVi = viDiacriticRe.test(entry.raw) ? 1 : 0;
+            const isInflectedPlural =
+              /s$/i.test(low) && low.length >= 5 && bucket.has(low.slice(0, -1)) ? 1 : 0;
+            return {
+              ...entry,
+              docCoverage,
+              hasVi,
+              isBaseStem: 1 - isInflectedPlural,
+            };
+          })
+          .sort(
+            (a, b) =>
+              b.docCoverage - a.docCoverage ||
+              b.hasVi - a.hasVi ||
+              b.isBaseStem - a.isBaseStem ||
+              Number(b.observed) - Number(a.observed) ||
+              b.count - a.count,
+          );
+      };
+      const winningTokens = rankCandidatesForTab(targetTab);
+      const fallbackTokens = rankCandidatesForTab(targetTab === 'news' ? 'tech' : 'news');
       const bestQuery = winningTokens[0]?.raw ?? fallbackTokens[0]?.raw ?? entity.label.split(' / ')[0];
       out.push({
         term: entity.label,

@@ -171,7 +171,7 @@ body,
 /* Custom precision scrollbars without global `*` selector overmatching */
 /* In a layer so [scrollbar-width:none] utilities can still hide it. */
 @layer base {
-  :where(aside, section, div, nav, pre, ul, ol) {
+  :where(main, aside, section, div, nav, pre, ul, ol) {
     scrollbar-width: thin;
   }
   button:not(:disabled),
@@ -214,12 +214,6 @@ body,
 dialog.command-palette-dialog::backdrop {
   background: rgba(2, 6, 23, 0.68);
   backdrop-filter: blur(4px);
-}
-
-@media (max-width: 639px) {
-  .mask-scroll-right {
-    mask-image: linear-gradient(to right, #000 92%, transparent 100%);
-  }
 }
 
 /* Browser-native layout/paint virtualization for off-screen feed articles & below-the-fold sections */

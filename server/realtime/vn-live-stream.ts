@@ -132,6 +132,7 @@ export class VnLiveStream {
                 volume: hptTick.volume ?? snap.stock.volume,
                 priceKind: 'trade',
                 updatedAt: now,
+                ...({ liveAt: now } as Record<string, unknown>),
               },
             }
           : snap,
