@@ -192,6 +192,7 @@ export function useMonitorData() {
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const mountedRef = useRef(true);
+  const fastFailuresRef = useRef(0);
   const alertsMutedRef = useRef(alertsMuted);
   alertsMutedRef.current = alertsMuted;
   const flashResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -375,6 +376,7 @@ export function useMonitorData() {
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const fast = (await resp.json()) as LiveFastResponse;
       if (!mountedRef.current) return;
+      fastFailuresRef.current = 0;
       setFastError(null);
       setData((prev) => {
         if (!prev) return prev;
@@ -411,7 +413,8 @@ export function useMonitorData() {
         }, events);
       });
     } catch (err) {
-      if (mountedRef.current) {
+      // One slow poll is usually a network blip; warn from the second failure in a row.
+      if (mountedRef.current && ++fastFailuresRef.current >= 2) {
         setFastError(formatMonitorFetchError(err, 'Không thể cập nhật dữ liệu nhanh'));
       }
     } finally {

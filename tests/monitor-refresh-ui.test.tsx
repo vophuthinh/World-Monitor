@@ -96,6 +96,8 @@ it('reports a failed fast poll and clears the warning after recovery', async () 
   try {
     await act(async () => root.render(<Harness />));
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(container.textContent).toBe('');
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(container.textContent).toContain('HTTP 502');
     fastOk = true;
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
