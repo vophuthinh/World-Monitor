@@ -93,7 +93,7 @@ import {
   generateAiSitrep,
   resetAiAskRateLimits,
 } from '../server/lib/groq-intel';
-import { fetchTextWithTimeout, sanitizeHttpUrl } from '../server/lib/http';
+import { fetchTextWithTimeout, sanitizeHttpUrl, isPrivateOrReservedHost } from '../server/lib/http';
 import { lookupLiveIocOrCve, resetIocLookupCacheForTest } from '../server/lib/ioc-scanner';
 import { TelegramAlertEngine } from '../server/lib/telegram-alerter';
 import { VietnamTranslator } from '../server/lib/translator';
@@ -2251,5 +2251,15 @@ describe('fetchTextWithTimeout redirect credentials', () => {
     await fetchTextWithTimeout('https://example.com/a', { retries: 0, headers });
     expect(seen[1].Authorization).toBe('Bearer secret');
     vi.unstubAllGlobals();
+  });
+});
+
+describe('isPrivateOrReservedHost IPv6-embedded IPv4', () => {
+  it('blocks hex/dotted ::ffff:, NAT64 and IPv4-compatible forms of private addresses', () => {
+    for (const h of ['::ffff:7f00:1', '::ffff:127.0.0.1', '::ffff:a00:1', '::ffff:c0a8:101', '64:ff9b::7f00:1', '::7f00:1', '::ffff:ac10:1']) {
+      expect(isPrivateOrReservedHost(h), h).toBe(true);
+    }
+    expect(isPrivateOrReservedHost('::ffff:808:808')).toBe(false);
+    expect(isPrivateOrReservedHost(new URL('http://[::ffff:127.0.0.1]/').hostname)).toBe(true);
   });
 });

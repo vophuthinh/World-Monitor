@@ -42,6 +42,16 @@ export function isLinkLocalOrMetadataHost(rawHost: string): boolean {
   return false;
 }
 
+/** IPv4 inside IPv6 (::ffff:7f00:1, ::ffff:127.0.0.1, 64:ff9b::7f00:1, ::7f00:1) as dotted quad; Node's URL parser emits the hex form. */
+function embeddedIpv4(host: string): string | undefined {
+  const dotted = host.match(/^(?:::ffff:|64:ff9b::|::)(\d+\.\d+\.\d+\.\d+)$/i);
+  if (dotted) return dotted[1];
+  const hex = host.match(/^(?:::ffff:|64:ff9b::|::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+  if (!hex) return undefined;
+  const n = (parseInt(hex[1], 16) << 16) | parseInt(hex[2], 16);
+  return [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.');
+}
+
 export function isPrivateOrReservedHost(rawHost: string): boolean {
   const host = rawHost.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (!host || isLinkLocalOrMetadataHost(host)) return true;
@@ -58,7 +68,7 @@ export function isPrivateOrReservedHost(rawHost: string): boolean {
     return true;
   }
 
-  const ipv4Candidate = host.startsWith('::ffff:') ? host.slice(7) : host;
+  const ipv4Candidate = embeddedIpv4(host) ?? host;
   if (/^\d+(?:\.\d+){3}$/.test(ipv4Candidate)) {
     const parts = ipv4Candidate.split('.').map(Number);
     if (parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
