@@ -1,3 +1,6 @@
+import { lookup as dnsLookup } from 'node:dns';
+import { Agent } from 'undici';
+
 export const DEFAULT_BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
 
@@ -91,6 +94,33 @@ const CREDENTIAL_HEADER_RE = /^(?:authorization|proxy-authorization|cookie|x-api
 export function stripCredentialHeaders(headers: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(headers).filter(([k]) => !CREDENTIAL_HEADER_RE.test(k)));
 }
+
+/**
+ * Validates the address a hostname really resolves to, at connect time (no TOCTOU window), so a public
+ * name whose DNS points at a private/metadata IP (DNS rebinding) is refused.
+ */
+export function guardedLookup(
+  hostname: string,
+  options: any,
+  callback: (err: NodeJS.ErrnoException | null, address?: any, family?: number) => void,
+): void {
+  dnsLookup(hostname, options, (err, address, family) => {
+    if (err) return callback(err);
+    const list: Array<{ address: string }> = Array.isArray(address) ? address : [{ address: String(address) }];
+    const bad = list.find((a) => isPrivateOrReservedHost(a.address));
+    if (bad) {
+      return callback(
+        Object.assign(new Error(`Blocked SSRF: "${hostname}" resolves to private/reserved address`), {
+          code: 'ESSRF',
+          noRetry: true,
+        }),
+      );
+    }
+    callback(null, address, family);
+  });
+}
+
+const guardedAgent = new Agent({ connect: { lookup: guardedLookup } });
 
 export function sanitizeHttpUrl(raw: unknown, baseOrigin?: string): string | undefined {
   if (typeof raw !== 'string') return undefined;
@@ -252,6 +282,8 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
           method: currentMethod,
           body: currentBody,
           redirect: 'manual',
+          // Explicit allowlists (e.g. an internal SearXNG) may legitimately be private; everything else is DNS-guarded.
+          ...(normalizedAllowedHosts?.length ? {} : { dispatcher: guardedAgent }),
           headers: {
             'User-Agent': userAgent,
             ...(crossOrigin ? stripCredentialHeaders(headers) : headers),

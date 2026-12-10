@@ -93,7 +93,7 @@ import {
   generateAiSitrep,
   resetAiAskRateLimits,
 } from '../server/lib/groq-intel';
-import { fetchTextWithTimeout, sanitizeHttpUrl, isPrivateOrReservedHost } from '../server/lib/http';
+import { fetchTextWithTimeout, sanitizeHttpUrl, isPrivateOrReservedHost, guardedLookup } from '../server/lib/http';
 import { lookupLiveIocOrCve, resetIocLookupCacheForTest } from '../server/lib/ioc-scanner';
 import { TelegramAlertEngine } from '../server/lib/telegram-alerter';
 import { VietnamTranslator } from '../server/lib/translator';
@@ -2261,5 +2261,18 @@ describe('isPrivateOrReservedHost IPv6-embedded IPv4', () => {
     }
     expect(isPrivateOrReservedHost('::ffff:808:808')).toBe(false);
     expect(isPrivateOrReservedHost(new URL('http://[::ffff:127.0.0.1]/').hostname)).toBe(true);
+  });
+});
+
+describe('guardedLookup (DNS rebinding)', () => {
+  it('refuses names that resolve to loopback and passes public addresses through', async () => {
+    const run = (host: string) =>
+      new Promise<{ err: any; address?: any }>((resolve) =>
+        guardedLookup(host, { all: true }, (err, address) => resolve({ err, address })),
+      );
+    const bad = await run('localhost');
+    expect(bad.err?.code).toBe('ESSRF');
+    const ok = await run('1.1.1.1');
+    expect(ok.err).toBeNull();
   });
 });
