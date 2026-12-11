@@ -340,6 +340,16 @@ async function main(): Promise<void> {
   } = buildProductionRuntime();
   await store.hydrateFromDisk();
   scheduler.startAll({ runImmediately: true });
+  // Dead-man switch (e.g. healthchecks.io): the outside service alerts when these pings stop.
+  const heartbeatUrl = process.env.HEARTBEAT_URL?.trim();
+  if (heartbeatUrl) {
+    const ping = () =>
+      void fetch(heartbeatUrl, { signal: AbortSignal.timeout(8_000) }).catch(() =>
+        console.warn('[heartbeat] ping failed'),
+      );
+    ping();
+    setInterval(ping, 5 * 60_000).unref();
+  }
   // Refresh AI Sitrep once at +7.5s after initial upstream collectors populate RAM
   const warmupSitrepTimer = setTimeout(() => {
     // A restart must not spend quota on a briefing that is still fresh on disk.

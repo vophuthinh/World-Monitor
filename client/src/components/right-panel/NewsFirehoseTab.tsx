@@ -1,4 +1,5 @@
 import { createSearchMatcher } from '@shared/search';
+import { extractVnTickers } from '@shared/vn-ticker-tags';
 import { Fragment, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowSquareOut,
@@ -133,7 +134,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         item.publishedAt < currentTime - Number(hoursFilter) * 3_600_000 || item.publishedAt > currentTime)) return false;
       if (
         q &&
-        !matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${(item.corroboratedSources ?? []).join(' ')} ${item.matchedLocation ?? ''}`)
+        !matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${(item.corroboratedSources ?? []).join(' ')} ${item.matchedLocation ?? ''} ${extractVnTickers(item.title).join(' ')}`)
       ) {
         return false;
       }
@@ -407,11 +408,15 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                   )}
 
                   <div className="mt-1.5 flex items-center justify-between">
-                    {item.matchedLocation ? (
-                      <span className="font-mono text-xs text-slate-400">{item.matchedLocation}</span>
-                    ) : (
-                      <span />
-                    )}
+                    <span className="flex min-w-0 flex-wrap items-center gap-1 font-mono text-xs text-slate-400">
+                      {(item.category === 'vietnam' || item.category === 'finance') &&
+                        extractVnTickers(item.title).map((ticker) => (
+                          <span key={ticker} className="rounded border border-slate-700 px-1 font-semibold text-sky-300">
+                            {ticker}
+                          </span>
+                        ))}
+                      {item.matchedLocation}
+                    </span>
                     <a
                       href={safeHref(item.url)}
                       target="_blank"

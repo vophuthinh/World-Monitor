@@ -394,6 +394,16 @@ const TOPIC_RE = word(
 const DAILY_FORECAST_RE = /^(dự báo )?thời tiết (hôm nay|ngày mai|đêm nay|ngày \d)/i;
 const SEVERE_WEATHER_RE = word('bão|áp thấp|lũ|lũ lụt|ngập|sạt lở|lốc|mưa đá');
 
+// Repetitive press items, adapted from github.com/twan507/dlck-vn backend/etl/news_rules.py (MIT):
+// daily dated price tables (the dashboard shows live prices), award ceremonies and promotions.
+const DAILY_PRICE_RE =
+  /^(tỷ giá|giá (vàng|bạc|usd|xăng))[^,:;]{0,30}?(ngày )?\(?(0?[1-9]|[12]\d|3[01])(\/(0?[1-9]|1[0-2])(?!\d)|\.(0?[1-9]|1[0-2])\.\d{4})/i;
+const PRESS_NOISE_RE = word(
+  'vinh danh|tôn vinh|nơi làm việc tốt nhất|doanh nhân tiêu biểu|doanh nhân xuất sắc|hiến máu|học bổng|giải chạy|marathon|quay số|trúng thưởng|bốc thăm|minigame',
+);
+/** An award or contest headline that also carries a company result stays. */
+const PRESS_KEEP_RE = word('cổ phiếu|lợi nhuận|doanh thu|cổ tức|phát hành|tăng vốn|niêm yết|ipo|hợp đồng|dự án');
+
 export function isRelevantNews(item: NewsItem): boolean {
   // GDELT stays on the map only: its event labels and headlines misread too often for a news feed.
   if (item.id.startsWith('gdelt-')) return false;
@@ -402,6 +412,7 @@ export function isRelevantNews(item: NewsItem): boolean {
   // The model's verdict wins; the keyword rules below only cover titles it has not judged.
   const verdict = verdictFor('news', item.title);
   if (verdict !== undefined) return verdict;
+  if (DAILY_PRICE_RE.test(item.title) || (PRESS_NOISE_RE.test(item.title) && !PRESS_KEEP_RE.test(item.title))) return false;
   const text = `${item.title} ${item.titleVi ?? ''}`;
   if (item.source.startsWith('IAEA')) return IAEA_NEWSWORTHY_RE.test(text);
   if (ALWAYS_RELEVANT_RE.test(text)) return true;

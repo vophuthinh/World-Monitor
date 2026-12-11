@@ -3,7 +3,7 @@ import { Funnel, MagnifyingGlass, Sparkle, TrendUp, UsersThree, Lightning } from
 import { createSearchMatcher } from '@shared/search';
 import type { VnScreenerStock } from '@shared/types';
 
-export type VnScreenerPreset = 'quality_roe' | 'active_buy' | 'foreign_net' | 'liquidity';
+export type VnScreenerPreset = 'quality_roe' | 'active_buy' | 'foreign_net' | 'flow' | 'liquidity';
 
 export function VnStockScreenerSection({
   stocks,
@@ -29,6 +29,7 @@ export function VnStockScreenerSection({
       quality_roe: qualityRoe,
       active_buy: activeBuy,
       foreign_net: foreignNet,
+      flow: stocks.filter((s) => (s.flowScore ?? 0) > 0).length,
       liquidity: stocks.length,
     };
   }, [stocks]);
@@ -60,6 +61,10 @@ export function VnStockScreenerSection({
       base = (fBuy.length > 0 ? fBuy : base).toSorted(
         (a, b) => b.foreignNetBillionVnd - a.foreignNetBillionVnd,
       );
+    } else if (preset === 'flow') {
+      base = base
+        .filter((s) => s.flowScore !== undefined)
+        .toSorted((a, b) => (b.flowScore ?? 0) - (a.flowScore ?? 0));
     } else {
       base = base.toSorted((a, b) => b.tradedValueBillionVnd - a.tradedValueBillionVnd);
     }
@@ -84,6 +89,11 @@ export function VnStockScreenerSection({
       id: 'foreign_net' as const,
       label: `Ngoại gom (${counts.foreign_net})`,
       icon: <UsersThree size={12} weight="duotone" />,
+    },
+    {
+      id: 'flow' as const,
+      label: `Dòng tiền (${counts.flow})`,
+      icon: <TrendUp size={12} weight="duotone" />,
     },
     {
       id: 'liquidity' as const,
@@ -158,7 +168,7 @@ export function VnStockScreenerSection({
             <tr>
               <th className="px-2 py-1.5 font-medium">Mã</th>
               <th className="px-1.5 py-1.5 text-right font-medium">Giá · %</th>
-              <th className="px-1.5 py-1.5 text-right font-medium">Mua CĐ</th>
+              <th className="px-1.5 py-1.5 text-right font-medium">Mua CĐ · Áp lực</th>
               <th className="px-1.5 py-1.5 text-right font-medium">Ngoại</th>
               <th className="px-2 py-1.5 text-right font-medium">ROE · GTGD</th>
             </tr>
@@ -211,6 +221,18 @@ export function VnStockScreenerSection({
                     ) : (
                       <span className="text-slate-500">-</span>
                     )}
+                    {row.netPressurePct !== undefined && (
+                      <div
+                        title="Áp lực trong phiên (%) và điểm dòng tiền"
+                        className={`mt-0.5 whitespace-nowrap text-[11px] font-semibold ${
+                          row.netPressurePct > 0 ? 'text-emerald-300' : row.netPressurePct < 0 ? 'text-rose-300' : 'text-slate-400'
+                        }`}
+                      >
+                        {row.netPressurePct > 0 ? '+' : ''}
+                        {row.netPressurePct.toFixed(1)}
+                        {row.flowScore !== undefined && <span className="text-slate-400"> · {row.flowScore.toFixed(1)}</span>}
+                      </div>
+                    )}
                   </td>
                   <td
                     className={`px-1.5 py-1.5 text-right font-semibold tabular-nums ${
@@ -239,7 +261,8 @@ export function VnStockScreenerSection({
         </table>
       </div>
       <p className="mt-1.5 text-[11px] text-slate-400">
-        ROE, nợ/vốn, cổ tức: tệp tỷ số tĩnh vnstock-js, không ghi kỳ báo cáo; có thể chậm vài quý.
+        Áp lực: vị trí giá trong biên phiên so tham chiếu (%). Số sau dấu chấm là điểm dòng tiền: áp lực nhân hệ số khối lượng so trung bình 60 phiên,
+        quy đổi theo đường khối lượng trong phiên. Chỉ cho biết hôm nay tiền đang chạy vào đâu. Backtest HOSE 12/2024–12/2026: điểm cao không đi kèm giá tăng tiếp (hơi ngược), đừng dùng làm tín hiệu mua. ROE, nợ/vốn, cổ tức: tệp tỷ số tĩnh vnstock-js, không ghi kỳ báo cáo; có thể chậm vài quý.
       </p>
     </section>
   );

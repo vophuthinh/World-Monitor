@@ -149,6 +149,37 @@ export function VnMicrostructureSection({
         </div>
       </div>
 
+      {hose.breadth && (
+        <div className="mt-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              ['Trên MA20', hose.breadth.aboveMa20Pct],
+              ['Trên MA50', hose.breadth.aboveMa50Pct],
+              ['Trên MA200', hose.breadth.aboveMa200Pct],
+            ].map(([label, value]) => (
+              <div key={String(label)} className="rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-2">
+                <div className="text-[11px] text-slate-400">{label}</div>
+                <div className="mt-0.5 font-mono text-sm font-bold text-slate-100 tabular-nums">
+                  {typeof value === 'number' ? `${value.toFixed(1)}%` : '-'}
+                </div>
+              </div>
+            ))}
+            <div className="rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-2">
+              <div className="text-[11px] text-slate-400">Đỉnh / đáy 52 tuần</div>
+              <div className="mt-0.5 font-mono text-sm font-bold tabular-nums">
+                <span className="text-emerald-300">{hose.breadth.newHigh52w}</span>
+                <span className="text-slate-500"> / </span>
+                <span className="text-rose-300">{hose.breadth.newLow52w}</span>
+              </div>
+            </div>
+          </div>
+          <p className="mt-1 text-[11px] text-slate-400">
+            Giá đóng cửa điều chỉnh {hose.breadth.symbols} mã HOSE, phiên{' '}
+            {hose.breadth.asOf.split('-').reverse().join('/')} (VNDirect).
+          </p>
+        </div>
+      )}
+
       {/* Top 5 Foreign Net Buy vs Sell */}
       {(hose.topForeignNetBuy.length > 0 || hose.topForeignNetSell.length > 0) && (
         <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -243,6 +274,7 @@ export function VnMicrostructureSection({
                 <tr>
                   <th className="px-2 py-1.5 font-medium">Nhóm ngành</th>
                   <th className="px-1.5 py-1.5 text-right font-medium">Biến động</th>
+                  <th className="px-1.5 py-1.5 text-right font-medium">Áp lực</th>
                   <th className="px-1.5 py-1.5 text-right font-medium">GTGD</th>
                   <th className="px-2 py-1.5 text-right font-medium">Ngoại</th>
                 </tr>
@@ -267,6 +299,11 @@ export function VnMicrostructureSection({
                     >
                       {sec.changePercentWeighted > 0 ? '+' : ''}
                       {sec.changePercentWeighted.toFixed(2)}%
+                    </td>
+                    <td className="px-1.5 py-1.5 text-right text-slate-300 tabular-nums">
+                      {sec.netPressurePct !== undefined
+                        ? `${sec.netPressurePct > 0 ? '+' : ''}${sec.netPressurePct.toFixed(1)}`
+                        : '-'}
                     </td>
                     <td className="px-1.5 py-1.5 text-right text-slate-300 tabular-nums">
                       {sec.tradedValueBillionVnd.toFixed(0)} tỷ

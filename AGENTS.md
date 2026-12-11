@@ -11,7 +11,7 @@ Project: `/Users/vophuthinh/Code/worldmonitor` — independent World Monitor (`T
 ## Layout
 - `server/app.ts` — Hono routes, security guards, rate limiters, SSE endpoint. `server/index.ts` — registers 19 collectors, starts scheduler, SSE hub, and realtime streams.
 - `server/collectors/` — one orchestrator per data source with focused sub-modules:
-  - `markets-crypto.ts` -> `markets/{crypto,crypto-derivatives,fx-yahoo,vn-gold-stocks,vn-stock-chart,vn-microstructure,vn-valuation-macro,vn-fuel,fred}.ts`
+  - `markets-crypto.ts` -> `markets/{crypto,crypto-derivatives,fx-yahoo,vn-gold-stocks,vn-stock-chart,vn-microstructure,vn-history,vn-valuation-macro,vn-official-macro,vn-fuel,fred}.ts`
   - `hpt-company-intel.ts` -> `hpt/{config,sources,ai,ct-radar,apify-social}.ts`
   - `vietnam-policy-legal.ts` -> `legal/{vn-legal-graph,vn-legal-validity,feeds,ai-summary}.ts`
   - `polymarket-news.ts` -> `news/{feeds,dedup}.ts`
@@ -34,7 +34,7 @@ Project: `/Users/vophuthinh/Code/worldmonitor` — independent World Monitor (`T
 `intel` (Live Intel + World Attention Word Cloud + News by Country + NOAA SWPC Space Weather + 6-model VN Ensemble), `techCyber` (AI/Cyber + Microsoft Tech & Learn Hub + MISP Galaxy + EPSS % + Ransomware.live), `news` (Unified Firehose + Multi-Source Velocity), `policy` (Vietnam Policy/Legal Knowledge Graph + `vbpl.vn` live validity + TimLuat), `markets` (5-zone Markets + TradingView VPVR/Anchored VWAP/T+2.5 Backtest + Squarified Treemap + HOSE Screener + VN Retail Fuel + Macro Health + Investment Compass), `hpt` (HPT Corporate Radar + SSL CT Brand/Phishing Radar + Sentiment Filter; alerts via Telegram run headless from `.env`, no UI config).
 
 ## Env (`.env`, optional — app runs without any)
-`AISSTREAM_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, `CLOUDFLARE_API_TOKEN`, `FRED_API_KEY`, `NASA_FIRMS_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SERPER_API_KEY`, `APIFY_API_TOKEN`, `SEARXNG_BASE_URL`, `HPT_TELEGRAM_CHANNELS`, `GOOGLE_CSE_API_KEY`, `GOOGLE_CSE_CX`, `META_PAGE_ID`, `META_PAGE_ACCESS_TOKEN`, `PORT`, `HOST`, `ALLOWED_ORIGINS` (also extends allowed Host names), `FRAME_ANCESTORS` (CSP iframe allowlist), `TRUST_PROXY`. Never commit `.env`.
+`AISSTREAM_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, `CLOUDFLARE_API_TOKEN`, `FRED_API_KEY`, `NASA_FIRMS_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `HEARTBEAT_URL`, `SERPER_API_KEY`, `APIFY_API_TOKEN`, `SEARXNG_BASE_URL`, `HPT_TELEGRAM_CHANNELS`, `GOOGLE_CSE_API_KEY`, `GOOGLE_CSE_CX`, `META_PAGE_ID`, `META_PAGE_ACCESS_TOKEN`, `PORT`, `HOST`, `ALLOWED_ORIGINS` (also extends allowed Host names), `FRAME_ANCESTORS` (CSP iframe allowlist), `TRUST_PROXY`. Never commit `.env`.
 
 ## Commands
 `npm run dev` · `npm test` · `npm run typecheck` · `npm run build` · `npm start`. Verify with typecheck + tests + build before claiming done.

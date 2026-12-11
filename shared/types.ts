@@ -342,6 +342,19 @@ export interface HoseSectorFlowItem {
   advances: number;
   declines: number;
   stockCount: number;
+  /** Turnover-weighted net pressure of the sector. */
+  netPressurePct?: number;
+}
+
+/** HOSE breadth from adjusted daily closes. */
+export interface HoseBreadth {
+  asOf: string;
+  symbols: number;
+  aboveMa20Pct?: number;
+  aboveMa50Pct?: number;
+  aboveMa200Pct?: number;
+  newHigh52w: number;
+  newLow52w: number;
 }
 
 export interface VnScreenerStock {
@@ -353,6 +366,8 @@ export interface VnScreenerStock {
   tradedValueBillionVnd: number;
   foreignNetBillionVnd: number;
   activeBuyPct?: number;
+  netPressurePct?: number;
+  flowScore?: number;
   roePct?: number;
   roaPct?: number;
   ebitMarginPct?: number;
@@ -381,6 +396,7 @@ export interface HoseMicrostructureSnapshot {
   topForeignNetSell: HoseForeignFlowLeader[];
   sectorFlows: HoseSectorFlowItem[];
   screenerStocks?: VnScreenerStock[];
+  breadth?: HoseBreadth;
   observedAt?: number;
   updatedAt: number;
   source: string;

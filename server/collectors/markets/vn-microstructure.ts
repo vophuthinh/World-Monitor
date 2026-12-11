@@ -14,6 +14,8 @@ import type {
   HoseSectorFlowItem,
   VnScreenerStock,
 } from '@shared/types';
+import { flowScore, hoseSessionFraction, netPressurePct } from '@shared/vn-stock-quant';
+import { getVnHistoryStats, type VnHistoryStats } from './vn-history';
 import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout } from '../../lib/http';
 
 export const SSI_VNINDEX_SUMMARY_URL =
@@ -174,6 +176,9 @@ export interface RawSsiHoseStockRow {
   refPrice?: number;
   priceChangePercent?: number;
   nmTotalTradedValue?: number;
+  nmTotalTradedQty?: number;
+  highest?: number;
+  lowest?: number;
   stockBUVol?: number;
   stockSDVol?: number;
   buyForeignValue?: number;
@@ -190,6 +195,7 @@ export function normalizeSsiHoseMicrostructure(
   stocksPayload: RawSsiHoseStocksPayload | null | undefined,
   now = Date.now(),
   ratiosMap?: ReadonlyMap<string, VnQuarterlyRatioRow>,
+  history?: VnHistoryStats | null,
 ): HoseMicrostructureSnapshot | null {
   const idx = indexPayload?.data;
   const indexValue = Number(idx?.indexValue);
@@ -225,6 +231,10 @@ export function normalizeSsiHoseMicrostructure(
     (r) => r?.stockSymbol && (!r.stockType || r.stockType.toLowerCase() === 's'),
   );
 
+  const quotedAt = Number(idx.time) > 1_500_000_000_000 && Number(idx.time) <= now ? Number(idx.time) : now;
+  const sessionDay = new Date(quotedAt + 7 * 3_600_000).toISOString().slice(0, 10);
+  const sessionFraction = hoseSessionFraction(quotedAt);
+
   let totalForeignBuyVnd = 0;
   let totalForeignSellVnd = 0;
   let totalActiveBuyVol = 0;
@@ -241,6 +251,8 @@ export function normalizeSsiHoseMicrostructure(
       weightedPctSum: number;
       weightDenomVnd: number;
       equalPctSum: number;
+      pressureSum: number;
+      pressureVnd: number;
       advances: number;
       declines: number;
       stockCount: number;
@@ -277,6 +289,13 @@ export function normalizeSsiHoseMicrostructure(
       rowActiveTotal > 0 ? Math.round((buVol / rowActiveTotal) * 100) : undefined;
     const tradedVnd = Math.max(0, Number(row.nmTotalTradedValue) || 0);
     const tradedBillion = Number((tradedVnd / 1e9).toFixed(2));
+    const pressure =
+      tradedVnd > 0 ? netPressurePct(Number(row.highest), Number(row.lowest), ref, matched) : undefined;
+    const avgVolume = history?.avgVolume60(symbol, sessionDay);
+    const score =
+      pressure !== undefined && avgVolume && tradedVnd >= 1e9
+        ? flowScore(pressure, Math.max(0, Number(row.nmTotalTradedQty) || 0) / (avgVolume * sessionFraction))
+        : undefined;
 
     if (
       Number.isFinite(matched) &&
@@ -301,6 +320,8 @@ export function normalizeSsiHoseMicrostructure(
         tradedValueBillionVnd: tradedBillion,
         foreignNetBillionVnd: Number((fNet / 1e9).toFixed(2)),
         ...(rowActiveBuyPct !== undefined ? { activeBuyPct: rowActiveBuyPct } : {}),
+        ...(pressure !== undefined ? { netPressurePct: pressure } : {}),
+        ...(score !== undefined ? { flowScore: score } : {}),
         ...(roe !== undefined ? { roePct: roe } : {}),
         ...(roa !== undefined ? { roaPct: roa } : {}),
         ...(ebitMargin !== undefined ? { ebitMarginPct: ebitMargin } : {}),
@@ -330,6 +351,8 @@ export function normalizeSsiHoseMicrostructure(
           weightedPctSum: 0,
           weightDenomVnd: 0,
           equalPctSum: 0,
+          pressureSum: 0,
+          pressureVnd: 0,
           advances: 0,
           declines: 0,
           stockCount: 0,
@@ -339,6 +362,10 @@ export function normalizeSsiHoseMicrostructure(
       const traded = Math.max(0, Number(row.nmTotalTradedValue) || 0);
       acc.tradedVnd += traded;
       acc.foreignNetVnd += fNet;
+      if (pressure !== undefined) {
+        acc.pressureSum += pressure * traded;
+        acc.pressureVnd += traded;
+      }
       if (pct !== null) {
         acc.stockCount += 1;
         acc.equalPctSum += pct;
@@ -388,6 +415,7 @@ export function normalizeSsiHoseMicrostructure(
       advances: acc.advances,
       declines: acc.declines,
       stockCount: acc.stockCount,
+      ...(acc.pressureVnd > 0 ? { netPressurePct: Number((acc.pressureSum / acc.pressureVnd).toFixed(2)) } : {}),
     });
   }
   sectorFlows.sort((a, b) => b.tradedValueBillionVnd - a.tradedValueBillionVnd);
@@ -425,6 +453,7 @@ export function normalizeSsiHoseMicrostructure(
     topForeignNetSell,
     sectorFlows,
     ...(screenerStocks.length > 0 ? { screenerStocks } : {}),
+    ...(history ? { breadth: history.breadth } : {}),
     ...(observedAt !== undefined ? { observedAt } : {}),
     updatedAt: now,
     source: 'HOSE · SSI iBoard',
@@ -448,5 +477,5 @@ export async function fetchHoseMicrostructure(
 
   // Without the stock list the foreign-flow and sector figures would read as a real 0: keep the previous snapshot.
   if (!indexRes || !Array.isArray(stocksRes?.data) || stocksRes.data.length === 0) return null;
-  return normalizeSsiHoseMicrostructure(indexRes, stocksRes, now, ratiosMap);
+  return normalizeSsiHoseMicrostructure(indexRes, stocksRes, now, ratiosMap, getVnHistoryStats(now));
 }

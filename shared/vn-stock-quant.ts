@@ -687,3 +687,36 @@ export function computeSquarifiedTreemap<T>(
 
   return rects;
 }
+
+// Intraday money-flow measures, definitions from github.com/twan507/dlck-vn ADR-015 / SPEC-014 (MIT).
+/** Where the session closed within its range, as % of the reference price, gaps included. */
+export function netPressurePct(high: number, low: number, ref: number, close: number): number | undefined {
+  if (!(ref > 0) || !(close > 0)) return undefined;
+  const top = Math.max(high > 0 ? high : close, ref);
+  const bottom = Math.min(low > 0 ? low : close, ref);
+  return Number(((((close - bottom) - (top - close)) / ref) * 100).toFixed(2));
+}
+
+/** Pressure weighted up when volume runs above its 60-session average. */
+export function flowScore(pressurePct: number, volumeRatio: number): number {
+  return Number((pressurePct * (1 + Math.log2(Math.max(volumeRatio, 1)))).toFixed(2));
+}
+
+// Median share of the day's volume traded by each Vietnam time [minute of day, share],
+// from VNINDEX 5-minute bars over 127 sessions to 2026-12-11.
+const HOSE_VOLUME_CURVE = [
+  [540, 0.08], [570, 0.08], [600, 0.19], [630, 0.28], [660, 0.36], [690, 0.44],
+  [780, 0.44], [810, 0.58], [840, 0.73], [870, 0.91], [885, 1],
+] as const;
+
+/** Expected share of a full day's HOSE volume traded by `time` (floor 8%). */
+export function hoseSessionFraction(time: number): number {
+  const vn = new Date(time + 7 * 3_600_000);
+  const minute = vn.getUTCHours() * 60 + vn.getUTCMinutes();
+  const next = HOSE_VOLUME_CURVE.findIndex(([at]) => at >= minute);
+  if (next === -1) return 1;
+  if (next === 0) return HOSE_VOLUME_CURVE[0][1];
+  const [fromAt, from] = HOSE_VOLUME_CURVE[next - 1];
+  const [toAt, to] = HOSE_VOLUME_CURVE[next];
+  return from + ((to - from) * (minute - fromAt)) / (toAt - fromAt);
+}

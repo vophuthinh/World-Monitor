@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import type { HptCompanyIntelSnapshot, HptCompanyItem } from '@shared/types';
+import type { CollectorId, HptCompanyIntelSnapshot, HptCompanyItem } from '@shared/types';
 import { sanitizeSourceError, type SnapshotStore } from '../cache/snapshot-store';
 import { buildHptStoryFingerprint, canonicalizeHptUrl } from '../collectors/hpt/config';
+import { wichartFailureStreak } from '../collectors/markets/vn-official-macro';
 import { sanitizeHttpUrl } from './http';
 
 interface PersistedTelegramState {
@@ -179,6 +180,22 @@ export class TelegramAlertEngine {
   }
 
   async evaluateCollectorUpdate(collectorId: string, store: SnapshotStore): Promise<void> {
+    // One alert per outage, when a source has failed three runs in a row (usually blocked or redesigned).
+    try {
+      const health = store.getHealth(collectorId as CollectorId);
+      if (health?.consecutiveFailures === 3) {
+        await this.sendMessageHtml(
+          `⚠️ <b>Nguồn dữ liệu lỗi 3 lần liên tiếp:</b> ${escapeHtml(health.label ?? collectorId)}`,
+        );
+      }
+      if (collectorId === 'markets-crypto' && wichartFailureStreak() === 3) {
+        await this.sendMessageHtml(
+          '⚠️ <b>WiChart lỗi hoặc ngừng cập nhật 3 lần liên tiếp</b> (lãi suất liên ngân hàng, CPI)',
+        );
+      }
+    } catch (err) {
+      console.error('[telegram] source health alert failed:', sanitizeSourceError(err));
+    }
     if (collectorId !== 'hpt-intel') return;
     if (this.evaluating) {
       this.pendingStore = store;

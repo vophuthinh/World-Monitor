@@ -5,6 +5,7 @@ import type {
 } from '@shared/types';
 import { fetchTextWithTimeout } from '../../lib/http';
 import { decodeHtmlEntities } from '../news/dedup';
+import { fetchVietnamOfficialMacro } from './vn-official-macro';
 
 export interface SimplizeIndexValuation {
   peRatio?: number;
@@ -607,6 +608,7 @@ export async function fetchVietnamAndGlobalMacroPulse(now: number): Promise<Viet
     `("nhập siêu" OR "xuất siêu") ("tỷ USD" OR "tỉ USD") "xuất nhập khẩu" ${currentYear} Việt Nam`,
   )}&hl=vi&gl=VN&ceid=VN:vi`;
 
+  const officialPromise = fetchVietnamOfficialMacro(now);
   const [teIndRes, teBondRes, spPeRes, nsoRes, cpiRssRes, tradeRssRes, vcbRes, overnightRes] = await Promise.allSettled([
     fetchTextWithTimeout('https://tradingeconomics.com/vietnam/indicators', {
       timeoutMs: 6_500,
@@ -664,12 +666,15 @@ export async function fetchVietnamAndGlobalMacroPulse(now: number): Promise<Viet
   const spPe = parseSsgaIndexPe(spPeHtml, now);
   const sp500PeRatio = spPe?.pe;
   const overnight = overnightRes.status === 'fulfilled' ? parseOvernightRateRss(overnightRes.value.text, now) : undefined;
+  // SBV and WiChart publish dated figures, so they win over page scraping and headlines.
+  const official = await officialPromise;
   const mergedMeta: Partial<Record<VietnamMacroPulseFieldKey, MacroFieldMeta>> = {
     ...(vnParsed.fieldMeta ?? {}),
     ...(overnight
       ? { interbankRatePct: { source: 'Báo chí · thị trường LNH (RSS)', period: overnight.period, fetchedAt: now, retained: false } }
       : {}),
     ...(ytdContext.fieldMeta ?? {}),
+    ...official.fieldMeta,
     ...(sp500PeRatio !== undefined
       ? { sp500PeRatio: { source: 'State Street SPY', period: spPe!.period, fetchedAt: now, retained: false } }
       : {}),
@@ -680,6 +685,7 @@ export async function fetchVietnamAndGlobalMacroPulse(now: number): Promise<Viet
     ...ytdContext,
     ...(overnight ? { interbankRatePct: overnight.ratePct } : {}),
     ...(sp500PeRatio !== undefined ? { sp500PeRatio } : {}),
+    ...official,
     ...(Object.keys(mergedMeta).length > 0 ? { fieldMeta: mergedMeta } : {}),
     updatedAt: now,
   };
