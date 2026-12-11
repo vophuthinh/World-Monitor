@@ -244,6 +244,7 @@ export function extractOutletRootName(source: string): string {
     'VnExpress',
     'VnEconomy',
     'VietnamBiz',
+    'Tia Sáng',
     'Tuổi Trẻ',
     'Thanh Niên',
     'Dân Trí',

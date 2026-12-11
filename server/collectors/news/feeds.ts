@@ -163,6 +163,8 @@ export const CURATED_RSS_FEEDS: readonly FeedDefinition[] = [
   },
   { name: 'VnEconomy Chứng khoán', category: 'finance', url: 'https://vneconomy.vn/chung-khoan.rss' },
   { name: 'VnEconomy Đầu tư', category: 'finance', url: 'https://vneconomy.vn/dau-tu.rss' },
+  { name: 'Tia Sáng Khoa học', category: 'tech', url: 'https://tiasang.com.vn/rss/khoa-hoc-cong-nghe.rss' },
+  { name: 'Tia Sáng Diễn đàn', category: 'vietnam', url: 'https://tiasang.com.vn/rss/dien-dan.rss' },
   { name: 'VietnamBiz Chứng khoán', category: 'finance', url: 'https://vietnambiz.vn/chung-khoan.rss' },
   { name: 'VietnamBiz Tài chính', category: 'finance', url: 'https://vietnambiz.vn/tai-chinh.rss' },
   { name: 'Người Quan Sát Chứng khoán', category: 'finance', url: 'https://nguoiquansat.vn/rss/chung-khoan' },
