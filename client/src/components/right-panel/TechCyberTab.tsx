@@ -431,10 +431,7 @@ const TechCyberTab = memo(function TechCyberTab({
         {cloudflareRadar?.configured &&
           !mitreFilter &&
           !techQuery.trim() &&
-          (techFilter === 'all' ||
-            techFilter === 'cyber' ||
-            techFilter === 'tech_infra' ||
-            techFilter === 'vn_tech') && (
+          techFilter === 'cyber' && (
             <>
               <CloudflareRadarSection
                 radar={cloudflareRadar}
