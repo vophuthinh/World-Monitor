@@ -99,6 +99,13 @@ describe('Hono Backend API Routes', () => {
     expect(fastBody.vn30).toEqual([]);
     expect(fastBody.vnGold).toEqual([]);
 
+    const slimRes = await app.request('/api/live-fast?vessels=0&quakes=0');
+    const slim = (await slimRes.json()) as LiveFastResponse;
+    expect(slim).not.toHaveProperty('vessels');
+    expect(slim).not.toHaveProperty('earthquakes');
+    expect(slimRes.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(slimRes.headers.get('content-security-policy')).toContain("frame-ancestors 'self'");
+
     const healthRes = await app.request('/api/health');
     expect(healthRes.status).toBe(200);
     const healthBody = (await healthRes.json()) as SourceHealth[];
@@ -137,7 +144,7 @@ describe('Hono Backend API Routes', () => {
     const bootstrap = await (await app.request('/api/bootstrap')).json() as BootstrapResponse;
     const fast = await (await app.request('/api/live-fast')).json() as LiveFastResponse;
     expect(bootstrap.layers.vessels.map((v) => v.id)).toEqual(['fresh']);
-    expect(fast.vessels.map((v) => v.id)).toEqual(['fresh']);
+    expect(fast.vessels!.map((v) => v.id)).toEqual(['fresh']);
     expect(buildMonitorLiveContext(store, now)).not.toContain('Tàu AIS');
     expect(buildDeterministicSitrep(store, now).headline).not.toContain('tàu AIS');
   });

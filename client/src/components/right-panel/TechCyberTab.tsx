@@ -15,6 +15,7 @@ import {
   Translate,
 } from '@phosphor-icons/react';
 import type {
+  CloudflareRadarSnapshot,
   CollectorId,
   GeoPointFeature,
   IocLookupResult,
@@ -23,6 +24,7 @@ import type {
   TechSubCategory,
 } from '@shared/types';
 import { IocCyberPanel } from './IocCyberPanel';
+import { CloudflareRadarSection } from './CloudflareRadarSection';
 import { GithubTrendingPanel } from './GithubTrendingPanel';
 import {
   MicrosoftTechPanel,
@@ -44,6 +46,7 @@ export interface TechCyberJumpPayload {
 export interface TechCyberTabProps {
   techCyber?: TechCyberSnapshot;
   cyberThreats: GeoPointFeature[];
+  cloudflareRadar?: CloudflareRadarSnapshot;
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   translateVi: boolean;
@@ -55,6 +58,7 @@ export interface TechCyberTabProps {
 const TechCyberTab = memo(function TechCyberTab({
   techCyber,
   cyberThreats,
+  cloudflareRadar,
   refreshingIds,
   onForceRefresh,
   translateVi,
@@ -424,6 +428,31 @@ const TechCyberTab = memo(function TechCyberTab({
       </div>
 
       <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
+        {cloudflareRadar?.configured &&
+          !mitreFilter &&
+          !techQuery.trim() &&
+          (techFilter === 'all' ||
+            techFilter === 'cyber' ||
+            techFilter === 'tech_infra' ||
+            techFilter === 'vn_tech') && (
+            <>
+              <CloudflareRadarSection
+                radar={cloudflareRadar}
+                variant="cyber"
+                translateVi={translateVi}
+              />
+              <div className="border-b border-slate-800/80 px-3 py-2.5 empty:hidden">
+                <CloudflareRadarSection
+                  radar={cloudflareRadar}
+                  variant="intel"
+                  translateVi={translateVi}
+                  onForceRefresh={onForceRefresh}
+                  refreshingIds={refreshingIds}
+                />
+              </div>
+            </>
+          )}
+
         {techFilter === 'cyber' && (
           <IocCyberPanel cyberThreats={cyberThreats} iocQuery={iocQuery} setIocQuery={setIocQuery} iocLoading={iocLoading} iocError={iocError} iocResult={iocResult} setIocResult={setIocResult} runIocScan={runIocScan} translateVi={translateVi} />
         )}

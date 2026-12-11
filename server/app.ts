@@ -2,6 +2,9 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { compress } from 'hono/compress';
+import { secureHeaders } from 'hono/secure-headers';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { collectExpiredMacroNotices } from '@shared/macro-health';
@@ -9,6 +12,7 @@ import { resolveFreshVessels } from '@shared/maritime-freshness';
 import type {
   AiSitrepSnapshot,
   BootstrapResponse,
+  CloudflareRadarSnapshot,
   GeoPointFeature,
   GoogleTrendsSnapshot,
   WorldAttentionSnapshot,
@@ -128,6 +132,14 @@ function clientIpOf(c: Context): string {
   }
 }
 
+/** CSP hashes for the inline theme/bootstrap script of the built page, so they never drift. */
+export function inlineScriptHashes(htmlPath = 'dist/client/index.html'): string[] {
+  if (!existsSync(htmlPath)) return [];
+  return [...readFileSync(htmlPath, 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+    (m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`,
+  );
+}
+
 export function createApp(
   scheduler: CollectorScheduler,
   hub: RealtimeHub = new RealtimeHub(),
@@ -155,6 +167,26 @@ export function createApp(
     lastSitrepRefreshMs = now;
     return { ok: true, retryAfterMs: 0 };
   };
+
+  app.use(
+    '*',
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", ...inlineScriptHashes()],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:'],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        // Space-separated origins that may iframe the dashboard, e.g. a SharePoint site.
+        frameAncestors: ["'self'", ...(process.env.FRAME_ANCESTORS?.split(/\s+/).filter(Boolean) ?? [])],
+      },
+      // frame-ancestors covers framing; X-Frame-Options cannot express an allowlist.
+      xFrameOptions: false,
+      strictTransportSecurity: false,
+    }),
+  );
 
   // Anti DNS-rebinding & malformed Host protection: only answer for valid, known Host names.
   app.use('/api/*', async (c, next) => {
@@ -599,6 +631,12 @@ export function createApp(
       worldAttention: store.get<WorldAttentionSnapshot>('world-attention', now) ?? undefined,
       vietnamEnv: store.get<VietnamEnvSnapshot>('vietnam-env', now) ?? undefined,
       spaceWeather: store.get<SpaceWeatherSnapshot>('space-weather', now) ?? undefined,
+      cloudflareRadar: (() => {
+        const snap = store.get<CloudflareRadarSnapshot>('cloudflare-radar', now);
+        if (!snap) return undefined;
+        const h = store.getHealth('cloudflare-radar', now);
+        return h?.status === 'stale' || h?.status === 'error' ? { ...snap, retained: true } : snap;
+      })(),
       hptIntel: store.get<HptCompanyIntelSnapshot>('hpt-intel', now) ?? undefined,
       aiSitrep: store.get<AiSitrepSnapshot>('ai-sitrep', now) ?? undefined,
       regimeHistory: options.regimeLedger
@@ -624,8 +662,9 @@ export function createApp(
 
     const payload: LiveFastResponse = {
       serverTime: now,
-      vessels: resolvedVessels,
-      earthquakes: store.get<GeoPointFeature[]>('earthquakes', now) ?? [],
+      // A client on a live SSE stream already has these; they are most of the payload.
+      ...(c.req.query('vessels') === '0' ? {} : { vessels: resolvedVessels }),
+      ...(c.req.query('quakes') === '0' ? {} : { earthquakes: store.get<GeoPointFeature[]>('earthquakes', now) ?? [] }),
       quotes: rawMarkets?.quotes ?? [],
       crypto: rawMarkets?.crypto ?? [],
       fearGreed: rawMarkets?.fearGreed ?? null,
@@ -641,6 +680,12 @@ export function createApp(
       predictions: store.get<PredictionItem[]>('polymarket', now) ?? [],
       googleTrends: store.get<GoogleTrendsSnapshot>('google-trends', now),
       spaceWeather: store.get<SpaceWeatherSnapshot>('space-weather', now) ?? undefined,
+      cloudflareRadar: (() => {
+        const snap = store.get<CloudflareRadarSnapshot>('cloudflare-radar', now);
+        if (!snap) return undefined;
+        const h = store.getHealth('cloudflare-radar', now);
+        return h?.status === 'stale' || h?.status === 'error' ? { ...snap, retained: true } : snap;
+      })(),
       health: store.getAllHealth(now),
     };
 

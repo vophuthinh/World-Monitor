@@ -83,7 +83,7 @@ describe('SpaceWeatherSection & VnFuelSection UI', () => {
       );
     });
 
-    expect(container.textContent).toContain('CẢNH BÁO BÃO TỪ G2 · R1');
+    expect(container.textContent).toContain('Cảnh báo bão từ G2 · R1');
     expect(container.textContent).toContain('Cảnh báo tầng điện ly dị thường xích đạo (Biển Đông)');
   });
 

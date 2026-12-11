@@ -51,6 +51,8 @@ export function sanitizeSourceError(rawError: unknown): string {
       /\b(https?:\/\/)(?:[^/?#@\s]+@)?((?:\[[^\]]+\]|[^\s/?#:]+)(?::\d+)?(?:\/[^\s?#]*)?)(?:\?[^\s"'<>)]*)?(?:#[^\s"'<>)]*)?/gi,
       '$1$2',
     )
+    // Redact Cloudflare scannable User / Account API tokens (cfut_*, cfat_*)
+    .replace(/\bcf(?:ut|at)_[A-Za-z0-9_-]+/g, '[redacted]')
     // Redact Bearer / Basic tokens
     .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, '$1 [redacted]')
     // Redact snake_case & standalone secret keys (bot_token=, page_access_token=, private_key=, cse_key=, etc.)

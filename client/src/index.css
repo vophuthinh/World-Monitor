@@ -555,6 +555,194 @@ dialog.command-palette-dialog::backdrop {
   color: #c2410c;
 }
 
+/* News by Country: restrained editorial dispatch ledger (single surface, hairline dividers,
+   single cyan/teal accent lock across dark & light themes). */
+.nbc-shell {
+  --nbc-surface: #151e30;
+  --nbc-lead-bg: rgba(11, 16, 26, 0.30);
+  --nbc-track: rgba(148, 163, 184, 0.2);
+  --nbc-hover-bg: #1c273e;
+  --nbc-rule: #283550;
+  --nbc-rule-soft: rgba(40, 53, 80, 0.72);
+  --nbc-ink: #f1f5f9;
+  --nbc-ink-secondary: #cbd5e1;
+  --nbc-ink-muted: #94a3b8;
+  --nbc-accent: #22d3ee;
+  --nbc-accent-ink: #67e8f9;
+  --nbc-action-bg: rgba(34, 211, 238, 0.08);
+  --nbc-action-bg-hover: rgba(34, 211, 238, 0.16);
+  --nbc-action-border: rgba(34, 211, 238, 0.28);
+  --nbc-risk-warn: #fcd34d;
+  --nbc-risk-hot: #fda4af;
+  background-color: var(--nbc-surface);
+  border: 1px solid var(--nbc-rule);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 10px 24px -14px rgba(3, 7, 18, 0.65);
+}
+
+:root[data-theme="light"] .nbc-shell {
+  --nbc-surface: #f8fafc;
+  --nbc-lead-bg: #f1f5f9;
+  --nbc-track: #dbe3ec;
+  --nbc-hover-bg: #e9eff6;
+  --nbc-rule: #c2cdd9;
+  --nbc-rule-soft: #d5dee8;
+  --nbc-ink: #0f172a;
+  --nbc-ink-secondary: #334155;
+  --nbc-ink-muted: #475569;
+  --nbc-accent: #0e7490;
+  --nbc-accent-ink: #0e7490;
+  --nbc-action-bg: #eef5f8;
+  --nbc-action-bg-hover: #dfeef5;
+  --nbc-action-border: #adc7d6;
+  --nbc-risk-warn: #92400e;
+  --nbc-risk-hot: #9f1239;
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.06),
+    0 8px 20px -12px rgba(15, 23, 42, 0.09);
+}
+
+.nbc-rule-b {
+  border-bottom: 1px solid var(--nbc-rule);
+}
+
+.nbc-rule-t {
+  border-top: 1px solid var(--nbc-rule);
+}
+
+.nbc-posture {
+  background-color: var(--nbc-lead-bg);
+  border-bottom: 1px solid var(--nbc-rule-soft);
+}
+
+.nbc-tab {
+  color: var(--nbc-ink-muted);
+  border: 1px solid var(--nbc-rule-soft);
+  transition:
+    color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nbc-tab:hover {
+  color: var(--nbc-ink);
+  background-color: var(--nbc-hover-bg);
+}
+
+.nbc-tab[aria-selected="true"] {
+  color: var(--nbc-ink);
+  border-color: var(--nbc-accent);
+  background-color: var(--nbc-action-bg);
+}
+
+.nbc-tab[aria-selected="true"] .nbc-tab-count {
+  color: var(--nbc-accent-ink);
+}
+
+.nbc-track {
+  display: block;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background-color: var(--nbc-track);
+}
+
+.nbc-track > span {
+  display: block;
+  height: 100%;
+  background-color: var(--nbc-ink-muted);
+}
+
+.nbc-tab[aria-selected="true"] .nbc-track > span {
+  background-color: var(--nbc-accent);
+}
+
+.nbc-meter {
+  height: 5px;
+}
+
+.nbc-meter > span {
+  background-color: currentColor;
+}
+
+.nbc-tab:focus-visible,
+.nbc-action:focus-visible,
+.nbc-dispatch-link:focus-visible {
+  outline: 2px solid var(--nbc-accent);
+  outline-offset: -2px;
+}
+
+.nbc-action {
+  background-color: var(--nbc-action-bg);
+  border: 1px solid var(--nbc-action-border);
+  color: var(--nbc-accent-ink);
+  transition:
+    background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nbc-action:hover {
+  background-color: var(--nbc-action-bg-hover);
+  border-color: var(--nbc-accent);
+}
+
+.nbc-dispatch-link {
+  color: var(--nbc-ink);
+  transition: background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nbc-dispatch-link:hover {
+  background-color: var(--nbc-hover-bg);
+}
+
+.nbc-dispatch-link:hover .nbc-headline {
+  color: var(--nbc-accent-ink);
+}
+
+.nbc-dispatch-link:hover .nbc-arrow {
+  color: var(--nbc-accent-ink);
+  transform: translate(1.5px, -1.5px);
+}
+
+.nbc-wire-list > li {
+  border-top: 1px solid var(--nbc-rule-soft);
+}
+
+@container (min-width: 42rem) {
+  .nbc-wire-list > li:nth-child(odd) {
+    border-right: 1px solid var(--nbc-rule-soft);
+  }
+
+  .nbc-wire-list > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    border-right: 0;
+  }
+}
+
+.nbc-cii-text {
+  color: var(--nbc-ink-muted);
+}
+
+.nbc-cii-text[data-risk="elevated"] {
+  color: var(--nbc-risk-warn);
+}
+
+.nbc-cii-text[data-risk="high"] {
+  color: var(--nbc-risk-hot);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nbc-tab,
+  .nbc-action,
+  .nbc-dispatch-link,
+  .nbc-arrow {
+    transition: none;
+    transform: none !important;
+  }
+}
+
 /* Cap prose line length in the right panel. Line-clamped one-liners and boxed callouts
    (paragraphs with their own border or background) keep their natural width. */
 @layer base {

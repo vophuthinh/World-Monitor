@@ -282,6 +282,7 @@ export function App() {
             policyLegal={data?.policyLegal}
             vietnamEnv={data?.vietnamEnv}
             spaceWeather={data?.spaceWeather}
+            cloudflareRadar={data?.cloudflareRadar}
             hptIntel={data?.hptIntel}
             hptSourceStale={data?.health.some((source) => source.id === 'hpt-intel' && (source.status === 'stale' || source.status === 'error'))}
             aiSitrep={data?.aiSitrep}

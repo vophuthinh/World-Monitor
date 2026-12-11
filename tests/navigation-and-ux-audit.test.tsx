@@ -188,7 +188,8 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
         bootstrapCalls += 1;
         return new Response(JSON.stringify(bootstrapPayload), { status: 200 });
       }
-      return new Response('{}', { status: 200 });
+      // '{}' is not a LiveFastResponse; fail the fast poll instead of merging it.
+      return new Response('{}', { status: url.startsWith('/api/live-fast') ? 503 : 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
 

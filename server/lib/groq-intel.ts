@@ -6,6 +6,7 @@ import type {
   AiAskResponse,
   AiSitrepBullet,
   AiSitrepSnapshot,
+  CloudflareRadarSnapshot,
   GeoPointFeature,
   GoogleTrendsSnapshot,
   HptCompanyIntelSnapshot,
@@ -219,6 +220,7 @@ export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now()):
   const techCyber = store.get<TechCyberSnapshot>('tech-cyber', now);
   const news = briefingNews(store, now);
   const vnEnv = store.get<VietnamEnvSnapshot>('vietnam-env', now);
+  const cfRadar = store.get<CloudflareRadarSnapshot>('cloudflare-radar', now);
   const hptIntel = store.get<HptCompanyIntelSnapshot>('hpt-intel', now);
 
   const lines: string[] = [];
@@ -235,6 +237,36 @@ export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now()):
         .map((g) => `${g.title} (${g.subtitle && !/máy bay/i.test(g.subtitle) ? g.subtitle : g.severity})`)
         .join(' | ')}`,
     );
+  }
+
+  if (cfRadar?.configured) {
+    const vnHijacks = cfRadar.bgpHijacks.filter((h) => h.isVietnamInvolved);
+    const radarParts: string[] = [];
+    if (vnHijacks.length > 0) {
+      radarParts.push(
+        `Cảnh báo BGP VN (${vnHijacks.length}): ${vnHijacks
+          .slice(0, 2)
+          .map((h) => `AS${h.hijackerAsn} (${h.hijackerOrg}) -> AS${h.victimAsns[0] ?? '?'} (${h.victimOrgs[0] ?? '?'}) [tin cậy ${h.confidenceScore}]`)
+          .join('; ')}`,
+      );
+    }
+    if (cfRadar.outages.length > 0) {
+      radarParts.push(
+        `Sự cố Internet (${cfRadar.outages.length}): ${cfRadar.outages
+          .slice(0, 2)
+          .map((o) => `${o.locations.map((l) => l.name).join('/') || 'Quốc tế'} (${o.causeLabelVi})`)
+          .join('; ')}`,
+      );
+    }
+    if (cfRadar.vnTelemetry) {
+      const vn = cfRadar.vnTelemetry;
+      radarParts.push(
+        `Lưu lượng VN: Người thật ${vn.humanPct}% / Bot ${vn.botPct}%, DDoS L3 TCP ${vn.l3ProtocolPct.tcp}% / UDP ${vn.l3ProtocolPct.udp}%`,
+      );
+    }
+    if (radarParts.length > 0) {
+      lines.push(`[CLOUDFLARE RADAR VN & HẠ TẦNG MẠNG] ${radarParts.join(' | ')}`);
+    }
   }
 
   if (markets) {

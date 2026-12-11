@@ -19,6 +19,7 @@ export type CollectorId =
   | 'maritime-vessels'
   | 'cyber-threats'
   | 'gps-outages'
+  | 'cloudflare-radar'
   | 'earthquakes'
   | 'natural-events'
   | 'geopolitics-gdelt'
@@ -74,6 +75,103 @@ export interface SpaceWeatherSnapshot {
   solarFluxF107?: number;
   observedAt: number;
   updatedAt: number;
+}
+
+export interface CloudflareRadarOutageItem {
+  id: string;
+  description: string;
+  descriptionVi?: string;
+  cause: string;
+  causeLabelVi: string;
+  outageType: string;
+  locations: Array<{ code: string; name: string }>;
+  asns: Array<{ asn: number; name: string }>;
+  startDate: number;
+  endDate: number | null;
+  ongoing: boolean;
+  linkedUrl?: string;
+  isVietnamOrAsean: boolean;
+}
+
+export interface CloudflareRadarAnomalyItem {
+  uuid: string;
+  type: 'LOCATION' | 'ASN' | 'ORIGIN';
+  status: string;
+  targetLabel: string;
+  countryCode?: string;
+  asn?: number;
+  startDate: number;
+  endDate: number | null;
+  ongoing: boolean;
+  outageId?: string;
+  isVietnamOrAsean: boolean;
+}
+
+export interface CloudflareRadarBgpHijackItem {
+  id: number;
+  hijackerAsn: number;
+  hijackerOrg: string;
+  hijackerCountry: string;
+  victimAsns: number[];
+  victimOrgs: string[];
+  victimCountries: string[];
+  prefixes: string[];
+  confidenceScore: number;
+  rpkiInvalid: boolean;
+  detectedAt: number;
+  ongoing: boolean;
+  isVietnamInvolved: boolean;
+}
+
+export interface CloudflareRadarBgpLeakItem {
+  id: number;
+  leakAsn: number;
+  leakOrg: string;
+  countries: string[];
+  prefixCount: number;
+  peerCount: number;
+  detectedAt: number;
+  ongoing: boolean;
+}
+
+export interface CloudflareRadarShareRow {
+  label: string;
+  labelVi?: string;
+  code?: string;
+  sharePct: number;
+}
+
+export interface CloudflareRadarVnTelemetry {
+  humanPct: number;
+  botPct: number;
+  l3ProtocolPct: {
+    tcp: number;
+    udp: number;
+    icmp: number;
+    gre: number;
+  };
+  l7AttackOrigins: CloudflareRadarShareRow[];
+  l7TargetIndustries: CloudflareRadarShareRow[];
+  aiCrawlers: CloudflareRadarShareRow[];
+  lastUpdated?: number;
+}
+
+export interface CloudflareRadarTopDomain {
+  rank: number;
+  domain: string;
+  category?: string;
+}
+
+export interface CloudflareRadarSnapshot {
+  configured: boolean;
+  outages: CloudflareRadarOutageItem[];
+  anomalies: CloudflareRadarAnomalyItem[];
+  bgpHijacks: CloudflareRadarBgpHijackItem[];
+  bgpLeaks: CloudflareRadarBgpLeakItem[];
+  vnTelemetry: CloudflareRadarVnTelemetry | null;
+  vnTopDomains: CloudflareRadarTopDomain[];
+  updatedAt: number;
+  retained?: boolean;
 }
 
 export interface MarketQuote {
@@ -1181,6 +1279,7 @@ export interface BootstrapResponse {
   worldAttention?: WorldAttentionSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
+  cloudflareRadar?: CloudflareRadarSnapshot;
   hptIntel?: HptCompanyIntelSnapshot;
   aiSitrep?: AiSitrepSnapshot;
   regimeHistory?: RegimeHistoryPoint[];
@@ -1188,8 +1287,8 @@ export interface BootstrapResponse {
 
 export interface LiveFastResponse {
   serverTime: number;
-  vessels: GeoPointFeature[];
-  earthquakes: GeoPointFeature[];
+  vessels?: GeoPointFeature[];
+  earthquakes?: GeoPointFeature[];
   quotes: MarketQuote[];
   crypto: CryptoQuote[];
   fearGreed: FearGreedSnapshot | null;
@@ -1205,6 +1304,7 @@ export interface LiveFastResponse {
   predictions?: PredictionItem[];
   googleTrends?: GoogleTrendsSnapshot | null;
   spaceWeather?: SpaceWeatherSnapshot;
+  cloudflareRadar?: CloudflareRadarSnapshot;
   health: SourceHealth[];
 }
 

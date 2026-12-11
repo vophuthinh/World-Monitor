@@ -610,7 +610,7 @@ export function InteractiveChartSection({
           ) : (
             <ChartLineUp size={14} className="shrink-0 text-cyan-400" weight="bold" />
           )}
-          <span className="truncate">ĐỒ THỊ TƯƠNG TÁC · KỸ THUẬT</span>
+          <span className="truncate leading-6">ĐỒ THỊ TƯƠNG TÁC · KỸ THUẬT</span>
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900/75 p-0.5 font-mono text-[11px]">

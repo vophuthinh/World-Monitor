@@ -413,9 +413,14 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         <TheaterPostureSection theaterPostures={theaterPostures} />
       </div>
 
-      {/* 1b. Vietnam Marine Weather, UV/Rain, AQI & NCHMF Storm Alerts */}
+      {/* 1b. News grouped by watched countries + Vietnam Marine Weather & NCHMF Storm Alerts */}
       <Suspense fallback={null}>
-        <LazyNewsByCountrySection news={news} />
+        <LazyNewsByCountrySection
+          news={news}
+          ciiScores={ciiScores}
+          translateVi={translateVi}
+          onJumpToNews={onJumpToNews}
+        />
       </Suspense>
       {vietnamEnv && vietnamEnv.locations.length > 0 && (
         <VietnamEnvSection

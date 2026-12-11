@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import type {
   AiSitrepSnapshot,
+  CloudflareRadarSnapshot,
   CollectorId,
   GeoPointFeature,
   GoogleTrendsSnapshot,
@@ -82,6 +83,7 @@ export interface RightIntelPanelProps {
   policyLegal?: PolicyLegalSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
+  cloudflareRadar?: CloudflareRadarSnapshot;
   hptIntel?: HptCompanyIntelSnapshot;
   hptSourceStale?: boolean;
   aiSitrep?: AiSitrepSnapshot;
@@ -130,6 +132,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   policyLegal,
   vietnamEnv,
   spaceWeather,
+  cloudflareRadar,
   hptIntel,
   hptSourceStale,
   aiSitrep,
@@ -344,6 +347,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
 
   const techSnapshot = useFrozenWhenInactive(techCyber, techActive);
   const techCyberPts = useFrozenWhenInactive(cyberThreats, techActive);
+  const techCfRadar = useFrozenWhenInactive(cloudflareRadar, techActive);
 
   const firehoseNews = useFrozenWhenInactive(news, newsActive);
   const firehoseStats = useFrozenWhenInactive(newsStreamStats, newsActive);
@@ -556,6 +560,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               <TechCyberTab
                 techCyber={techSnapshot}
                 cyberThreats={techCyberPts}
+                cloudflareRadar={techCfRadar}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
                 translateVi={translateVi}

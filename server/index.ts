@@ -6,6 +6,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { compress } from 'hono/compress';
 import type {
   AiSitrepSnapshot,
+  CloudflareRadarSnapshot,
   GeoPointFeature,
   GoogleTrendsSnapshot,
   WorldAttentionSnapshot,
@@ -23,6 +24,7 @@ import { createApp, isAllowedRequestHost } from './app';
 import { CollectorScheduler } from './cache/scheduler';
 import { SnapshotStore } from './cache/snapshot-store';
 import { fetchCyberThreats } from './collectors/cyber-threats';
+import { fetchCloudflareRadar } from './collectors/cloudflare-radar';
 import { fetchEarthquakes } from './collectors/earthquakes';
 import { fetchGeopoliticsGdelt } from './collectors/geopolitics-gdelt';
 import { fetchGoogleTrendsRealtime } from './collectors/google-trends';
@@ -152,6 +154,20 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     retainMs: 6 * 3_600_000,
     countItems: (items) => items.length,
     fetcher: () => fetchGpsAndBgpOutages(),
+  });
+
+  scheduler.registerCollector<CloudflareRadarSnapshot>({
+    id: 'cloudflare-radar',
+    label: process.env.CLOUDFLARE_API_TOKEN?.trim()
+      ? 'Cloudflare Radar (Đứt cáp · BGP · DDoS & AI Bot VN · 10p)'
+      : 'Cloudflare Radar (Tùy chọn CLOUDFLARE_API_TOKEN · 10p)',
+    intervalMs: 600_000,
+    retainMs: 6 * 3_600_000,
+    countItems: (snap) =>
+      snap.configured
+        ? snap.outages.length + snap.anomalies.length + snap.bgpHijacks.length + snap.vnTopDomains.length
+        : 0,
+    fetcher: (prev) => fetchCloudflareRadar(prev),
   });
 
   scheduler.registerCollector({

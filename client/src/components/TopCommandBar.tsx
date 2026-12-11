@@ -453,7 +453,7 @@ export const TopCommandBar = memo(function TopCommandBar({
               setHealthOpen((v) => !v);
             }}
             aria-expanded={healthOpen}
-            aria-label={`${okCount}/${health.length || 18} nguồn dữ liệu hoạt động tốt`}
+            aria-label={`${okCount}/${health.length || 19} nguồn dữ liệu hoạt động tốt`}
             className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 font-mono text-[11px] text-slate-200 transition hover:border-cyan-500/40 sm:min-h-7"
           >
             <span
@@ -466,7 +466,7 @@ export const TopCommandBar = memo(function TopCommandBar({
               }`}
             />
             <span className="tabular-nums">
-              {okCount}/{health.length || 18}
+              {okCount}/{health.length || 19}
             </span>
           </button>
 

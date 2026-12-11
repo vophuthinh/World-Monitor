@@ -36,11 +36,14 @@ const MAX_SEARCH_HITS = 24;
 
 const LIVE_FAST_OR_STREAM_COLLECTORS: ReadonlySet<CollectorId> = new Set([
   'maritime-vessels',
-  'earthquakes',
   'polymarket',
   'google-trends',
   'space-weather',
+  'cloudflare-radar',
 ]);
+
+const LIVE_FAST_POLL_MS = 60_000;
+const LIVE_FAST_STREAMING_POLL_MS = 5 * 60_000;
 
 const sitrepListeners = new Set<(sitrep: AiSitrepSnapshot) => void>();
 
@@ -193,6 +196,7 @@ export function useMonitorData() {
 
   const mountedRef = useRef(true);
   const fastFailuresRef = useRef(0);
+  const lastFullFastAtRef = useRef(0);
   const alertsMutedRef = useRef(alertsMuted);
   alertsMutedRef.current = alertsMuted;
   const flashResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -365,11 +369,12 @@ export function useMonitorData() {
     }, delay);
   }, [loadBootstrap]);
 
-  const loadLiveFast = useCallback(async () => {
+  const loadLiveFast = useCallback(async (omit = '') => {
+    if (!omit) lastFullFastAtRef.current = Date.now();
     const events: RealtimeServerEvent[] = [];
     realtimeBuffersRef.current.add(events);
     try {
-      const resp = await fetch('/api/live-fast', {
+      const resp = await fetch(`/api/live-fast${omit}`, {
         signal: AbortSignal.timeout(20_000),
         priority: 'low' as RequestPriority,
       });
@@ -386,10 +391,11 @@ export function useMonitorData() {
           serverTime: fast.serverTime,
           layers: {
             ...prev.layers,
-            vessels: fast.vessels,
-            earthquakes: fast.earthquakes,
+            vessels: fast.vessels ?? prev.layers.vessels,
+            earthquakes: fast.earthquakes ?? prev.layers.earthquakes,
           },
           spaceWeather: fast.spaceWeather ?? prev.spaceWeather,
+          cloudflareRadar: fast.cloudflareRadar ?? prev.cloudflareRadar,
           markets: {
             ...prev.markets,
             quotes: fast.quotes,
@@ -492,7 +498,11 @@ export function useMonitorData() {
     if (typeof EventSource !== 'undefined') {
       es = new EventSource('/api/stream');
 
+      let opened = false;
       es.onopen = () => {
+        // A reconnect may have missed pushes: take one full snapshot.
+        if (opened && mountedRef.current) void loadLiveFast();
+        opened = true;
         if (mountedRef.current) setStreamConnected(true);
       };
 
@@ -554,9 +564,9 @@ export function useMonitorData() {
                 synced!.lastSuccessAt === null ||
                 synced!.lastSuccessAt < ev.ts - 5_000);
             if (!syncFailedOrUnchanged && !LIVE_FAST_OR_STREAM_COLLECTORS.has(ev.collectorId)) {
-              if (ev.collectorId === 'markets-crypto') {
+              if (ev.collectorId === 'markets-crypto' || ev.collectorId === 'earthquakes') {
                 if (typeof document === 'undefined' || !document.hidden) {
-                  void loadLiveFast();
+                  void loadLiveFast(ev.collectorId === 'earthquakes' ? '?vessels=0' : '?vessels=0&quakes=0');
                 } else {
                   missedHiddenBootstrapRef.current = true;
                 }
@@ -624,11 +634,13 @@ export function useMonitorData() {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
 
-    // Safety fallback poll every 60s in case SSE reconnects (paused while tab is hidden)
+    // Fallback poll: every 60s without SSE, every 5m with it (paused while tab is hidden)
     const safetyTimer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
+      const streaming = es?.readyState === 1;
+      if (streaming && Date.now() - lastFullFastAtRef.current < LIVE_FAST_STREAMING_POLL_MS) return;
       void loadLiveFast();
-    }, 60_000);
+    }, LIVE_FAST_POLL_MS);
 
     return () => {
       mountedRef.current = false;
