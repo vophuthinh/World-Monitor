@@ -81,6 +81,8 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   const scheduler = new CollectorScheduler(store, (id, data, succeeded) => {
     const now = Date.now();
+    // Before the failure return: a failed run is exactly what this alert is about.
+    void telegramAlerter.alertSourceHealth(id, store);
     if (!succeeded) {
       hub.publish({ type: 'collector_sync', collectorId: id, health: store.getAllHealth(now), ts: now });
       return;

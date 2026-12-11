@@ -14,7 +14,7 @@ const BRAND_RE = new RegExp(`(?<![\\p{L}\\p{N}])(${Object.keys(BRANDS).join('|')
 /** A bare three-letter word is usually not a ticker, so a code needs a cue in front or its own brackets. */
 const CODE_RE = /(?:(?:[Cc]ổ phiếu|(?<![\p{L}])[Mm]ã|HOSE:|HNX:|UPCoM:)\s*|\((?:HOSE:\s*|HNX:\s*|UPCoM:\s*)?(?=[A-Z0-9]{3}\)))([A-Z][A-Z0-9]{2})(?![\p{L}\p{N}])/gu;
 const NOT_TICKERS = new Set(
-  'GDP CPI PMI FDI ODA USD EUR JPY CNY VND ETF IPO CEO CFO FED ECB IMF WTO WHO ADB OPEC SEC NHNN BOT PPP EPS ROE ROA VAT AFC USA UAE ASM AUM NDT KRX DXY WTI LNG LPG'.split(' '),
+  'GDP CPI PMI FDI ODA USD EUR JPY CNY VND ETF IPO CEO CFO FED ECB IMF WTO WHO ADB OPEC SEC NHNN BOT PPP EPS ROE ROA VAT AFC USA UAE ASM AUM NDT KRX DXY WTI LNG LPG HNX AFP SBV CVE'.split(' '),
 );
 
 export function extractVnTickers(title: string): string[] {

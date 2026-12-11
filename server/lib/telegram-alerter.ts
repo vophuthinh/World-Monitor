@@ -179,23 +179,36 @@ export class TelegramAlertEngine {
     }
   }
 
-  async evaluateCollectorUpdate(collectorId: string, store: SnapshotStore): Promise<void> {
-    // One alert per outage, when a source has failed three runs in a row (usually blocked or redesigned).
+  /** Outages already reported, so overlapping refreshes send one alert and recovery re-arms it. */
+  private readonly outagesSent = new Set<string>();
+
+  /** One alert per outage, when a source has failed three runs in a row (usually blocked or redesigned). */
+  async alertSourceHealth(collectorId: string, store: SnapshotStore): Promise<void> {
+    const check = async (key: string, failures: number, message: () => string) => {
+      if (failures < 3) {
+        this.outagesSent.delete(key);
+        return;
+      }
+      if (this.outagesSent.has(key)) return;
+      this.outagesSent.add(key);
+      if ((await this.sendMessageHtml(message())) === 'retryable_failure') this.outagesSent.delete(key);
+    };
     try {
       const health = store.getHealth(collectorId as CollectorId);
-      if (health?.consecutiveFailures === 3) {
-        await this.sendMessageHtml(
-          `⚠️ <b>Nguồn dữ liệu lỗi 3 lần liên tiếp:</b> ${escapeHtml(health.label ?? collectorId)}`,
-        );
-      }
-      if (collectorId === 'markets-crypto' && wichartFailureStreak() === 3) {
-        await this.sendMessageHtml(
+      await check(collectorId, health?.consecutiveFailures ?? 0, () =>
+        `⚠️ <b>Nguồn dữ liệu lỗi 3 lần liên tiếp:</b> ${escapeHtml(health?.label ?? collectorId)}`,
+      );
+      if (collectorId === 'markets-crypto') {
+        await check('wichart', wichartFailureStreak(), () =>
           '⚠️ <b>WiChart lỗi hoặc ngừng cập nhật 3 lần liên tiếp</b> (lãi suất liên ngân hàng, CPI)',
         );
       }
     } catch (err) {
       console.error('[telegram] source health alert failed:', sanitizeSourceError(err));
     }
+  }
+
+  async evaluateCollectorUpdate(collectorId: string, store: SnapshotStore): Promise<void> {
     if (collectorId !== 'hpt-intel') return;
     if (this.evaluating) {
       this.pendingStore = store;

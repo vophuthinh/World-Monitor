@@ -5,7 +5,6 @@ import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout } from '../../lib/http';
 export interface VnDailyRow {
   code: string;
   date: string;
-  adHigh: number;
   adClose: number;
   nmVolume: number;
 }
@@ -46,9 +45,9 @@ export function computeVnHistoryStats(rows: readonly VnDailyRow[]): VnHistorySta
       above[window][1] += 1;
       if (latest.adClose > mean) above[window][0] += 1;
     }
-    // Closing extremes; a symbol listed for under about ten months has no 52-week range yet.
+    // Closing extremes; a symbol listed for under a year has no 52-week range yet.
     const prior = list.slice(1).filter((r) => r.date >= yearAgo);
-    if (prior.length < 200) continue;
+    if (list[list.length - 1].date > yearAgo || prior.length < 200) continue;
     if (prior.every((r) => latest.adClose > r.adClose)) newHigh52w += 1;
     if (prior.every((r) => latest.adClose < r.adClose)) newLow52w += 1;
   }
@@ -76,7 +75,7 @@ async function fetchRows(now: number): Promise<VnDailyRow[]> {
   const page = (n: number) =>
     fetchJsonWithTimeout<{ data?: VnDailyRow[]; totalPages?: number }>(
       `https://api-finfo.vndirect.com.vn/v4/stock_prices?q=floor:HOSE~type:STOCK~date:gte:${from}` +
-        `&fields=code,date,adHigh,adClose,nmVolume&sort=date:desc&size=${PAGE_SIZE}&page=${n}`,
+        `&fields=code,date,adClose,nmVolume&sort=date:desc~code:asc&size=${PAGE_SIZE}&page=${n}`,
       { timeoutMs: 20_000, retries: 1, userAgent: DEFAULT_BROWSER_UA },
     );
   const first = await page(1);
@@ -96,8 +95,7 @@ export function getVnHistoryStats(now: number): VnHistoryStats | null {
       (rows) => {
         cached = computeVnHistoryStats(rows) ?? cached;
       },
-      (err: unknown) => console.warn('[markets] VNDirect price history unavailable:', (err as Error)?.message),
-    );
+    ).catch((err: unknown) => console.warn('[markets] VNDirect price history unavailable:', (err as Error)?.message));
   }
   // A week-old result would show last week's breadth as current.
   return cached && now - Date.parse(cached.breadth.asOf) <= 10 * DAY_MS ? cached : null;

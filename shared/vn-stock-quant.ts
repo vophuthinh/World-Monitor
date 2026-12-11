@@ -714,7 +714,8 @@ export function hoseSessionFraction(time: number): number {
   const vn = new Date(time + 7 * 3_600_000);
   const minute = vn.getUTCHours() * 60 + vn.getUTCMinutes();
   const next = HOSE_VOLUME_CURVE.findIndex(([at]) => at >= minute);
-  if (next === -1) return 1;
+  // Weekends and pre-open still show the last full session.
+  if (next === -1 || minute < 540 || vn.getUTCDay() % 6 === 0) return 1;
   if (next === 0) return HOSE_VOLUME_CURVE[0][1];
   const [fromAt, from] = HOSE_VOLUME_CURVE[next - 1];
   const [toAt, to] = HOSE_VOLUME_CURVE[next];

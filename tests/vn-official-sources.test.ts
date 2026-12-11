@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -45,7 +45,11 @@ describe('repetitive press items', () => {
 });
 
 describe('WiChart outage alert', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  const dirs: string[] = [];
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
 
   it('alerts once on the third bad run and resets on recovery', async () => {
     const now = 1796922000000;
@@ -61,12 +65,14 @@ describe('WiChart outage alert', () => {
         ? series('LS qua đêm liên ngân hàng', [[rateDate, 4.5]])
         : series('CPI', [[rateDate, 4.4]]));
     }));
-    const alerter = new TelegramAlertEngine(mkdtempSync(join(tmpdir(), 'wm-tg-')), { botToken: 't', chatId: 'c' });
+    const dir = mkdtempSync(join(tmpdir(), 'wm-tg-'));
+    dirs.push(dir);
+    const alerter = new TelegramAlertEngine(dir, { botToken: 't', chatId: 'c' });
     const store = { getHealth: () => undefined } as unknown as SnapshotStore;
 
     for (let run = 1; run <= 4; run += 1) {
       await fetchVietnamOfficialMacro(now);
-      await alerter.evaluateCollectorUpdate('markets-crypto', store);
+      await alerter.alertSourceHealth('markets-crypto', store);
     }
     expect(wichartFailureStreak()).toBe(4);
     expect(sent).toHaveLength(1);
@@ -75,5 +81,28 @@ describe('WiChart outage alert', () => {
     rateDate = now;
     await fetchVietnamOfficialMacro(now);
     expect(wichartFailureStreak()).toBe(0);
+  });
+});
+
+describe('collector outage alert', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('sends once per outage, retries a failed send and re-arms after recovery', async () => {
+    const replies = ['{"ok":false,"error_code":500}', '{"ok":true}', '{"ok":true}'];
+    const send = vi.fn(async () => new Response(replies.shift()));
+    vi.stubGlobal('fetch', send);
+    const dir = mkdtempSync(join(tmpdir(), 'wm-tg-'));
+    const alerter = new TelegramAlertEngine(dir, { botToken: 't', chatId: 'c' });
+    let failures = 3;
+    const store = { getHealth: () => ({ consecutiveFailures: failures, label: 'x' }) } as unknown as SnapshotStore;
+
+    for (let run = 0; run < 3; run += 1, failures += 1) await alerter.alertSourceHealth('rss-news', store);
+    expect(send).toHaveBeenCalledTimes(2);
+    failures = 0;
+    await alerter.alertSourceHealth('rss-news', store);
+    failures = 3;
+    await alerter.alertSourceHealth('rss-news', store);
+    expect(send).toHaveBeenCalledTimes(3);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

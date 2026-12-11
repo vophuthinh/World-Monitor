@@ -29,7 +29,7 @@ export function VnStockScreenerSection({
       quality_roe: qualityRoe,
       active_buy: activeBuy,
       foreign_net: foreignNet,
-      flow: stocks.filter((s) => (s.flowScore ?? 0) > 0).length,
+      flow: stocks.filter((s) => s.flowScore !== undefined).length,
       liquidity: stocks.length,
     };
   }, [stocks]);
@@ -261,7 +261,7 @@ export function VnStockScreenerSection({
         </table>
       </div>
       <p className="mt-1.5 text-[11px] text-slate-400">
-        Áp lực: vị trí giá trong biên phiên so tham chiếu (%). Số sau dấu chấm là điểm dòng tiền: áp lực nhân hệ số khối lượng so trung bình 60 phiên,
+        Áp lực: vị trí giá trong biên phiên so tham chiếu (%). Số sau dấu · là điểm dòng tiền: áp lực nhân hệ số khối lượng so trung bình 60 phiên,
         quy đổi theo đường khối lượng trong phiên. Chỉ cho biết hôm nay tiền đang chạy vào đâu. Backtest HOSE 12/2024–12/2026: điểm cao không đi kèm giá tăng tiếp (hơi ngược), đừng dùng làm tín hiệu mua. ROE, nợ/vốn, cổ tức: tệp tỷ số tĩnh vnstock-js, không ghi kỳ báo cáo; có thể chậm vài quý.
       </p>
     </section>

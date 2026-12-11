@@ -242,6 +242,8 @@ export function extractOutletRootName(source: string): string {
   const s = source.trim();
   const prefixes = [
     'VnExpress',
+    'VnEconomy',
+    'VietnamBiz',
     'Tuổi Trẻ',
     'Thanh Niên',
     'Dân Trí',
@@ -412,10 +414,10 @@ export function isRelevantNews(item: NewsItem): boolean {
   // The model's verdict wins; the keyword rules below only cover titles it has not judged.
   const verdict = verdictFor('news', item.title);
   if (verdict !== undefined) return verdict;
-  if (DAILY_PRICE_RE.test(item.title) || (PRESS_NOISE_RE.test(item.title) && !PRESS_KEEP_RE.test(item.title))) return false;
   const text = `${item.title} ${item.titleVi ?? ''}`;
   if (item.source.startsWith('IAEA')) return IAEA_NEWSWORTHY_RE.test(text);
   if (ALWAYS_RELEVANT_RE.test(text)) return true;
+  if (DAILY_PRICE_RE.test(item.title) || (PRESS_NOISE_RE.test(item.title) && !PRESS_KEEP_RE.test(item.title))) return false;
   return (TOPIC_RE.test(text) || AI_RE.test(text)) && !OFF_TOPIC_TITLE_RE.test(text) && !OFF_TOPIC_URL_RE.test(item.url);
 }
 

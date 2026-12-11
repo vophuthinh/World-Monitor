@@ -134,7 +134,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         item.publishedAt < currentTime - Number(hoursFilter) * 3_600_000 || item.publishedAt > currentTime)) return false;
       if (
         q &&
-        !matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${(item.corroboratedSources ?? []).join(' ')} ${item.matchedLocation ?? ''} ${extractVnTickers(item.title).join(' ')}`)
+        !matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${(item.corroboratedSources ?? []).join(' ')} ${item.matchedLocation ?? ''} ${item.category === 'vietnam' || item.category === 'finance' ? extractVnTickers(item.title).join(' ') : ''}`)
       ) {
         return false;
       }

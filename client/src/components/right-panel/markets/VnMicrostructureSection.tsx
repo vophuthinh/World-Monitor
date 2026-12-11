@@ -302,7 +302,7 @@ export function VnMicrostructureSection({
                     </td>
                     <td className="px-1.5 py-1.5 text-right text-slate-300 tabular-nums">
                       {sec.netPressurePct !== undefined
-                        ? `${sec.netPressurePct > 0 ? '+' : ''}${sec.netPressurePct.toFixed(1)}`
+                        ? `${sec.netPressurePct > 0 ? '+' : ''}${sec.netPressurePct.toFixed(1)}%`
                         : '-'}
                     </td>
                     <td className="px-1.5 py-1.5 text-right text-slate-300 tabular-nums">
