@@ -185,11 +185,12 @@ describe('Institutional Market Analysis Upgrades (vnstock HOSE Flow, QuantStats 
     const vniSeries = generateSyntheticSeries('VN-Index', 'VN-Index', 1500, (i) =>
       i % 5 === 0 ? -0.018 : 0.007,
     );
+    // The US session closes after HOSE, so a US move on day t shows up in VN-Index on day t+1.
     const spxSeries = generateSyntheticSeries('S&P 500', 'S&P 500', 5800, (i) =>
-      i % 5 === 0 ? -0.015 : 0.006,
+      (i + 1) % 5 === 0 ? -0.015 : 0.006,
     );
     const goldSeries = generateSyntheticSeries('Gold', 'Gold', 3200, (i) =>
-      i % 5 === 0 ? 0.011 : -0.002,
+      (i + 1) % 5 === 0 ? 0.011 : -0.002,
     );
 
     const report = evaluateQuantRiskReport([vniSeries, spxSeries, goldSeries], 60);

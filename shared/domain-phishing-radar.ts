@@ -49,6 +49,172 @@ const SUSPICIOUS_TLDS = new Set([
   'mov',
 ]);
 
+const BRAND_IDENTITY_AFFIXES = [
+  'vn',
+  'vietnam',
+  'cyber',
+  'hsoc',
+  'corp',
+  'tech',
+  'group',
+] as const;
+
+const HOMOGLYPH_CHAR_MAP: Record<string, string> = {
+  đ: 'd',
+  ð: 'd',
+  ø: 'o',
+  ł: 'l',
+  ß: 'ss',
+  // Cyrillic lowercase lookalikes
+  а: 'a',
+  в: 'b',
+  е: 'e',
+  і: 'i',
+  ј: 'j',
+  к: 'k',
+  м: 'm',
+  н: 'h',
+  о: 'o',
+  р: 'p',
+  с: 'c',
+  т: 't',
+  у: 'y',
+  х: 'x',
+  // Greek lowercase lookalikes
+  α: 'a',
+  β: 'b',
+  ε: 'e',
+  η: 'h',
+  ι: 'i',
+  κ: 'k',
+  ν: 'v',
+  ο: 'o',
+  ρ: 'p',
+  τ: 't',
+  υ: 'u',
+  χ: 'x',
+  // Digit lookalikes
+  '0': 'o',
+  '1': 'l',
+};
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Pure TypeScript RFC 3492 Punycode label decoder (works identically in browser and Node,
+ * including mixed-script / non-UTS46 labels like `xn--ht-21a` -> `hǄt`).
+ */
+function decodePunycodeLabel(encoded: string): string | null {
+  if (!encoded || encoded.length > 63) return null;
+  const base = 36;
+  const tMin = 1;
+  const tMax = 26;
+  const skew = 38;
+  const damp = 700;
+  let bias = 72;
+  let n = 128;
+
+  const adapt = (deltaArg: number, numPoints: number, firstTime: boolean): number => {
+    let delta = firstTime ? Math.floor(deltaArg / damp) : Math.floor(deltaArg / 2);
+    delta += Math.floor(delta / numPoints);
+    let k = 0;
+    const threshold = Math.floor(((base - tMin) * tMax) / 2);
+    while (delta > threshold) {
+      delta = Math.floor(delta / (base - tMin));
+      k += base;
+    }
+    return k + Math.floor(((base - tMin + 1) * delta) / (delta + skew));
+  };
+
+  const basicEnd = encoded.lastIndexOf('-');
+  const out: number[] = [];
+  for (let j = 0; j < (basicEnd > 0 ? basicEnd : 0); j += 1) {
+    const cp = encoded.charCodeAt(j);
+    if (cp >= 0x80) return null;
+    out.push(cp);
+  }
+
+  let i = 0;
+  let idx = basicEnd >= 0 ? basicEnd + 1 : 0;
+  while (idx < encoded.length) {
+    const oldi = i;
+    let w = 1;
+    for (let k = base; ; k += base) {
+      if (idx >= encoded.length) return null;
+      const cp = encoded.charCodeAt(idx);
+      idx += 1;
+      const digit =
+        cp >= 48 && cp <= 57
+          ? cp - 22
+          : cp >= 65 && cp <= 90
+            ? cp - 65
+            : cp >= 97 && cp <= 122
+              ? cp - 97
+              : base;
+      if (digit >= base) return null;
+      if (i > Number.MAX_SAFE_INTEGER - digit * w) return null;
+      i += digit * w;
+      const t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+      if (digit < t) break;
+      if (w > Math.floor(Number.MAX_SAFE_INTEGER / (base - t))) return null;
+      w *= base - t;
+    }
+    const len = out.length + 1;
+    bias = adapt(i - oldi, len, oldi === 0);
+    n += Math.floor(i / len);
+    if (n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff)) return null;
+    i %= len;
+    out.splice(i, 0, n);
+    i += 1;
+  }
+
+  return out.length > 0 ? String.fromCodePoint(...out) : null;
+}
+
+function foldHomoglyphs(text: string, normForm: 'NFD' | 'NFKC' = 'NFD'): string {
+  const decomposed =
+    normForm === 'NFKC'
+      ? text.normalize('NFKC').normalize('NFD')
+      : text.normalize('NFD');
+  const stripped = decomposed.replace(/\p{M}/gu, '').toLowerCase();
+  let out = '';
+  for (const ch of stripped) {
+    out += HOMOGLYPH_CHAR_MAP[ch] ?? ch;
+  }
+  return out;
+}
+
+function matchesIdnBrandHomograph(domainParts: readonly string[], brandToken: string): boolean {
+  const prefixParts = domainParts.slice(0, -1);
+  for (const part of prefixParts) {
+    if (!part.startsWith('xn--')) continue;
+    if (part.includes(brandToken)) return true;
+    const decoded = decodePunycodeLabel(part.slice(4));
+    if (!decoded) continue;
+    const lowDecoded = decoded.toLowerCase();
+    const nfdFolded = foldHomoglyphs(lowDecoded, 'NFD');
+    const nfkcFolded = foldHomoglyphs(lowDecoded, 'NFKC');
+    if (nfdFolded.includes(brandToken) || nfkcFolded.includes(brandToken)) {
+      return true;
+    }
+    for (const variant of [lowDecoded, nfdFolded, nfkcFolded]) {
+      for (const seg of variant.split(/[-_]+/)) {
+        const codePoints = [...seg];
+        if (
+          codePoints.length >= brandToken.length &&
+          codePoints.length <= brandToken.length + 1 &&
+          levenshteinDistance(codePoints.join(''), brandToken) <= 1
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 function levenshteinDistance(a: string, b: string): number {
   if (a === b) return 0;
   if (a.length === 0) return b.length;
@@ -124,15 +290,17 @@ export function scoreBrandDomainCandidate(
   let score = 0;
   const reasons: string[] = [];
 
-  // Punycode IDN homograph check
-  if (domain.includes('xn--') && prefixText.includes(brandToken)) {
+  // Punycode IDN homograph check (decodes `xn--` via RFC 3492 + folds diacritics/homoglyphs + Levenshtein <= 1)
+  if (domain.includes('xn--') && matchesIdnBrandHomograph(parts, brandToken)) {
     score += 65;
     reasons.push('Tên miền mã hóa Punycode (IDN Homograph)');
   }
 
-  // Direct brand + suffix spoofing (`hpt-vn`, `hptvietnam`, `hptcyber`, `hpthsoc`, `hptgroup`)
+  // Direct `<brand>[-_.]?<affix|lure>` AND `<affix|lure>[-_.]?<brand>` spoofing (`hpt-vn`, `login-hpt.com`, `hpt-sso.vn`, `sso-login-hpt.com`)
+  const escapedBrand = escapeRegExp(brandToken);
+  const spoofAffixAlt = [...BRAND_IDENTITY_AFFIXES, ...PHISHING_LURE_KEYWORDS].map(escapeRegExp).join('|');
   const brandSpoofRe = new RegExp(
-    `(?:^|[.-])${brandToken}(?:[-_]?vn|[-_]?vietnam|[-_]?cyber|[-_]?hsoc|[-_]?corp|[-_]?tech|[-_]?portal|[-_]?login|[-_]?mail|[-_]?group)(?:$|[.-])`,
+    `(?:^|[._-])(?:${escapedBrand}[-_.]?(?:${spoofAffixAlt})|(?:${spoofAffixAlt})[-_.]?${escapedBrand})(?:$|[._-])`,
     'i',
   );
   if (brandSpoofRe.test(prefixText)) {
@@ -140,6 +308,7 @@ export function scoreBrandDomainCandidate(
     reasons.push(`Giả mạo cụm nhận diện thương hiệu (${sldLabel})`);
   } else if (
     sldLabel !== brandToken &&
+    !sldLabel.startsWith('xn--') &&
     sldLabel.length >= 3 &&
     sldLabel.length <= 7 &&
     levenshteinDistance(sldLabel.replace(/1/g, 'l').replace(/0/g, 'o'), brandToken) === 1 &&

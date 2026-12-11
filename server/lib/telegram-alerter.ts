@@ -2,8 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { HptCompanyIntelSnapshot, HptCompanyItem } from '@shared/types';
-import type { SnapshotStore } from '../cache/snapshot-store';
+import { sanitizeSourceError, type SnapshotStore } from '../cache/snapshot-store';
 import { buildHptStoryFingerprint, canonicalizeHptUrl } from '../collectors/hpt/config';
+import { sanitizeHttpUrl } from './http';
 
 interface PersistedTelegramState {
   sentCount: number;
@@ -29,14 +30,11 @@ function escapeHtml(text: string): string {
 }
 
 function safeHttpUrl(raw: unknown): string | undefined {
-  if (typeof raw !== 'string' || raw.trim() === '') return undefined;
-  try {
-    const url = new URL(raw);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
+  return sanitizeHttpUrl(raw);
 }
+
+const MAX_TELEGRAM_SEEN_IDS = 2_000;
+let tgTmpSeq = 0;
 
 /**
  * Headless 24/7 Telegram Alert Engine — reads credentials strictly from `.env`
@@ -53,6 +51,7 @@ export class TelegramAlertEngine {
   };
   private evaluating = false;
   private pendingStore?: SnapshotStore;
+  private writeChain: Promise<void> = Promise.resolve();
 
   constructor(cacheDir: string, credentialsOverride?: TelegramCredentialsOverride) {
     this.filePath = resolve(cacheDir, 'telegram-alerts.json');
@@ -64,13 +63,15 @@ export class TelegramAlertEngine {
     try {
       if (!existsSync(this.filePath)) return;
       const parsed = JSON.parse(readFileSync(this.filePath, 'utf8')) as Partial<PersistedTelegramState>;
-      const seenIds = Array.isArray(parsed.seenIds) ? parsed.seenIds.slice(-300) : [];
+      const seenIds = Array.isArray(parsed.seenIds)
+        ? parsed.seenIds.slice(-MAX_TELEGRAM_SEEN_IDS)
+        : [];
       this.state = {
         sentCount: typeof parsed.sentCount === 'number' ? parsed.sentCount : 0,
         baselineDone:
           typeof parsed.baselineDone === 'boolean' ? parsed.baselineDone : seenIds.length > 0,
         ...(typeof parsed.lastSentAt === 'number' ? { lastSentAt: parsed.lastSentAt } : {}),
-        ...(typeof parsed.lastError === 'string' ? { lastError: parsed.lastError } : {}),
+        ...(typeof parsed.lastError === 'string' ? { lastError: sanitizeSourceError(parsed.lastError) } : {}),
         seenIds,
       };
     } catch {
@@ -78,16 +79,20 @@ export class TelegramAlertEngine {
     }
   }
 
-  private async saveToDisk(): Promise<void> {
+  private saveToDisk(): Promise<void> {
     const payload = JSON.stringify(this.state, null, 2);
-    const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
-    try {
-      await mkdir(dirname(this.filePath), { recursive: true });
-      await writeFile(tmpPath, payload, 'utf8');
-      await rename(tmpPath, this.filePath);
-    } catch {
-      // Non-fatal
-    }
+    const nextWrite = this.writeChain.then(async () => {
+      const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.${++tgTmpSeq}.tmp`;
+      try {
+        await mkdir(dirname(this.filePath), { recursive: true });
+        await writeFile(tmpPath, payload, 'utf8');
+        await rename(tmpPath, this.filePath);
+      } catch {
+        // Non-fatal
+      }
+    });
+    this.writeChain = nextWrite.catch(() => {});
+    return nextWrite;
   }
 
   private buildDedupeKeys(it: Pick<HptCompanyItem, 'id' | 'url' | 'title'>): string[] {
@@ -125,8 +130,8 @@ export class TelegramAlertEngine {
   private markSeen(id: string): boolean {
     if (this.state.seenIds.includes(id)) return false;
     this.state.seenIds.push(id);
-    if (this.state.seenIds.length > 300) {
-      this.state.seenIds = this.state.seenIds.slice(-300);
+    if (this.state.seenIds.length > MAX_TELEGRAM_SEEN_IDS) {
+      this.state.seenIds = this.state.seenIds.slice(-MAX_TELEGRAM_SEEN_IDS);
     }
     return true;
   }
@@ -152,7 +157,7 @@ export class TelegramAlertEngine {
       });
       const json = (await resp.json()) as { ok?: boolean; description?: string; error_code?: number };
       if (!resp.ok || !json.ok) {
-        this.state.lastError = json.description || `HTTP ${resp.status}`;
+        this.state.lastError = sanitizeSourceError(json.description || `HTTP ${resp.status}`);
         await this.saveToDisk();
         const status = json.error_code ?? resp.status;
         const invalidMessage = status === 400 && /can't parse entities|message is too long|message text is empty/i.test(json.description ?? '');
@@ -167,7 +172,7 @@ export class TelegramAlertEngine {
       await this.saveToDisk();
       return 'sent';
     } catch (err) {
-      this.state.lastError = err instanceof Error ? err.message : 'Lỗi kết nối Telegram API';
+      this.state.lastError = sanitizeSourceError(err instanceof Error ? err.message : 'Lỗi kết nối Telegram API');
       await this.saveToDisk();
       return 'retryable_failure';
     }
@@ -188,7 +193,7 @@ export class TelegramAlertEngine {
         try {
           await this.evaluateHptUpdate(nextStore);
         } catch (err) {
-          console.error('[telegram] HPT alert evaluation failed:', err);
+          console.error('[telegram] HPT alert evaluation failed:', sanitizeSourceError(err));
         }
         nextStore = this.pendingStore;
       }
@@ -242,14 +247,15 @@ export class TelegramAlertEngine {
       const dedupeKeys = this.buildDedupeKeys(it);
       if (this.hasSeenAnyKey(dedupeKeys)) continue;
       if (refNow - it.publishedAt > maxAlertAgeMs) {
-        this.markAllKeysSeen(dedupeKeys);
+        // Never record >72h archival items in seenIds: they are permanently outside the alert window
+        // and inserting them would evict recently alerted <72h keys from the bounded ring.
         continue;
       }
       unseen.push(it);
     }
 
     if (unseen.length === 0) {
-      this.saveToDisk();
+      await this.saveToDisk();
       return;
     }
 
@@ -272,7 +278,7 @@ export class TelegramAlertEngine {
       const delivered = await this.sendMessageHtml(lines.join('\n'));
       if (delivered === 'sent' || delivered === 'permanent_failure') {
         this.markAllKeysSeen(this.buildDedupeKeys(item));
-        this.saveToDisk();
+        await this.saveToDisk();
       }
     }
   }

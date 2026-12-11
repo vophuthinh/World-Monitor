@@ -15,8 +15,7 @@ beforeEach(() => {
   root = createRoot(container);
   props = {
     predictions: [], news: [], vessels: [], earthquakes: [], geopolitics: [], cyberThreats: [],
-    predictionFlashes: {}, streamConnected: false, onFlyToLocation: vi.fn(),
-    translateVi: false, onToggleTranslateVi: vi.fn(), onJumpToTechCyber: vi.fn(), onJumpToNews: vi.fn(),
+    predictionFlashes: {}, streamConnected: false, translateVi: false, onToggleTranslateVi: vi.fn(), onJumpToTechCyber: vi.fn(), onJumpToNews: vi.fn(),
   };
 });
 
@@ -56,7 +55,7 @@ it('shows deterministic fallback as a summary rather than a direct AI response',
 it('provides shortcuts to the main sections even when there are no trending items', async () => {
   await act(async () => root.render(<LiveIntelTab {...props} />));
   const links = [...container.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Đi tới mục Live Intel"] a')];
-  expect(links).toHaveLength(4);
+  expect(links).toHaveLength(5);
   for (const link of links) {
     expect(container.querySelector(link.getAttribute('href')!)).not.toBeNull();
   }

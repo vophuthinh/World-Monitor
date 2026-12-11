@@ -49,6 +49,19 @@ const NAMED_HTML_ENTITIES: Record<string, string> = {
   Ugrave: 'Ù',
   Uacute: 'Ú',
   Yacute: 'Ý',
+  euro: '€',
+  pound: '£',
+  yen: '¥',
+  bull: '•',
+  middot: '·',
+  deg: '°',
+  copy: '©',
+  reg: '®',
+  trade: '™',
+  laquo: '«',
+  raquo: '»',
+  times: '×',
+  plusmn: '±',
 };
 
 function isValidHtmlCodePoint(code: number): boolean {
@@ -58,7 +71,7 @@ function isValidHtmlCodePoint(code: number): boolean {
 export function decodeHtmlEntities(input: string): string {
   return input
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<[^>]+>/g, ' ')
     // Some feeds encode twice ("&amp;apos;"): unwrap that layer first.
     .replace(/&amp;(?=(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);)/g, '&')
     .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => {
@@ -69,7 +82,13 @@ export function decodeHtmlEntities(input: string): string {
       const code = parseInt(dec, 10);
       return isValidHtmlCodePoint(code) ? String.fromCodePoint(code) : '';
     })
-    .replace(/&([a-zA-Z]+);/g, (full, name: string) => NAMED_HTML_ENTITIES[name] ?? full)
+    .replace(
+      /&([a-zA-Z]+);/g,
+      (full, name: string) =>
+        NAMED_HTML_ENTITIES[name] ?? NAMED_HTML_ENTITIES[name.toLowerCase()] ?? full,
+    )
+    // Strip any HTML/XML tags produced after decoding escaped entities (&lt;script&gt;...)
+    .replace(/<\/?[a-zA-Z!?][^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -318,10 +337,15 @@ export function deduplicateNewsItems(items: readonly NewsItem[]): NewsItem[] {
       continue;
     }
 
+    const prevTitle = out[existingIdx].title;
     const merged = mergeCorroboratedNewsItem(out[existingIdx], item);
     out[existingIdx] = merged;
-    if (merged.title !== out[existingIdx].title) {
-      outPrep[existingIdx] = prepareHeadlineForDedup(merged.title);
+    if (merged.title !== prevTitle) {
+      const mergedPrep = prepareHeadlineForDedup(merged.title);
+      outPrep[existingIdx] = mergedPrep;
+      if (mergedPrep.key.length >= 20) {
+        byTitle.set(mergedPrep.key, existingIdx);
+      }
     }
     const mergedUrlKey = canonicalizeNewsUrl(merged.url);
     if (mergedUrlKey) byUrl.set(mergedUrlKey, existingIdx);

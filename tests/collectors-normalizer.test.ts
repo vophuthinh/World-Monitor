@@ -22,7 +22,6 @@ import {
   normalizePolymarketEvents,
   parseRssFeedXml,
 } from '../server/collectors/polymarket-news';
-import { normalizeRainViewerRadar } from '../server/collectors/weather-radar';
 
 describe('Collectors Normalizers & Fault-Tolerant Parsers', () => {
   it('keeps missing crypto metrics unknown instead of reporting zero', () => {
@@ -508,7 +507,7 @@ describe('Collectors Normalizers & Fault-Tolerant Parsers', () => {
     expect(gdacs[0].severity).toBe('critical');
   });
 
-  it('rejects non-JSON GDELT rate-limit bodies and normalizes valid RainViewer frames', () => {
+  it('rejects non-JSON GDELT rate-limit bodies and normalizes valid GeoJSON', () => {
     expect(() => normalizeGdeltGeoJson('Please limit requests to one every 5 seconds.')).toThrow();
 
     const gdelt = normalizeGdeltGeoJson(
@@ -531,19 +530,6 @@ describe('Collectors Normalizers & Fault-Tolerant Parsers', () => {
     expect(gdelt).toHaveLength(1);
     expect(gdelt[0].severity).toBe('critical');
     expect(gdelt[0].url).toBe('https://example.com/news1');
-
-    const radar = normalizeRainViewerRadar({
-      host: 'https://tilecache.rainviewer.com',
-      generated: 1_700_000_000,
-      radar: {
-        past: [
-          { time: 1_699_999_400, path: '/v2/radar/1699999400' },
-          { time: 1_700_000_000, path: '/v2/radar/1700000000' },
-        ],
-      },
-    });
-    expect(radar.frameTime).toBe(1_700_000_000);
-    expect(radar.tileUrlTemplate).toBe('https://tilecache.rainviewer.com/v2/radar/1700000000/256/{z}/{x}/{y}/6/1_1.png');
   });
 
   it('normalizes CoinGecko, Fear & Greed, USD/VND FX rates, and Yahoo chart quotes', () => {

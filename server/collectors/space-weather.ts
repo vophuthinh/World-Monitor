@@ -51,6 +51,7 @@ export interface RawNoaaSpaceWeatherInputs {
 export function normalizeNoaaSpaceWeather(
   inputs: RawNoaaSpaceWeatherInputs,
   now = Date.now(),
+  previous?: SpaceWeatherSnapshot | null,
 ): SpaceWeatherSnapshot {
   const kpRows = Array.isArray(inputs.kp) ? inputs.kp : [];
   const parsedBars: SpaceWeatherKpBar[] = [];
@@ -89,11 +90,16 @@ export function normalizeNoaaSpaceWeather(
   const rScale = parseBoundedScale(currentScales?.R?.Scale);
   const sScale = parseBoundedScale(currentScales?.S?.Scale);
 
-  if (parsedBars.length === 0 && gScale === undefined && rScale === undefined) {
+  if (parsedBars.length === 0 && gScale === undefined && rScale === undefined && sScale === undefined) {
     throw new Error('NOAA SWPC returned neither valid Kp bars nor storm scales');
   }
 
-  const kpHistory24h = parsedBars.slice(-8);
+  const kpHistory24h =
+    parsedBars.length > 0
+      ? parsedBars.slice(-8)
+      : previous?.kpHistory24h && previous.kpHistory24h.length > 0
+        ? previous.kpHistory24h
+        : [];
   const kpCurrent =
     kpHistory24h.length > 0 ? kpHistory24h[kpHistory24h.length - 1].kp : (gScale ?? 0) + 2;
   const kpMax24h =
@@ -161,9 +167,11 @@ export function normalizeNoaaSpaceWeather(
   };
 }
 
-export async function fetchSpaceWeather(): Promise<SpaceWeatherSnapshot> {
+export async function fetchSpaceWeather(
+  previous?: SpaceWeatherSnapshot | null,
+): Promise<SpaceWeatherSnapshot> {
   const now = Date.now();
-  const opts = { timeoutMs: 7_000, retries: 0, userAgent: NAMED_APP_UA };
+  const opts = { timeoutMs: 12_000, retries: 1, userAgent: NAMED_APP_UA };
 
   const [scalesRes, kpRes, speedRes, magRes, fluxRes] = await Promise.allSettled([
     fetchJsonWithTimeout<unknown>(NOAA_SCALES_URL, opts),
@@ -182,5 +190,6 @@ export async function fetchSpaceWeather(): Promise<SpaceWeatherSnapshot> {
       flux10cm: fluxRes.status === 'fulfilled' ? fluxRes.value : undefined,
     },
     now,
+    previous,
   );
 }

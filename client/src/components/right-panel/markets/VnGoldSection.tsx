@@ -40,7 +40,7 @@ export function VnGoldSection({ markets, onForceRefresh, refreshingIds }: {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.1 font-mono text-[11px] font-bold text-amber-200">
+                  <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[11px] font-bold text-amber-200">
                     {g.code}
                   </span>
                   <span className="text-[13px] leading-tight font-semibold text-slate-100">{g.name}</span>

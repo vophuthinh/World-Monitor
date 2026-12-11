@@ -1,7 +1,6 @@
-export type MapLayerId =
+export type PointLayerId =
   | 'vessels'
   | 'cyberThreats'
-  | 'cyberArcs'
   | 'gpsOutages'
   | 'earthquakes'
   | 'natural'
@@ -10,40 +9,27 @@ export type MapLayerId =
   | 'chokepoints'
   | 'nuclear'
   | 'financeCenters'
-  | 'cables'
-  | 'weatherRadar'
-  | 'cyclones'
-  | 'satellite'
-  | 'orbits';
-
-export type PointLayerId =
-  | Exclude<MapLayerId, 'cables' | 'cyberArcs' | 'weatherRadar' | 'cyclones' | 'satellite'>
   | 'sovereignty'
   | 'weatherStation';
 
 export type SeverityLevel = 'low' | 'medium' | 'high' | 'critical' | 'info';
 
-export type TimeWindow = '6h' | '24h' | '7d' | 'all';
-
-export type BasemapTheme = 'dark-matter' | 'voyager' | 'positron';
 
 export type CollectorId =
   | 'maritime-vessels'
   | 'cyber-threats'
   | 'gps-outages'
+  | 'cloudflare-radar'
   | 'earthquakes'
   | 'natural-events'
   | 'geopolitics-gdelt'
-  | 'weather-radar'
-  | 'tropical-cyclones'
-  | 'weather-satellite'
-  | 'orbital-satellites'
   | 'space-weather'
   | 'vietnam-env'
   | 'markets-crypto'
   | 'macro-worldbank'
   | 'polymarket'
   | 'google-trends'
+  | 'world-attention'
   | 'rss-news'
   | 'tech-cyber'
   | 'policy-legal'
@@ -65,172 +51,6 @@ export interface GeoPointFeature {
   heading?: number;
   magnitude?: number;
   meta: Record<string, string | number | boolean | null>;
-}
-
-export interface CableLandingPoint {
-  city: string;
-  country: string;
-  lat: number;
-  lon: number;
-}
-
-export interface GeoLineFeature {
-  id: string;
-  layer: 'cables';
-  name: string;
-  category: string;
-  severity: SeverityLevel;
-  /** Antimeridian-safe MultiLineString segments: array of [lon, lat][] polylines */
-  coordinates: [number, number][][];
-  rfsYear?: number;
-  owners: string[];
-  landingPoints: CableLandingPoint[];
-  vietnamConnected: boolean;
-  source: string;
-}
-
-export type InspectableFeature =
-  | { kind: 'point'; feature: GeoPointFeature }
-  | { kind: 'cable'; feature: GeoLineFeature };
-
-export interface VietnamArchipelagoZone {
-  id: string;
-  name: string;
-  province: string;
-  labelLat: number;
-  labelLon: number;
-  /** Closed [lon, lat][] polygon ring */
-  polygon: [number, number][];
-}
-
-export interface VietnamSeaLabel {
-  id: string;
-  name: string;
-  subtitle?: string;
-  lat: number;
-  lon: number;
-  minZoom: number;
-}
-
-export interface StaticGeoBundle {
-  chokepoints: GeoPointFeature[];
-  nuclear: GeoPointFeature[];
-  financeCenters: GeoPointFeature[];
-  aiDatacenters: GeoPointFeature[];
-  cables: GeoLineFeature[];
-  vietnamSovereignty: GeoPointFeature[];
-  vietnamZones: VietnamArchipelagoZone[];
-  vietnamSeaLabels: VietnamSeaLabel[];
-}
-
-export interface WeatherRadarFrame {
-  time: number; // Unix seconds
-  path: string;
-  tileUrlTemplate: string;
-  isForecast?: boolean;
-  /** Part of this frame is erased by the tile proxy (faulty radar graticule). */
-  masked?: boolean;
-}
-
-export interface WeatherRadarSnapshot {
-  host: string;
-  path: string;
-  tileUrlTemplate: string;
-  frameTime: number; // Unix seconds
-  generatedAt: number; // Unix ms
-  pastFrames: WeatherRadarFrame[];
-}
-
-export type TropicalCycloneCategory = 'TD' | 'TS' | 'HU' | 'other';
-
-export interface TropicalCycloneTrackSegment {
-  category: TropicalCycloneCategory;
-  /** [lon, lat] pairs */
-  coordinates: Array<[number, number]>;
-}
-
-/** One active tropical cyclone (JTWC data as published by GDACS: current position, track and forecast cone). */
-export interface TropicalCyclone {
-  id: string;
-  eventId: number;
-  episodeId: number;
-  name: string;
-  alertLevel: 'Green' | 'Orange' | 'Red';
-  windKmh: number | null;
-  intensityText: string | null;
-  lat: number;
-  lon: number;
-  fromDate: string;
-  toDate: string;
-  /** Unix ms of the last update published upstream */
-  updatedAt: number;
-  countries: string;
-  source: string;
-  reportUrl: string;
-  track: TropicalCycloneTrackSegment[];
-  /** Forecast cone polygon rings, [lon, lat] */
-  cone: Array<Array<[number, number]>> | null;
-}
-
-export interface TropicalCycloneSnapshot {
-  cyclones: TropicalCyclone[];
-  updatedAt: number;
-}
-
-export interface WeatherSatelliteFrame {
-  /** Unix seconds (UTC) of the observation */
-  time: number;
-  tileUrlTemplate: string;
-}
-
-/** Himawari-9 infrared (band 13) as published by JMA: 10-minute cadence, tiles up to zoom 5. */
-export interface WeatherSatelliteSnapshot {
-  product: string;
-  maxZoom: number;
-  attribution: string;
-  frameTime: number;
-  tileUrlTemplate: string;
-  generatedAt: number;
-  frames: WeatherSatelliteFrame[];
-}
-
-export type SatelliteMissionRole = 'vietnam' | 'space_station' | 'sar_recon' | 'earth_obs' | 'weather_geo';
-
-/** CelesTrak GP OMM orbital element record used for SGP4 propagation (`satellite.js`). */
-export interface OrbitalOmmRecord {
-  OBJECT_NAME: string;
-  OBJECT_ID: string;
-  EPOCH: string;
-  MEAN_MOTION: number;
-  ECCENTRICITY: number;
-  INCLINATION: number;
-  RA_OF_ASC_NODE: number;
-  ARG_OF_PERICENTER: number;
-  MEAN_ANOMALY: number;
-  EPHEMERIS_TYPE?: number;
-  CLASSIFICATION_TYPE?: string;
-  NORAD_CAT_ID: number;
-  ELEMENT_SET_NO?: number;
-  REV_AT_EPOCH?: number;
-  BSTAR: number;
-  MEAN_MOTION_DOT: number;
-  MEAN_MOTION_DDOT: number;
-}
-
-export interface OrbitalSatelliteEntry {
-  noradId: number;
-  name: string;
-  shortLabel: string;
-  country: string;
-  operator: string;
-  role: SatelliteMissionRole;
-  missionSummary: string;
-  omm: OrbitalOmmRecord;
-}
-
-export interface OrbitalSatelliteSnapshot {
-  satellites: OrbitalSatelliteEntry[];
-  updatedAt: number;
 }
 
 export interface SpaceWeatherKpBar {
@@ -255,6 +75,103 @@ export interface SpaceWeatherSnapshot {
   solarFluxF107?: number;
   observedAt: number;
   updatedAt: number;
+}
+
+export interface CloudflareRadarOutageItem {
+  id: string;
+  description: string;
+  descriptionVi?: string;
+  cause: string;
+  causeLabelVi: string;
+  outageType: string;
+  locations: Array<{ code: string; name: string }>;
+  asns: Array<{ asn: number; name: string }>;
+  startDate: number;
+  endDate: number | null;
+  ongoing: boolean;
+  linkedUrl?: string;
+  isVietnamOrAsean: boolean;
+}
+
+export interface CloudflareRadarAnomalyItem {
+  uuid: string;
+  type: 'LOCATION' | 'ASN' | 'ORIGIN';
+  status: string;
+  targetLabel: string;
+  countryCode?: string;
+  asn?: number;
+  startDate: number;
+  endDate: number | null;
+  ongoing: boolean;
+  outageId?: string;
+  isVietnamOrAsean: boolean;
+}
+
+export interface CloudflareRadarBgpHijackItem {
+  id: number;
+  hijackerAsn: number;
+  hijackerOrg: string;
+  hijackerCountry: string;
+  victimAsns: number[];
+  victimOrgs: string[];
+  victimCountries: string[];
+  prefixes: string[];
+  confidenceScore: number;
+  rpkiInvalid: boolean;
+  detectedAt: number;
+  ongoing: boolean;
+  isVietnamInvolved: boolean;
+}
+
+export interface CloudflareRadarBgpLeakItem {
+  id: number;
+  leakAsn: number;
+  leakOrg: string;
+  countries: string[];
+  prefixCount: number;
+  peerCount: number;
+  detectedAt: number;
+  ongoing: boolean;
+}
+
+export interface CloudflareRadarShareRow {
+  label: string;
+  labelVi?: string;
+  code?: string;
+  sharePct: number;
+}
+
+export interface CloudflareRadarVnTelemetry {
+  humanPct: number;
+  botPct: number;
+  l3ProtocolPct: {
+    tcp: number;
+    udp: number;
+    icmp: number;
+    gre: number;
+  };
+  l7AttackOrigins: CloudflareRadarShareRow[];
+  l7TargetIndustries: CloudflareRadarShareRow[];
+  aiCrawlers: CloudflareRadarShareRow[];
+  lastUpdated?: number;
+}
+
+export interface CloudflareRadarTopDomain {
+  rank: number;
+  domain: string;
+  category?: string;
+}
+
+export interface CloudflareRadarSnapshot {
+  configured: boolean;
+  outages: CloudflareRadarOutageItem[];
+  anomalies: CloudflareRadarAnomalyItem[];
+  bgpHijacks: CloudflareRadarBgpHijackItem[];
+  bgpLeaks: CloudflareRadarBgpLeakItem[];
+  vnTelemetry: CloudflareRadarVnTelemetry | null;
+  vnTopDomains: CloudflareRadarTopDomain[];
+  updatedAt: number;
+  retained?: boolean;
 }
 
 export interface MarketQuote {
@@ -778,15 +695,6 @@ export interface MarketSnapshot {
 
 export type AqiBand = 'good' | 'moderate' | 'sensitive' | 'unhealthy' | 'hazardous';
 
-export interface CountryReference {
-  name: string;
-  code: string;
-  capital?: string;
-  region?: string;
-  population?: number;
-  currencies: string[];
-}
-
 /** Spread of the next-24h forecast across several weather models (Open-Meteo multi-model). */
 export interface VietnamEnvEnsemble {
   models: number;
@@ -993,7 +901,10 @@ export interface HptBrandRadarSummary {
   suspiciousLookalikes: HptCtDomainEntry[];
   scannedCertCount: number;
   updatedAt: number;
+  /** Every query failed; these are earlier findings. */
   retained?: boolean;
+  /** Some queries failed, so absence of a finding proves nothing. */
+  partial?: boolean;
 }
 
 export interface HptCompanyIntelSnapshot {
@@ -1052,6 +963,25 @@ export interface GoogleTrendItem {
 export interface GoogleTrendsSnapshot {
   vn: GoogleTrendItem[];
   global: GoogleTrendItem[];
+  updatedAt: number;
+}
+
+export type WorldAttentionSource = 'wikipedia-en' | 'wikipedia-vi' | 'gdelt' | 'mastodon';
+
+export interface WorldAttentionItem {
+  id: string;
+  term: string;
+  source: WorldAttentionSource;
+  /** 0 < score <= 1, relative to the other items of the same source. */
+  score: number;
+  url: string;
+  /** Short volume note for the tooltip, e.g. "329.428 lượt xem". */
+  note?: string;
+}
+
+/** What people read and talk about online right now: Wikipedia top pages, GDELT most-mentioned people and Mastodon trending. */
+export interface WorldAttentionSnapshot {
+  items: WorldAttentionItem[];
   updatedAt: number;
 }
 
@@ -1280,17 +1210,6 @@ export interface SourceHealth {
   lastError: string | null;
 }
 
-export interface TheaterViewPreset {
-  id: string;
-  label: string;
-  shortLabel: string;
-  lat: number;
-  lon: number;
-  zoom: number;
-  highlight?: boolean;
-  description: string;
-}
-
 export interface RegimeHistoryPoint {
   date: string;
   vnMacroScore?: number;
@@ -1348,23 +1267,19 @@ export interface LiveDynamicLayers {
 export interface BootstrapResponse {
   serverTime: number;
   layers: LiveDynamicLayers;
-  staticGeo: StaticGeoBundle;
-  weatherRadar: WeatherRadarSnapshot | null;
-  tropicalCyclones?: TropicalCycloneSnapshot;
-  weatherSatellite?: WeatherSatelliteSnapshot;
-  orbitalSatellites?: OrbitalSatelliteSnapshot;
   markets: MarketSnapshot;
   predictions: PredictionItem[];
   news: NewsItem[];
-  theaters: TheaterViewPreset[];
   health: SourceHealth[];
   aisStreamConfigured?: boolean;
   newsStreamStats?: NewsStreamStats;
   techCyber?: TechCyberSnapshot;
   policyLegal?: PolicyLegalSnapshot;
   googleTrends?: GoogleTrendsSnapshot;
+  worldAttention?: WorldAttentionSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
+  cloudflareRadar?: CloudflareRadarSnapshot;
   hptIntel?: HptCompanyIntelSnapshot;
   aiSitrep?: AiSitrepSnapshot;
   regimeHistory?: RegimeHistoryPoint[];
@@ -1372,12 +1287,8 @@ export interface BootstrapResponse {
 
 export interface LiveFastResponse {
   serverTime: number;
-  vessels: GeoPointFeature[];
-  earthquakes: GeoPointFeature[];
-  weatherRadar: WeatherRadarSnapshot | null;
-  tropicalCyclones?: TropicalCycloneSnapshot;
-  weatherSatellite?: WeatherSatelliteSnapshot;
-  orbitalSatellites?: OrbitalSatelliteSnapshot;
+  vessels?: GeoPointFeature[];
+  earthquakes?: GeoPointFeature[];
   quotes: MarketQuote[];
   crypto: CryptoQuote[];
   fearGreed: FearGreedSnapshot | null;
@@ -1393,6 +1304,7 @@ export interface LiveFastResponse {
   predictions?: PredictionItem[];
   googleTrends?: GoogleTrendsSnapshot | null;
   spaceWeather?: SpaceWeatherSnapshot;
+  cloudflareRadar?: CloudflareRadarSnapshot;
   health: SourceHealth[];
 }
 

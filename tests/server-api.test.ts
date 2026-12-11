@@ -76,17 +76,17 @@ describe('Hono Backend API Routes', () => {
     await rm(cacheDir, { recursive: true, force: true });
   });
 
-  it('serves GET /api/bootstrap with hydrated layers, staticGeo, macro, theaters, and health', async () => {
+  it('serves GET /api/bootstrap with hydrated layers, macro, and health without dead staticGeo bloat', async () => {
     const app = createApp(scheduler);
     const res = await app.request('/api/bootstrap');
     expect(res.status).toBe(200);
 
-    const body = (await res.json()) as BootstrapResponse;
+    const body = (await res.json()) as BootstrapResponse & Record<string, unknown>;
     expect(body.layers.earthquakes).toHaveLength(1);
-    expect(body.staticGeo.chokepoints).toHaveLength(13);
+    expect('staticGeo' in body).toBe(false);
+    expect('theaters' in body).toBe(false);
     expect(body.markets.macro).toHaveLength(1);
     expect(body.markets.macro[0].countryCode).toBe('VNM');
-    expect(body.theaters.some((t) => t.id === 'east-sea-vn')).toBe(true);
     expect(body.health.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -98,6 +98,13 @@ describe('Hono Backend API Routes', () => {
     expect(fastBody.earthquakes).toHaveLength(1);
     expect(fastBody.vn30).toEqual([]);
     expect(fastBody.vnGold).toEqual([]);
+
+    const slimRes = await app.request('/api/live-fast?vessels=0&quakes=0');
+    const slim = (await slimRes.json()) as LiveFastResponse;
+    expect(slim).not.toHaveProperty('vessels');
+    expect(slim).not.toHaveProperty('earthquakes');
+    expect(slimRes.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(slimRes.headers.get('content-security-policy')).toContain("frame-ancestors 'self'");
 
     const healthRes = await app.request('/api/health');
     expect(healthRes.status).toBe(200);
@@ -137,7 +144,7 @@ describe('Hono Backend API Routes', () => {
     const bootstrap = await (await app.request('/api/bootstrap')).json() as BootstrapResponse;
     const fast = await (await app.request('/api/live-fast')).json() as LiveFastResponse;
     expect(bootstrap.layers.vessels.map((v) => v.id)).toEqual(['fresh']);
-    expect(fast.vessels.map((v) => v.id)).toEqual(['fresh']);
+    expect(fast.vessels!.map((v) => v.id)).toEqual(['fresh']);
     expect(buildMonitorLiveContext(store, now)).not.toContain('Tàu AIS');
     expect(buildDeterministicSitrep(store, now).headline).not.toContain('tàu AIS');
   });

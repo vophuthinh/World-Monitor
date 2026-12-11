@@ -1,7 +1,7 @@
 import { parseFeedDate } from '../lib/feed-date';
 import { XMLParser } from 'fast-xml-parser';
 import type { GoogleTrendGeo, GoogleTrendItem, GoogleTrendsSnapshot } from '@shared/types';
-import { DEFAULT_BROWSER_UA, fetchTextWithTimeout } from '../lib/http';
+import { DEFAULT_BROWSER_UA, fetchTextWithTimeout, sanitizeHttpUrl } from '../lib/http';
 import { globalViTranslator } from '../lib/translator';
 import { decodeHtmlEntities, matchGeoLocation } from './polymarket-news';
 
@@ -61,12 +61,12 @@ export function parseGoogleTrendsRss(
     const parsedTs = rawPubDate ? parseFeedDate(rawPubDate) : Number.NaN;
     const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
 
-    const pictureUrl = readXmlText(entry?.['ht:picture']) || undefined;
+    const pictureUrl = sanitizeHttpUrl(readXmlText(entry?.['ht:picture']));
 
     const rawNews = entry?.['ht:news_item'];
     const firstNews = Array.isArray(rawNews) ? rawNews[0] : rawNews;
     const topNewsTitle = firstNews ? readXmlText(firstNews['ht:news_item_title']) || undefined : undefined;
-    const topNewsUrl = firstNews ? readXmlText(firstNews['ht:news_item_url']) || undefined : undefined;
+    const topNewsUrl = firstNews ? sanitizeHttpUrl(readXmlText(firstNews['ht:news_item_url'])) : undefined;
     const topNewsSource = firstNews ? readXmlText(firstNews['ht:news_item_source']) || undefined : undefined;
 
     const geoCode = geo === 'VN' ? 'VN' : 'US';

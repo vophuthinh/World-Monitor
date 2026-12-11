@@ -1,9 +1,8 @@
 import { CII_BAND_STYLE } from './shared';
 import type { computeCountryInstabilityScores } from '@shared/intelligence';
 
-export function InstabilityIndexSection({ ciiScores, onFlyToLocation }: {
+export function InstabilityIndexSection({ ciiScores }: {
   ciiScores: ReturnType<typeof computeCountryInstabilityScores>;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
 }) {
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
@@ -19,11 +18,9 @@ export function InstabilityIndexSection({ ciiScores, onFlyToLocation }: {
         {ciiScores.map((row) => {
           const style = CII_BAND_STYLE[row.band];
           return (
-            <button
+            <div
               key={row.code}
-              type="button"
-              onClick={() => onFlyToLocation(row.lat, row.lon, 5.2)}
-              className={`flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-slate-900 ${
+              className={`flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left ${
                 row.isVietnam ? 'bg-emerald-500/8' : ''
               }`}
             >
@@ -42,12 +39,12 @@ export function InstabilityIndexSection({ ciiScores, onFlyToLocation }: {
               <div className="shrink-0 text-right font-mono tabular-nums">
                 <div className="text-[13px] font-bold text-slate-100">{row.score}/100</div>
                 <span
-                  className={`inline-block rounded border px-1 py-0.2 text-xs font-semibold ${style.badge}`}
+                  className={`inline-block rounded border px-1 py-0.5 text-xs font-semibold ${style.badge}`}
                 >
                   {row.isVietnam && row.band === 'LOW' ? 'STABLE · LOW' : row.band}
                 </span>
               </div>
-            </button>
+            </div>
           );
         })}
       </div>

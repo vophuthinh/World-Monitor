@@ -1,10 +1,9 @@
 import { createSearchMatcher } from '@shared/search';
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowSquareOut,
   Broadcast,
   ChartLineUp,
-  Crosshair,
   Fire,
   GlobeHemisphereEast,
   Lightning,
@@ -13,7 +12,8 @@ import {
   Translate,
 } from '@phosphor-icons/react';
 import type { NewsItem, NewsStreamSource, NewsStreamStats } from '@shared/types';
-import { type NewsFilterId, formatRelativeTime, sourceBadgeStyle } from './shared';
+import { type NewsFilterId, sourceBadgeStyle } from './shared';
+import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
 import { VietnamFlagIcon } from '../ui/TacticalIcons';
 
@@ -26,10 +26,10 @@ export interface NewsFirehoseTabProps {
   news: NewsItem[];
   newsStreamStats?: NewsStreamStats;
   freshNewsIds?: ReadonlySet<string>;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   translateVi: boolean;
   onToggleTranslateVi: () => void;
   jumpPayload: NewsJumpPayload | null;
+  onConsumeJump?: (seq: number) => void;
 }
 
 const STREAM_LABELS: Record<NewsStreamSource, string> = {
@@ -39,14 +39,16 @@ const STREAM_LABELS: Record<NewsStreamSource, string> = {
   reddit: 'Reddit',
 };
 
+const normalizeSourceOption = (s: string) => s.replace(/\s*\(▲\d+\)\s*$/, '').trim();
+
 const NewsFirehoseTab = memo(function NewsFirehoseTab({
   news,
   newsStreamStats,
   freshNewsIds,
-  onFlyToLocation,
   translateVi,
   onToggleTranslateVi,
   jumpPayload,
+  onConsumeJump,
 }: NewsFirehoseTabProps) {
   const [newsFilter, setNewsFilter] = useState<NewsFilterId>('all');
   const [newsQuery, setNewsQuery] = useState('');
@@ -80,11 +82,14 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
     setLocationFilter('');
     setStreamFilter('');
     setHoursFilter('');
-  }, [jumpPayload]);
+    onConsumeJump?.(jumpPayload.seq);
+  }, [jumpPayload, onConsumeJump]);
 
   const sources = useMemo(() => {
-    const values = new Set(news.map((item) => item.source).filter(Boolean));
-    if (sourceFilter) values.add(sourceFilter);
+    const values = new Set(
+      news.map((item) => normalizeSourceOption(item.source)).filter(Boolean),
+    );
+    if (sourceFilter) values.add(normalizeSourceOption(sourceFilter));
     return [...values].sort((a, b) => a.localeCompare(b, 'vi'));
   }, [news, sourceFilter]);
 
@@ -121,7 +126,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
       } else if (newsFilter !== 'all' && item.category !== newsFilter) {
         return false;
       }
-      if (sourceFilter && item.source !== sourceFilter) return false;
+      if (sourceFilter && normalizeSourceOption(item.source) !== normalizeSourceOption(sourceFilter)) return false;
       if (locationFilter && item.matchedLocation !== locationFilter) return false;
       if (streamFilter && item.streamSource !== streamFilter) return false;
       if (hoursFilter && (!Number.isFinite(item.publishedAt) || item.publishedAt <= 0 ||
@@ -144,6 +149,13 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
     }
     return matched;
   }, [news, newsFilter, deferredNewsQuery, sourceFilter, locationFilter, streamFilter, hoursFilter, now]);
+  const sortedNews = useMemo(
+    () =>
+      newsFilter === 'hot_multi'
+        ? filteredNews
+        : sortNewestFirst([...filteredNews], (x) => x.publishedAt),
+    [filteredNews, newsFilter],
+  );
 
   const extraFilterCount = [sourceFilter, locationFilter, streamFilter, hoursFilter].filter(Boolean).length;
 
@@ -240,6 +252,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         <div className="relative">
           <MagnifyingGlass
             size={13}
+            aria-hidden="true"
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
@@ -250,8 +263,18 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             onChange={(e) => setNewsQuery(e.target.value)}
             placeholder="Tìm BBC World, tin Tiếng Việt, OSINT hoặc địa danh..."
             aria-label="Tìm tin tức"
-            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
+            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-7 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
+          {newsQuery && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa tìm kiếm"
+              onClick={() => setNewsQuery('')}
+              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-sm leading-none text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            >
+              ×
+            </button>
+          )}
         </div>
 
         <details className="rounded-md border border-slate-800 bg-slate-900/70">
@@ -311,29 +334,31 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         </p>
       </div>
 
-      <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
+      <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredNews.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             Không có bản tin nào khớp điều kiện lọc.
           </div>
         ) : (
           <>
-            {filteredNews.slice(0, visibleLimit).map((item) => {
+            {sortedNews.slice(0, visibleLimit).map((item, index, shown) => {
+              const dayKey = dayKeyOf(item.publishedAt);
               const isTranslated =
                 Boolean(item.titleVi) && item.titleVi !== item.title && item.category !== 'vietnam';
               const headline = translateVi ? item.titleVi || item.title : item.title;
               const isFresh = freshNewsIds?.has(item.id) ?? false;
 
               return (
+                <Fragment key={item.id}>
+                {startsNewDay(shown, index, (x) => dayKeyOf(x.publishedAt)) && <DayHeading dayKey={dayKey} />}
                 <article
-                  key={item.id}
                   className={`perf-card px-3 py-2.5 transition-colors duration-500 hover:bg-slate-900/65 ${
                     isFresh ? 'bg-cyan-500/12' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 font-mono text-xs">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className={`truncate rounded px-1.5 py-0.2 font-semibold ${sourceBadgeStyle(item)}`}>
+                      <span className={`truncate rounded px-1.5 py-0.5 font-semibold ${sourceBadgeStyle(item)}`}>
                         {item.source}
                       </span>
                       {(item.corroborationCount ?? 1) >= 2 && (
@@ -343,26 +368,26 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                               ? `Cùng đưa tin: ${item.corroboratedSources.join(', ')}`
                               : `${item.corroborationCount} tòa soạn độc lập cùng đưa tin`
                           }
-                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-amber-400/50 bg-amber-500/18 px-1.5 py-0.2 text-xs font-semibold text-amber-200"
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-amber-400/50 bg-amber-500/18 px-1.5 py-0.5 text-xs font-semibold text-amber-200"
                         >
                           <Fire size={10} weight="fill" className="text-orange-400" />
                           {item.corroborationCount} nguồn
                         </span>
                       )}
                       {item.isLiveStream && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-cyan-500/15 px-1 py-0.2 text-xs font-semibold text-cyan-300">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-cyan-500/15 px-1 py-0.5 text-xs font-semibold text-cyan-300">
                           <Lightning size={9} weight="fill" />
                           LIVE
                         </span>
                       )}
                       {translateVi && isTranslated && (
-                        <span className="shrink-0 rounded bg-emerald-500/15 px-1 py-0.2 text-xs text-emerald-300">
+                        <span className="shrink-0 rounded bg-emerald-500/15 px-1 py-0.5 text-xs text-emerald-300">
                           VI
                         </span>
                       )}
                     </div>
-                    <span className="shrink-0 text-slate-500 tabular-nums">
-                      {formatRelativeTime(item.publishedAt)}
+                    <span className="shrink-0 font-medium text-slate-300 tabular-nums">
+                      {<ItemTime ts={item.publishedAt} />}
                     </span>
                   </div>
 
@@ -382,15 +407,8 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                   )}
 
                   <div className="mt-1.5 flex items-center justify-between">
-                    {item.matchedLat !== undefined && item.matchedLon !== undefined ? (
-                      <button
-                        type="button"
-                        onClick={() => onFlyToLocation(item.matchedLat!, item.matchedLon!, 5.5)}
-                        className="inline-flex items-center gap-1 rounded border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 font-mono text-xs font-medium text-cyan-300 transition hover:bg-cyan-500/20 active:scale-[0.98]"
-                      >
-                        <Crosshair size={11} />
-                        Bay tới: {item.matchedLocation}
-                      </button>
+                    {item.matchedLocation ? (
+                      <span className="font-mono text-xs text-slate-400">{item.matchedLocation}</span>
                     ) : (
                       <span />
                     )}
@@ -404,6 +422,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                     </a>
                   </div>
                 </article>
+                </Fragment>
               );
             })}
             {filteredNews.length > visibleLimit && (

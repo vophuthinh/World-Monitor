@@ -102,28 +102,28 @@ describe('SnapshotStore (2-Tier RAM + Atomic Disk with selectSourceSnapshot)', (
   it('transitions to error and drops data once retainedUntil expires during prolonged outage', async () => {
     const store = new SnapshotStore(cacheDir);
     store.register({
-      id: 'weather-radar',
-      label: 'RainViewer Radar',
+      id: 'space-weather',
+      label: 'Space weather',
       intervalMs: 300_000,
       retainMs: 7_200_000,
       countItems: () => 1,
     });
 
     const t0 = 1_700_000_000_000;
-    await store.refresh('weather-radar', async () => ({ path: '/v2/radar/123' }), t0);
+    await store.refresh('space-weather', async () => ({ kp: 3 }), t0);
 
     const expiredNow = t0 + 7_200_001;
     const result = await store.refresh(
-      'weather-radar',
+      'space-weather',
       async () => {
-        throw new Error('RainViewer unreachable');
+        throw new Error('Upstream unreachable');
       },
       expiredNow,
     );
 
     expect(result).toBeNull();
-    expect(store.get('weather-radar', expiredNow)).toBeNull();
-    expect(store.getHealth('weather-radar', expiredNow)?.status).toBe('error');
+    expect(store.get('space-weather', expiredNow)).toBeNull();
+    expect(store.getHealth('space-weather', expiredNow)?.status).toBe('error');
   });
 
   it('deduplicates concurrent in-flight refresh calls for the same collector', async () => {

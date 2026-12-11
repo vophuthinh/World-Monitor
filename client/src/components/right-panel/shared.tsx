@@ -51,7 +51,7 @@ export function sourceBadgeStyle(item: NewsItem): string {
   if (item.category === 'finance') {
     return 'bg-amber-500/15 text-amber-300';
   }
-  return 'bg-slate-800 text-slate-300';
+  return 'border border-sky-500/45 bg-sky-500/18 text-sky-200';
 }
 
 export function techBadgeStyle(item: TechCyberItem): string {
@@ -117,7 +117,7 @@ export function legalBadgeStyle(item: PolicyLegalItem): string {
   if (item.docType === 'quyet_dinh_tt') {
     return 'border border-sky-500/40 bg-sky-500/15 text-sky-200';
   }
-  return 'border border-slate-700 bg-slate-800 text-slate-300';
+  return 'border border-teal-500/45 bg-teal-500/18 text-teal-200';
 }
 
 export const AQI_BADGE_STYLE: Record<AqiBand, { label: string; cls: string }> = {
@@ -165,7 +165,7 @@ export function MiniSparkline({ values, positive }: { values?: number[]; positiv
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0 overflow-visible">
       <polyline
         fill="none"
-        stroke={positive ? '#34d399' : '#fb7185'}
+        stroke={positive ? 'var(--color-emerald-400)' : 'var(--color-rose-400)'}
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -223,7 +223,7 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
               : `Nhật ký điểm hàng ngày (${observedCount} ngày)`}
           </span>
           {reconstructedCount > 0 && (
-            <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1 py-0.1 text-[10px] font-bold text-amber-200">
+            <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1 py-0.5 text-[11px] font-bold text-amber-200">
               KHÔNG DÙNG BACKTEST
             </span>
           )}
@@ -237,7 +237,7 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
           {deltaCompass}đ ({first.date.slice(5)} → {latest.date.slice(5)})
         </span>
       </div>
-      <svg viewBox={`0 0 ${w} ${h}`} className="h-[52px] w-full overflow-visible text-slate-700">
+      <svg viewBox={`0 0 ${w} ${h}`} className="h-[52px] w-full overflow-visible text-slate-500">
         <line
           x1={padX}
           y1={h / 2}
@@ -248,12 +248,12 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
           strokeWidth="1"
         />
         {formulaChange > 0 && (
-          <line x1={changeX} y1={0} x2={changeX} y2={h} stroke="#fbbf24" strokeDasharray="4 2" strokeWidth="1" />
+          <line x1={changeX} y1={0} x2={changeX} y2={h} stroke="var(--color-amber-400)" strokeDasharray="4 2" strokeWidth="1" />
         )}
         {hasFullVnMacro && (
           <polyline
             fill="none"
-            stroke="#38bdf8"
+            stroke="var(--color-sky-400)"
             strokeOpacity="0.65"
             strokeWidth="1.25"
             strokeDasharray="3 2"
@@ -263,7 +263,7 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
         )}
         <polyline
           fill="none"
-          stroke="#10b981"
+          stroke="var(--color-emerald-400)"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -312,7 +312,7 @@ export function renderInlineMarkdown(raw: string): ReactNode[] {
       return (
         <code
           key={idx}
-          className="rounded border border-slate-700/80 bg-slate-800/90 px-1 py-0.2 font-mono text-xs text-cyan-200"
+          className="rounded border border-slate-700/80 bg-slate-800/90 px-1 py-0.5 font-mono text-xs text-cyan-200"
         >
           {part.slice(1, -1)}
         </code>
@@ -357,7 +357,7 @@ export function FormattedAiMarkdown({ text }: { text: string }) {
           if (tagMatch) {
             return (
               <div key={idx} className="flex items-start gap-1.5">
-                <span className="mt-0.5 shrink-0 rounded border border-emerald-500/35 bg-emerald-500/12 px-1 py-0.1 font-mono text-xs font-bold text-emerald-300">
+                <span className="mt-0.5 shrink-0 rounded border border-emerald-500/35 bg-emerald-500/12 px-1 py-0.5 font-mono text-xs font-bold text-emerald-300">
                   {tagMatch[1]}
                 </span>
                 <span className="min-w-0 flex-1">{renderInlineMarkdown(tagMatch[2])}</span>

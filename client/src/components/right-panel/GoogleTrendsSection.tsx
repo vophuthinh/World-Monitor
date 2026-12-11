@@ -1,7 +1,6 @@
 import {
   ArrowsClockwise,
   ArrowSquareOut,
-  Crosshair,
   Fire,
   GlobeHemisphereWest,
   MagnifyingGlass,
@@ -11,13 +10,12 @@ import type { CollectorId, GoogleTrendGeo, GoogleTrendsSnapshot } from '@shared/
 import { safeHref } from '../../lib/safe-href';
 import { VietnamFlagIcon } from '../ui/TacticalIcons';
 
-export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo, setTrendGeo, translateVi, onFlyToLocation, onForceRefresh, refreshingIds }: {
+export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo, setTrendGeo, translateVi, onForceRefresh, refreshingIds }: {
   activeGoogleTrends: GoogleTrendsSnapshot['global'];
   googleTrends?: GoogleTrendsSnapshot;
   trendGeo: GoogleTrendGeo;
   setTrendGeo: (geo: GoogleTrendGeo) => void;
   translateVi: boolean;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   refreshingIds?: ReadonlySet<string>;
 }) {
@@ -84,7 +82,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
       </div>
 
       {activeGoogleTrends.length === 0 ? (
-        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 py-4 text-center text-xs text-slate-400">
+        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 px-3 py-4 text-center text-xs text-slate-400">
           Đang kéo luồng xu hướng tìm kiếm trực tiếp từ Google Trends...
         </div>
       ) : (
@@ -117,7 +115,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5 font-mono text-xs">
-                    <span className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.2 font-semibold text-amber-300 tabular-nums">
+                    <span className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 font-semibold text-amber-300 tabular-nums">
                       <Fire size={11} weight="fill" aria-hidden="true" className="shrink-0 text-amber-400" />
                       <span>{tr.approxTraffic}</span>
                     </span>
@@ -133,7 +131,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
                     className="mt-1 block text-xs leading-snug text-slate-300 hover:text-slate-100"
                   >
                     {tr.topNewsSource && (
-                      <span className="mr-1.5 rounded bg-slate-800 px-1 py-0.2 font-mono text-xs text-slate-400">
+                      <span className="mr-1.5 rounded bg-slate-800 px-1 py-0.5 font-mono text-xs text-slate-400">
                         {tr.topNewsSource}
                       </span>
                     )}
@@ -150,16 +148,6 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
                   >
                     Google Trends <ArrowSquareOut size={10} />
                   </a>
-                  {tr.matchedLat !== undefined && tr.matchedLon !== undefined && (
-                    <button
-                      type="button"
-                      onClick={() => onFlyToLocation(tr.matchedLat!, tr.matchedLon!, 5.5)}
-                      className="inline-flex items-center gap-1 text-cyan-300 hover:underline"
-                    >
-                      <Crosshair size={10} />
-                      Bay tới: {tr.matchedLocation}
-                    </button>
-                  )}
                 </div>
               </div>
             );

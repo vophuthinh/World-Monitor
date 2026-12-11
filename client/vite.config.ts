@@ -64,15 +64,12 @@ export default defineConfig({
     target: 'es2023',
     modulePreload: {
       resolveDependencies(_filename, deps) {
-        return deps.filter(
-          (dep) => !dep.includes('vendor-charts') && !dep.includes('vendor-orbital'),
-        );
+        return deps.filter((dep) => !dep.includes('vendor-charts'));
       },
     },
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/maplibre-gl')) return 'maplibre';
           if (
             id.includes('node_modules/react/') ||
             id.includes('node_modules/react-dom/') ||
@@ -86,7 +83,6 @@ export default defineConfig({
           ) {
             return 'vendor-charts';
           }
-          if (id.includes('node_modules/satellite.js')) return 'vendor-orbital';
           return undefined;
         },
       },

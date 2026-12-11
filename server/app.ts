@@ -2,50 +2,51 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { compress } from 'hono/compress';
+import { secureHeaders } from 'hono/secure-headers';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
-import { THEATER_PRESETS, buildStaticGeoBundle } from '@shared/registries/index';
 import { collectExpiredMacroNotices } from '@shared/macro-health';
 import { resolveFreshVessels } from '@shared/maritime-freshness';
 import type {
   AiSitrepSnapshot,
   BootstrapResponse,
+  CloudflareRadarSnapshot,
   GeoPointFeature,
   GoogleTrendsSnapshot,
+  WorldAttentionSnapshot,
   HptCompanyIntelSnapshot,
   LiveFastResponse,
   MacroCountryIndicator,
   MarketSnapshot,
   NewsItem,
   NewsStreamStats,
-  OrbitalSatelliteSnapshot,
   PolicyLegalSnapshot,
   PredictionItem,
   RealtimeServerEvent,
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
-  TropicalCycloneSnapshot,
   VietnamEnvSnapshot,
-  WeatherRadarSnapshot,
-  WeatherSatelliteSnapshot,
 } from '@shared/types';
 import type { CollectorScheduler } from './cache/scheduler';
+import { sanitizeSourceError } from './cache/snapshot-store';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
 import { fetchVnStockChartSeries, isValidVnStockSymbol } from './collectors/markets/vn-stock-chart';
 import { fetchVietnamForecasts } from './collectors/vietnam-forecast';
-import { radarTile } from './collectors/weather-radar';
-import { searchCountries } from './collectors/countries';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
-import { answerMonitorQuestion, generateAiSitrep } from './lib/groq-intel';
+import {
+  answerMonitorQuestion,
+  buildDeterministicSitrep,
+  generateAiSitrep,
+} from './lib/groq-intel';
 import { lookupLiveIocOrCve } from './lib/ioc-scanner';
 import { buildMarketingBrief } from './lib/marketing-brief';
-import { fetchSpotWeather } from './lib/spot-weather';
 import { setBounded } from './lib/bounded-map';
 import type { RegimeHistoryLedger } from './lib/regime-ledger';
 import { RealtimeHub, encodeSseEventFrame } from './realtime/hub';
 
-const STATIC_GEO_BUNDLE = buildStaticGeoBundle();
 /** Cap on simultaneous live (SSE) connections; the API has no login, so anyone on the network can open one. */
 export const MAX_SSE_CLIENTS = 200;
 /** A client that lets this many frames pile up unread is dropped instead of buffered without bound. */
@@ -75,7 +76,7 @@ function allowedHostnames(): Set<string> {
   const hosts = new Set(['localhost', '127.0.0.1', '[::1]']);
   for (const o of (process.env.ALLOWED_ORIGINS ?? '').split(',')) {
     try {
-      hosts.add(new URL(o.trim()).hostname);
+      hosts.add(new URL(o.trim()).hostname.toLowerCase());
     } catch {
       // ignore malformed entry
     }
@@ -83,17 +84,60 @@ function allowedHostnames(): Set<string> {
   return hosts;
 }
 
-/** Socket address by default; X-Forwarded-For only when TRUST_PROXY=1 (header is client-controlled otherwise). */
+export function isAllowedRequestHost(reqUrl: string, rawHostHeader?: string): boolean {
+  const allowed = allowedHostnames();
+  try {
+    const urlHost = new URL(reqUrl).hostname.toLowerCase();
+    if (!allowed.has(urlHost)) return false;
+  } catch {
+    return false;
+  }
+
+  if (rawHostHeader !== undefined) {
+    const trimmed = rawHostHeader.trim();
+    if (!trimmed || /[/?#@\\\s]/.test(trimmed)) return false;
+    try {
+      const parsedHost = new URL(`http://${trimmed}`);
+      if (parsedHost.username || parsedHost.password || parsedHost.pathname !== '/') {
+        return false;
+      }
+      if (!allowed.has(parsedHost.hostname.toLowerCase())) return false;
+    } catch {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+const RATE_LIMIT_MAP_MAX = 5_000;
+
+/** Socket address by default; rightmost X-Forwarded-For (or X-Real-IP fallback) only when TRUST_PROXY=1. */
 function clientIpOf(c: Context): string {
   if (process.env.TRUST_PROXY === '1') {
-    const fwd = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip');
-    if (fwd) return fwd;
+    const xffParts = (c.req.header('x-forwarded-for') ?? '')
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (xffParts.length > 0) {
+      return xffParts[xffParts.length - 1];
+    }
+    const realIp = c.req.header('x-real-ip')?.trim();
+    if (realIp) return realIp;
   }
   try {
     return getConnInfo(c).remote.address ?? 'local';
   } catch {
     return 'local';
   }
+}
+
+/** CSP hashes for the inline theme/bootstrap script of the built page, so they never drift. */
+export function inlineScriptHashes(htmlPath = 'dist/client/index.html'): string[] {
+  if (!existsSync(htmlPath)) return [];
+  return [...readFileSync(htmlPath, 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+    (m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`,
+  );
 }
 
 export function createApp(
@@ -124,24 +168,46 @@ export function createApp(
     return { ok: true, retryAfterMs: 0 };
   };
 
-  // Anti DNS-rebinding: only answer for known Host names.
+  app.use(
+    '*',
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", ...inlineScriptHashes()],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:'],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        // Space-separated origins that may iframe the dashboard, e.g. a SharePoint site.
+        frameAncestors: ["'self'", ...(process.env.FRAME_ANCESTORS?.split(/\s+/).filter(Boolean) ?? [])],
+      },
+      // frame-ancestors covers framing; X-Frame-Options cannot express an allowlist.
+      xFrameOptions: false,
+      strictTransportSecurity: false,
+    }),
+  );
+
+  // Anti DNS-rebinding & malformed Host protection: only answer for valid, known Host names.
   app.use('/api/*', async (c, next) => {
-    if (!allowedHostnames().has(new URL(c.req.url).hostname)) {
+    if (!isAllowedRequestHost(c.req.url, c.req.header('host'))) {
       return c.json({ error: 'Host not allowed' }, 403);
     }
     await next();
   });
 
-  // Anti CSRF: browsers always send Origin on cross-origin writes. CORS only hides responses,
-  // it does not stop a simple POST from executing, so reject untrusted write origins here.
+  // Anti CSRF & cross-site SSE/API exhaustion: block cross-site browser requests across all /api/*
+  // endpoints (including GET /api/stream) unless Origin is explicitly allowlisted, and reject
+  // untrusted Origin headers on state-mutating methods.
   app.use('/api/*', async (c, next) => {
+    const origin = c.req.header('origin');
+    const secFetchSite = c.req.header('sec-fetch-site')?.trim().toLowerCase();
+    if (secFetchSite === 'cross-site' && (!origin || !resolveAllowedOrigin(origin))) {
+      return c.json({ error: 'Cross-site request blocked' }, 403);
+    }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
-      const origin = c.req.header('origin');
       if (origin && !resolveAllowedOrigin(origin)) {
         return c.json({ error: 'Origin not allowed' }, 403);
-      }
-      if (c.req.header('sec-fetch-site') === 'cross-site') {
-        return c.json({ error: 'Cross-site request blocked' }, 403);
       }
     }
     await next();
@@ -241,24 +307,56 @@ export function createApp(
     return c.json(store.getAllHealth());
   });
 
+  const vietnamForecastBuckets = new Map<string, number[]>();
+  let vietnamForecastFailedAt = 0;
+  const VIETNAM_FORECAST_FAIL_COOLDOWN_MS = 10_000;
   app.get('/api/vietnam-forecast', async (c) => {
+    const now = Date.now();
+    const clientIp = clientIpOf(c);
+    const recent = (vietnamForecastBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= 15) {
+      return c.json({ error: 'Tra cứu dự báo Việt Nam quá nhanh, vui lòng đợi ít giây.' }, 429);
+    }
+    setBounded(vietnamForecastBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
+
+    const currentMonth = new Date(now + 7 * 3_600_000).toISOString().slice(0, 7);
+    const cachedMonth = vietnamForecastCache
+      ? new Date(vietnamForecastCache.generatedAt + 7 * 3_600_000).toISOString().slice(0, 7)
+      : '';
+    const isFresh =
+      Boolean(vietnamForecastCache) &&
+      now - vietnamForecastCache!.generatedAt < 6 * 3_600_000 &&
+      currentMonth === cachedMonth;
+
+    if (isFresh && vietnamForecastCache) {
+      return c.json(vietnamForecastCache);
+    }
+
+    if (
+      vietnamForecastFailedAt > 0 &&
+      now - vietnamForecastFailedAt < VIETNAM_FORECAST_FAIL_COOLDOWN_MS
+    ) {
+      if (vietnamForecastCache) {
+        return c.json(vietnamForecastCache);
+      }
+      return c.json({ error: 'Không thể tải dữ liệu dự báo Việt Nam từ World Bank' }, 503);
+    }
+
     try {
-      const now = Date.now();
-      const currentMonth = new Date(now + 7 * 3_600_000).toISOString().slice(0, 7);
-      const cachedMonth = vietnamForecastCache
-        ? new Date(vietnamForecastCache.generatedAt + 7 * 3_600_000).toISOString().slice(0, 7)
-        : '';
-      if (!vietnamForecastCache || now - vietnamForecastCache.generatedAt >= 6 * 3_600_000 || currentMonth !== cachedMonth) {
-        vietnamForecastRequest ??= fetchVietnamForecasts();
-        try {
-          vietnamForecastCache = await vietnamForecastRequest;
-        } finally {
-          vietnamForecastRequest = undefined;
-        }
+      vietnamForecastRequest ??= fetchVietnamForecasts(new Date(now));
+      try {
+        vietnamForecastCache = await vietnamForecastRequest;
+        vietnamForecastFailedAt = 0;
+      } finally {
+        vietnamForecastRequest = undefined;
       }
       return c.json(vietnamForecastCache);
     } catch (error) {
-      console.error('[vietnam-forecast]', error);
+      vietnamForecastFailedAt = Date.now();
+      console.error('[vietnam-forecast]', sanitizeSourceError(error));
+      if (vietnamForecastCache) {
+        return c.json(vietnamForecastCache);
+      }
       return c.json({ error: 'Không thể tải dữ liệu dự báo Việt Nam từ World Bank' }, 503);
     }
   });
@@ -290,65 +388,15 @@ export function createApp(
     if (recent.length >= 15) {
       return c.json({ error: 'Tra cứu IOC/CVE quá nhanh, vui lòng đợi ít giây.' }, 429);
     }
-    setBounded(iocLookupBuckets, clientIp, [...recent, now], 200);
+    setBounded(iocLookupBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
     try {
       const result = await lookupLiveIocOrCve(q);
       return c.json(result);
     } catch (err) {
+      const status = (err as { status?: number })?.status === 503 ? 503 : 400;
       return c.json(
         { error: err instanceof Error ? err.message : 'Không thể tra cứu IOC/CVE' },
-        400,
-      );
-    }
-  });
-
-  const radarTileBuckets = new Map<string, number[]>();
-  app.get('/api/radar-tile/v2/radar/:id{[A-Za-z0-9_]+}/:size{256|512}/:z{[0-7]}/:x{[0-9]+}/:file{[0-9]+\\.png}', async (c) => {
-    const { id, size, z, x, file } = c.req.param();
-    const [zoom, col, row] = [Number(z), Number(x), Number.parseInt(file, 10)];
-    if (col >= 2 ** zoom || row >= 2 ** zoom) return c.json({ error: 'Tile out of range' }, 400);
-    const now = Date.now();
-    // Only frames of the current snapshot, so made-up ids cannot drive outbound requests.
-    const radar = store.get<WeatherRadarSnapshot>('weather-radar', now);
-    if (!radar?.pastFrames.some((f) => f.path === `/v2/radar/${id}`)) {
-      return c.json({ error: 'Unknown radar frame' }, 404);
-    }
-    const clientIp = clientIpOf(c);
-    const recent = (radarTileBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
-    if (recent.length >= 240) {
-      return c.json({ error: 'Quá nhiều yêu cầu ảnh radar, vui lòng đợi ít giây.' }, 429);
-    }
-    setBounded(radarTileBuckets, clientIp, [...recent, now], 200);
-    try {
-      const tile = await radarTile(id, Number(size) as 256 | 512, zoom, col, row);
-      c.header('Cache-Control', 'public, max-age=3600');
-      if (tile.png) return c.body(tile.png, 200, { 'Content-Type': 'image/png' });
-      return c.redirect(tile.redirect!, 302);
-    } catch {
-      return c.json({ error: 'Radar tile unavailable' }, 502);
-    }
-  });
-
-  const spotWeatherBuckets = new Map<string, number[]>();
-  app.get('/api/spot-weather', async (c) => {
-    const lat = Number(c.req.query('lat'));
-    const lon = Number(c.req.query('lon'));
-    if (!Number.isFinite(lat) || lat < -85 || lat > 85 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
-      return c.json({ error: 'Tọa độ lat/lon không hợp lệ' }, 400);
-    }
-    const now = Date.now();
-    const clientIp = clientIpOf(c);
-    const recent = (spotWeatherBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
-    if (recent.length >= 30) {
-      return c.json({ error: 'Đo thời tiết điểm quá nhanh, vui lòng đợi ít giây.' }, 429);
-    }
-    setBounded(spotWeatherBuckets, clientIp, [...recent, now], 200);
-    try {
-      return c.json(await fetchSpotWeather(lat, lon, now));
-    } catch (err) {
-      return c.json(
-        { error: err instanceof Error ? err.message : 'Không thể lấy dữ liệu thời tiết điểm này' },
-        502,
+        status,
       );
     }
   });
@@ -365,7 +413,7 @@ export function createApp(
     if (recent.length >= 30) {
       return c.json({ error: 'Tra cứu biểu đồ cổ phiếu quá nhanh, vui lòng đợi ít giây.' }, 429);
     }
-    setBounded(vnStockChartBuckets, clientIp, [...recent, now], 200);
+    setBounded(vnStockChartBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
     try {
       return c.json(await fetchVnStockChartSeries(symbol, now));
     } catch (err) {
@@ -376,16 +424,21 @@ export function createApp(
 
   app.get('/api/ai-sitrep', async (c) => {
     const existing = store.get<AiSitrepSnapshot>('ai-sitrep');
-    if (existing && Date.now() - existing.generatedAt < 10 * 60_000) {
+    if (existing) {
       return c.json(existing);
     }
-    if (store.getRegistration('ai-sitrep')) {
-      const refreshed = await store.refresh('ai-sitrep', () => generateAiSitrep(store, false));
-      if (refreshed) return c.json(refreshed);
+    if (claimSitrep().ok) {
+      if (store.getRegistration('ai-sitrep')) {
+        const refreshed = await store.refresh('ai-sitrep', () => generateAiSitrep(store, false));
+        return c.json(
+          refreshed ?? store.get<AiSitrepSnapshot>('ai-sitrep') ?? buildDeterministicSitrep(store),
+        );
+      }
+      const sitrep = await generateAiSitrep(store, false);
+      store.set('ai-sitrep', sitrep, 6 * 3_600_000, sitrep.bullets.length);
+      return c.json(sitrep);
     }
-    const sitrep = await generateAiSitrep(store, false);
-    store.set('ai-sitrep', sitrep, 2 * 3_600_000, sitrep.bullets.length);
-    return c.json(sitrep);
+    return c.json(store.get<AiSitrepSnapshot>('ai-sitrep') ?? buildDeterministicSitrep(store));
   });
 
   app.post('/api/ai-sitrep/refresh', async (c) => {
@@ -401,32 +454,13 @@ export function createApp(
     }
     if (store.getRegistration('ai-sitrep')) {
       const refreshed = await store.refresh('ai-sitrep', () => generateAiSitrep(store, true));
-      if (refreshed) return c.json(refreshed);
+      return c.json(
+        refreshed ?? store.get<AiSitrepSnapshot>('ai-sitrep') ?? buildDeterministicSitrep(store),
+      );
     }
     const sitrep = await generateAiSitrep(store, true);
-    store.set('ai-sitrep', sitrep, 2 * 3_600_000, sitrep.bullets.length);
+    store.set('ai-sitrep', sitrep, 6 * 3_600_000, sitrep.bullets.length);
     return c.json(sitrep);
-  });
-
-  const countryLookupBuckets = new Map<string, number[]>();
-  app.get('/api/countries', async (c) => {
-    const query = (c.req.query('q') ?? '').trim();
-    if (query.length < 2 || query.length > 80) return c.json({ error: 'Nhập tên quốc gia từ 2 đến 80 ký tự.' }, 400);
-    const now = Date.now();
-    const clientIp = clientIpOf(c);
-    const recent = (countryLookupBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
-    if (recent.length >= 12) {
-      return c.json({ error: 'Tra cứu quốc gia quá nhanh, vui lòng đợi ít giây.' }, 429);
-    }
-    setBounded(countryLookupBuckets, clientIp, [...recent, now], 200);
-    try {
-      return c.json({ countries: await searchCountries(query) });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Không thể tra cứu quốc gia.';
-      if (message.startsWith('Chưa cấu hình') || message.startsWith('Đã đạt giới hạn')) return c.json({ error: message }, 503);
-      console.error('[countries] lookup failed');
-      return c.json({ error: 'Không thể lấy dữ liệu REST Countries; vui lòng thử lại sau.' }, 502);
-    }
   });
 
   app.post('/api/ai-ask', async (c) => {
@@ -436,9 +470,10 @@ export function createApp(
       const res = await answerMonitorQuestion(String(body?.question ?? ''), store, clientIp);
       return c.json(res);
     } catch (err) {
+      const status = (err as { status?: number })?.status === 429 ? 429 : 400;
       return c.json(
         { error: err instanceof Error ? err.message : 'Không thể xử lý câu hỏi AI' },
-        400,
+        status,
       );
     }
   });
@@ -455,7 +490,7 @@ export function createApp(
     if (recent.length >= 20) {
       return c.json({ error: 'Tra quá nhanh, thử lại sau 1 phút.' }, 429);
     }
-    setBounded(legalValidityBuckets, clientIp, [...recent, now], 200);
+    setBounded(legalValidityBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
     try {
       return c.json({ matches: await lookupLegalValidity(code) });
     } catch (error) {
@@ -485,7 +520,7 @@ export function createApp(
           429,
         );
       }
-      setBounded(policySummaryBuckets, clientIp, [...recent, now], 200);
+      setBounded(policySummaryBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
 
       // Never trust client-supplied title/docCode: they feed the AI prompt and the result is
       // persisted on the item, so take them from the server-side snapshot by id.
@@ -568,11 +603,6 @@ export function createApp(
         natural: store.get<GeoPointFeature[]>('natural-events', now) ?? [],
         geopolitics: store.get<GeoPointFeature[]>('geopolitics-gdelt', now) ?? [],
       },
-      staticGeo: STATIC_GEO_BUNDLE,
-      weatherRadar: store.get<WeatherRadarSnapshot>('weather-radar', now),
-      tropicalCyclones: store.get<TropicalCycloneSnapshot>('tropical-cyclones', now) ?? undefined,
-      weatherSatellite: store.get<WeatherSatelliteSnapshot>('weather-satellite', now) ?? undefined,
-      orbitalSatellites: store.get<OrbitalSatelliteSnapshot>('orbital-satellites', now) ?? undefined,
       markets: {
         quotes: rawMarkets?.quotes ?? [],
         crypto: rawMarkets?.crypto ?? [],
@@ -592,15 +622,21 @@ export function createApp(
       },
       predictions: predictionsPayload,
       news: resolvedNews,
-      theaters: [...THEATER_PRESETS],
       health: store.getAllHealth(now),
       aisStreamConfigured: Boolean(options.aisStreamConfigured),
       newsStreamStats: options.getNewsStreamStats?.(),
       techCyber: store.get<TechCyberSnapshot>('tech-cyber', now) ?? undefined,
       policyLegal: store.get<PolicyLegalSnapshot>('policy-legal', now) ?? undefined,
       googleTrends: store.get<GoogleTrendsSnapshot>('google-trends', now) ?? undefined,
+      worldAttention: store.get<WorldAttentionSnapshot>('world-attention', now) ?? undefined,
       vietnamEnv: store.get<VietnamEnvSnapshot>('vietnam-env', now) ?? undefined,
       spaceWeather: store.get<SpaceWeatherSnapshot>('space-weather', now) ?? undefined,
+      cloudflareRadar: (() => {
+        const snap = store.get<CloudflareRadarSnapshot>('cloudflare-radar', now);
+        if (!snap) return undefined;
+        const h = store.getHealth('cloudflare-radar', now);
+        return h?.status === 'stale' || h?.status === 'error' ? { ...snap, retained: true } : snap;
+      })(),
       hptIntel: store.get<HptCompanyIntelSnapshot>('hpt-intel', now) ?? undefined,
       aiSitrep: store.get<AiSitrepSnapshot>('ai-sitrep', now) ?? undefined,
       regimeHistory: options.regimeLedger
@@ -626,12 +662,9 @@ export function createApp(
 
     const payload: LiveFastResponse = {
       serverTime: now,
-      vessels: resolvedVessels,
-      earthquakes: store.get<GeoPointFeature[]>('earthquakes', now) ?? [],
-      weatherRadar: store.get<WeatherRadarSnapshot>('weather-radar', now),
-      tropicalCyclones: store.get<TropicalCycloneSnapshot>('tropical-cyclones', now) ?? undefined,
-      weatherSatellite: store.get<WeatherSatelliteSnapshot>('weather-satellite', now) ?? undefined,
-      orbitalSatellites: store.get<OrbitalSatelliteSnapshot>('orbital-satellites', now) ?? undefined,
+      // A client on a live SSE stream already has these; they are most of the payload.
+      ...(c.req.query('vessels') === '0' ? {} : { vessels: resolvedVessels }),
+      ...(c.req.query('quakes') === '0' ? {} : { earthquakes: store.get<GeoPointFeature[]>('earthquakes', now) ?? [] }),
       quotes: rawMarkets?.quotes ?? [],
       crypto: rawMarkets?.crypto ?? [],
       fearGreed: rawMarkets?.fearGreed ?? null,
@@ -647,6 +680,12 @@ export function createApp(
       predictions: store.get<PredictionItem[]>('polymarket', now) ?? [],
       googleTrends: store.get<GoogleTrendsSnapshot>('google-trends', now),
       spaceWeather: store.get<SpaceWeatherSnapshot>('space-weather', now) ?? undefined,
+      cloudflareRadar: (() => {
+        const snap = store.get<CloudflareRadarSnapshot>('cloudflare-radar', now);
+        if (!snap) return undefined;
+        const h = store.getHealth('cloudflare-radar', now);
+        return h?.status === 'stale' || h?.status === 'error' ? { ...snap, retained: true } : snap;
+      })(),
       health: store.getAllHealth(now),
     };
 

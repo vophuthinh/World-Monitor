@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { advanceDeadReckoning } from '../shared/dead-reckoning';
 import { createApp } from '../server/app';
 import { CollectorScheduler } from '../server/cache/scheduler';
 import { SnapshotStore } from '../server/cache/snapshot-store';
@@ -275,65 +274,6 @@ describe('Realtime Streaming Engine (SSE Hub, Binance WS, AIS Vessels & Dead-Rec
       expect(parseAisStreamMessage(frame(timestamp), now)).toBeNull();
     }
     expect(parseAisStreamMessage(frame(new Date(now - 2000).toISOString()), now, undefined, ship)).toBeNull();
-  });
-
-  it('uses vessel course rather than heading and does not extrapolate or alert with unavailable AIS speed', () => {
-    const now = Date.now();
-    const parse = (Sog: number, Cog?: number) => parseAisStreamMessage(JSON.stringify({
-      MetaData: { MMSI: 574123888, ShipName: 'PACIFIC TRADER', latitude: 10, longitude: 107, time_utc: new Date(now).toISOString() },
-      Message: { PositionReport: { Sog, Cog, TrueHeading: 0 } },
-    }), now)!;
-    const moving = parse(10, 90);
-    const moved = advanceDeadReckoning([moving], now + 10_000)[0];
-    expect(moved.lat).toBeCloseTo(moving.lat, 8);
-    expect(moved.lon).toBeGreaterThan(moving.lon);
-    const unknownCourse = parse(10, 360);
-    expect(advanceDeadReckoning([unknownCourse], now + 10_000)[0]).toEqual(unknownCourse);
-    const unknownSpeed = parse(102.3, 90);
-    expect(unknownSpeed.meta.speedKt).toBeNull();
-    expect(advanceDeadReckoning([unknownSpeed], now + 10_000)[0]).toEqual(unknownSpeed);
-    const hub = new RealtimeHub();
-    const alerts: string[] = [];
-    hub.subscribe((event) => { if (event.type === 'breaking_alert') alerts.push(event.alert.id); });
-    hub.ingestForAlerts('maritime-vessels', [], now);
-    hub.ingestForAlerts('maritime-vessels', [unknownSpeed], now + 1000);
-    expect(alerts).toEqual([]);
-    const [digitraffic] = normalizeDigitrafficVessels({
-      features: [{ mmsi: 574123888, geometry: { coordinates: [107, 10] }, properties: {
-        sog: 102.3, cog: 90, heading: 0, timestampExternal: now,
-      } }],
-    }, now);
-    expect(digitraffic.meta).toMatchObject({ speedKt: null, courseDeg: 90 });
-    expect(advanceDeadReckoning([digitraffic], now + 10_000)[0]).toEqual(digitraffic);
-  });
-
-  it('extrapolates spherical dead-reckoning positions accurately and clamps max drift', () => {
-    const t0 = 1_700_000_000_000;
-    const vessel = {
-      id: 'ais:574999',
-      layer: 'vessels' as const,
-      title: 'FAST CARGO',
-      category: 'cargo',
-      severity: 'low' as const,
-      lat: 15.0,
-      lon: 112.0,
-      timestamp: t0,
-      source: 'AIS',
-      heading: 0, // Due North
-      meta: { speedKt: 360, courseDeg: 0, onGround: false },
-    };
-
-    // 10 seconds at 360 knots (= 185.2 m/s -> 1,852 m = 1 nautical mile = 1/60 deg lat ~= 0.01665 deg)
-    const moved = advanceDeadReckoning([vessel], t0 + 10_000, 25)[0];
-    expect(moved.lat).toBeGreaterThan(15.015);
-    expect(moved.lat).toBeLessThan(15.018);
-    expect(moved.lon).toBeCloseTo(112.0, 4);
-
-    // Clamped at 25s even if 120s elapsed without new packet
-    const clamped = advanceDeadReckoning([vessel], t0 + 120_000, 25)[0];
-    const at25s = advanceDeadReckoning([vessel], t0 + 25_000, 25)[0];
-    expect(clamped.lat).toBeCloseTo(at25s.lat, 5);
-    expect(advanceDeadReckoning([{ ...vessel }], t0 + 180_000, 25)[0]).toEqual(clamped);
   });
 
   it('streams SSE frames from GET /api/stream without gzip buffering', async () => {

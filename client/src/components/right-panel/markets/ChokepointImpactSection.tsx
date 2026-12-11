@@ -1,13 +1,11 @@
-import { Anchor, Boat, Crosshair, Flame } from '@phosphor-icons/react';
+import { Anchor, Boat, Flame } from '@phosphor-icons/react';
 import type { evaluateChokepointMarketImpacts } from '@shared/catalysts-and-chokepoints';
 
 export function ChokepointImpactSection({
   chokepointImpacts,
-  onFlyToLocation,
   embedded = false,
 }: {
   chokepointImpacts: ReturnType<typeof evaluateChokepointMarketImpacts>;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   embedded?: boolean;
 }) {
   if (!(chokepointImpacts.length > 0)) return null;
@@ -42,18 +40,9 @@ export function ChokepointImpactSection({
                   <span className="truncate text-xs font-semibold text-slate-100">
                     {cp.name}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onFlyToLocation(cp.lat, cp.lon, cp.zoom)}
-                    title={`Bay tới ${cp.name} trên bản đồ`}
-                    className="inline-flex shrink-0 items-center gap-1 rounded border border-cyan-500/35 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[11px] text-cyan-300 transition hover:bg-cyan-500/20"
-                  >
-                    <Crosshair size={10} />
-                    <span>Bản đồ</span>
-                  </button>
                 </div>
                 <span
-                  className={`shrink-0 rounded border px-1.5 py-0.2 font-mono text-[11px] font-bold tabular-nums ${statusCls}`}
+                  className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${statusCls}`}
                 >
                   {cp.statusLabel} · {cp.disruptionScore}
                 </span>

@@ -174,7 +174,7 @@ export function InvestmentCompassSection({
               </div>
               <div className="mt-1.5">
                 <span
-                  className={`inline-block rounded border px-1.5 py-0.2 font-mono text-[11px] font-semibold ${
+                  className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
                     sig.tone === 'bullish'
                       ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                       : sig.tone === 'bearish'

@@ -9,7 +9,13 @@ import type {
   VietnamEnvSnapshot,
   VietnamWeatherAlert,
 } from '@shared/types';
-import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
+import {
+  DEFAULT_BROWSER_UA,
+  NAMED_APP_UA,
+  fetchJsonWithTimeout,
+  fetchTextWithTimeout,
+  sanitizeHttpUrl,
+} from '../lib/http';
 import { decodeHtmlEntities, matchGeoLocation } from './polymarket-news';
 
 export interface VietnamStationDef {
@@ -18,13 +24,24 @@ export interface VietnamStationDef {
   region: 'mainland' | 'maritime';
   lat: number;
   lon: number;
+  riverLat?: number;
+  riverLon?: number;
 }
 
 // Keep indices 0..5 in exact legacy order for backward compatibility with existing unit tests,
 // followed by 9 regional & island stations spanning Mekong Delta, Central Highlands, North-Central & Gulf islands.
 export const VIETNAM_STATIONS: readonly VietnamStationDef[] = [
   { id: 'vn-hcmc', name: 'TP.HCM', region: 'mainland', lat: 10.7769, lon: 106.7009 },
-  { id: 'vn-hanoi', name: 'Hà Nội', region: 'mainland', lat: 21.0285, lon: 105.8542 },
+  {
+    id: 'vn-hanoi',
+    name: 'Hà Nội',
+    region: 'mainland',
+    lat: 21.0285,
+    lon: 105.8542,
+    // Verified GloFAS v4 main Red River channel cell in Hanoi (~750-800+ m³/s; avoids 0.1 m³/s urban land cell)
+    riverLat: 20.975,
+    riverLon: 105.875,
+  },
   { id: 'vn-danang', name: 'Đà Nẵng', region: 'mainland', lat: 16.0544, lon: 108.2022 },
   { id: 'vn-haiphong', name: 'Hải Phòng · VBB', region: 'mainland', lat: 20.8449, lon: 106.6881 },
   { id: 'vn-hoang-sa', name: 'QĐ. Hoàng Sa', region: 'maritime', lat: 16.53, lon: 111.62 },
@@ -44,7 +61,12 @@ const NCHMF_WEATHER_RSS_URL =
   'https://news.google.com/rss/search?q=(site:nchmf.gov.vn+OR+%22Trung+t%C3%A2m+D%E1%BB%B1+b%C3%A1o+Kh%C3%AD+t%C6%B0%E1%BB%A3ng+Th%E1%BB%A7y+v%C4%83n+Qu%E1%BB%91c+gia%22+OR+%22%C3%A1p+th%E1%BA%A5p+nhi%E1%BB%87t+%C4%91%E1%BB%9Bi%22+OR+%22b%C3%A3o+tr%C3%AAn+Bi%E1%BB%83n+%C4%90%C3%B4ng%22+OR+%22c%E1%BA%A3nh+b%C3%A1o+l%C5%A9+qu%C3%A9t%22+OR+%22kh%C3%B4ng+kh%C3%AD+l%E1%BA%A1nh+t%C4%83ng+c%C6%B0%E1%BB%9Dng%22)+when:7d&hl=vi&gl=VN&ceid=VN:vi';
 
 export interface OpenMeteoForecastEntry {
-  hourly?: { time?: string[]; precipitation?: Array<number | null>; wind_speed_10m?: Array<number | null> };
+  hourly?: {
+    time?: string[];
+    temperature_2m?: Array<number | null>;
+    precipitation?: Array<number | null>;
+    wind_speed_10m?: Array<number | null>;
+  };
   current?: {
     temperature_2m?: number;
     relative_humidity_2m?: number;
@@ -84,9 +106,11 @@ export interface OpenMeteoMarineEntry {
 
 export function normalizeRiverDischarge(payload: unknown): NonNullable<VietnamEnvSnapshot['riverDischarge']> {
   if (!Array.isArray(payload)) return [];
+  const hcmc = VIETNAM_STATIONS[0];
+  const hanoi = VIETNAM_STATIONS[1];
   const cities = [
-    { city: 'TP.HCM', lat: 10.7769, lon: 106.7009 },
-    { city: 'Hà Nội', lat: 21.0285, lon: 105.8542 },
+    { city: 'TP.HCM', lat: hcmc.riverLat ?? hcmc.lat, lon: hcmc.riverLon ?? hcmc.lon },
+    { city: 'Hà Nội', lat: hanoi.riverLat ?? 21.06, lon: hanoi.riverLon ?? 105.86 },
   ];
   return cities.flatMap(({ city, lat, lon }, index) => {
     const row = payload[index] as { latitude?: unknown; longitude?: unknown; daily?: { time?: unknown; river_discharge?: unknown } } | undefined;
@@ -148,12 +172,39 @@ function classifyUsAqiBand(aqi: number): AqiBand {
   return 'hazardous';
 }
 
+function findNearestFiniteHourlyTemp(
+  hourly?: OpenMeteoForecastEntry['hourly'],
+  localHourPrefix?: string,
+): number | undefined {
+  const temps = hourly?.temperature_2m;
+  if (!Array.isArray(temps) || temps.length === 0) return undefined;
+  const anchorRaw =
+    localHourPrefix && Array.isArray(hourly?.time)
+      ? hourly!.time!.findIndex((t) => typeof t === 'string' && t.startsWith(localHourPrefix))
+      : -1;
+  const anchor = anchorRaw >= 0 ? anchorRaw : 0;
+  for (let dist = 0; dist < temps.length; dist += 1) {
+    for (const candidateIdx of [anchor + dist, anchor - dist]) {
+      if (candidateIdx >= 0 && candidateIdx < temps.length) {
+        const val = temps[candidateIdx];
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          return val;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
 export function normalizeVietnamEnvLocations(
   forecasts: OpenMeteoForecastEntry[],
   aqis: OpenMeteoAqiEntry[],
   marines: OpenMeteoMarineEntry[] = [],
+  previousLocations: readonly VietnamEnvLocation[] = [],
+  localHourPrefix?: string,
 ): VietnamEnvLocation[] {
   const out: VietnamEnvLocation[] = [];
+  const prevById = new Map(previousLocations.map((loc) => [loc.id, loc]));
   let mainlandIdx = 0;
   let maritimeIdx = 0;
 
@@ -161,13 +212,23 @@ export function normalizeVietnamEnvLocations(
     const st = VIETNAM_STATIONS[idx];
     const entry = forecasts[idx];
     const fc = entry?.current;
+    const prevLoc = prevById.get(st.id);
     if (!fc) {
       if (st.region === 'mainland') mainlandIdx += 1;
       else maritimeIdx += 1;
       continue;
     }
 
-    const tempC = Number((Number(fc.temperature_2m) || 0).toFixed(1));
+    const directTemp = fc.temperature_2m != null ? Number(fc.temperature_2m) : Number.NaN;
+    const fallbackTemp = Number.isFinite(directTemp)
+      ? directTemp
+      : (findNearestFiniteHourlyTemp(entry?.hourly, localHourPrefix) ?? prevLoc?.tempC);
+    if (fallbackTemp === undefined || !Number.isFinite(fallbackTemp)) {
+      if (st.region === 'mainland') mainlandIdx += 1;
+      else maritimeIdx += 1;
+      continue;
+    }
+    const tempC = Number(fallbackTemp.toFixed(1));
     const humidityRaw = Number(fc.relative_humidity_2m);
     const humidityPct = Number.isFinite(humidityRaw) ? Math.round(humidityRaw) : undefined;
     const precipRaw = Number(fc.precipitation);
@@ -188,7 +249,8 @@ export function normalizeVietnamEnvLocations(
     const windDirDeg = Number.isFinite(windDirRaw) ? Math.round(windDirRaw) : undefined;
     const windDirLabel = degToCompassVi(windDirDeg);
 
-    const weatherCode = Number(fc.weather_code ?? 1);
+    const rawWeatherCode = fc.weather_code != null ? Number(fc.weather_code) : Number.NaN;
+    const weatherCode = Number.isFinite(rawWeatherCode) ? rawWeatherCode : (prevLoc?.weatherCode ?? 1);
     const beaufortScale = kmhToBeaufort(Math.max(windKmh, windGustKmh * 0.8));
 
     let usAqi: number | undefined;
@@ -273,6 +335,36 @@ const vnEnvXmlParser = new XMLParser({
   trimValues: true,
 });
 
+function readEnvXmlText(val: unknown): string {
+  if (typeof val === 'string') return decodeHtmlEntities(val);
+  if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+  if (val && typeof val === 'object' && '#text' in (val as Record<string, unknown>)) {
+    return readEnvXmlText((val as Record<string, unknown>)['#text']);
+  }
+  return '';
+}
+
+function readEnvXmlLink(rawLink: unknown, baseOrigin?: string): string | undefined {
+  if (typeof rawLink === 'string') return sanitizeHttpUrl(rawLink, baseOrigin);
+  if (Array.isArray(rawLink)) {
+    let fallback: string | undefined;
+    for (const item of rawLink) {
+      if (item && typeof item === 'object' && (item as Record<string, unknown>)['@_rel'] === 'alternate') {
+        const alt = readEnvXmlLink(item, baseOrigin);
+        if (alt) return alt;
+      }
+      fallback ??= readEnvXmlLink(item, baseOrigin);
+    }
+    return fallback;
+  }
+  if (rawLink && typeof rawLink === 'object') {
+    const obj = rawLink as Record<string, unknown>;
+    if (typeof obj['@_href'] === 'string') return sanitizeHttpUrl(obj['@_href'], baseOrigin);
+    if (typeof obj['#text'] === 'string') return sanitizeHttpUrl(obj['#text'], baseOrigin);
+  }
+  return undefined;
+}
+
 export function parseNchmfWeatherRss(xml: string, fallbackNow = Date.now()): VietnamWeatherAlert[] {
   if (!xml) return [];
   try {
@@ -283,9 +375,9 @@ export function parseNchmfWeatherRss(xml: string, fallbackNow = Date.now()): Vie
     const seenTitles = new Set<string>();
 
     for (const entry of entries.slice(0, 12)) {
-      const fullTitle = decodeHtmlEntities(String(entry?.title ?? '')).trim();
-      const link = String(entry?.link ?? '').trim();
-      if (!fullTitle || !link.startsWith('http')) continue;
+      const fullTitle = readEnvXmlText(entry?.title).trim();
+      const link = readEnvXmlLink(entry?.link);
+      if (!fullTitle || !link) continue;
 
       let title = fullTitle;
       let source = 'NCHMF / Báo chí KTTV';
@@ -314,7 +406,7 @@ export function parseNchmfWeatherRss(xml: string, fallbackNow = Date.now()): Vie
       }
 
       const rawPub = String(entry?.pubDate ?? '');
-      const parsedTs = rawPub ? parseFeedDate(rawPub) : Number.NaN;
+      const parsedTs = rawPub ? parseFeedDate(rawPub, { preferDayFirst: true }) : Number.NaN;
       const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
 
       out.push({
@@ -336,7 +428,9 @@ export function parseNchmfWeatherRss(xml: string, fallbackNow = Date.now()): Vie
   }
 }
 
-export async function fetchVietnamEnvironment(): Promise<VietnamEnvSnapshot> {
+export async function fetchVietnamEnvironment(
+  previous?: VietnamEnvSnapshot | null,
+): Promise<VietnamEnvSnapshot> {
   const now = Date.now();
   const lats = VIETNAM_STATIONS.map((s) => s.lat).join(',');
   const lons = VIETNAM_STATIONS.map((s) => s.lon).join(',');
@@ -349,10 +443,14 @@ export async function fetchVietnamEnvironment(): Promise<VietnamEnvSnapshot> {
   const sLats = seaStations.map((s) => s.lat).join(',');
   const sLons = seaStations.map((s) => s.lon).join(',');
 
-  const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,relative_humidity_2m,precipitation,uv_index,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code&hourly=precipitation,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&forecast_days=2&wind_speed_unit=kmh&timezone=Asia%2FHo_Chi_Minh`;
+  const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,relative_humidity_2m,precipitation,uv_index,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code&hourly=temperature_2m,precipitation,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&forecast_days=2&wind_speed_unit=kmh&timezone=Asia%2FHo_Chi_Minh`;
   const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${mLats}&longitude=${mLons}&current=us_aqi,pm2_5`;
   const marineUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${sLats}&longitude=${sLons}&current=wave_height,wave_direction,wave_period,sea_surface_temperature,ocean_current_velocity,ocean_current_direction,swell_wave_height`;
-  const riverUrl = 'https://flood-api.open-meteo.com/v1/flood?latitude=10.7769,21.0285&longitude=106.7009,105.8542&daily=river_discharge&forecast_days=3&timezone=Asia%2FHo_Chi_Minh';
+  const hcmcRiverLat = VIETNAM_STATIONS[0].riverLat ?? VIETNAM_STATIONS[0].lat;
+  const hcmcRiverLon = VIETNAM_STATIONS[0].riverLon ?? VIETNAM_STATIONS[0].lon;
+  const hanoiRiverLat = VIETNAM_STATIONS[1].riverLat ?? 20.975;
+  const hanoiRiverLon = VIETNAM_STATIONS[1].riverLon ?? 105.875;
+  const riverUrl = `https://flood-api.open-meteo.com/v1/flood?latitude=${hcmcRiverLat},${hanoiRiverLat}&longitude=${hcmcRiverLon},${hanoiRiverLon}&daily=river_discharge&forecast_days=3&timezone=Asia%2FHo_Chi_Minh`;
 
   const [fcRaw, aqiRaw, marineRaw, nchmfRssText, ensembles, riverRaw] = await Promise.all([
     fetchJsonWithTimeout<OpenMeteoForecastEntry[] | OpenMeteoForecastEntry>(forecastUrl, {
@@ -391,7 +489,7 @@ export async function fetchVietnamEnvironment(): Promise<VietnamEnvSnapshot> {
 
   const localHour = new Date(now + 7 * 3_600_000).toISOString().slice(0, 13);
   const locations = attachEnsembles(
-    normalizeVietnamEnvLocations(fcArray, aqiArray, marineArray),
+    normalizeVietnamEnvLocations(fcArray, aqiArray, marineArray, previous?.locations ?? [], localHour),
     VIETNAM_STATIONS.map((s) => s.id),
     ensembles,
   ).map((location) => {
@@ -404,7 +502,13 @@ export async function fetchVietnamEnvironment(): Promise<VietnamEnvSnapshot> {
     })).filter((hour) => hour.rainMm !== null || hour.windKmh !== null);
     return hourlyForecast.length ? { ...location, hourlyForecast } : location;
   });
-  const riverDischarge = normalizeRiverDischarge(riverRaw);
+  const freshRiverDischarge = normalizeRiverDischarge(riverRaw);
+  const riverDischarge =
+    freshRiverDischarge.length > 0
+      ? freshRiverDischarge
+      : previous?.riverDischarge && previous.riverDischarge.length > 0
+        ? previous.riverDischarge
+        : freshRiverDischarge;
   if (locations.length === 0) {
     throw new Error('Open-Meteo Vietnam environment feed returned no stations');
   }
@@ -600,27 +704,19 @@ export function normalizeRipeBgpCountryAnomaly(
   };
 }
 
-const xmlParser = new XMLParser({
-  ignoreAttributes: false,
-  trimValues: true,
-});
-
-async function fetchCloudflareOutagePosts(now: number): Promise<GeoPointFeature[]> {
+export function parseCloudflareOutageFeed(xml: string, now = Date.now()): GeoPointFeature[] {
+  if (!xml) return [];
   try {
-    const { text } = await fetchTextWithTimeout('https://blog.cloudflare.com/tag/outage/rss/', {
-      timeoutMs: 6_500,
-      retries: 0,
-      userAgent: DEFAULT_BROWSER_UA,
-    });
-    const parsed = xmlParser.parse(text) as Record<string, any>;
-    const rawItems = parsed?.rss?.channel?.item ?? [];
-    const items = Array.isArray(rawItems) ? rawItems : [rawItems];
+    const parsed = vnEnvXmlParser.parse(xml) as Record<string, any>;
+    const rawItems = parsed?.rss?.channel?.item ?? parsed?.feed?.entry ?? [];
+    const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : [];
     const out: GeoPointFeature[] = [];
 
-    for (const entry of items.slice(0, 4)) {
-      const title = String(entry?.title ?? '').trim();
-      const link = String(entry?.link ?? '').trim();
-      const pubTs = parseFeedDate(String(entry?.pubDate ?? ''));
+    for (const entry of items.slice(0, 8)) {
+      const title = readEnvXmlText(entry?.title).trim();
+      const link = readEnvXmlLink(entry?.link, 'https://blog.cloudflare.com');
+      const rawDate = readEnvXmlText(entry?.pubDate ?? entry?.published ?? entry?.updated);
+      const pubTs = rawDate ? parseFeedDate(rawDate) : Number.NaN;
       if (!title || !link) continue;
       // Only include outage reports from the last 45 days so map stays fresh
       if (Number.isFinite(pubTs) && now - pubTs > 45 * 86_400_000) continue;
@@ -649,8 +745,22 @@ async function fetchCloudflareOutagePosts(now: number): Promise<GeoPointFeature[
           reportType: 'Internet / BGP / Cable Outage',
         },
       });
+      if (out.length >= 4) break;
     }
     return out;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchCloudflareOutagePosts(now: number): Promise<GeoPointFeature[]> {
+  try {
+    const { text } = await fetchTextWithTimeout('https://blog.cloudflare.com/tag/outage/rss/', {
+      timeoutMs: 6_500,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    });
+    return parseCloudflareOutageFeed(text, now);
   } catch {
     return [];
   }

@@ -55,12 +55,97 @@ const PILLAR_METADATA: Record<
   },
 };
 
-function normalizeLegalCodeKey(raw: string): string {
+export function normalizeLegalCodeKey(raw: string): string {
   return raw
     .normalize('NFC')
+    .replace(/[\u00d0\u00f0]/g, 'Đ')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
     .trim()
+    .replace(/^S(?:Ố|O)(?:\s*:\s*|\s+|(?=\d))/iu, '')
     .toUpperCase()
     .replace(/\s+/g, '');
+}
+
+const WB_END = '(?![\\p{L}\\p{N}])';
+const LEGAL_SUBJECT_INTRO_LOOKAHEAD =
+  `(?=\\s+(?:về${WB_END}|v\\/v${WB_END}|quy\\s+định${WB_END}|sửa\\s+đổi${WB_END}|bổ\\s+sung${WB_END}|ban\\s+hành${WB_END}|hướng\\s+dẫn${WB_END}|phê\\s+duyệt${WB_END}|bãi\\s+bỏ${WB_END}|thay\\s+thế${WB_END}|hợp\\s+nhất${WB_END}|công\\s+bố${WB_END}|triển\\s+khai${WB_END}|thực\\s+hiện${WB_END}|áp\\s+dụng${WB_END}|điều\\s+chỉnh${WB_END}|gia\\s+hạn${WB_END}|giao${WB_END}|thành\\s+lập${WB_END}|kiện\\s+toàn${WB_END}|tổ\\s+chức${WB_END}|phân\\s+công${WB_END}|chấp\\s+thuận${WB_END}|cho\\s+phép${WB_END}|tăng\\s+cường${WB_END}|đẩy\\s+mạnh${WB_END}))`;
+
+const LEADING_CITATION_HEADER_RE = new RegExp(
+  '^(?:(?:Nghị\\s+định|Nghị\\s+quyết(?:\\s+liên\\s+tịch)?|Quyết\\s+định|Thông\\s+tư(?:\\s+liên\\s+tịch)?|Chỉ\\s+thị|Luật|Bộ\\s+luật|Pháp\\s+lệnh|Công\\s+điện|Công\\s+văn|Kết\\s+luận)\\s+)?' +
+    '(?:số\\s*:?\\s*)?' +
+    '\\d{1,5}(?:\\s*[-/]\\s*[\\p{L}\\p{N}.-]+)+' +
+    '(?:\\s*,?\\s*ngày\\s+\\d{1,2}(?:\\s*[/.-]\\s*\\d{1,2}\\s*[/.-]\\s*\\d{2,4}|\\s+tháng\\s+\\d{1,2}\\s+năm\\s+\\d{4}))?' +
+    `(?:\\s*,?\\s*của\\s+[^:;–—-]{2,90}?(?:[:;–—-]|${LEGAL_SUBJECT_INTRO_LOOKAHEAD})|\\s*,?\\s*của\\s+(?:Chính\\s+phủ|Thủ\\s+tướng(?:\\s+Chính\\s+phủ)?|Quốc\\s+hội|Ủy\\s+ban\\s+Thường\\s+vụ\\s+Quốc\\s+hội|Bộ\\s+Chính\\s+trị|Ban\\s+Bí\\s+thư|Ban\\s+Chấp\\s+hành\\s+Trung\\s+ương|Chủ\\s+tịch\\s+nước|Thống\\s+đốc\\s+Ngân\\s+hàng\\s+Nhà\\s+nước(?:\\s+Việt\\s+Nam)?|Ngân\\s+hàng\\s+Nhà\\s+nước(?:\\s+Việt\\s+Nam)?))?` +
+    '[\\s:.;,–—-]*',
+  'iu',
+);
+
+function describeSyntheticCodeLabel(code: string): string {
+  const norm = normalizeLegalCodeKey(code);
+  if (/-NQ\/TW\b|\/NQ-TW\b/.test(norm)) return 'Nghị quyết Trung ương';
+  if (/\/QH\d{1,2}\b|^LUẬT|^BỘLUẬT/.test(norm)) return 'Luật Quốc hội';
+  if (/\/NĐ-CP\b|\/ND-CP\b/.test(norm)) return 'Nghị định Chính phủ';
+  if (/\/TT(?:LT)?-[A-Z0-9]+/.test(norm)) return 'Thông tư bộ ngành';
+  if (/\/QĐ-TTG\b|\/QD-TTG\b/.test(norm)) return 'Quyết định TTg';
+  return 'Văn bản gốc tham chiếu';
+}
+
+/**
+ * Formats a concise, subject-first node subtitle for legal graph nodes:
+ * strips `"Trong số Công báo này..."` wrappers, removes redundant leading citation headers
+ * (`"Nghị định số 424/2026/NĐ-CP ngày ... của Chính phủ "`), and falls back to descriptive
+ * statutory category labels instead of `"Văn bản pháp quy số hiệu <CODE>"`.
+ */
+export function formatLegalNodeSubtitle(code: string, rawTitle?: string): string {
+  if (!rawTitle) return describeSyntheticCodeLabel(code);
+
+  let cleaned = rawTitle
+    .normalize('NFC')
+    .replace(/\u00d0/g, 'Đ')
+    .replace(/\u00f0/g, 'đ')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\u00ad/g, '')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) return describeSyntheticCodeLabel(code);
+
+  cleaned = cleaned
+    .replace(
+      /^Trong\s+số\s+Công\s+báo\s+này(?:\s*,?\s*(?:có\s+)?đăng(?:\s+các\s+văn\s+bản(?:\s+sau)?)?)?(?:\s*,?\s*(?:bao\s+)?gồm)?\s*[:.;–—-]?\s*/iu,
+      '',
+    )
+    .replace(/^Công\s+báo\s+(?:số\s+[^:.;–—-]+\s*)?(?:có\s+)?đăng(?:\s*,?\s*(?:bao\s+)?gồm)?\s*[:.;–—-]?\s*/iu, '')
+    .replace(/^(?:bao\s+)?gồm\s*[:.;–—-]\s*/iu, '')
+    .trim();
+
+  if (
+    !cleaned ||
+    /^Văn\s+bản\s+(?:quy\s+phạm\s+pháp\s+luật|pháp\s+quy|pháp\s+luật)\s+số\s+hiệu\s+\S+\s*$/iu.test(
+      cleaned,
+    )
+  ) {
+    return describeSyntheticCodeLabel(code);
+  }
+
+  cleaned = cleaned
+    .replace(
+      /^Văn\s+bản\s+(?:quy\s+phạm\s+pháp\s+luật|pháp\s+quy|pháp\s+luật)\s+số\s+hiệu\s*(?:\S+)?\s*[:.;–—-]\s*/iu,
+      '',
+    )
+    .trim();
+
+  const stripped = cleaned.replace(LEADING_CITATION_HEADER_RE, '').trim();
+  if (stripped) {
+    cleaned = stripped;
+  }
+
+  if (!cleaned || (code.trim() && normalizeLegalCodeKey(cleaned) === normalizeLegalCodeKey(code))) {
+    return describeSyntheticCodeLabel(code);
+  }
+
+  return cleaned[0].toUpperCase() + cleaned.slice(1);
 }
 
 /**
@@ -96,12 +181,14 @@ export function buildVietnamLegalGraph(
   const ensureDocNode = (item: PolicyLegalItem): string => {
     const codeKey = item.docCode ? normalizeLegalCodeKey(item.docCode) : '';
     const nodeId = codeKey ? `code:${codeKey}` : `doc:${item.id}`;
+    const displayCode = item.docCode?.trim() || item.typeBadge || 'Văn bản';
+    const formattedTitle = formatLegalNodeSubtitle(displayCode, item.title);
     const existing = rawNodes.get(nodeId);
     if (!existing) {
       rawNodes.set(nodeId, {
         id: nodeId,
-        code: item.docCode?.trim() || item.typeBadge || 'Văn bản',
-        title: item.title,
+        code: displayCode,
+        title: formattedTitle,
         effectiveStatus: item.effectiveStatus,
         effectiveDate: item.effectiveDate,
         typeBadge: item.typeBadge,
@@ -110,7 +197,7 @@ export function buildVietnamLegalGraph(
     } else if (!existing.item) {
       rawNodes.set(nodeId, {
         ...existing,
-        title: item.title,
+        title: formattedTitle,
         effectiveStatus: item.effectiveStatus,
         effectiveDate: item.effectiveDate,
         typeBadge: item.typeBadge,
@@ -130,7 +217,7 @@ export function buildVietnamLegalGraph(
       rawNodes.set(nodeId, {
         id: nodeId,
         code: targetCode.trim(),
-        title: fallbackTitle ?? `Văn bản pháp quy số hiệu ${targetCode.trim()}`,
+        title: formatLegalNodeSubtitle(targetCode, fallbackTitle),
       });
     }
     return nodeId;
@@ -148,14 +235,14 @@ export function buildVietnamLegalGraph(
 
     for (const rel of relations) {
       if (!rel.targetCode?.trim()) continue;
+      const normTarget = normalizeLegalCodeKey(rel.targetCode);
+      if (pillar && (normTarget.startsWith(`${pillar}-NQ`) || normTarget.includes(`${pillar}-NQ/`))) {
+        linkedToPillarCode = true;
+      }
       if (relationFilter !== 'all' && rel.kind !== relationFilter) continue;
 
       const targetId = ensureTargetCodeNode(rel.targetCode);
       if (targetId === sourceId) continue;
-
-      if (pillar && normalizeLegalCodeKey(rel.targetCode).startsWith(`${pillar}-NQ`)) {
-        linkedToPillarCode = true;
-      }
 
       const edgeKey = `${sourceId}->${targetId}:${rel.kind}`;
       if (seenEdgeKeys.has(edgeKey)) continue;

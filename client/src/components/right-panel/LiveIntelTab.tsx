@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { createSearchMatcher } from '@shared/search';
 import {
   type IntelTopicId,
@@ -16,6 +16,7 @@ import type {
   GeoPointFeature,
   GoogleTrendGeo,
   GoogleTrendsSnapshot,
+  WorldAttentionSnapshot,
   NewsItem,
   PolicyLegalSnapshot,
   PredictionItem,
@@ -27,24 +28,28 @@ import { ThreatSummaryBar } from './ThreatSummaryBar';
 import { AiSitrepCopilotSection } from './AiSitrepCopilotSection';
 import { TheaterPostureSection } from './TheaterPostureSection';
 import { WatchlistSection } from './WatchlistSection';
+import type { ResolvedCloudWord } from '@shared/keyword-cloud';
+import { KeywordCloudSection } from './KeywordCloudSection';
 import { TrendingSpikesSection } from './TrendingSpikesSection';
 import { InstabilityIndexSection } from './InstabilityIndexSection';
 import { GoogleTrendsSection } from './GoogleTrendsSection';
 import { IntelFeedsSection } from './IntelFeedsSection';
 import { PolymarketSection } from './PolymarketSection';
 import { VietnamEnvSection } from './VietnamEnvSection';
-import type { FlashDirection } from '../../hooks/useMonitorData';
+import { safeHref } from '../../lib/safe-href';
+import { type FlashDirection, notifyAiSitrepUpdated } from '../../hooks/useMonitorData';
 
 const LazySpaceWeatherSection = lazy(() =>
   import('./SpaceWeatherSection').then((m) => ({ default: m.SpaceWeatherSection })),
 );
-const LazyCountryLookupSection = lazy(() =>
-  import('./CountryLookupSection').then((m) => ({ default: m.CountryLookupSection })),
+const LazyNewsByCountrySection = lazy(() =>
+  import('./NewsByCountrySection').then((m) => ({ default: m.NewsByCountrySection })),
 );
 
 export interface LiveIntelTabProps {
   predictions: PredictionItem[];
   googleTrends?: GoogleTrendsSnapshot;
+  worldAttention?: WorldAttentionSnapshot;
   news: NewsItem[];
   techCyber?: TechCyberSnapshot;
   policyLegal?: PolicyLegalSnapshot;
@@ -62,17 +67,17 @@ export interface LiveIntelTabProps {
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   streamConnected: boolean;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
-  onOpenWindy?: () => void;
   translateVi: boolean;
   onToggleTranslateVi: () => void;
   onJumpToTechCyber: (opts: { query?: string; scanIoc?: string }) => void;
   onJumpToNews: (query: string) => void;
+  onJumpToPolicy?: (query: string) => void;
 }
 
 export const LiveIntelTab = memo(function LiveIntelTab({
   predictions,
   googleTrends,
+  worldAttention,
   news,
   techCyber,
   policyLegal,
@@ -89,12 +94,11 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   refreshingIds,
   onForceRefresh,
   streamConnected,
-  onFlyToLocation,
-  onOpenWindy,
   translateVi,
   onToggleTranslateVi,
   onJumpToTechCyber,
   onJumpToNews,
+  onJumpToPolicy,
 }: LiveIntelTabProps) {
   const [intelTopic, setIntelTopic] = useState<IntelTopicId | 'c2_ioc'>('cyber');
   const [trendGeo, setTrendGeo] = useState<GoogleTrendGeo>('VN');
@@ -137,6 +141,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       if (body.format !== 'daily-v2') throw new Error('Bản tin chưa đúng định dạng mới. Hãy thử lại.');
       if (!ctrl.signal.aborted) {
         setLocalSitrep(body);
+        notifyAiSitrepUpdated(body);
       }
     } catch (error) {
       if (ctrl.signal.aborted) return;
@@ -235,6 +240,67 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     [news, techItems],
   );
 
+  const vnTrends = googleTrends?.vn;
+  const worldTrends = googleTrends?.global;
+  const attentionItems = worldAttention?.items;
+  // "Hot" = what people search, read and talk about online, not what the feeds this app pulls happen to repeat.
+  // Each source gets a quota so none drowns the others.
+  const keywordCloud = useMemo<ResolvedCloudWord[]>(() => {
+    const seen = new Set<string>();
+    const group = (
+      candidates: ReadonlyArray<{ term: string; score: number; url: string; note?: string; headline?: string; tag?: string }>,
+      kind: ResolvedCloudWord['kind'],
+      quota: number,
+    ): ResolvedCloudWord[] => {
+      const out: ResolvedCloudWord[] = [];
+      for (const c of [...candidates].sort((a, b) => b.score - a.score)) {
+        const key = c.term.replace(/^#+/, '').trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        out.push({
+          term: c.term.trim(),
+          docs: 0,
+          sources: 0,
+          weight: 0.3 + 0.7 * c.score,
+          kind,
+          target: 'news',
+          href: c.url,
+          ...(c.tag ? { context: c.tag } : {}),
+          ...(c.note ? { note: c.note } : {}),
+          ...(c.headline ? { leadHeadline: c.headline } : {}),
+        });
+        if (out.length >= quota) break;
+      }
+      return out;
+    };
+    const trendCandidates = (list: GoogleTrendsSnapshot['vn'] | undefined, tag: string) => {
+      const max = Math.log10(Math.max(1, ...(list ?? []).map((t) => t.trafficScore)) + 1);
+      return (list ?? []).map((t) => ({
+        term: t.query,
+        score: max > 0 ? Math.log10(Math.max(0, t.trafficScore) + 1) / max : 1,
+        url: t.trendUrl,
+        note: `${t.approxTraffic} lượt tìm`,
+        headline: translateVi ? t.topNewsTitleVi || t.topNewsTitle : t.topNewsTitle,
+        tag,
+      }));
+    };
+    const attention = (source: string[]) => (attentionItems ?? []).filter((i) => source.includes(i.source));
+    // One colour per source (reusing existing kinds, see KIND_LABEL): Google, Wikipedia, GDELT, Mastodon.
+    // Google Trends Vietnam and world share a colour and are told apart by a small tag next to the word.
+    return [
+      ...group(trendCandidates(vnTrends, 'VN'), 'news', 6),
+      ...group(trendCandidates(worldTrends, 'Thế giới'), 'news', 5),
+      ...group(attention(['wikipedia-en', 'wikipedia-vi']), 'tech', 5),
+      ...group(attention(['gdelt']), 'policy', 4),
+      ...group(attention(['mastodon']), 'trend', 4),
+    ].sort((a, b) => b.weight - a.weight);
+  }, [vnTrends, worldTrends, attentionItems, translateVi]);
+
+  const handlePickCloudWord = useCallback((word: ResolvedCloudWord) => {
+    const safeUrl = safeHref(word.href);
+    if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
+  }, []);
+
   const watchlistHitsMap = useMemo(() => {
     const out = new Map<
       string,
@@ -302,22 +368,40 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     [googleTrends, trendGeo],
   );
 
+  const handleSectionJump = useCallback((e: MouseEvent<HTMLAnchorElement>, targetId: string) => {
+    e.preventDefault();
+    const rootNode = e.currentTarget.getRootNode() as Document | ShadowRoot | HTMLElement;
+    const target =
+      document.getElementById(targetId) ??
+      ('querySelector' in rootNode ? rootNode.querySelector<HTMLElement>(`#${targetId}`) : null);
+    target?.scrollIntoView?.({ behavior: 'smooth' });
+  }, []);
+
   return (
-    <div className="flex-1 space-y-3 overflow-y-auto p-3">
+    <div className="@container flex-1 space-y-3 overflow-y-auto p-3">
       <header className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-100">Tổng quan tình hình</h2>
           <span className="text-[11px] text-slate-400">Bản tin, khu vực &amp; tín hiệu theo dõi</span>
         </div>
         <nav aria-label="Đi tới mục Live Intel" className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-medium">
-          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-briefing">Bản tin AI</a>
-          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-region">Khu vực &amp; thời tiết</a>
-          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-watchlist">Theo dõi chủ đề</a>
-          <a className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-cloud')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-cloud">Chủ đề nóng</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-briefing')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-briefing">Bản tin AI</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-region')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-region">Khu vực &amp; thời tiết</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-watchlist')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-watchlist">Theo dõi chủ đề</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-feeds')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
         </nav>
       </header>
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}
       <ThreatSummaryBar globalThreat={globalThreat} vessels={vessels} cyberThreats={cyberThreats} translateVi={translateVi} onToggleTranslateVi={onToggleTranslateVi} />
+
+      {/* Stacked in the side column; two columns when the panel is wide (panel-only view mode). */}
+      <div className="space-y-3 @5xl:grid @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @5xl:items-start @5xl:gap-3 @5xl:space-y-0">
+      <div className="min-w-0 space-y-3">
+      {/* 0a. What is hottest today: phrases several outlets repeated in the last 24h */}
+      <div id="intel-cloud" className="scroll-mt-3">
+        <KeywordCloudSection words={keywordCloud} onPick={handlePickCloudWord} />
+      </div>
 
       {/* 0. Groq LPU AI Executive Sitrep & Interactive "Ask Monitor" Copilot */}
       <div id="intel-briefing" className="scroll-mt-3">
@@ -326,19 +410,22 @@ export const LiveIntelTab = memo(function LiveIntelTab({
 
       {/* 1. AI Strategic Theater Posture (6 Operational Theaters) */}
       <div id="intel-region" className="scroll-mt-3">
-        <TheaterPostureSection theaterPostures={theaterPostures} onFlyToLocation={onFlyToLocation} />
+        <TheaterPostureSection theaterPostures={theaterPostures} />
       </div>
 
-      {/* 1b. Vietnam Marine Weather, UV/Rain, AQI & NCHMF Storm Alerts */}
+      {/* 1b. News grouped by watched countries + Vietnam Marine Weather & NCHMF Storm Alerts */}
       <Suspense fallback={null}>
-        <LazyCountryLookupSection />
+        <LazyNewsByCountrySection
+          news={news}
+          ciiScores={ciiScores}
+          translateVi={translateVi}
+          onJumpToNews={onJumpToNews}
+        />
       </Suspense>
       {vietnamEnv && vietnamEnv.locations.length > 0 && (
         <VietnamEnvSection
           vietnamEnv={vietnamEnv}
-          onFlyToLocation={onFlyToLocation}
           onForceRefresh={onForceRefresh}
-          onOpenWindy={onOpenWindy}
           refreshingIds={refreshingIds}
         />
       )}
@@ -355,6 +442,9 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         </div>
       )}
 
+      </div>
+
+      <div className="min-w-0 space-y-3">
       {/* 2. Polymarket Top 5 Hottest Realtime */}
       <div className="perf-section-deferred">
         <PolymarketSection
@@ -375,7 +465,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           trendGeo={trendGeo}
           setTrendGeo={setTrendGeo}
           translateVi={translateVi}
-          onFlyToLocation={onFlyToLocation}
           onForceRefresh={onForceRefresh}
           refreshingIds={refreshingIds}
         />
@@ -399,14 +488,15 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           setIntelTopic={setIntelTopic}
           intelTopicBuckets={intelTopicBuckets}
           translateVi={translateVi}
-          onFlyToLocation={onFlyToLocation}
           onJumpToTechCyber={onJumpToTechCyber}
         />
       </div>
 
       {/* 7. Country Instability & Strategic Risk Index (CII) */}
       <div className="perf-section-deferred">
-        <InstabilityIndexSection ciiScores={ciiScores} onFlyToLocation={onFlyToLocation} />
+        <InstabilityIndexSection ciiScores={ciiScores} />
+      </div>
+      </div>
       </div>
     </div>
   );

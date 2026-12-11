@@ -170,7 +170,7 @@ export function VnMicrostructureSection({
                     </span>
                     {s.changePercent !== null && (
                       <span
-                        className={`ml-1 text-[10px] ${
+                        className={`ml-1 text-[11px] ${
                           s.changePercent >= 0 ? 'text-emerald-400' : 'text-rose-400'
                         }`}
                       >
@@ -208,7 +208,7 @@ export function VnMicrostructureSection({
                     </span>
                     {s.changePercent !== null && (
                       <span
-                        className={`ml-1 text-[10px] ${
+                        className={`ml-1 text-[11px] ${
                           s.changePercent >= 0 ? 'text-emerald-400' : 'text-rose-400'
                         }`}
                       >
@@ -252,7 +252,7 @@ export function VnMicrostructureSection({
                   <tr key={sec.id} className="hover:bg-slate-800/45">
                     <td className="px-2 py-1.5 font-sans text-xs font-medium text-slate-100">
                       <span>{sec.name}</span>{' '}
-                      <span className="font-mono text-[10px] text-slate-400">
+                      <span className="font-mono text-[11px] text-slate-400">
                         ({sec.advances}/{sec.declines})
                       </span>
                     </td>

@@ -5,7 +5,11 @@ import {
   Graph,
   Sparkle,
 } from '@phosphor-icons/react';
-import { buildVietnamLegalGraph, type LegalGraphNode } from '@shared/vn-legal-network';
+import {
+  buildVietnamLegalGraph,
+  formatLegalNodeSubtitle,
+  type LegalGraphNode,
+} from '@shared/vn-legal-network';
 import type { LegalRelationKind, PolicyLegalItem } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
 import { renderInlineMarkdown } from './shared';
@@ -15,28 +19,28 @@ const RELATION_STYLE: Record<
   { stroke: string; badgeClass: string; shortVi: string; dashed?: boolean }
 > = {
   repeals: {
-    stroke: '#fb7185',
+    stroke: 'var(--color-rose-400)',
     badgeClass: 'border-rose-500/45 bg-rose-500/15 text-rose-200',
     shortVi: 'Bãi bỏ',
     dashed: true,
   },
   replaces: {
-    stroke: '#fbbf24',
+    stroke: 'var(--color-amber-400)',
     badgeClass: 'border-amber-500/45 bg-amber-500/15 text-amber-200',
     shortVi: 'Thay thế',
   },
   amends: {
-    stroke: '#38bdf8',
+    stroke: 'var(--color-sky-400)',
     badgeClass: 'border-sky-500/45 bg-sky-500/15 text-sky-200',
     shortVi: 'Sửa đổi',
   },
   guides: {
-    stroke: '#34d399',
+    stroke: 'var(--color-emerald-400)',
     badgeClass: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200',
     shortVi: 'Hướng dẫn',
   },
   consolidates: {
-    stroke: '#c084fc',
+    stroke: 'var(--color-purple-400)',
     badgeClass: 'border-purple-500/45 bg-purple-500/15 text-purple-200',
     shortVi: 'Hợp nhất',
   },
@@ -198,7 +202,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
         </div>
 
         {graph.hubs.length > 0 && (
-          <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pt-0.5 font-mono text-[10px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pt-0.5 font-mono text-[11px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <span className="text-slate-400">Trụ cột:</span>
             <button
               type="button"
@@ -243,12 +247,13 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
         </div>
       ) : (
       /* Interactive Directed Legal Graph SVG Canvas */
-      <div className="max-h-[340px] overflow-y-auto rounded-md border border-slate-800 bg-slate-950/80 p-1.5">
+      <>
+      <div className="legal-graph-scroll max-h-[340px] overflow-x-auto overflow-y-auto rounded-md border border-slate-800 bg-slate-950/80 p-1.5">
         <svg
           viewBox={`0 0 400 ${layout.svgHeight}`}
           role="group"
           aria-label="Đồ thị quan hệ sửa đổi, thay thế, bãi bỏ, hướng dẫn và hợp nhất văn bản pháp luật Việt Nam"
-          className="w-full select-none"
+          className="mx-auto block w-full min-w-[440px] max-w-[720px] select-none"
         >
           <defs>
             {(['amends', 'guides', 'replaces', 'repeals', 'consolidates'] as const).map((k) => (
@@ -268,10 +273,10 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
           </defs>
 
           {/* Column Headers */}
-          <text x="16" y="18" fill="#94a3b8" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
+          <text x="16" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="10" fontFamily="var(--font-sans)" fontWeight="600">
             VĂN BẢN MỚI / DẪN CHIẾU
           </text>
-          <text x="244" y="18" fill="#94a3b8" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
+          <text x="244" y="18" style={{ fill: 'var(--color-slate-400)' }} fontSize="10" fontFamily="var(--font-sans)" fontWeight="600">
             LUẬT · NQ · VĂN BẢN GỐC
           </text>
 
@@ -320,24 +325,26 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
               connectedEdges.some((e) => e.sourceId === node.id || e.targetId === node.id);
 
             const borderStroke = isSelected
-              ? '#22d3ee'
+              ? 'var(--color-cyan-400)'
               : node.role === 'hub'
-                ? '#f59e0b'
-                : '#334155';
+                ? 'var(--color-amber-400)'
+                : 'var(--color-slate-700)';
             const fillBg = isSelected
-              ? 'rgba(8, 145, 178, 0.26)'
+              ? 'color-mix(in srgb, var(--color-cyan-400) 14%, var(--bg-elevated))'
               : node.role === 'hub'
-                ? 'rgba(217, 119, 6, 0.14)'
-                : 'rgba(15, 23, 42, 0.92)';
+                ? 'color-mix(in srgb, var(--color-amber-400) 12%, var(--bg-elevated))'
+                : 'var(--bg-elevated)';
 
             const shortCode = node.code.length > 18 ? `${node.code.slice(0, 17)}…` : node.code;
-            const shortTitle = node.title.length > 22 ? `${node.title.slice(0, 21)}…` : node.title;
+            const cleanSubtitle = formatLegalNodeSubtitle(node.code, node.title);
+            const shortTitle =
+              cleanSubtitle.length > 21 ? `${cleanSubtitle.slice(0, 20)}…` : cleanSubtitle;
 
             return (
               <g
                 key={node.id}
                 transform={`translate(${pos.x}, ${pos.y})`}
-                opacity={isNeighbor ? 1 : 0.42}
+                opacity={isNeighbor ? 1 : 0.7}
                 role="button"
                 tabIndex={0}
                 aria-label={`${node.code}: ${node.title}`}
@@ -354,16 +361,15 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                   width={layout.nodeW}
                   height={layout.nodeH}
                   rx={5}
-                  fill={fillBg}
-                  stroke={borderStroke}
+                  style={{ fill: fillBg, stroke: borderStroke }}
                   strokeWidth={isSelected ? 1.8 : 1.1}
                 />
                 <text
                   x={7}
                   y={13.5}
-                  fill={isSelected ? '#a5f3fc' : node.role === 'hub' ? '#fde68a' : '#e2e8f0'}
-                  fontSize="9.5"
-                  fontFamily="JetBrains Mono, monospace"
+                  style={{ fill: `var(--color-${isSelected ? 'cyan' : node.role === 'hub' ? 'amber' : 'slate'}-200)` }}
+                  fontSize="10"
+                  fontFamily="var(--font-mono)"
                   fontWeight="700"
                 >
                   {shortCode}
@@ -373,9 +379,9 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                     x={layout.nodeW - 7}
                     y={13.5}
                     textAnchor="end"
-                    fill="#38bdf8"
-                    fontSize="8.5"
-                    fontFamily="JetBrains Mono, monospace"
+                    style={{ fill: 'var(--color-sky-300)' }}
+                    fontSize="9.6"
+                    fontFamily="var(--font-mono)"
                   >
                     ×{node.degree}
                   </text>
@@ -383,9 +389,9 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
                 <text
                   x={7}
                   y={26.5}
-                  fill="#94a3b8"
-                  fontSize="8.5"
-                  fontFamily="IBM Plex Sans, sans-serif"
+                  style={{ fill: 'var(--color-slate-400)' }}
+                  fontSize="9.6"
+                  fontFamily="var(--font-sans)"
                 >
                   {shortTitle}
                 </text>
@@ -394,6 +400,12 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
           })}
         </svg>
       </div>
+      {layout.svgHeight > 340 && (
+        <p className="text-center font-mono text-[11px] text-slate-400">
+          Cuộn để xem toàn bộ nút
+        </p>
+      )}
+      </>
       )}
 
       {/* Selected Node Inspector & AI Summary Action Card */}
@@ -450,7 +462,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
             </div>
           </div>
 
-          <p className="mt-1.5 text-[12.5px] font-semibold leading-snug text-slate-100">
+          <p className="mt-1.5 max-w-[100ch] text-[12.5px] font-semibold leading-snug text-slate-100">
             {activeSelectedNode.title}
           </p>
 
@@ -480,7 +492,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
           )}
 
           {aiBullets && aiBullets.length > 0 && (
-            <ul className="mt-2 space-y-1 border-t border-slate-800/80 pt-2 text-xs text-slate-300">
+            <ul className="mt-2 max-w-[100ch] space-y-1 border-t border-slate-800/80 pt-2 text-xs text-slate-300">
               {aiBullets.slice(0, 3).map((b, i) => (
                 <li key={i} className="leading-relaxed">
                   • {renderInlineMarkdown(b)}

@@ -29,7 +29,7 @@ export function FxRatesSection({ fxQuotes }: {
                   {fx.symbol}
                 </span>
                 {isVnd && (
-                  <span className="rounded bg-cyan-500/20 px-1 py-0.2 font-mono text-[10px] font-bold text-cyan-200">
+                  <span className="rounded bg-cyan-500/20 px-1 py-0.5 font-mono text-[11px] font-bold text-cyan-200">
                     VN
                   </span>
                 )}

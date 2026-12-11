@@ -11,6 +11,7 @@ import type {
 const MAX_HISTORY_DAYS = 90;
 /** Bump whenever macro / compass scoring changes. 2 = November 2026 revision. */
 export const SCORING_VERSION = 2;
+let ledgerTmpSeq = 0;
 
 function formatVnDate(tsMs: number): string {
   const vnMs = tsMs + 7 * 3_600_000;
@@ -53,7 +54,7 @@ export class RegimeHistoryLedger {
   private persistToDisk(): void {
     try {
       mkdirSync(dirname(this.filePath), { recursive: true });
-      const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
+      const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.${++ledgerTmpSeq}.tmp`;
       writeFileSync(tmpPath, JSON.stringify(this.entries, null, 2), 'utf8');
       renameSync(tmpPath, this.filePath);
     } catch {

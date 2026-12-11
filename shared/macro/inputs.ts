@@ -2,7 +2,7 @@ import type { EconomyHealthReport, ExpiredMacroMetricNotice, MarketQuote, Market
 import { isFreshVietnamMonthlyPeriod } from './core';
 import { buildVietnamMacroHealth } from './vietnam';
 import { buildUsGlobalMacroHealth } from './us';
-import { isFreshVietnamObservation, isUsableFredObservation, usableWorldBankIndicators } from './observation-freshness';
+import { isFreshVietnamObservation, isUsableFredObservation, isUsableVnYtdPeriod, usableWorldBankIndicators } from './observation-freshness';
 
 const RETAINED_MAX_AGE_MS = 7 * 86_400_000;
 
@@ -16,11 +16,6 @@ function expiredPrice(quote: MarketQuote, now: number): boolean {
     quote.source === 'HOSE / VNDirect Feed' || quote.source === 'HOSE / Stooq Feed';
   return expiredRetained(quote.retained, quote.updatedAt, now) ||
     (tracksSourceTime && expiredRetained(true, quote.observedAt, now));
-}
-
-function isCurrentVnStatYear(period: string | undefined, currentVnYear: number): boolean {
-  const year = period?.match(/\/(20\d{2})$/)?.[1];
-  return Boolean(year && Number(year) === currentVnYear);
 }
 
 const VN_PULSE_LABELS: Partial<Record<VietnamMacroPulseFieldKey, { label: string; defaultSource: string; unit: string }>> = {
@@ -166,8 +161,6 @@ export function collectExpiredMacroNotices(
 }
 
 export function usableMacroInputs(markets: MarketSnapshot, now: number): MarketSnapshot {
-  const vnNow = new Date(now + 7 * 3_600_000);
-  const currentVnYear = vnNow.getUTCFullYear();
   const pulse = markets.vnMacroPulse ? { ...markets.vnMacroPulse } : undefined;
   if (pulse) {
     const fm = pulse.fieldMeta;
@@ -193,9 +186,9 @@ export function usableMacroInputs(markets: MarketSnapshot, now: number): MarketS
     if (pulse.monthlyCpiPct === undefined) delete pulse.monthlyCpiPrevPct;
     if (pulse.ytdAvgCpiPct === undefined) delete pulse.ytdCpiMonths;
 
-    // Require verified current-year period metadata on all cumulative YTD figures (rejects prior-year AND undated legacy CPI/trade)
+    // Cumulative YTD figures need a verified period: current year, or last year's full year until 2T is out.
     const cpiPeriod = fm?.ytdAvgCpiPct?.period;
-    if (!isCurrentVnStatYear(cpiPeriod, currentVnYear)) {
+    if (!isUsableVnYtdPeriod(cpiPeriod, now, { allowEarlyJan11T: true })) {
       delete pulse.ytdAvgCpiPct;
       delete pulse.ytdCoreCpiPct;
       delete pulse.ytdCpiMonths;
@@ -207,7 +200,7 @@ export function usableMacroInputs(markets: MarketSnapshot, now: number): MarketS
     }
 
     const ytdTradePeriod = fm?.ytdTradeBalanceBillionUsd?.period;
-    if (!isCurrentVnStatYear(ytdTradePeriod, currentVnYear)) {
+    if (!isUsableVnYtdPeriod(ytdTradePeriod, now)) {
       delete pulse.ytdTradeBalanceBillionUsd;
     }
 

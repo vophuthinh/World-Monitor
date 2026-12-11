@@ -122,16 +122,18 @@ export const HPT_STATIC_DIRECTORY_URL_RE = new RegExp(
     'upstock\\.com\\.vn\\/chi-tiet-co-phieu\\/',
     '(?:thuvienphapluat\\.vn\\/ma-so-thue|masothue\\.com|hosocongty\\.vn|thongtindoanhnghiep\\.co|dauthau\\.info|vnr500\\.vn\\/thong-tin-doanh-nghiep)\\/',
     'linkedin\\.com\\/in\\/',
+    'dauthau\\.asia\\/businesslistings\\/',
+    'bsc\\.com\\.vn\\/[^?#]*\\bHPT\\/?$',
     '^https?:\\/\\/(?:www\\.|m\\.|web\\.)?(?:facebook\\.com|fb\\.com)\\/(?!(?:story|permalink|photo|watch)\\.php\\b|watch\\/|share\\/)[^/?#]+\\/?$',
   ].join('|'),
   'i',
 );
 
 export const HPT_RECRUITMENT_NOISE_RE =
-  /(?:\b(?:tuyển\s+dụng|cần\s+tuyển|tin\s+tuyển|thông\s+báo\s+tuyển|tuyển\s+gấp|việc\s+làm\s+tại\s+hpt|cơ\s+hội\s+nghề\s+nghiệp|mô\s+tả\s+công\s+việc|hiring|job\s+opening|we\s+are\s+hiring|reviews\s*&\s*jobs)\b|(?:^|\s)(?:ứng\s+tuyển|tìm\s+kiếm\s+(?:nhân\s+sự|ứng\s+viên|đồng\s+đội)|cho\s+các\s+vị\s+trí\s*:)(?=$|[\s.,;:!?)}\]"'])|\b(?:analyst|engineer|developer|specialist|intern|consultant|architect|thực\s+tập\s+sinh|chuyên\s+viên|nhân\s+viên|kỹ\s+sư)\b[^.|]{0,48}\btại\s+hpt\b)/i;
+  /(?:\b(?:tuyển\s+dụng|cần\s+tuyển|tin\s+tuyển|thông\s+báo\s+tuyển|tuyển\s+(?:nhân\s+viên|chuyên\s+viên|thực\s+tập|cộng\s+tác\s+viên)|tuyển\s+gấp|việc\s+làm\s+tại\s+hpt|cơ\s+hội\s+nghề\s+nghiệp|mô\s+tả\s+công\s+việc|hiring|job\s+opening|we\s+are\s+hiring|reviews\s*&\s*jobs)\b|(?:^|\s)(?:ứng\s+tuyển|tìm\s+kiếm\s+(?:nhân\s+sự|ứng\s+viên|đồng\s+đội)|cho\s+các\s+vị\s+trí\s*:)(?=$|[\s.,;:!?)}\]"'])|\b(?:analyst|engineer|developer|specialist|intern|consultant|architect|thực\s+tập\s+sinh|chuyên\s+viên|nhân\s+viên|kỹ\s+sư)\b[^.|]{0,48}\btại\s+hpt\b)/i;
 
 export const HPT_FALSE_POSITIVE_NOISE_RE =
-  /(?:\b(?:hải phòng tourist|hai phong tourist|hypertension|pulmonary|hyperparathyroidism|high[- ]pressure turbine|blade inspection|bệnh nhân|huyết áp|phẫu thuật|y khoa|clinical study)\b|hptvietnam\.vn|\bhpt\s+cons\b|nongsanxuatkhau|ai\s+x-ray|showroom\s+(?:công\s+nghệ\s+)?ai\s*(?:và|&)\s*tự\s+động\s+hóa|công\s+ty\s+tnhh[^.|]{0,90}\bhpt\b|^\s*\d{10}\s*-\s*công\s+ty\b|(?:hpt\s+vietnam(?:\s+corporation)?|công\s+nghệ\s+tin\s+học\s+hpt)'s\s+post\b|công\s+ty[^|.-]{0,45}\bhpt\s*-\s*trang\s+chủ\b|\bhồ\s+sơ\s+(?:lãnh\s+đạo|doanh\s+nghiệp)\b|\bthông\s+tin\s+cá\s+nhân\b[^|]{0,50}\bhpt\b|\bgiá\s+cổ\s+phiếu\s+(?:ctcp|công\s+ty)[^|]{0,50}\bhôm\s+nay\b|^hpt\s*:\s*ctcp\s+dịch\s+vụ\s+công\s+nghệ\s+tin\s+học\s+hpt(?:\s*-\s*hpt\s+vietnam\s+corporation)?\s*$|^công\s+ty\s+(?:cổ\s+phần|cp)\s+dịch\s+vụ\s+công\s+nghệ\s+tin\s+học\s+hpt\s*$)/i;
+  /(?:\b(?:hải phòng tourist|hai phong tourist|hypertension|pulmonary|hyperparathyroidism|high[- ]pressure turbine|blade inspection|bệnh nhân|huyết áp|phẫu thuật|y khoa|clinical study)\b|hptvietnam\.vn|\bhpt[\s-]*(?:cons|trans|logistics|land|travel|pharma|express)\b|(?:công\s+ty|ctcp|tập\s+đoàn)\s+(?:cổ\s+phần\s+|cp\s+)?(?:đầu\s+tư|xây\s+dựng|xây\s+lắp|vận\s+tải|giao\s+nhận|du\s+lịch|bất\s+động\s+sản|địa\s+ốc)(?:\s+(?:và|&|thương\s+mại|dịch\s+vụ|phát\s+triển))*\s+hpt\b|nongsanxuatkhau|ai\s+x-ray|showroom\s+(?:công\s+nghệ\s+)?ai\s*(?:và|&)\s*tự\s+động\s+hóa|công\s+ty\s+tnhh[^.|]{0,90}\bhpt\b|^\s*\d{10}\s*-\s*công\s+ty\b|(?:hpt\s+vietnam(?:\s+corporation)?|công\s+nghệ\s+tin\s+học\s+hpt)'s\s+post\b|công\s+ty[^|.-]{0,45}\bhpt\s*-\s*trang\s+chủ\b|\bhồ\s+sơ\s+(?:lãnh\s+đạo|doanh\s+nghiệp)\b|\bthông\s+tin\s+cá\s+nhân\b[^|]{0,50}\bhpt\b|\bgiá\s+cổ\s+phiếu\s+(?:ctcp|công\s+ty)[^|]{0,50}\bhôm\s+nay\b|^hpt\s*:\s*ctcp\s+dịch\s+vụ\s+công\s+nghệ\s+tin\s+học\s+hpt(?:\s*-\s*hpt\s+vietnam\s+corporation)?\s*$|^công\s+ty\s+(?:cổ\s+phần|cp)\s+dịch\s+vụ\s+công\s+nghệ\s+tin\s+học\s+hpt\s*$|^cổ\s+phiếu\s+hpt\s*-\s*bsc\b|công\s+nghệ\s+tin\s+học\s+hpt\s*-\s*hà\s+nội\s*-\s*hnx\b)/i;
 
 export const HPT_VALID_CONTEXT_RE =
   /(0301447436|hpt\s+cyber|công nghệ|tin học|hạ tầng|chuyển đổi số|tích hợp hệ thống|an toàn thông tin|an ninh mạng|bảo mật|soc\b|erp\b|cyber|ai\b|trí tuệ nhân tạo|điện toán|cloud|lượng tử|microsoft|ibm|netapp|cisco|oracle|fortinet|vnpt|vinasa|vnisa|sao khuê|thái hà|thực tập|môi trường làm việc|review\s+về\s+(?:cty|công\s+ty)\s+hpt|cổ phiếu|mã hpt|hpt\s*:|upcom|hnx|hose|ubck|chứng khoán|cổ tức|chốt quyền|đkcc|phát hành|cổ đông|hđqt|hội đồng quản trị|đhđcđ|nghị quyết|báo cáo tài chính|quản trị công ty|lợi nhuận|doanh thu|đấu thầu|trúng thầu|gói thầu|nhà thầu|ngô vi đồng|đinh hà duy linh)/i;
@@ -140,9 +142,9 @@ export const HPT_VALID_CONTEXT_RE =
 export const HPT_SELF_SOCIAL_URL_RE = new RegExp(
   [
     // Facebook official pages, sub-brand pages (e.g. HPTVietnamCorp, Hpt.RPAsolution, LifeAtHPT), & legacy /pages/...HPT/<id>
-    '(?:facebook\\.com|fb\\.com)\\/(?:pages\\/[^/?#]*\\bhpt\\b[^/?#]*(?:\\/\\d+)?|(?:pg\\/|people\\/[^/?#]*\\bhpt\\b[^/?#]*\\/)?(?:hpt(?:[._-]?[a-z0-9._-]+)?|life[._-]?at[._-]?hpt|tuyen[._-]?dung[._-]?hpt|hsoc(?:[._-]?vietnam)?|cong[._-]?nghe[._-]?tin[._-]?hoc[._-]?hpt))(?:[/?#]|$)',
+    '(?:facebook\\.com|fb\\.com)\\/(?:pages\\/[^/?#]*\\bhpt\\b[^/?#]*(?:\\/\\d+)?|(?:pg\\/|people\\/[^/?#]*\\bhpt\\b[^/?#]*\\/)?(?:hpt(?:[._-][a-z0-9._-]+|(?:vietnam(?:[._-]?corp(?:oration)?)?|vn|corp(?:oration)?|cyber(?:[._-]?security)?|careers?|group|jsc|rpa[._-]?solution))?|life[._-]?at[._-]?hpt|tuyen[._-]?dung[._-]?hpt|hsoc(?:[._-]?vietnam)?|cong[._-]?nghe[._-]?tin[._-]?hoc[._-]?hpt))(?:[/?#]|$)',
     // LinkedIn company page
-    'linkedin\\.com\\/company\\/(?:hpt[-_a-z0-9]*|life-at-hpt[-_a-z0-9]*|hsoc[-_a-z0-9]*|cong-nghe-tin-hoc-hpt[-_a-z0-9]*)(?:[/?#]|$)',
+    'linkedin\\.com\\/company\\/(?:hpt(?:[-_][a-z0-9_-]+|(?:vietnam(?:[-_]?corp(?:oration)?)?|vn|corp(?:oration)?|cyber(?:[-_]?security)?|careers?|group|jsc))?|life-at-hpt(?:[-_][a-z0-9_-]+)?|hsoc(?:[-_][a-z0-9_-]+)?|cong-nghe-tin-hoc-hpt(?:[-_][a-z0-9_-]+)?)(?:[/?#]|$)',
     // LinkedIn /posts/ authored by HPT accounts (author slug immediately follows /posts/ before '_')
     'linkedin\\.com\\/posts\\/(?:hpt(?:-(?:vietnam(?:-corporation)?|corp(?:oration)?|cyber(?:-security)?|group|jsc|it|tech|careers?|tuyen-dung))?|life-at-hpt|hsoc(?:-vietnam|-hpt)?|cong-nghe-tin-hoc-hpt)(?:_|[-_]?activity[-_]|[/?#]|$)',
     // LinkedIn /pulse/ articles authored by HPT accounts (author slug at end of article slug before optional short ID)
@@ -186,7 +188,11 @@ export function isHptSelfSocialPost(
   const combinedMeta = `${url} ${source} ${title} ${snippet}`;
   if (!SOCIAL_PLATFORM_CONTEXT_RE.test(combinedMeta)) return false;
 
-  const text = `${title} ${snippet}`;
+  // NFKC folds the "𝐇𝐏𝐓" styled letters social posts use.
+  const text = `${title} ${snippet}`.normalize('NFKC');
+  // HPT's own annual event: wrapped Google News links hide the author, so drop the promo by name.
+  // Only for those links: a partner or journalist posting about D-Day elsewhere is a real mention.
+  if (/news\.google\.com\/rss\/articles\//i.test(url) && /\bhpt\s+d-?day\b/i.test(text)) return true;
   if (HPT_OFFICIAL_SOCIAL_HANDLE_RE.test(text)) return true;
   if (/(?:\bhpt\.vn\b|#lifeathpt\b|#hptvietnamcorporation\b)/i.test(text)) return true;
 
@@ -199,6 +205,7 @@ export function isHptSelfSocialPost(
   }
 
   const coreTitle = title
+    .normalize('NFKC')
     .replace(/\s*[-|•]\s*(?:Facebook|LinkedIn|Threads(?:\s*,\s*Say\s+more)?|TikTok)\s*$/i, '')
     .trim();
   if (!coreTitle) return false;
@@ -381,6 +388,15 @@ export function classifyHptExternalItem(
   else if (/t\.me\//.test(hay)) socialBadge = 'TELEGRAM · KÊNH CÔNG KHAI';
   else if (/youtube\.com|youtu\.be/.test(hay)) socialBadge = 'YOUTUBE · VIDEO';
   else if (/voz\.vn|tinhte\.vn|f319\.com|f247\.com|spiderum\.com/.test(hay)) socialBadge = 'DIỄN ĐÀN · CỘNG ĐỒNG';
+  else if (fallbackCategory === 'exchange_filing') {
+    if (/hnx|ubck|vsd/i.test(source) || /hnx\.vn|vsd\.vn|ssc\.gov\.vn/i.test(url)) {
+      socialBadge = 'CBTT · HNX / UBCKNN';
+    } else if (/cafef/i.test(`${source} ${url}`)) {
+      socialBadge = 'CBTT · CAFEF';
+    } else {
+      socialBadge = 'UBCKNN / HNX';
+    }
+  }
 
   return {
     category: fallbackCategory,
@@ -414,6 +430,9 @@ export function canonicalizeHptUrl(rawUrl: string): string {
     const u = new URL(trimmed);
     u.hash = '';
     let host = u.hostname.toLowerCase().replace(/^(?:www|m|web|vn)\./, '');
+    // CafeF serves one filing under several slugs; the numeric id identifies it.
+    const cafefId = host === 'cafef.vn' || host === 's.cafef.vn' ? u.pathname.match(/^\/du-lieu\/HPT-(\d+)\//i)?.[1] : undefined;
+    if (cafefId) return `cafef:${cafefId}`;
     if (host === 'fb.com') host = 'facebook.com';
     if (host === 'threads.com') host = 'threads.net';
 
@@ -531,6 +550,12 @@ export function extractHptContentTokens(text: string): string[] {
   return [...new Set(clean.split(' ').filter((w) => w.length >= 2 && !STORY_STOPWORDS.has(w)))];
 }
 
+function expandHptAbbreviations(norm: string): string {
+  return norm
+    .replace(/(?<![\p{L}\p{N}])hđqt(?![\p{L}\p{N}])/gu, 'hội đồng quản trị')
+    .replace(/(?<![\p{L}\p{N}])đhđcđ(?![\p{L}\p{N}])/gu, 'đại hội đồng cổ đông');
+}
+
 export function areSameHptStory(
   a: { title: string; url: string; publishedAt: number; category: string },
   b: { title: string; url: string; publishedAt: number; category: string },
@@ -543,7 +568,32 @@ export function areSameHptStory(
   const normB = normalizeHptStoryText(b.title);
   if (!normA || !normB) return false;
   if (normA === normB) return true;
+  // Aggregators prefix the same filing with the relaying agency ("UBCKNN ...", "Công văn của VSDC v/v ...").
+  const stripRelay = (t: string) => t.replace(/^(?:ủy ban chứng khoán nhà nước |công văn của \p{L}+ v v )/u, '');
+  if (stripRelay(normA) === stripRelay(normB) && Math.abs(a.publishedAt - b.publishedAt) <= 3 * 86_400_000) return true;
+  // A relay's bare headline ("Nghị quyết Hội đồng quản trị") against the exchange's full title ("Nghị quyết HĐQT thông qua ...").
+  if (Math.abs(a.publishedAt - b.publishedAt) <= 86_400_000) {
+    const [short, long] = [expandHptAbbreviations(normA), expandHptAbbreviations(normB)].sort((x, y) => x.length - y.length);
+    const shortNumbers = short.match(/\d+/g) ?? ([] as string[]);
+    const longNumbers = long.match(/\d+/g) ?? ([] as string[]);
+    if (
+      short.split(' ').length <= 6 &&
+      (long === short || long.startsWith(`${short} `)) &&
+      shortNumbers.every((n) => longNumbers.includes(n))
+    ) {
+      return true;
+    }
+  }
   if (a.category === 'exchange_filing' || b.category === 'exchange_filing') return false;
+  // Another outlet's headline that only extends this one, even if it was categorised differently.
+  if (Math.abs(a.publishedAt - b.publishedAt) <= 2 * 86_400_000) {
+    const [short, long] = [normA, normB]
+      .map((norm, i) => ({ tokens: extractHptContentTokens(i ? b.title : a.title), numbers: norm.match(/\d+/g) ?? ([] as string[]) }))
+      .sort((x, y) => x.tokens.length - y.tokens.length);
+    // Tokens skip 1-digit numbers, so "quý 3" and "quý 4" would look alike without this check.
+    const samePeriod = short.numbers.every((n) => long.numbers.includes(n));
+    if (samePeriod && short.tokens.length >= 7 && short.tokens.every((t) => long.tokens.includes(t))) return true;
+  }
 
   // Different reporting periods or figures must not be merged by fuzzy matching.
   const numbersA = normA.match(/\d+/g) ?? [];

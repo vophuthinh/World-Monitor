@@ -16,18 +16,10 @@ import {
   computeVolumeProfile,
 } from '../shared/vn-stock-quant';
 import {
-  buildCycloneVortexSamples,
-  buildWindVectorSamples,
-  meteorologicalToUvKmh,
-  sampleWindVectorAt,
-} from '../shared/wind-field';
-
-import {
   fetchHptCtBrandRadar,
   resetCtBrandRadarCacheForTest,
 } from '../server/collectors/hpt/ct-radar';
 
-import { FeatureInspector } from '../client/src/components/FeatureInspector';
 import PolicyLegalTab from '../client/src/components/right-panel/PolicyLegalTab';
 import { VnMarketHeatmapSection } from '../client/src/components/right-panel/markets/VnMarketHeatmapSection';
 
@@ -255,110 +247,13 @@ describe('Open-Source Upgrades Suite (TradingView VPVR/VWAP, HOSE Treemap, Legal
     }
   });
 
-  it('interpolates meteorological wind vectors accurately and blends counter-clockwise NH cyclone inflow', () => {
-    // North wind (FROM 0°) blows due South (u = 0, v < 0); East wind (FROM 90°) blows due West (u < 0, v = 0)
-    const north = meteorologicalToUvKmh(30, 0);
-    expect(north.uKmh).toBeCloseTo(0, 5);
-    expect(north.vKmh).toBeCloseTo(-30, 5);
-
-    const east = meteorologicalToUvKmh(25, 90);
-    expect(east.uKmh).toBeCloseTo(-25, 5);
-    expect(east.vKmh).toBeCloseTo(0, 5);
-
-    const stations: VietnamEnvLocation[] = [
-      {
-        id: 'vn-hoang-sa',
-        name: 'QĐ. Hoàng Sa',
-        region: 'maritime',
-        lat: 16.53,
-        lon: 111.62,
-        tempC: 28,
-        windKmh: 36,
-        windGustKmh: 48,
-        windDirDeg: 45, // NE monsoon -> blows SW (u < 0, v < 0)
-        beaufortScale: 5,
-        weatherCode: 1,
-        weatherLabel: 'Quang mây',
-        stormWarning: false,
-      },
-    ];
-    const samples = buildWindVectorSamples(stations);
-    const sampled = sampleWindVectorAt(16.5, 111.6, samples);
-    expect(sampled.uKmh).toBeLessThan(-20);
-    expect(sampled.vKmh).toBeLessThan(-20);
-
-    // Active typhoon centered at (15°N, 114°E): point due East (15°N, 114.6°E) must blow Northward (CCW: v > 0)
-    const vortices = buildCycloneVortexSamples({
-      updatedAt: 1,
-      cyclones: [
-        {
-          id: 'tc-1',
-          eventId: 1,
-          episodeId: 1,
-          name: 'TYPHOON TEST',
-          alertLevel: 'Red',
-          windKmh: 140,
-          intensityText: '140 km/h',
-          lat: 15.0,
-          lon: 114.0,
-          fromDate: '2026-12-06',
-          toDate: '2026-12-07',
-          updatedAt: 1,
-          countries: 'VN',
-          source: 'JTWC',
-          reportUrl: 'https://gdacs.org',
-          track: [],
-          cone: null,
-        },
-      ],
-    });
-    const eastWall = sampleWindVectorAt(15.0, 114.65, [], vortices);
-    expect(eastWall.vKmh).toBeGreaterThan(80); // Strong counter-clockwise northward flow on eastern eyewall
-    expect(eastWall.uKmh).toBeLessThan(0); // Inward cross-isobar inflow toward eye (westward)
-  });
-
-  it('enriches threat actors from MISP Galaxy in FeatureInspector and detects HPT lookalike certificates in CT Radar', async () => {
+  it('enriches threat actors from MISP Galaxy and detects HPT lookalike certificates in CT Radar', async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
     // 1. MISP Galaxy matching
     const mustang = matchThreatActorProfile('New Bronze President / Earth Preta campaign targeting ASEAN maritime');
     expect(mustang?.id).toBe('mustang-panda');
     expect(matchThreatActorProfile('Benign weather forecast in Hanoi')).toBeNull();
-
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    const root = createRoot(container);
-    try {
-      await act(async () => {
-        root.render(
-          <FeatureInspector
-            selected={{
-              kind: 'point',
-              feature: {
-                id: 'apt:oceanlotus',
-                layer: 'cyberThreats',
-                title: 'OceanLotus C2 Node',
-                subtitle: 'Active APT32 infrastructure',
-                category: 'apt',
-                severity: 'critical',
-                lat: 16.0,
-                lon: 108.2,
-                timestamp: 1_796_500_000_000,
-                source: 'ThreatFeed',
-                meta: { ip: '198.51.100.42' },
-              },
-            }}
-            onClose={() => {}}
-            onFlyTo={() => {}}
-          />,
-        );
-      });
-      expect(container.textContent).toContain('HỒ SƠ MISP GALAXY');
-      expect(container.textContent).toContain('APT32 (OceanLotus)');
-    } finally {
-      await act(async () => root.unmount());
-      container.remove();
-    }
 
     // 2. Certificate Transparency Brand & Phishing Scorer
     expect(scoreBrandDomainCandidate('*.hsoc.hpt.vn', 'hpt.vn')?.kind).toBe('verified_asset');

@@ -1,11 +1,48 @@
-import type { CollectorId } from '@shared/types';
+import type { CollectorId, HptCompanyIntelSnapshot, MarketSnapshot, PredictionItem } from '@shared/types';
+import { mergeLiveHptStock } from '../collectors/hpt-company-intel';
+import { mergeLiveMarketFields } from '../collectors/markets-crypto';
+import { mergeLivePolymarketPredictions } from '../collectors/polymarket-news';
 import type { CollectorRegistration, SnapshotStore } from './snapshot-store';
 
 export interface ManagedCollector<T = unknown> extends CollectorRegistration<T> {
-  fetcher: (previous: T | null) => Promise<T>;
+  fetcher: (previous: T | null, getLatest?: () => T | null) => Promise<T>;
 }
 
 export type CollectorSyncHook = (id: CollectorId, data: unknown, succeeded: boolean) => void;
+
+function remergeInFlightLiveFields<T>(
+  id: CollectorId,
+  fresh: T,
+  latestInStore: T | null,
+  fetchStartedAt: number,
+): T {
+  if (!fresh || !latestInStore) return fresh;
+  const now = Date.now();
+  if (id === 'markets-crypto') {
+    return mergeLiveMarketFields(
+      fresh as unknown as MarketSnapshot,
+      latestInStore as unknown as MarketSnapshot,
+      fetchStartedAt,
+      now,
+    ) as unknown as T;
+  }
+  if (id === 'hpt-intel') {
+    const freshHpt = fresh as unknown as HptCompanyIntelSnapshot;
+    const heldHpt = latestInStore as unknown as HptCompanyIntelSnapshot;
+    const mergedStock = mergeLiveHptStock(freshHpt.stock, fetchStartedAt, heldHpt.stock, now);
+    return mergedStock !== freshHpt.stock
+      ? ({ ...freshHpt, stock: mergedStock, stockRetained: false } as unknown as T)
+      : fresh;
+  }
+  if (id === 'polymarket' && Array.isArray(fresh) && Array.isArray(latestInStore)) {
+    return mergeLivePolymarketPredictions(
+      fresh as unknown as PredictionItem[],
+      latestInStore as unknown as PredictionItem[],
+      now,
+    ) as unknown as T;
+  }
+  return fresh;
+}
 
 export class CollectorScheduler {
   private readonly collectors = new Map<CollectorId, ManagedCollector<any>>();
@@ -35,8 +72,12 @@ export class CollectorScheduler {
     if (!collector) {
       throw new Error(`Unknown collector: ${id}`);
     }
+    const fetchStartedAt = Date.now();
     const previous = this.store.get(id);
-    const updated = await this.store.refresh(id, () => collector.fetcher(previous));
+    const updated = await this.store.refresh(id, async () => {
+      const fresh = await collector.fetcher(previous, () => this.store.get(id));
+      return remergeInFlightLiveFields(id, fresh, this.store.get(id), fetchStartedAt);
+    });
     if (this.onSync) {
       // A failing hook must never reject: callers use `void refreshCollector(...)` and Node
       // would turn the unhandled rejection into a process crash.

@@ -12,10 +12,20 @@ const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&
 /** Turn the MCP reply (one SSE event) into RSS so the normal feed parser handles it. Throws when empty. */
 export function azureUpdatesToRss(reply: string): string {
   const event = reply.split('\n').find((line) => line.startsWith('data: '));
-  const message = JSON.parse(event ? event.slice(6) : reply);
-  const { items } = JSON.parse(message.result.content[0].text) as {
-    items: Array<{ id: string; title: string; created: string }>;
+  const message = JSON.parse(event ? event.slice(6) : reply) as {
+    result?: { content?: Array<{ text?: string }> };
+    error?: { message?: string };
   };
+  const rawText = message?.result?.content?.[0]?.text;
+  if (typeof rawText !== 'string' || !rawText.trim()) {
+    throw new Error(
+      `Azure Updates: malformed or empty MCP reply${message?.error?.message ? ` (${message.error.message})` : ''}`,
+    );
+  }
+  const parsed = JSON.parse(rawText) as {
+    items?: Array<{ id: string; title: string; created: string }>;
+  };
+  const items = Array.isArray(parsed?.items) ? parsed.items : [];
   if (!items.length) throw new Error('Azure Updates: no recent items');
   const xml = items
     .toSorted((a, b) => Date.parse(b.created) - Date.parse(a.created))

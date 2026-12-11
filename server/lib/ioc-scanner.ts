@@ -6,6 +6,10 @@ import { globalViTranslator } from './translator';
 const IOC_RESULT_TTL_MS = 15 * 60_000;
 const iocResultCache = new Map<string, { expiresAt: number; result: IocLookupResult }>();
 
+export function resetIocLookupCacheForTest(): void {
+  iocResultCache.clear();
+}
+
 /**
  * Validates that a dotted-quad IPv4 string is syntactically valid (0..255 octets) and
  * globally routable (rejects RFC1918 private, loopback, link-local, CGNAT, multicast, reserved).
@@ -266,7 +270,17 @@ export async function lookupLiveIocOrCve(rawQuery: string): Promise<IocLookupRes
       fetchGreyNoise(),
     ]);
 
-    const shodanData = shodanRes.status === 'fulfilled' ? shodanRes.value : null;
+    let shodanData: RawShodanInternetDb | null = null;
+    let shodanError = false;
+    if (shodanRes.status === 'fulfilled') {
+      shodanData = shodanRes.value;
+    } else if ((shodanRes.reason as { status?: number } | undefined)?.status === 404) {
+      // Shodan InternetDB returns HTTP 404 when an IP is clean / not indexed (0 open ports)
+      shodanData = { ip: q, ports: [], vulns: [], cpes: [], hostnames: [], tags: [] };
+    } else {
+      shodanError = true;
+    }
+
     const geoData =
       geoRes.status === 'fulfilled' && geoRes.value.success !== false
         ? {
@@ -281,8 +295,17 @@ export async function lookupLiveIocOrCve(rawQuery: string): Promise<IocLookupRes
         : null;
     const gnData = gnRes.status === 'fulfilled' ? gnRes.value : null;
 
+    if (shodanError && !geoData && !gnData) {
+      throw Object.assign(
+        new Error('Các nguồn tình báo IP (Shodan / GreyNoise / GeoIP) tạm thời không phản hồi, vui lòng thử lại sau.'),
+        { status: 503 },
+      );
+    }
+
     const result = normalizeShodanInternetDb(q, shodanData, geoData, gnData);
-    setBounded(iocResultCache, `ip:${q}`, { expiresAt: now + IOC_RESULT_TTL_MS, result }, 400);
+    if (!shodanError) {
+      setBounded(iocResultCache, `ip:${q}`, { expiresAt: now + IOC_RESULT_TTL_MS, result }, 400);
+    }
     return result;
   }
 

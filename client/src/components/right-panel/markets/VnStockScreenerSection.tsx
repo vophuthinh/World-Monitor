@@ -127,16 +127,29 @@ export function VnStockScreenerSection({
       <div className="relative mt-2">
         <MagnifyingGlass
           size={12}
+          aria-hidden="true"
           className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
         />
         <input
+          id="vn-screener-search"
+          name="screenerSearch"
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Tìm mã hoặc ngành (FPT, VCB, Ngân hàng, Thép...)"
           aria-label="Tìm mã cổ phiếu trong bộ lọc HOSE"
-          className="min-h-8 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1 pl-7 pr-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-7"
+          className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1 pl-7 pr-7 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-7 sm:text-xs"
         />
+        {query && (
+          <button
+            type="button"
+            aria-label="Xóa từ khóa tìm kiếm"
+            onClick={() => setQuery('')}
+            className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-sm leading-none text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+          >
+            ×
+          </button>
+        )}
       </div>
 
       <div className="mt-2 overflow-x-auto rounded-md border border-slate-800">
@@ -167,7 +180,7 @@ export function VnStockScreenerSection({
                         {row.symbol}
                       </div>
                       {row.sector && (
-                        <div className="max-w-[84px] truncate font-sans text-[10px] text-slate-400">
+                        <div className="max-w-[160px] truncate font-sans text-[11px] text-slate-400 sm:max-w-[210px]">
                           {row.sector}
                         </div>
                       )}
@@ -176,7 +189,7 @@ export function VnStockScreenerSection({
                   <td className="px-1.5 py-1.5 text-right tabular-nums">
                     <div className="font-semibold text-slate-100">{row.priceThousandVnd.toFixed(2)}</div>
                     {row.changePercent !== null && (
-                      <div className={`text-[10px] font-semibold ${up ? 'text-emerald-300' : 'text-rose-300'}`}>
+                      <div className={`text-[11px] font-semibold ${up ? 'text-emerald-300' : 'text-rose-300'}`}>
                         {up ? '+' : ''}
                         {row.changePercent.toFixed(2)}%
                       </div>
@@ -185,7 +198,7 @@ export function VnStockScreenerSection({
                   <td className="px-1.5 py-1.5 text-right tabular-nums">
                     {ab !== undefined ? (
                       <span
-                        className={`inline-block rounded px-1.5 py-0.2 text-[10px] font-bold ${
+                        className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-bold ${
                           ab >= 55
                             ? 'bg-emerald-500/18 text-emerald-300'
                             : ab <= 45
@@ -215,7 +228,7 @@ export function VnStockScreenerSection({
                     <div className="font-semibold text-amber-200">
                       {row.roePct !== undefined ? `${row.roePct.toFixed(1)}%` : '-'}
                     </div>
-                    <div className="text-[10px] text-slate-400">
+                    <div className="text-[11px] text-slate-400">
                       {row.tradedValueBillionVnd.toFixed(0)} tỷ
                     </div>
                   </td>
@@ -225,6 +238,9 @@ export function VnStockScreenerSection({
           </tbody>
         </table>
       </div>
+      <p className="mt-1.5 text-[11px] text-slate-400">
+        ROE, nợ/vốn, cổ tức: tệp tỷ số tĩnh vnstock-js, không ghi kỳ báo cáo; có thể chậm vài quý.
+      </p>
     </section>
   );
 }

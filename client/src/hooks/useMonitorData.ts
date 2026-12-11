@@ -1,74 +1,104 @@
 import { createSearchMatcher } from '@shared/search';
 import { applyVnTick } from '@shared/vn-live';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { buildCyberAttackArcs } from '@shared/cyber-arcs';
-import { vietnamWeatherStationsToFeatures } from '../components/map/weather-and-sovereignty-layers';
-import { ensureOrbitalModule, getCachedOrbitalModule } from '../lib/lazy-orbital';
 import type {
+  AiSitrepSnapshot,
   BootstrapResponse,
   BreakingAlertItem,
   CollectorId,
-  GeoLineFeature,
   GeoPointFeature,
-  InspectableFeature,
   LiveFastResponse,
   LivePriceTick,
-  MapLayerId,
   NewsItem,
   PredictionItem,
   RealtimeServerEvent,
   VnLiveTick,
-  TimeWindow,
-  VietnamArchipelagoZone,
-  VietnamSeaLabel,
 } from '@shared/types';
-
-export interface CameraTarget {
-  lat: number;
-  lon: number;
-  zoom: number;
-  nonce: number;
-}
 
 export interface SearchHit {
   id: string;
-  kind: 'map_point' | 'cable' | 'prediction' | 'news';
+  kind: 'prediction' | 'news';
   badge: string;
   title: string;
   subtitle: string;
-  lat?: number;
-  lon?: number;
   url?: string;
-  inspectable?: InspectableFeature;
 }
 
 export type FlashDirection = 'up' | 'down';
-export type LayerPresetId = 'clean' | 'cyber' | 'maritime' | 'all' | 'none';
-
-const TIME_WINDOW_MS: Record<Exclude<TimeWindow, 'all'>, number> = {
-  '6h': 6 * 3_600_000,
-  '24h': 24 * 3_600_000,
-  '7d': 7 * 86_400_000,
-};
 
 const EMPTY_POINTS: GeoPointFeature[] = [];
-const EMPTY_LINES: GeoLineFeature[] = [];
-const EMPTY_ZONES: VietnamArchipelagoZone[] = [];
-const EMPTY_SEA_LABELS: VietnamSeaLabel[] = [];
 const EMPTY_NEWS: NewsItem[] = [];
 const EMPTY_PREDICTIONS: PredictionItem[] = [];
 
-function filterTimeWindow<T>(items: readonly T[], timeWindow: TimeWindow, getTime: (item: T) => number): T[] {
-  const now = Date.now();
-  const maxAge = timeWindow === 'all' ? Number.POSITIVE_INFINITY : TIME_WINDOW_MS[timeWindow];
-  return items.filter((item) => {
-    const ts = getTime(item);
-    return ts <= 0 || now - ts <= maxAge;
-  });
+const BOOTSTRAP_COALESCE_DEBOUNCE_MS = 4_000;
+const BOOTSTRAP_MIN_GAP_MS = 10_000;
+const MAX_SEARCH_HITS = 24;
+
+const LIVE_FAST_OR_STREAM_COLLECTORS: ReadonlySet<CollectorId> = new Set([
+  'maritime-vessels',
+  'polymarket',
+  'google-trends',
+  'space-weather',
+  'cloudflare-radar',
+]);
+
+const LIVE_FAST_POLL_MS = 60_000;
+const LIVE_FAST_STREAMING_POLL_MS = 5 * 60_000;
+
+const sitrepListeners = new Set<(sitrep: AiSitrepSnapshot) => void>();
+
+export function notifyAiSitrepUpdated(sitrep: AiSitrepSnapshot): void {
+  for (const listener of sitrepListeners) {
+    listener(sitrep);
+  }
 }
 
-const pointTime = (item: GeoPointFeature) => item.timestamp;
-const newsTime = (item: NewsItem) => item.publishedAt;
+export function formatMonitorFetchError(
+  err: unknown,
+  fallback = 'Mất kết nối tới máy chủ API',
+): string {
+  if (!err) return fallback;
+  const name =
+    typeof err === 'object' &&
+    err !== null &&
+    'name' in err &&
+    typeof (err as { name?: unknown }).name === 'string'
+      ? (err as { name: string }).name
+      : '';
+  const rawMsg =
+    typeof err === 'string'
+      ? err
+      : err instanceof Error
+        ? err.message
+        : typeof err === 'object' &&
+            err !== null &&
+            'message' in err &&
+            typeof (err as { message?: unknown }).message === 'string'
+          ? (err as { message: string }).message
+          : '';
+  const combined = `${name} ${rawMsg}`.toLowerCase();
+
+  if (
+    name === 'TimeoutError' ||
+    name === 'AbortError' ||
+    /signal timed out|timed?\s*out|timeout|aborted due to timeout|operation was aborted|aborterror|timeouterror|etimedout/.test(
+      combined,
+    )
+  ) {
+    return 'Máy chủ phản hồi chậm (quá thời gian chờ)';
+  }
+
+  if (
+    /failed to fetch|fetch failed|networkerror|network error|load failed|econnrefused|econnreset|enotfound|err_network|socket hang up/.test(
+      combined,
+    )
+  ) {
+    return 'Mất kết nối tới máy chủ API';
+  }
+
+  return rawMsg.trim() || fallback;
+}
+
 
 function updatePaxgQuote(quotes: BootstrapResponse['markets']['quotes'], tick: LivePriceTick | undefined, ts: number): BootstrapResponse['markets']['quotes'] {
   if (!tick) return quotes;
@@ -125,7 +155,16 @@ function replayRealtimeEvents(data: BootstrapResponse, events: readonly Realtime
         const ticks = new Map(event.ticks.map((tick) => [tick.symbol, tick]));
         const crypto = current.markets.crypto.map((coin) => {
           const tick = ticks.get(coin.symbol);
-          return tick ? { ...coin, marketDataFetchedAt: coin.marketDataFetchedAt ?? coin.updatedAt, priceUsd: tick.price, changePercent24h: tick.changePercent24h, updatedAt: event.ts } : coin;
+          return tick
+            ? {
+                ...coin,
+                marketDataFetchedAt: coin.marketDataFetchedAt ?? coin.updatedAt,
+                priceUsd: tick.price,
+                changePercent24h: tick.changePercent24h,
+                updatedAt: event.ts,
+                retained: false,
+              }
+            : coin;
         });
         const quotes = updatePaxgQuote(current.markets.quotes, ticks.get('PAXG'), event.ts);
         current = { ...current, markets: { ...current.markets, crypto, quotes } };
@@ -135,26 +174,6 @@ function replayRealtimeEvents(data: BootstrapResponse, events: readonly Realtime
   }
   return current;
 }
-
-// Clean default mode: core situational awareness layers ON; secondary/dense layers 1-click toggleable
-const DEFAULT_ACTIVE_LAYERS: Record<MapLayerId, boolean> = {
-  vessels: true,
-  cyberThreats: false,
-  cyberArcs: false,
-  gpsOutages: false,
-  earthquakes: true,
-  natural: false,
-  geopolitics: true,
-  aiDatacenters: false,
-  chokepoints: true,
-  nuclear: false,
-  financeCenters: false,
-  cables: false,
-  weatherRadar: true,
-  cyclones: true,
-  satellite: false,
-  orbits: false,
-};
 
 export function useMonitorData() {
   const [data, setData] = useState<BootstrapResponse | null>(null);
@@ -172,18 +191,12 @@ export function useMonitorData() {
   const [freshNewsIds, setFreshNewsIds] = useState<Set<string>>(new Set());
   const [breakingAlerts, setBreakingAlerts] = useState<BreakingAlertItem[]>([]);
   const [alertsMuted, setAlertsMuted] = useState<boolean>(false);
-  const [deadReckoning, setDeadReckoning] = useState<boolean>(true);
-  const [vesselsAnchorMs, setVesselsAnchorMs] = useState<number>(() => Date.now());
 
-  const [activeLayers, setActiveLayers] = useState<Record<MapLayerId, boolean>>(DEFAULT_ACTIVE_LAYERS);
-  const [timeWindow, setTimeWindow] = useState<TimeWindow>('24h');
-  const [windowTick, setWindowTick] = useState(0);
-  const [radarOpacity, setRadarOpacity] = useState<number>(0.55);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedFeature, setSelectedFeature] = useState<InspectableFeature | null>(null);
-  const [cameraTarget, setCameraTarget] = useState<CameraTarget | null>(null);
 
   const mountedRef = useRef(true);
+  const fastFailuresRef = useRef(0);
+  const lastFullFastAtRef = useRef(0);
   const alertsMutedRef = useRef(alertsMuted);
   alertsMutedRef.current = alertsMuted;
   const flashResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -193,8 +206,24 @@ export function useMonitorData() {
   const missedHiddenBootstrapRef = useRef(false);
   const bootstrapInFlightRef = useRef(false);
   const bootstrapPendingRef = useRef(false);
+  const lastBootstrapDoneAtRef = useRef(0);
   const realtimeBuffersRef = useRef(new Set<RealtimeServerEvent[]>());
   const tickPricesRef = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    const onSitrep = (sitrep: AiSitrepSnapshot) => {
+      if (!mountedRef.current) return;
+      setData((prev) =>
+        prev && (!prev.aiSitrep || sitrep.generatedAt >= prev.aiSitrep.generatedAt)
+          ? { ...prev, aiSitrep: sitrep }
+          : prev,
+      );
+    };
+    sitrepListeners.add(onSitrep);
+    return () => {
+      sitrepListeners.delete(onSitrep);
+    };
+  }, []);
 
   useEffect(() => {
     if (!data) return;
@@ -204,16 +233,14 @@ export function useMonitorData() {
     tickPricesRef.current = prices;
   }, [data?.markets.crypto, data?.markets.quotes]);
 
-  useEffect(() => {
-    if (timeWindow === 'all') return;
-    const timer = setInterval(() => setWindowTick((tick) => tick + 1), 60_000);
-    return () => clearInterval(timer);
-  }, [timeWindow]);
-
   const loadBootstrap = useCallback(async (silent = false) => {
     if (bootstrapInFlightRef.current) {
       if (silent) bootstrapPendingRef.current = true;
       return null;
+    }
+    if (bootstrapDebounceRef.current) {
+      clearTimeout(bootstrapDebounceRef.current);
+      bootstrapDebounceRef.current = null;
     }
     bootstrapInFlightRef.current = true;
     const events: RealtimeServerEvent[] = [];
@@ -239,40 +266,55 @@ export function useMonitorData() {
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const json = (await resp.json()) as BootstrapResponse;
       if (!mountedRef.current) return json;
-      const now = Date.now();
       setData((prev) => {
+        const preservedSitrep =
+          prev?.aiSitrep?.format === 'daily-v2' &&
+          prev.aiSitrep.generatedAt > (json.aiSitrep?.generatedAt ?? 0)
+            ? prev.aiSitrep
+            : json.aiSitrep;
         if (prev && prev.serverTime > json.serverTime) {
           return replayRealtimeEvents({
             ...json,
+            aiSitrep: preservedSitrep,
             serverTime: prev.serverTime,
             layers: { ...json.layers, vessels: prev.layers.vessels, earthquakes: prev.layers.earthquakes },
-            weatherRadar: prev.weatherRadar,
-            tropicalCyclones: prev.tropicalCyclones ?? json.tropicalCyclones,
-            weatherSatellite: prev.weatherSatellite ?? json.weatherSatellite,
             markets: { ...json.markets, ...prev.markets, macro: json.markets.macro },
             predictions: prev.predictions,
             googleTrends: prev.googleTrends,
             health: prev.health,
           }, events, json.serverTime);
         }
-        return replayRealtimeEvents(json, events);
+        return replayRealtimeEvents({ ...json, aiSitrep: preservedSitrep }, events);
       });
-      setVesselsAnchorMs(now);
       setError(null);
       return json;
     } catch (err) {
       if (mountedRef.current) {
-        setError(err instanceof Error ? err.message : 'Không thể kết nối máy chủ API');
+        setError(formatMonitorFetchError(err, 'Mất kết nối tới máy chủ API'));
       }
       return null;
     } finally {
       realtimeBuffersRef.current.delete(events);
       bootstrapInFlightRef.current = false;
+      lastBootstrapDoneAtRef.current = Date.now();
       if (bootstrapPendingRef.current && mountedRef.current) {
         bootstrapPendingRef.current = false;
-        queueMicrotask(() => {
-          if (mountedRef.current) void loadBootstrap(true);
-        });
+        if (!silent) {
+          queueMicrotask(() => {
+            if (mountedRef.current) void loadBootstrap(true);
+          });
+        } else if (!bootstrapDebounceRef.current) {
+          bootstrapDebounceRef.current = setTimeout(() => {
+            bootstrapDebounceRef.current = null;
+            if (!mountedRef.current) return;
+            if (typeof document !== 'undefined' && document.hidden) {
+              missedHiddenBootstrapRef.current = true;
+              return;
+            }
+            missedHiddenBootstrapRef.current = false;
+            void loadBootstrap(true);
+          }, BOOTSTRAP_MIN_GAP_MS);
+        }
       }
       if (mountedRef.current && !silent) {
         setLoading(false);
@@ -281,32 +323,66 @@ export function useMonitorData() {
   }, []);
 
   const scheduleCoalescedBootstrap = useCallback(() => {
-    if (bootstrapDebounceRef.current) return;
+    if (bootstrapInFlightRef.current) {
+      bootstrapPendingRef.current = true;
+      return;
+    }
+    if (bootstrapDebounceRef.current) {
+      clearTimeout(bootstrapDebounceRef.current);
+      bootstrapDebounceRef.current = null;
+    }
+    const elapsed =
+      lastBootstrapDoneAtRef.current > 0 ? Date.now() - lastBootstrapDoneAtRef.current : BOOTSTRAP_MIN_GAP_MS;
+    const remainingGap = Math.max(0, BOOTSTRAP_MIN_GAP_MS - elapsed);
+    const delay = Math.max(BOOTSTRAP_COALESCE_DEBOUNCE_MS, remainingGap);
+
     bootstrapDebounceRef.current = setTimeout(() => {
       bootstrapDebounceRef.current = null;
+      if (!mountedRef.current) return;
       if (typeof document !== 'undefined' && document.hidden) {
         missedHiddenBootstrapRef.current = true;
         return;
       }
+      if (bootstrapInFlightRef.current) {
+        bootstrapPendingRef.current = true;
+        return;
+      }
+      const gapLeft =
+        lastBootstrapDoneAtRef.current > 0
+          ? BOOTSTRAP_MIN_GAP_MS - (Date.now() - lastBootstrapDoneAtRef.current)
+          : 0;
+      if (gapLeft > 0) {
+        bootstrapDebounceRef.current = setTimeout(() => {
+          bootstrapDebounceRef.current = null;
+          if (!mountedRef.current) return;
+          if (typeof document !== 'undefined' && document.hidden) {
+            missedHiddenBootstrapRef.current = true;
+            return;
+          }
+          missedHiddenBootstrapRef.current = false;
+          void loadBootstrap(true);
+        }, gapLeft);
+        return;
+      }
       missedHiddenBootstrapRef.current = false;
       void loadBootstrap(true);
-    }, 1_200);
+    }, delay);
   }, [loadBootstrap]);
 
-  const loadLiveFast = useCallback(async () => {
+  const loadLiveFast = useCallback(async (omit = '') => {
+    if (!omit) lastFullFastAtRef.current = Date.now();
     const events: RealtimeServerEvent[] = [];
     realtimeBuffersRef.current.add(events);
     try {
-      const resp = await fetch('/api/live-fast', {
+      const resp = await fetch(`/api/live-fast${omit}`, {
         signal: AbortSignal.timeout(20_000),
         priority: 'low' as RequestPriority,
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const fast = (await resp.json()) as LiveFastResponse;
       if (!mountedRef.current) return;
+      fastFailuresRef.current = 0;
       setFastError(null);
-      const now = Date.now();
-      setVesselsAnchorMs(now);
       setData((prev) => {
         if (!prev) return prev;
         if (prev.serverTime > fast.serverTime) return prev;
@@ -315,14 +391,11 @@ export function useMonitorData() {
           serverTime: fast.serverTime,
           layers: {
             ...prev.layers,
-            vessels: fast.vessels,
-            earthquakes: fast.earthquakes,
+            vessels: fast.vessels ?? prev.layers.vessels,
+            earthquakes: fast.earthquakes ?? prev.layers.earthquakes,
           },
-          weatherRadar: fast.weatherRadar,
-          tropicalCyclones: fast.tropicalCyclones ?? prev.tropicalCyclones,
-          weatherSatellite: fast.weatherSatellite ?? prev.weatherSatellite,
-          orbitalSatellites: fast.orbitalSatellites ?? prev.orbitalSatellites,
           spaceWeather: fast.spaceWeather ?? prev.spaceWeather,
+          cloudflareRadar: fast.cloudflareRadar ?? prev.cloudflareRadar,
           markets: {
             ...prev.markets,
             quotes: fast.quotes,
@@ -346,8 +419,9 @@ export function useMonitorData() {
         }, events);
       });
     } catch (err) {
-      if (mountedRef.current) {
-        setFastError(err instanceof Error ? err.message : 'Không thể cập nhật dữ liệu nhanh');
+      // One slow poll is usually a network blip; warn from the second failure in a row.
+      if (mountedRef.current && ++fastFailuresRef.current >= 2) {
+        setFastError(formatMonitorFetchError(err, 'Không thể cập nhật dữ liệu nhanh'));
       }
     } finally {
       realtimeBuffersRef.current.delete(events);
@@ -372,7 +446,7 @@ export function useMonitorData() {
 
       const updatedCrypto = prev.markets.crypto.map((coin) => {
         const live = tickMap.get(coin.symbol);
-        if (!live || (live.price === coin.priceUsd && live.changePercent24h === coin.changePercent24h)) return coin;
+        if (!live || (!coin.retained && live.price === coin.priceUsd && live.changePercent24h === coin.changePercent24h)) return coin;
         anyChanged = true;
         return {
           ...coin,
@@ -380,6 +454,7 @@ export function useMonitorData() {
           priceUsd: live.price,
           changePercent24h: live.changePercent24h,
           updatedAt: ts,
+          retained: false,
         };
       });
 
@@ -423,7 +498,11 @@ export function useMonitorData() {
     if (typeof EventSource !== 'undefined') {
       es = new EventSource('/api/stream');
 
+      let opened = false;
       es.onopen = () => {
+        // A reconnect may have missed pushes: take one full snapshot.
+        if (opened && mountedRef.current) void loadLiveFast();
+        opened = true;
         if (mountedRef.current) setStreamConnected(true);
       };
 
@@ -446,7 +525,6 @@ export function useMonitorData() {
           } else if (ev.type === 'price_tick') {
             applyPriceTicks(ev.ticks, ev.ts);
           } else if (ev.type === 'vessels_update') {
-            setVesselsAnchorMs(Date.now());
             setData((prev) =>
               prev
                 ? {
@@ -477,13 +555,24 @@ export function useMonitorData() {
             );
           } else if (ev.type === 'collector_sync') {
             setData((prev) => (prev ? { ...prev, health: ev.health } : prev));
-            // Debounce slower collector syncs into one coalesced bootstrap fetch instead of N concurrent downloads
-            if (
-              ev.collectorId !== 'maritime-vessels' &&
-              ev.collectorId !== 'polymarket' &&
-              ev.collectorId !== 'google-trends'
-            ) {
-              scheduleCoalescedBootstrap();
+            // Skip refetch when collector run failed; route markets-crypto to lightweight /api/live-fast (~15 KB vs ~250 KB)
+            const synced =
+              ev.health.length > 0 ? ev.health.find((h) => h.id === ev.collectorId) : undefined;
+            const syncFailedOrUnchanged =
+              Boolean(synced) &&
+              (synced!.status === 'error' ||
+                synced!.lastSuccessAt === null ||
+                synced!.lastSuccessAt < ev.ts - 5_000);
+            if (!syncFailedOrUnchanged && !LIVE_FAST_OR_STREAM_COLLECTORS.has(ev.collectorId)) {
+              if (ev.collectorId === 'markets-crypto' || ev.collectorId === 'earthquakes') {
+                if (typeof document === 'undefined' || !document.hidden) {
+                  void loadLiveFast(ev.collectorId === 'earthquakes' ? '?vessels=0' : '?vessels=0&quakes=0');
+                } else {
+                  missedHiddenBootstrapRef.current = true;
+                }
+              } else {
+                scheduleCoalescedBootstrap();
+              }
             }
           } else if (ev.type === 'breaking_alert' && !alertsMutedRef.current) {
             const alertId = ev.alert.id;
@@ -545,11 +634,13 @@ export function useMonitorData() {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
 
-    // Safety fallback poll every 60s in case SSE reconnects (paused while tab is hidden)
+    // Fallback poll: every 60s without SSE, every 5m with it (paused while tab is hidden)
     const safetyTimer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
+      const streaming = es?.readyState === 1;
+      if (streaming && Date.now() - lastFullFastAtRef.current < LIVE_FAST_STREAMING_POLL_MS) return;
       void loadLiveFast();
-    }, 60_000);
+    }, LIVE_FAST_POLL_MS);
 
     return () => {
       mountedRef.current = false;
@@ -593,7 +684,7 @@ export function useMonitorData() {
         if (mountedRef.current) {
           setRefreshErrors((prev) => ({
             ...prev,
-            [collectorId]: err instanceof Error ? err.message : 'Không thể làm mới',
+            [collectorId]: formatMonitorFetchError(err, 'Không thể làm mới'),
           }));
         }
       } finally {
@@ -617,109 +708,25 @@ export function useMonitorData() {
     });
   }, []);
 
-  const toggleLayer = useCallback((layerId: MapLayerId) => {
-    setActiveLayers((prev) => ({ ...prev, [layerId]: !prev[layerId] }));
-  }, []);
-
-  const applyLayerPreset = useCallback((preset: LayerPresetId) => {
-    if (preset === 'clean') {
-      setActiveLayers(DEFAULT_ACTIVE_LAYERS);
-      return;
-    }
-    if (preset === 'cyber') {
-      setActiveLayers({
-        vessels: false,
-        cyberThreats: true,
-        cyberArcs: true,
-        gpsOutages: true,
-        earthquakes: false,
-        natural: false,
-        geopolitics: false,
-        aiDatacenters: true,
-        chokepoints: false,
-        nuclear: false,
-        financeCenters: false,
-        cables: true,
-        weatherRadar: false,
-        cyclones: false,
-        satellite: false,
-        orbits: false,
-      });
-      return;
-    }
-    if (preset === 'maritime') {
-      setActiveLayers({
-        vessels: true,
-        cyberThreats: false,
-        cyberArcs: false,
-        gpsOutages: false,
-        earthquakes: false,
-        natural: false,
-        geopolitics: false,
-        aiDatacenters: false,
-        chokepoints: true,
-        nuclear: false,
-        financeCenters: false,
-        cables: true,
-        weatherRadar: true,
-        cyclones: true,
-        satellite: false,
-        orbits: false,
-      });
-      return;
-    }
-    const enabled = preset === 'all';
-    setActiveLayers({
-      vessels: enabled,
-      cyberThreats: enabled,
-      cyberArcs: enabled,
-      gpsOutages: enabled,
-      earthquakes: enabled,
-      natural: enabled,
-      geopolitics: enabled,
-      aiDatacenters: enabled,
-      chokepoints: enabled,
-      nuclear: enabled,
-      financeCenters: enabled,
-      cables: enabled,
-      weatherRadar: enabled,
-      cyclones: enabled,
-      satellite: enabled,
-      orbits: enabled,
-    });
-  }, []);
-
-  const setAllLayers = useCallback(
-    (enabled: boolean) => {
-      applyLayerPreset(enabled ? 'all' : 'none');
-    },
-    [applyLayerPreset],
-  );
-
-  const flyTo = useCallback((lat: number, lon: number, zoom = 5.5) => {
-    setCameraTarget({ lat, lon, zoom, nonce: Date.now() + Math.random() });
-  }, []);
-
   const layersRef = data?.layers;
-  const staticGeoRef = data?.staticGeo;
   const rawNewsRef = data?.news;
   const rawPredictionsRef = data?.predictions;
-  const cyberThreats = useMemo(() => filterTimeWindow(layersRef?.cyberThreats ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.cyberThreats, timeWindow, windowTick]);
-  const gpsOutages = useMemo(() => filterTimeWindow(layersRef?.gpsOutages ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.gpsOutages, timeWindow, windowTick]);
-  const earthquakes = useMemo(() => filterTimeWindow(layersRef?.earthquakes ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.earthquakes, timeWindow, windowTick]);
-  const natural = useMemo(() => filterTimeWindow(layersRef?.natural ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.natural, timeWindow, windowTick]);
-  const geopolitics = useMemo(() => filterTimeWindow(layersRef?.geopolitics ?? EMPTY_POINTS, timeWindow, pointTime), [layersRef?.geopolitics, timeWindow, windowTick]);
-  const news = useMemo(() => filterTimeWindow(rawNewsRef ?? EMPTY_NEWS, timeWindow, newsTime), [rawNewsRef, timeWindow, windowTick]);
+  const cyberThreats = layersRef?.cyberThreats ?? EMPTY_POINTS;
+  const gpsOutages = layersRef?.gpsOutages ?? EMPTY_POINTS;
+  const earthquakes = layersRef?.earthquakes ?? EMPTY_POINTS;
+  const geopolitics = layersRef?.geopolitics ?? EMPTY_POINTS;
+  const news = rawNewsRef ?? EMPTY_NEWS;
 
   const filteredData = useMemo(() => {
-    if (!layersRef || !staticGeoRef) {
+    if (!layersRef) {
       return {
-        vessels: EMPTY_POINTS, cyberThreats: EMPTY_POINTS,
-        gpsOutages: EMPTY_POINTS, earthquakes: EMPTY_POINTS, natural: EMPTY_POINTS,
-        geopolitics: EMPTY_POINTS, aiDatacenters: EMPTY_POINTS,
-        chokepoints: EMPTY_POINTS, nuclear: EMPTY_POINTS, financeCenters: EMPTY_POINTS,
-        cables: EMPTY_LINES, vietnamSovereignty: EMPTY_POINTS, vietnamZones: EMPTY_ZONES,
-        vietnamSeaLabels: EMPTY_SEA_LABELS, news: EMPTY_NEWS, predictions: EMPTY_PREDICTIONS,
+        vessels: EMPTY_POINTS,
+        cyberThreats: EMPTY_POINTS,
+        gpsOutages: EMPTY_POINTS,
+        earthquakes: EMPTY_POINTS,
+        geopolitics: EMPTY_POINTS,
+        news: EMPTY_NEWS,
+        predictions: EMPTY_PREDICTIONS,
       };
     }
 
@@ -728,67 +735,13 @@ export function useMonitorData() {
       cyberThreats,
       gpsOutages,
       earthquakes,
-      natural,
       geopolitics,
-      aiDatacenters: staticGeoRef.aiDatacenters ?? EMPTY_POINTS,
-      chokepoints: staticGeoRef.chokepoints,
-      nuclear: staticGeoRef.nuclear,
-      financeCenters: staticGeoRef.financeCenters,
-      cables: staticGeoRef.cables,
-      vietnamSovereignty: staticGeoRef.vietnamSovereignty ?? EMPTY_POINTS,
-      vietnamZones: staticGeoRef.vietnamZones ?? EMPTY_ZONES,
-      vietnamSeaLabels: staticGeoRef.vietnamSeaLabels ?? EMPTY_SEA_LABELS,
       news,
       predictions: rawPredictionsRef ?? EMPTY_PREDICTIONS,
     };
-  }, [layersRef, staticGeoRef, rawPredictionsRef, cyberThreats, gpsOutages, earthquakes, natural, geopolitics, news]);
-
-  const cyberArcs = useMemo(
-    () => (activeLayers.cyberArcs ? buildCyberAttackArcs(filteredData.cyberThreats) : []),
-    [activeLayers.cyberArcs, filteredData.cyberThreats],
-  );
-
-  const layerCounts = useMemo<Record<MapLayerId, number>>(
-    () => ({
-      vessels: filteredData.vessels.length,
-      cyberThreats: filteredData.cyberThreats.length,
-      cyberArcs: activeLayers.cyberArcs
-        ? cyberArcs.length
-        : Math.min(26, filteredData.cyberThreats.length),
-      gpsOutages: filteredData.gpsOutages.length,
-      earthquakes: filteredData.earthquakes.length,
-      natural: filteredData.natural.length,
-      geopolitics: filteredData.geopolitics.length,
-      aiDatacenters: filteredData.aiDatacenters.length,
-      chokepoints: filteredData.chokepoints.length,
-      nuclear: filteredData.nuclear.length,
-      financeCenters: filteredData.financeCenters.length,
-      cables: filteredData.cables.length,
-      weatherRadar: data?.weatherRadar ? data.weatherRadar.pastFrames.length : 0,
-      cyclones: data?.tropicalCyclones?.cyclones.length ?? 0,
-      satellite: data?.weatherSatellite ? data.weatherSatellite.frames.length : 0,
-      orbits: data?.orbitalSatellites?.satellites.length ?? 0,
-    }),
-    [filteredData, activeLayers.cyberArcs, cyberArcs.length, data?.weatherRadar, data?.tropicalCyclones, data?.weatherSatellite, data?.orbitalSatellites],
-  );
+  }, [layersRef, rawPredictionsRef, cyberThreats, gpsOutages, earthquakes, geopolitics, news]);
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
-  const [orbitalModReady, setOrbitalModReady] = useState<boolean>(() => Boolean(getCachedOrbitalModule()));
-
-  useEffect(() => {
-    if (orbitalModReady) return;
-    if (!deferredSearchQuery.trim() || !data?.orbitalSatellites) return;
-    let active = true;
-    void ensureOrbitalModule().then(() => {
-      if (active) setOrbitalModReady(true);
-    });
-    return () => {
-      active = false;
-    };
-  }, [deferredSearchQuery, data?.orbitalSatellites, orbitalModReady]);
-
-  const orbitalSatellitesRef = data?.orbitalSatellites;
-  const vietnamEnvRef = data?.vietnamEnv;
   const techCyberRef = data?.techCyber;
   const policyLegalRef = data?.policyLegal;
   const hptIntelRef = data?.hptIntel;
@@ -800,73 +753,16 @@ export function useMonitorData() {
     if (!q || !hasBootstrapped) return [];
 
     const matches = createSearchMatcher(q);
-    const hits: SearchHit[] = [];
-
-    const cachedOrbital = getCachedOrbitalModule();
-    const liveOrbitPoints =
-      orbitalSatellitesRef && cachedOrbital
-        ? cachedOrbital.propagateConstellation(orbitalSatellitesRef, Date.now(), false).points
-        : EMPTY_POINTS;
-    const liveWeatherPoints = vietnamEnvRef?.locations
-      ? vietnamWeatherStationsToFeatures(vietnamEnvRef.locations, vietnamEnvRef.updatedAt)
-      : EMPTY_POINTS;
-
-    const allPoints: Array<{ badge: string; list: GeoPointFeature[] }> = [
-      { badge: 'VN', list: filteredData.vietnamSovereignty },
-      { badge: 'WX', list: liveWeatherPoints },
-      { badge: 'SAT', list: liveOrbitPoints },
-      { badge: 'AIS', list: filteredData.vessels },
-      { badge: 'CYBER', list: filteredData.cyberThreats },
-      { badge: 'GPS/BGP', list: filteredData.gpsOutages },
-      { badge: 'AI/DC', list: filteredData.aiDatacenters },
-      { badge: 'EQ', list: filteredData.earthquakes },
-      { badge: 'NAT', list: filteredData.natural },
-      { badge: 'GEO', list: filteredData.geopolitics },
-      { badge: 'SEA', list: filteredData.chokepoints },
-      { badge: 'NUC', list: filteredData.nuclear },
-      { badge: 'FIN', list: filteredData.financeCenters },
-    ];
-
-    for (const group of allPoints) {
-      for (const pt of group.list) {
-        const hay = `${pt.title} ${pt.subtitle ?? ''} ${pt.category} ${Object.values(pt.meta).join(' ')}`;
-        if (matches(hay)) {
-          hits.push({
-            id: `pt:${pt.id}`,
-            kind: 'map_point',
-            badge: group.badge,
-            title: pt.title,
-            subtitle: pt.subtitle ?? pt.source,
-            lat: pt.lat,
-            lon: pt.lon,
-            inspectable: { kind: 'point', feature: pt },
-          });
-          if (hits.length >= 18) break;
-        }
-      }
-      if (hits.length >= 18) break;
-    }
-
-    for (const cable of filteredData.cables) {
-      const hay = `${cable.name} ${cable.owners.join(' ')} ${cable.landingPoints.map((l) => l.city).join(' ')}`;
-      if (matches(hay)) {
-        const firstLanding = cable.landingPoints[0];
-        hits.push({
-          id: `cb:${cable.id}`,
-          kind: 'cable',
-          badge: 'CABLE',
-          title: cable.name,
-          subtitle: cable.landingPoints.map((l) => l.city).join(' · '),
-          lat: firstLanding?.lat ?? 14.5,
-          lon: firstLanding?.lon ?? 111.0,
-          inspectable: { kind: 'cable', feature: cable },
-        });
-      }
-    }
+    const predHits: SearchHit[] = [];
+    const newsHits: SearchHit[] = [];
+    const techHits: SearchHit[] = [];
+    const policyHits: SearchHit[] = [];
+    const hptHits: SearchHit[] = [];
+    const trendHits: SearchHit[] = [];
 
     for (const pred of filteredData.predictions) {
       if (matches(pred.title)) {
-        hits.push({
+        predHits.push({
           id: `pm:${pred.id}`,
           kind: 'prediction',
           badge: `YES ${pred.yesPercent}%`,
@@ -874,7 +770,7 @@ export function useMonitorData() {
           subtitle: `Polymarket · Vol $${(pred.volumeUsd / 1_000_000).toFixed(2)}M`,
           url: pred.url,
         });
-        if (hits.length >= 26) break;
+        if (predHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
@@ -882,17 +778,15 @@ export function useMonitorData() {
       if (
         matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${item.matchedLocation ?? ''}`)
       ) {
-        hits.push({
+        newsHits.push({
           id: `nw:${item.id}`,
           kind: 'news',
           badge: 'NEWS',
           title: item.titleVi || item.title,
           subtitle: `${item.source}${item.matchedLocation ? ` · ${item.matchedLocation}` : ''}`,
-          lat: item.matchedLat,
-          lon: item.matchedLon,
           url: item.url,
         });
-        if (hits.length >= 32) break;
+        if (newsHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
@@ -900,17 +794,15 @@ export function useMonitorData() {
       if (
         matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${item.cveId ?? ''} ${item.matchedLocation ?? ''}`)
       ) {
-        hits.push({
+        techHits.push({
           id: `tc:${item.id}`,
           kind: 'news',
           badge: item.cveId ?? (item.subCategory === 'cyber' ? 'CYBER' : 'AI/TECH'),
           title: item.titleVi || item.title,
           subtitle: `${item.source}${item.matchedLocation ? ` · ${item.matchedLocation}` : ''}`,
-          lat: item.matchedLat,
-          lon: item.matchedLon,
           url: item.url,
         });
-        if (hits.length >= 34) break;
+        if (techHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
@@ -918,7 +810,7 @@ export function useMonitorData() {
       if (
         matches(`${doc.title} ${doc.docCode ?? ''} ${doc.typeBadge} ${doc.sector} ${doc.source}`)
       ) {
-        hits.push({
+        policyHits.push({
           id: `pl:${doc.id}`,
           kind: 'news',
           badge: doc.docCode ?? doc.typeBadge,
@@ -926,13 +818,13 @@ export function useMonitorData() {
           subtitle: `${doc.source} · ${doc.sector}`,
           url: doc.pdfUrl ?? doc.url,
         });
-        if (hits.length >= 36) break;
+        if (policyHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
     for (const hpt of hptIntelRef?.items ?? []) {
       if (matches(`hpt ${hpt.title} ${hpt.badge} ${hpt.source}`)) {
-        hits.push({
+        hptHits.push({
           id: `hpt:${hpt.id}`,
           kind: 'news',
           badge: `HPT · ${hpt.badge}`,
@@ -940,7 +832,7 @@ export function useMonitorData() {
           subtitle: `${hpt.source} · ${hpt.dateLabel ?? ''}`,
           url: hpt.pdfUrl ?? hpt.url,
         });
-        if (hits.length >= 38) break;
+        if (hptHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
@@ -951,32 +843,51 @@ export function useMonitorData() {
       if (
         matches(`${trend.query} ${trend.topNewsTitle ?? ''} ${trend.topNewsTitleVi ?? ''}`)
       ) {
-        hits.push({
+        trendHits.push({
           id: `gt:${trend.id}`,
           kind: 'news',
           badge: `TREND ${trend.approxTraffic}`,
           title: trend.query,
           subtitle: `Google Trends ${trend.geo} · ${trend.topNewsTitleVi || trend.topNewsTitle || ''}`,
-          lat: trend.matchedLat,
-          lon: trend.matchedLon,
           url: trend.topNewsUrl ?? trend.trendUrl,
         });
-        if (hits.length >= 38) break;
+        if (trendHits.length >= MAX_SEARCH_HITS) break;
       }
     }
 
-    return hits.slice(0, 24);
+    const buckets: ReadonlyArray<{ items: SearchHit[]; quota: number }> = [
+      { items: predHits, quota: 5 },
+      { items: newsHits, quota: 7 },
+      { items: techHits, quota: 4 },
+      { items: policyHits, quota: 4 },
+      { items: hptHits, quota: 2 },
+      { items: trendHits, quota: 2 },
+    ];
+
+    const take = buckets.map((b) => Math.min(b.items.length, b.quota));
+    let remaining = MAX_SEARCH_HITS - take.reduce((sum, n) => sum + n, 0);
+
+    while (remaining > 0) {
+      let progressed = false;
+      for (let i = 0; i < buckets.length && remaining > 0; i += 1) {
+        if (take[i]! < buckets[i]!.items.length) {
+          take[i]! += 1;
+          remaining -= 1;
+          progressed = true;
+        }
+      }
+      if (!progressed) break;
+    }
+
+    return buckets.flatMap((b, i) => b.items.slice(0, take[i]));
   }, [
     deferredSearchQuery,
     hasBootstrapped,
     filteredData,
-    orbitalSatellitesRef,
-    vietnamEnvRef,
     techCyberRef,
     policyLegalRef,
     hptIntelRef,
     googleTrendsRef,
-    orbitalModReady,
   ]);
 
   const reloadBootstrap = useCallback(() => loadBootstrap(false), [loadBootstrap]);
@@ -984,8 +895,6 @@ export function useMonitorData() {
   return {
     data,
     filteredData,
-    cyberArcs,
-    layerCounts,
     loading,
     error,
     fastError,
@@ -1001,24 +910,9 @@ export function useMonitorData() {
     dismissAlert,
     alertsMuted,
     setAlertsMuted,
-    deadReckoning,
-    setDeadReckoning,
-    vesselsAnchorMs,
-    activeLayers,
-    toggleLayer,
-    setAllLayers,
-    applyLayerPreset,
-    timeWindow,
-    setTimeWindow,
-    radarOpacity,
-    setRadarOpacity,
     searchQuery,
     setSearchQuery,
     searchResults,
-    selectedFeature,
-    setSelectedFeature,
-    cameraTarget,
-    flyTo,
     forceRefresh,
     reloadBootstrap,
   };

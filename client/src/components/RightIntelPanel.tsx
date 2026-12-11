@@ -4,15 +4,19 @@ import {
   ChartLineUp,
   Cpu,
   Newspaper,
+  Rows,
   Scales,
+  SquaresFour,
   Target,
   X,
 } from '@phosphor-icons/react';
 import type {
   AiSitrepSnapshot,
+  CloudflareRadarSnapshot,
   CollectorId,
   GeoPointFeature,
   GoogleTrendsSnapshot,
+  WorldAttentionSnapshot,
   HptCompanyIntelSnapshot,
   MarketSnapshot,
   NewsItem,
@@ -28,6 +32,7 @@ import type {
 import type { FlashDirection } from '../hooks/useMonitorData';
 import { LiveIntelTab } from './right-panel/LiveIntelTab';
 import type { NewsJumpPayload } from './right-panel/NewsFirehoseTab';
+import type { PolicyJumpPayload } from './right-panel/PolicyLegalTab';
 import type { TechCyberJumpPayload } from './right-panel/TechCyberTab';
 import type { RightTabId } from './right-panel/shared';
 
@@ -72,11 +77,13 @@ export interface RightIntelPanelProps {
   markets: MarketSnapshot;
   predictions: PredictionItem[];
   googleTrends?: GoogleTrendsSnapshot;
+  worldAttention?: WorldAttentionSnapshot;
   news: NewsItem[];
   techCyber?: TechCyberSnapshot;
   policyLegal?: PolicyLegalSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
+  cloudflareRadar?: CloudflareRadarSnapshot;
   hptIntel?: HptCompanyIntelSnapshot;
   hptSourceStale?: boolean;
   aiSitrep?: AiSitrepSnapshot;
@@ -94,9 +101,9 @@ export interface RightIntelPanelProps {
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   streamConnected: boolean;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
-  onOpenWindy?: () => void;
   onClose?: () => void;
+  /** Panel-only view mode: fill the whole viewport instead of the fixed right column. */
+  fullWidth?: boolean;
   initialTab?: RightTabId;
   externalNavRequest?: {
     seq: number;
@@ -119,11 +126,13 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   markets,
   predictions,
   googleTrends,
+  worldAttention,
   news,
   techCyber,
   policyLegal,
   vietnamEnv,
   spaceWeather,
+  cloudflareRadar,
   hptIntel,
   hptSourceStale,
   aiSitrep,
@@ -141,9 +150,8 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   refreshingIds,
   onForceRefresh,
   streamConnected,
-  onFlyToLocation,
-  onOpenWindy,
   onClose,
+  fullWidth = false,
   initialTab = 'intel',
   externalNavRequest = null,
   onActiveTabChange,
@@ -151,10 +159,45 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const [activeTab, setActiveTab] = useState<RightTabId>(() => initialTab);
   const [cachedTabs, setCachedTabs] = useState<RightTabId[]>(() => pushRecentTab(['intel'], initialTab));
   const [translateVi, setTranslateVi] = useState<boolean>(true);
+  // How the news-like tabs lay out their items: a dense timeline list (default) or two-column cards.
+  const [feedView, setFeedView] = useState<'list' | 'cards'>(() =>
+    typeof localStorage !== 'undefined' && localStorage.getItem('wm-feed-view') === 'cards' ? 'cards' : 'list',
+  );
+  const chooseFeedView = useCallback((view: 'list' | 'cards') => {
+    setFeedView(view);
+    try {
+      localStorage.setItem('wm-feed-view', view);
+    } catch {
+      /* private mode: the choice just lasts for this visit */
+    }
+  }, []);
   const [techJumpPayload, setTechJumpPayload] = useState<TechCyberJumpPayload | null>(null);
   const [newsJumpPayload, setNewsJumpPayload] = useState<NewsJumpPayload | null>(null);
+  const [policyJumpPayload, setPolicyJumpPayload] = useState<PolicyJumpPayload | null>(null);
+  const [policyGraphActive, setPolicyGraphActive] = useState<boolean>(false);
   const [stockJumpPayload, setStockJumpPayload] = useState<{ symbol: string; seq: number } | null>(null);
   const lastExternalSeqRef = useRef<number>(0);
+  const jumpSeqRef = useRef<number>(0);
+
+  const handleConsumeTechJump = useCallback((seq: number) => {
+    setTechJumpPayload((prev) => (prev?.seq === seq ? null : prev));
+  }, []);
+
+  const handleConsumeNewsJump = useCallback((seq: number) => {
+    setNewsJumpPayload((prev) => (prev?.seq === seq ? null : prev));
+  }, []);
+
+  const handleConsumePolicyJump = useCallback((seq: number) => {
+    setPolicyJumpPayload((prev) => (prev?.seq === seq ? null : prev));
+  }, []);
+
+  const handlePolicySubViewChange = useCallback((mode: 'list' | 'graph') => {
+    setPolicyGraphActive(mode === 'graph');
+  }, []);
+
+  const handleConsumeStockJump = useCallback((seq: number) => {
+    setStockJumpPayload((prev) => (prev?.seq === seq ? null : prev));
+  }, []);
 
   const activateTabWithLru = useCallback((nextTab: RightTabId) => {
     setActiveTab(nextTab);
@@ -165,6 +208,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
     (nextTab: RightTabId) => {
       void TAB_PRELOADERS[nextTab]?.();
       startTransition(() => {
+        setTechJumpPayload(null);
+        setNewsJumpPayload(null);
+        setPolicyJumpPayload(null);
+        setStockJumpPayload(null);
         activateTabWithLru(nextTab);
       });
       onActiveTabChange?.(nextTab);
@@ -175,9 +222,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const handleJumpToMarketsStock = useCallback(
     (symbol: string) => {
       void loadMarketsMacroTab();
+      const seq = ++jumpSeqRef.current;
       startTransition(() => {
         activateTabWithLru('markets');
-        setStockJumpPayload((prev) => ({ symbol, seq: (prev?.seq ?? 0) + 1 }));
+        setStockJumpPayload({ symbol, seq });
       });
       onActiveTabChange?.('markets');
     },
@@ -192,10 +240,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
     startTransition(() => {
       activateTabWithLru(tab);
       if (tab === 'techCyber' && scanIoc) {
-        setTechJumpPayload((prev) => ({ seq: (prev?.seq ?? 0) + 1, scanIoc }));
+        setTechJumpPayload({ seq: ++jumpSeqRef.current, scanIoc });
       }
       if (tab === 'markets' && stockSymbol) {
-        setStockJumpPayload((prev) => ({ symbol: stockSymbol, seq: (prev?.seq ?? 0) + 1 }));
+        setStockJumpPayload({ symbol: stockSymbol, seq: ++jumpSeqRef.current });
       }
     });
   }, [activateTabWithLru, externalNavRequest]);
@@ -211,12 +259,13 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const handleJumpToTechCyber = useCallback(
     (opts: { query?: string; scanIoc?: string }) => {
       void loadTechCyberTab();
+      const seq = ++jumpSeqRef.current;
       startTransition(() => {
         activateTabWithLru('techCyber');
-        setTechJumpPayload((prev) => ({
-          seq: (prev?.seq ?? 0) + 1,
+        setTechJumpPayload({
+          seq,
           ...opts,
-        }));
+        });
       });
       onActiveTabChange?.('techCyber');
     },
@@ -226,14 +275,31 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const handleJumpToNews = useCallback(
     (query: string) => {
       void loadNewsFirehoseTab();
+      const seq = ++jumpSeqRef.current;
       startTransition(() => {
         activateTabWithLru('news');
-        setNewsJumpPayload((prev) => ({
-          seq: (prev?.seq ?? 0) + 1,
+        setNewsJumpPayload({
+          seq,
           query,
-        }));
+        });
       });
       onActiveTabChange?.('news');
+    },
+    [activateTabWithLru, onActiveTabChange],
+  );
+
+  const handleJumpToPolicy = useCallback(
+    (query: string) => {
+      void loadPolicyLegalTab();
+      const seq = ++jumpSeqRef.current;
+      startTransition(() => {
+        activateTabWithLru('policy');
+        setPolicyJumpPayload({
+          seq,
+          query,
+        });
+      });
+      onActiveTabChange?.('policy');
     },
     [activateTabWithLru, onActiveTabChange],
   );
@@ -265,6 +331,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
 
   const intelPredictions = useFrozenWhenInactive(predictions, intelActive);
   const intelTrends = useFrozenWhenInactive(googleTrends, intelActive);
+  const intelAttention = useFrozenWhenInactive(worldAttention, intelActive);
   const intelNews = useFrozenWhenInactive(news, intelActive);
   const intelTech = useFrozenWhenInactive(techCyber, intelActive);
   const intelPolicy = useFrozenWhenInactive(policyLegal, intelActive);
@@ -280,6 +347,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
 
   const techSnapshot = useFrozenWhenInactive(techCyber, techActive);
   const techCyberPts = useFrozenWhenInactive(cyberThreats, techActive);
+  const techCfRadar = useFrozenWhenInactive(cloudflareRadar, techActive);
 
   const firehoseNews = useFrozenWhenInactive(news, newsActive);
   const firehoseStats = useFrozenWhenInactive(newsStreamStats, newsActive);
@@ -295,11 +363,18 @@ export const RightIntelPanel = memo(function RightIntelPanel({
 
   const hptSnapshot = useFrozenWhenInactive(hptIntel, hptActive);
   const hptFrozenStats = useFrozenWhenInactive(hptSentimentStats, hptActive);
+  const ContainerTag = fullWidth ? 'main' : 'aside';
 
   return (
-    <aside className="intel-panel flex h-full w-full flex-col border-l border-slate-800/95 bg-[#090e18] lg:w-[454px] xl:w-[494px] 2xl:w-[548px]">
+    <ContainerTag
+      data-wide={fullWidth || undefined}
+      data-feed-view={feedView}
+      className={`intel-panel flex h-full w-full flex-col bg-[#090e18] ${
+        fullWidth ? '' : 'border-l border-slate-800/95 lg:w-[454px] xl:w-[494px] 2xl:w-[548px]'
+      }`}
+    >
       {/* Command Header: Live Intel · AI & ML · Tin nóng · Chính sách · Thị trường · HPT */}
-      <div className="flex shrink-0 items-stretch border-b border-slate-800/95 bg-[#070b12]">
+      <div className="intel-panel-tabs flex shrink-0 items-stretch border-b border-slate-800/95 bg-[#070b12]">
         <nav aria-label="Chuyên mục bảng Intel" className="grid min-w-0 flex-1 grid-cols-3 items-stretch lg:flex lg:overflow-x-auto">
         <button
           type="button"
@@ -401,6 +476,31 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           ) : null}
         </button>
         </nav>
+        {fullWidth &&
+          ['news', 'techCyber', 'policy', 'hpt'].includes(activeTab) &&
+          !(activeTab === 'policy' && policyGraphActive) && (
+          <div role="group" aria-label="Kiểu hiển thị tin" className="hidden shrink-0 items-center gap-0.5 border-l border-slate-800 px-2 lg:flex">
+            {(
+              [
+                ['list', 'Danh sách', Rows],
+                ['cards', 'Thẻ', SquaresFour],
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={feedView === id}
+                onClick={() => chooseFeedView(id)}
+                className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition ${
+                  feedView === id ? 'bg-cyan-500/15 text-cyan-200' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Icon size={13} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {onClose && (
           <button
             type="button"
@@ -424,6 +524,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
             <LiveIntelTab
               predictions={intelPredictions}
               googleTrends={intelTrends}
+              worldAttention={intelAttention}
               news={intelNews}
               techCyber={intelTech}
               policyLegal={intelPolicy}
@@ -440,12 +541,11 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               refreshingIds={refreshingIds}
               onForceRefresh={onForceRefresh}
               streamConnected={streamConnected}
-              onFlyToLocation={onFlyToLocation}
-              onOpenWindy={onOpenWindy}
               translateVi={translateVi}
               onToggleTranslateVi={toggleTranslateVi}
               onJumpToTechCyber={handleJumpToTechCyber}
               onJumpToNews={handleJumpToNews}
+              onJumpToPolicy={handleJumpToPolicy}
             />
           </div>
         )}
@@ -460,12 +560,13 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               <TechCyberTab
                 techCyber={techSnapshot}
                 cyberThreats={techCyberPts}
+                cloudflareRadar={techCfRadar}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
-                onFlyToLocation={onFlyToLocation}
                 translateVi={translateVi}
                 onToggleTranslateVi={toggleTranslateVi}
                 jumpPayload={techJumpPayload}
+                onConsumeJump={handleConsumeTechJump}
               />
             </Suspense>
           </div>
@@ -481,10 +582,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 news={firehoseNews}
                 newsStreamStats={firehoseStats}
                 freshNewsIds={firehoseFreshIds}
-                onFlyToLocation={onFlyToLocation}
                 translateVi={translateVi}
                 onToggleTranslateVi={toggleTranslateVi}
                 jumpPayload={newsJumpPayload}
+                onConsumeJump={handleConsumeNewsJump}
               />
             </Suspense>
           </div>
@@ -500,6 +601,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 policyLegal={policySnapshot}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
+                jumpPayload={policyJumpPayload}
+                onConsumeJump={handleConsumePolicyJump}
+                onSubViewChange={handlePolicySubViewChange}
               />
             </Suspense>
           </div>
@@ -521,9 +625,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
                 streamConnected={streamConnected}
-                onFlyToLocation={onFlyToLocation}
                 translateVi={translateVi}
                 jumpStockPayload={stockJumpPayload}
+                onConsumeStockJump={handleConsumeStockJump}
               />
             </Suspense>
           </div>
@@ -541,13 +645,12 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 sentimentStats={hptFrozenStats}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
-                onFlyToLocation={onFlyToLocation}
                 onOpenStockChart={handleJumpToMarketsStock}
               />
             </Suspense>
           </div>
         )}
       </div>
-    </aside>
+    </ContainerTag>
   );
 });

@@ -1,10 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { DataCrossCheckSide, HptCompanyIntelSnapshot, HptCompanyItem, HptFundamentals, HptStockSnapshot } from '@shared/types';
+import { sanitizeSourceError } from '../cache/snapshot-store';
 import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
 import { fetchVndRatios } from './markets/cross-check';
+import { dchartObservationTime, type VndDchartPayload } from './markets/vn-gold-stocks';
 import { maybeEnrichHptWithGroqSentiment } from './hpt/ai';
-import { fetchHptCtBrandRadar } from './hpt/ct-radar';
+import { getOptionalApifySocialMentions } from './hpt/apify-social';
+import { getHptCtBrandRadar } from './hpt/ct-radar';
 import { BAOMOI_HPT_SEARCH_URL, CAFEF_HPT_EVENTS_URL, CAFEF_HPT_NEWS_URL, DEFAULT_HPT_TELEGRAM_CHANNELS, HPT_EXTERNAL_FEEDS, HPT_FALSE_POSITIVE_NOISE_RE, HPT_HQ_LAT, HPT_HQ_LON, HPT_RECRUITMENT_DOMAIN_RE, HPT_RECRUITMENT_NOISE_RE, HPT_STATIC_DIRECTORY_URL_RE, HPT_TAX_CODE, REDDIT_HPT_SEARCH_URL, SIMPLIZE_HPT_SUMMARY_URL, areSameHptStory, isHptSelfSocialPost } from './hpt/config';
 import { GoogleCseSearchPayload, MetaGraphPostsPayload, RedditSearchPayload, SearxngSearchPayload, SerperSearchPayload, SimplizeSummaryPayload, enrichTopDisclosuresWithPdfLinks, normalizeSimplizeHptSummary, parseBaoMoiHptSearchHtml, parseCafeFHptDisclosuresHtml, parseGoogleCseHptSearchJson, parseHptExternalRss, parseMetaPageMentionsJson, parseRedditHptSearchJson, parseSearxngHptSearchJson, parseSerperHptSearchJson, parseTelegramPublicChannelHtml } from './hpt/sources';
 
@@ -40,13 +43,15 @@ export function applyHptValuation(
   };
 }
 
-async function fetchHptUpcomStockAndFundamentals(now: number): Promise<HptStockSnapshot | null> {
+async function fetchHptUpcomStockAndFundamentals(
+  now: number,
+): Promise<{ stock: HptStockSnapshot | null; observedAt?: number }> {
   const toSec = Math.floor(now / 1000);
   const fromSec = toSec - 45 * 86_400;
   const dchartUrl = `https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=HPT&from=${fromSec}&to=${toSec}`;
 
   const [dchartRes, simpRes] = await Promise.allSettled([
-    fetchJsonWithTimeout<{ c?: number[]; v?: number[]; h?: number[]; l?: number[] }>(dchartUrl, {
+    fetchJsonWithTimeout<VndDchartPayload>(dchartUrl, {
       timeoutMs: 7_000,
       retries: 1,
       userAgent: DEFAULT_BROWSER_UA,
@@ -74,42 +79,79 @@ async function fetchHptUpcomStockAndFundamentals(now: number): Promise<HptStockS
       const vols = dchart?.v ?? [];
       const highs = dchart?.h ?? [];
       const lows = dchart?.l ?? [];
+      const observedAt = dchartObservationTime(dchart, 0, now);
 
       return {
-        symbol: 'HPT',
-        exchange: 'UPCoM · HNX',
-        companyName: 'CTCP Dịch vụ Công nghệ Tin học HPT',
-        priceThousandVnd: Number(latest.toFixed(2)),
-        priceKind: 'trade',
-        changePercent: Number(changePct.toFixed(2)),
-        volume: Number(vols[vols.length - 1] ?? 0) || 0,
-        highThousandVnd: highs.length > 0 ? Number(Number(highs[highs.length - 1]).toFixed(2)) : undefined,
-        lowThousandVnd: lows.length > 0 ? Number(Number(lows[lows.length - 1]).toFixed(2)) : undefined,
-        sparkline: closes.slice(-20).map((c) => Number(c.toFixed(2))),
-        fundamentals,
-        hqLat: HPT_HQ_LAT,
-        hqLon: HPT_HQ_LON,
-        updatedAt: now,
+        stock: {
+          symbol: 'HPT',
+          exchange: 'UPCoM · HNX',
+          companyName: 'CTCP Dịch vụ Công nghệ Tin học HPT',
+          priceThousandVnd: Number(latest.toFixed(2)),
+          priceKind: 'trade',
+          changePercent: Number(changePct.toFixed(2)),
+          volume: Number(vols[vols.length - 1] ?? 0) || 0,
+          highThousandVnd: highs.length > 0 ? Number(Number(highs[highs.length - 1]).toFixed(2)) : undefined,
+          lowThousandVnd: lows.length > 0 ? Number(Number(lows[lows.length - 1]).toFixed(2)) : undefined,
+          sparkline: closes.slice(-20).map((c) => Number(c.toFixed(2))),
+          fundamentals,
+          hqLat: HPT_HQ_LAT,
+          hqLon: HPT_HQ_LON,
+          updatedAt: now,
+        },
+        observedAt,
       };
     }
   }
 
   if (fundamentals?.refThousandVnd) {
     return {
-      symbol: 'HPT',
-      exchange: 'UPCoM · HNX',
-      companyName: 'CTCP Dịch vụ Công nghệ Tin học HPT',
-      priceThousandVnd: fundamentals.refThousandVnd,
-      priceKind: 'reference',
-      sparkline: [fundamentals.refThousandVnd],
-      fundamentals,
-      hqLat: HPT_HQ_LAT,
-      hqLon: HPT_HQ_LON,
-      updatedAt: now,
+      stock: {
+        symbol: 'HPT',
+        exchange: 'UPCoM · HNX',
+        companyName: 'CTCP Dịch vụ Công nghệ Tin học HPT',
+        priceThousandVnd: fundamentals.refThousandVnd,
+        priceKind: 'reference',
+        sparkline: [fundamentals.refThousandVnd],
+        fundamentals,
+        hqLat: HPT_HQ_LAT,
+        hqLon: HPT_HQ_LON,
+        updatedAt: now,
+      },
     };
   }
 
-  return null;
+  return { stock: null };
+}
+
+export function mergeLiveHptStock(
+  freshStock: HptStockSnapshot | null,
+  freshObservedAt: number | undefined,
+  heldStock: HptStockSnapshot | null | undefined,
+  now = Date.now(),
+): HptStockSnapshot | null {
+  const heldWithLive = heldStock as (HptStockSnapshot & { liveAt?: number }) | null | undefined;
+  const heldLiveAt = heldWithLive?.liveAt;
+  if (
+    heldWithLive &&
+    typeof heldLiveAt === 'number' &&
+    Number.isFinite(heldLiveAt) &&
+    heldLiveAt <= now &&
+    now - heldLiveAt <= 6 * 3_600_000 &&
+    heldLiveAt > (freshObservedAt ?? 0)
+  ) {
+    const base = freshStock ?? heldWithLive;
+    const merged: HptStockSnapshot & { liveAt?: number } = {
+      ...base,
+      priceThousandVnd: heldWithLive.priceThousandVnd,
+      changePercent: heldWithLive.changePercent ?? base.changePercent,
+      volume: heldWithLive.volume ?? base.volume,
+      priceKind: 'trade',
+      updatedAt: Math.max(base.updatedAt, heldWithLive.updatedAt, heldLiveAt),
+      liveAt: heldLiveAt,
+    };
+    return merged;
+  }
+  return freshStock ?? heldStock ?? null;
 }
 
 // Optional Serper.dev Google SERP JSON API (`SERPER_API_KEY`)
@@ -154,14 +196,16 @@ function loadSerperCacheState(): SerperDiskCacheState {
   return serperCacheState;
 }
 
+let serperTmpSeq = 0;
+
 function saveSerperCacheState(state: SerperDiskCacheState): void {
   try {
     mkdirSync(dirname(SERPER_CACHE_PATH), { recursive: true });
-    const tmp = `${SERPER_CACHE_PATH}.tmp`;
+    const tmp = `${SERPER_CACHE_PATH}.${process.pid}.${Date.now()}.${++serperTmpSeq}.tmp`;
     writeFileSync(tmp, JSON.stringify(state), 'utf8');
     renameSync(tmp, SERPER_CACHE_PATH);
   } catch (error) {
-    console.warn('[hpt] Cannot persist Serper throttle state:', error instanceof Error ? error.message : String(error));
+    console.warn('[hpt] Cannot persist Serper throttle state:', sanitizeSourceError(error));
   }
 }
 
@@ -224,7 +268,7 @@ async function fetchOptionalSerperMentions(now: number): Promise<OptionalSearchR
     state.slotFetchedAt[String(slot)] = now;
     saveSerperCacheState(state);
   } catch (error) {
-    console.warn('[hpt] Serper search failed:', error instanceof Error ? error.message : String(error));
+    console.warn('[hpt] Serper search failed:', sanitizeSourceError(error));
   }
 
   return { items: flattenSerperSlots(state), freshItems: flattenSerperSlots(state, now - SERPER_MIN_INTERVAL_MS) };
@@ -248,6 +292,17 @@ export function resolveSearxngBaseUrl(rawEnv = process.env.SEARXNG_BASE_URL): st
   try {
     const parsed = new URL(candidate);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (
+      /^169\.254\./.test(host) ||
+      /^::ffff:(?:169\.254\.|a9fe:)/i.test(host) ||
+      /^fe[89ab][0-9a-f]:/i.test(host) ||
+      host === 'metadata.google.internal' ||
+      host === 'metadata'
+    ) {
+      return null;
+    }
     return parsed.origin + parsed.pathname.replace(/\/+$/, '');
   } catch {
     return null;
@@ -288,10 +343,12 @@ async function fetchOptionalSearxngMentions(now: number): Promise<OptionalSearch
 
   lastSearxngFetchAt = now;
   try {
+    const searxHost = new URL(baseUrl).hostname;
     const payload = await fetchJsonWithTimeout<SearxngSearchPayload>(url, {
       timeoutMs: 8_500,
       retries: 0,
       userAgent: DEFAULT_BROWSER_UA,
+      allowedHosts: [searxHost],
     });
     const parsed = parseSearxngHptSearchJson(payload, now);
     // Keep previous good results for this slot if upstream engines are temporarily in cooldown
@@ -329,32 +386,43 @@ async function fetchOptionalGoogleCseSocial(now: number): Promise<OptionalSearch
     '(site:facebook.com OR site:linkedin.com/posts OR site:linkedin.com/pulse OR site:threads.net OR site:tiktok.com) -site:facebook.com/HPTVietnamCorp -site:linkedin.com/posts/hpt-vietnam-corporation ("Công nghệ Tin học HPT" OR "HPT Cyber Security" OR "0301447436")';
   const url = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(apiKey)}&cx=${encodeURIComponent(cx)}&q=${encodeURIComponent(query)}&num=10&dateRestrict=m1`;
   lastGoogleCseFetchAt = now;
-  const payload = await fetchJsonWithTimeout<GoogleCseSearchPayload>(url, {
-    timeoutMs: 7_500,
-    retries: 0,
-    userAgent: DEFAULT_BROWSER_UA,
-  });
-  cachedGoogleCseItems = parseGoogleCseHptSearchJson(payload, now);
-  lastGoogleCseSuccessAt = now;
-  return { items: cachedGoogleCseItems, freshItems: cachedGoogleCseItems };
+  try {
+    const payload = await fetchJsonWithTimeout<GoogleCseSearchPayload>(url, {
+      timeoutMs: 7_500,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    });
+    cachedGoogleCseItems = parseGoogleCseHptSearchJson(payload, now);
+    lastGoogleCseSuccessAt = now;
+    return { items: cachedGoogleCseItems, freshItems: cachedGoogleCseItems };
+  } catch (error) {
+    console.warn('[hpt] Google CSE search failed:', sanitizeSourceError(error));
+    return {
+      items: cachedGoogleCseItems,
+      freshItems:
+        lastGoogleCseSuccessAt > 0 && now - lastGoogleCseSuccessAt < GOOGLE_CSE_MIN_INTERVAL_MS
+          ? cachedGoogleCseItems
+          : [],
+    };
+  }
 }
 
-async function fetchOptionalMetaPageMentions(now: number): Promise<HptCompanyItem[]> {
+export async function fetchOptionalMetaPageMentions(now = Date.now()): Promise<HptCompanyItem[]> {
   const pageId = process.env.META_PAGE_ID?.trim();
-  const token = process.env.META_PAGE_ACCESS_TOKEN?.trim();
-  if (!pageId || !token) return [];
+  const pageAccessToken = process.env.META_PAGE_ACCESS_TOKEN?.trim();
+  if (!pageId || !pageAccessToken) return [];
 
   const fields = 'id,message,story,created_time,permalink_url,from';
   const base = `https://graph.facebook.com/v21.0/${encodeURIComponent(pageId)}`;
+  const reqOpts = {
+    timeoutMs: 7_000,
+    retries: 0,
+    userAgent: DEFAULT_BROWSER_UA,
+    headers: { Authorization: `Bearer ${pageAccessToken}` },
+  };
   const [taggedRes, visitorRes] = await Promise.allSettled([
-    fetchJsonWithTimeout<MetaGraphPostsPayload>(
-      `${base}/tagged?fields=${fields}&limit=15&access_token=${encodeURIComponent(token)}`,
-      { timeoutMs: 7_000, retries: 0, userAgent: DEFAULT_BROWSER_UA },
-    ),
-    fetchJsonWithTimeout<MetaGraphPostsPayload>(
-      `${base}/visitor_posts?fields=${fields}&limit=15&access_token=${encodeURIComponent(token)}`,
-      { timeoutMs: 7_000, retries: 0, userAgent: DEFAULT_BROWSER_UA },
-    ),
+    fetchJsonWithTimeout<MetaGraphPostsPayload>(`${base}/tagged?fields=${fields}&limit=15`, reqOpts),
+    fetchJsonWithTimeout<MetaGraphPostsPayload>(`${base}/visitor_posts?fields=${fields}&limit=15`, reqOpts),
   ]);
 
   const out: HptCompanyItem[] = [];
@@ -396,9 +464,45 @@ function scoreHptSourceAuthority(item: HptCompanyItem): number {
   return score;
 }
 
+function resolveAuthoritativeFilingBadge(item: HptCompanyItem): string {
+  if (
+    item.badge &&
+    item.badge !== 'BÁO MỚI · BING · DIỄN ĐÀN' &&
+    !/FACEBOOK|LINKEDIN|TIKTOK|THREADS|REDDIT|TELEGRAM|YOUTUBE|DIỄN ĐÀN/i.test(item.badge)
+  ) {
+    return item.badge;
+  }
+  if (/hnx|ubck|vsd/i.test(item.source) || /hnx\.vn|vsd\.vn|ssc\.gov\.vn/i.test(item.url)) {
+    return 'CBTT · HNX / UBCKNN';
+  }
+  if (/cafef/i.test(`${item.source} ${item.url}`)) {
+    return 'CBTT · CAFEF';
+  }
+  return 'UBCKNN / HNX';
+}
+
 export function mergeDuplicateHptItems(existing: HptCompanyItem, incoming: HptCompanyItem): HptCompanyItem {
   const winner = scoreHptSourceAuthority(incoming) > scoreHptSourceAuthority(existing) ? incoming : existing;
   const runnerUp = winner === incoming ? existing : incoming;
+
+  const isExchangeFiling =
+    existing.category === 'exchange_filing' || incoming.category === 'exchange_filing';
+  const filingPrimary =
+    winner.category === 'exchange_filing'
+      ? winner
+      : runnerUp.category === 'exchange_filing'
+        ? runnerUp
+        : null;
+  const mergedCategory = isExchangeFiling ? 'exchange_filing' : winner.category;
+  const mergedBadge = filingPrimary
+    ? resolveAuthoritativeFilingBadge(
+        filingPrimary.badge === 'BÁO MỚI · BING · DIỄN ĐÀN' &&
+          runnerUp.category === 'exchange_filing' &&
+          runnerUp.badge !== 'BÁO MỚI · BING · DIỄN ĐÀN'
+          ? runnerUp
+          : filingPrimary,
+      )
+    : winner.badge;
 
   const bestUrl =
     isWrappedRedirectUrl(winner.url) && !isWrappedRedirectUrl(runnerUp.url) ? runnerUp.url : winner.url;
@@ -420,6 +524,8 @@ export function mergeDuplicateHptItems(existing: HptCompanyItem, incoming: HptCo
 
   return {
     ...winner,
+    category: mergedCategory,
+    badge: mergedBadge,
     title: bestTitle,
     url: bestUrl,
     source: bestSource,
@@ -432,6 +538,17 @@ export function mergeDuplicateHptItems(existing: HptCompanyItem, incoming: HptCo
 
 const HPT_ITEM_RETENTION_MS = 30 * 86_400_000;
 const HPT_MAX_ITEMS = 60;
+
+export function isCleanHptItem(it: HptCompanyItem): boolean {
+  return (
+    !it.url.toLowerCase().includes('hpt.vn') &&
+    !HPT_RECRUITMENT_DOMAIN_RE.test(it.url) &&
+    !HPT_STATIC_DIRECTORY_URL_RE.test(it.url) &&
+    !HPT_RECRUITMENT_NOISE_RE.test(it.title) &&
+    !HPT_FALSE_POSITIVE_NOISE_RE.test(`${it.title} ${it.url}`) &&
+    !isHptSelfSocialPost(it.url, it.title, '', it.source)
+  );
+}
 
 /** Search results rotate between runs, so keep previously seen items instead of replacing the list; anything older than 30 days is dropped, fresh or not. */
 export function mergeRetainedHptItems(
@@ -460,9 +577,11 @@ export function deduplicateHptItems(items: readonly HptCompanyItem[]): HptCompan
 
 export async function fetchHptCompanyIntelligence(
   previous?: HptCompanyIntelSnapshot | null,
+  getLatest?: () => HptCompanyIntelSnapshot | null,
 ): Promise<HptCompanyIntelSnapshot> {
   const now = Date.now();
   const tgChannels = resolvePublicTelegramChannels();
+  const apifySocial = getOptionalApifySocialMentions(now);
 
   const [stockRes, cfNewsRes, cfEventsRes, baoMoiRes, redditRes, serperRes, searxngRes, cseRes, metaRes, ...restResults] =
     await Promise.allSettled([
@@ -556,6 +675,13 @@ export async function fetchHptCompanyIntelligence(
       }
     }
   }
+  if (apifySocial.items.length > 0) {
+    rawCollected.push(...apifySocial.items);
+    if (apifySocial.freshItems.length > 0) {
+      sourceCount += 1;
+      freshCollected.push(...apifySocial.freshItems);
+    }
+  }
   if (metaRes.status === 'fulfilled' && metaRes.value.length > 0) {
     sourceCount += 1;
     rawCollected.push(...metaRes.value);
@@ -570,18 +696,13 @@ export async function fetchHptCompanyIntelligence(
   }
 
   // Final safety guard: never allow hpt.vn, HPT self-authored social posts, static directories, or recruitment links into the stream
-  const isCleanExternalItem = (it: HptCompanyItem): boolean =>
-    !it.url.toLowerCase().includes('hpt.vn') &&
-    !HPT_RECRUITMENT_DOMAIN_RE.test(it.url) &&
-    !HPT_STATIC_DIRECTORY_URL_RE.test(it.url) &&
-    !HPT_RECRUITMENT_NOISE_RE.test(it.title) &&
-    !HPT_FALSE_POSITIVE_NOISE_RE.test(`${it.title} ${it.url}`) &&
-    !isHptSelfSocialPost(it.url, it.title, '', it.source);
-
-  const cleanExternalOnly = rawCollected.filter(isCleanExternalItem);
-  let deduped = mergeRetainedHptItems(cleanExternalOnly, previous?.items.filter(isCleanExternalItem) ?? [], now);
-  const freshStock = stockRes.status === 'fulfilled' ? stockRes.value : null;
-  const hasFreshItems = freshCollected.some(isCleanExternalItem);
+  const cleanExternalOnly = rawCollected.filter(isCleanHptItem);
+  let deduped = mergeRetainedHptItems(cleanExternalOnly, previous?.items.filter(isCleanHptItem) ?? [], now);
+  const freshStockOutcome = stockRes.status === 'fulfilled' ? stockRes.value : { stock: null };
+  const freshStock = freshStockOutcome.stock;
+  const hasFreshItems = freshCollected.some(
+    (it) => isCleanHptItem(it) && now - it.publishedAt <= HPT_ITEM_RETENTION_MS,
+  );
 
   if (!freshStock && !hasFreshItems) {
     throw new Error('All independent external HPT intelligence & UPCoM quote sources failed');
@@ -590,20 +711,23 @@ export async function fetchHptCompanyIntelligence(
   const itemsRetained = !hasFreshItems && (deduped.length > 0 || Boolean(previous?.items.length));
 
   await enrichTopDisclosuresWithPdfLinks(deduped);
-  const [enriched, brandRadar] = await Promise.all([
-    maybeEnrichHptWithGroqSentiment(deduped),
-    fetchHptCtBrandRadar(now, previous?.brandRadar).catch(() =>
-      previous?.brandRadar ? { ...previous.brandRadar, retained: true } : undefined,
-    ),
-  ]);
+  const enriched = await maybeEnrichHptWithGroqSentiment(deduped);
+  const brandRadar = getHptCtBrandRadar(now, previous?.brandRadar);
 
-  const stock = freshStock ?? previous?.stock ?? null;
+  const latestHeld = getLatest?.() ?? previous;
+  const stock = mergeLiveHptStock(
+    freshStock,
+    freshStockOutcome.observedAt,
+    latestHeld?.stock ?? previous?.stock,
+    Date.now(),
+  );
+  const hasLiveStock = Boolean((stock as (HptStockSnapshot & { liveAt?: number }) | null)?.liveAt);
 
   return {
     stock,
     items: enriched.items,
     sourceCount,
-    stockRetained: !freshStock && Boolean(stock),
+    stockRetained: !freshStock && !hasLiveStock && Boolean(stock),
     itemsRetained,
     aiSentimentEnabled: enriched.aiEnabled,
     ...(brandRadar ? { brandRadar } : {}),

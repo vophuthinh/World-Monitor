@@ -1,11 +1,11 @@
-import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Fragment, memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { createSearchMatcher } from '@shared/search';
+import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import {
   ArrowsClockwise,
   ArrowSquareOut,
   Buildings,
   ChartLineUp,
-  Crosshair,
   FilePdf,
   Globe,
   Handshake,
@@ -15,7 +15,6 @@ import {
   ShieldWarning,
   Sparkle,
   SquaresFour,
-  WarningOctagon,
 } from '@phosphor-icons/react';
 import type {
   CollectorId,
@@ -23,10 +22,15 @@ import type {
   HptItemCategory,
   HptSentiment,
 } from '@shared/types';
-import { MiniSparkline, formatRelativeTime, renderInlineMarkdown } from './shared';
+import { MiniSparkline, renderInlineMarkdown } from './shared';
 import { safeHref } from '../../lib/safe-href';
 
 const viDate = (iso: string) => iso.split('-').reverse().join('/');
+
+/** The collector stamps undated items with the time it fetched them, so their timestamp must not be trusted. */
+const UNDATED = 'Không rõ ngày';
+const dayKeyOfItem = (item: { publishedAt: number; dateLabel?: string }) =>
+  item.dateLabel === UNDATED ? '' : dayKeyOf(item.publishedAt);
 
 export interface HptCorporateTabProps {
   hptIntel?: HptCompanyIntelSnapshot;
@@ -34,7 +38,6 @@ export interface HptCorporateTabProps {
   sentimentStats: { pos: number; neg: number; neu: number; total: number };
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   onOpenStockChart?: (symbol: string) => void;
 }
 
@@ -44,29 +47,46 @@ const HptCorporateTab = memo(function HptCorporateTab({
   sentimentStats,
   refreshingIds,
   onForceRefresh,
-  onFlyToLocation,
   onOpenStockChart,
 }: HptCorporateTabProps) {
-  const [hptFilter, setHptFilter] = useState<'all' | 'filings' | 'negative' | HptItemCategory>('all');
+  const [hptFilter, setHptFilter] = useState<'all' | 'filings' | HptItemCategory>('all');
+  // Sentiment is its own filter, so it combines with the category (e.g. negative filings only).
+  const [sentimentFilter, setSentimentFilter] = useState<HptSentiment | null>(null);
   const [hptQuery, setHptQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(25);
+  const [showAllVerifiedDomains, setShowAllVerifiedDomains] = useState(false);
+  const [showAllLookalikes, setShowAllLookalikes] = useState(false);
 
   const deferredHptQuery = useDeferredValue(hptQuery);
 
+  const hptCategoryCounts = useMemo(() => {
+    const list = hptIntel?.items ?? [];
+    let filings = 0;
+    let bidding_project = 0;
+    let it_press_partner = 0;
+    let press_social = 0;
+    for (const item of list) {
+      if (item.category === 'exchange_filing') filings += 1;
+      else if (item.category === 'bidding_project') bidding_project += 1;
+      else if (item.category === 'it_press_partner') it_press_partner += 1;
+      else if (item.category === 'press_social') press_social += 1;
+    }
+    return { total: list.length, filings, bidding_project, it_press_partner, press_social };
+  }, [hptIntel?.items]);
+
   useEffect(() => {
     setVisibleLimit(25);
-  }, [hptFilter, deferredHptQuery]);
+  }, [hptFilter, sentimentFilter, deferredHptQuery]);
 
   const filteredHptItems = useMemo(() => {
     const list = hptIntel?.items ?? [];
     const matcher = deferredHptQuery.trim() ? createSearchMatcher(deferredHptQuery) : null;
-    return list.filter((item) => {
+    const filtered = list.filter((item) => {
       if (hptFilter === 'filings' && item.category !== 'exchange_filing') return false;
-      if (hptFilter === 'negative' && item.sentiment !== 'negative') return false;
+      if (sentimentFilter && item.sentiment !== sentimentFilter) return false;
       if (
         hptFilter !== 'all' &&
         hptFilter !== 'filings' &&
-        hptFilter !== 'negative' &&
         item.category !== hptFilter
       ) {
         return false;
@@ -76,7 +96,8 @@ const HptCorporateTab = memo(function HptCorporateTab({
       }
       return true;
     });
-  }, [hptIntel?.items, hptFilter, deferredHptQuery]);
+    return sortNewestFirst(filtered, (i) => (i.dateLabel === UNDATED ? 0 : i.publishedAt));
+  }, [hptIntel?.items, hptFilter, sentimentFilter, deferredHptQuery]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
@@ -104,17 +125,6 @@ const HptCorporateTab = memo(function HptCorporateTab({
               >
                 <ChartLineUp size={11} weight="bold" />
                 Nến HPT
-              </button>
-            )}
-            {hptIntel?.stock && (
-              <button
-                type="button"
-                onClick={() => onFlyToLocation(hptIntel.stock!.hqLat, hptIntel.stock!.hqLon, 12.5)}
-                title="Bay tới Trụ sở HPT tại Khu Công nghệ cao TP.HCM (SHTP)"
-                className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 font-mono text-xs text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
-              >
-                <Crosshair size={10} />
-                SHTP
               </button>
             )}
             {onForceRefresh && (
@@ -216,7 +226,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                   <span className="text-slate-500">Vốn hóa </span>
                   <strong className="text-slate-200">
                     {hptIntel.stock.fundamentals.marketCapBillionVnd
-                      ? `${hptIntel.stock.fundamentals.marketCapBillionVnd}tỷ`
+                      ? `${hptIntel.stock.fundamentals.marketCapBillionVnd} tỷ`
                       : '—'}
                   </strong>
                 </div>
@@ -253,7 +263,9 @@ const HptCorporateTab = memo(function HptCorporateTab({
 
           {hptIntel?.brandRadar &&
             (hptIntel.brandRadar.verifiedAssets.length > 0 ||
-              hptIntel.brandRadar.suspiciousLookalikes.length > 0) && (
+              hptIntel.brandRadar.suspiciousLookalikes.length > 0 ||
+              hptIntel.brandRadar.partial ||
+              hptIntel.brandRadar.retained) && (
               <details className="border-t border-slate-800/85 pt-1.5 text-xs">
                 <summary className="flex cursor-pointer items-center justify-between gap-2 font-semibold text-slate-300">
                   <span className="inline-flex items-center gap-1">
@@ -265,10 +277,11 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     <span>
                       Bảo vệ thương hiệu &amp; SSL CT Logs (hpt.vn)
                       {hptIntel.brandRadar.retained && <span className="text-amber-300"> · dữ liệu lưu từ lần quét trước</span>}
+                      {!hptIntel.brandRadar.retained && hptIntel.brandRadar.partial && <span className="text-amber-300"> · quét chưa đủ</span>}
                     </span>
                   </span>
                   <span
-                    className={`rounded border px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] tabular-nums ${
                       hptIntel.brandRadar.suspiciousLookalikes.length > 0
                         ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
                         : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
@@ -286,15 +299,34 @@ const HptCorporateTab = memo(function HptCorporateTab({
                       <div className="font-semibold text-amber-200">
                         Cảnh báo tên miền giống hpt.vn trên sổ cái Certificate Transparency:
                       </div>
-                      {hptIntel.brandRadar.suspiciousLookalikes.slice(0, 5).map((entry) => (
+                      {(showAllLookalikes
+                        ? hptIntel.brandRadar.suspiciousLookalikes
+                        : hptIntel.brandRadar.suspiciousLookalikes.slice(0, 5)
+                      ).map((entry) => (
                         <div key={entry.domain} className="flex flex-wrap items-center justify-between gap-1 text-slate-200">
                           <span className="font-semibold text-amber-300">{entry.domain}</span>
-                          <span className="text-[10px] text-amber-200/90">
+                          <span className="text-[11px] text-amber-200/90">
                             Rủi ro {entry.riskScore}/100 · {entry.reasons[0]}
                           </span>
                         </div>
                       ))}
+                      {hptIntel.brandRadar.suspiciousLookalikes.length > 5 && (
+                        <button
+                          type="button"
+                          aria-expanded={showAllLookalikes}
+                          onClick={() => setShowAllLookalikes((v) => !v)}
+                          className="mt-1 rounded border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/25"
+                        >
+                          {showAllLookalikes
+                            ? 'Thu gọn'
+                            : `+${hptIntel.brandRadar.suspiciousLookalikes.length - 5} miền khác`}
+                        </button>
+                      )}
                     </div>
+                  ) : hptIntel.brandRadar.partial ? (
+                    <p className="text-amber-300">
+                      Chưa đủ dữ liệu để kết luận: một số truy vấn crt.sh lỗi hoặc quá hạn ({hptIntel.brandRadar.scannedCertCount} bản ghi CT đã đọc).
+                    </p>
                   ) : (
                     <p className="text-emerald-300">
                       Không phát hiện chứng chỉ TLS giả mạo thương hiệu hpt.vn trong đợt quét ({hptIntel.brandRadar.scannedCertCount} bản ghi CT).
@@ -306,16 +338,31 @@ const HptCorporateTab = memo(function HptCorporateTab({
                       <div className="text-slate-400">
                         Bề mặt subdomain chính thức đã cấp chứng chỉ ({hptIntel.brandRadar.verifiedAssets.length}):
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {hptIntel.brandRadar.verifiedAssets.slice(0, 10).map((asset) => (
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        {(showAllVerifiedDomains
+                          ? hptIntel.brandRadar.verifiedAssets
+                          : hptIntel.brandRadar.verifiedAssets.slice(0, 10)
+                        ).map((asset) => (
                           <span
                             key={asset.domain}
                             title={asset.issuer ? `CA: ${asset.issuer}${asset.loggedAt ? ` · ${asset.loggedAt}` : ''}` : asset.domain}
-                            className="rounded border border-slate-700/80 bg-slate-800/75 px-1.5 py-0.5 text-[10px] text-cyan-200"
+                            className="rounded border border-slate-700/80 bg-slate-800/75 px-1.5 py-0.5 text-[11px] text-cyan-200"
                           >
                             {asset.domain}
                           </span>
                         ))}
+                        {hptIntel.brandRadar.verifiedAssets.length > 10 && (
+                          <button
+                            type="button"
+                            aria-expanded={showAllVerifiedDomains}
+                            onClick={() => setShowAllVerifiedDomains((v) => !v)}
+                            className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+                          >
+                            {showAllVerifiedDomains
+                              ? 'Thu gọn'
+                              : `+${hptIntel.brandRadar.verifiedAssets.length - 10} miền khác`}
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
@@ -354,38 +401,29 @@ const HptCorporateTab = memo(function HptCorporateTab({
             [
               {
                 id: 'all',
-                label: `Tất cả (${hptIntel?.items.length ?? 0})`,
+                label: `Tất cả (${hptCategoryCounts.total})`,
                 icon: <SquaresFour size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-slate-300" />,
               },
               {
                 id: 'filings',
-                label: 'CBTT & Cổ đông',
+                label: `CBTT & Cổ đông (${hptCategoryCounts.filings})`,
                 icon: <Scroll size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-emerald-300" />,
               },
               {
                 id: 'bidding_project',
-                label: 'Đấu thầu & Dự án',
+                label: `Đấu thầu & Dự án (${hptCategoryCounts.bidding_project})`,
                 icon: <Buildings size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
               },
               {
                 id: 'it_press_partner',
-                label: 'Báo CNTT · Đối tác',
+                label: `Báo CNTT · Đối tác (${hptCategoryCounts.it_press_partner})`,
                 icon: <Handshake size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />,
               },
               {
                 id: 'press_social',
-                label: 'Báo Mới · Reddit · YT · Diễn đàn',
+                label: `Báo Mới · Reddit · YT · Diễn đàn (${hptCategoryCounts.press_social})`,
                 icon: <Globe size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-indigo-300" />,
               },
-              ...(sentimentStats.neg > 0
-                ? [
-                    {
-                      id: 'negative' as const,
-                      label: `Tiêu cực (${sentimentStats.neg})`,
-                      icon: <WarningOctagon size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-400" />,
-                    },
-                  ]
-                : []),
             ] as const
           ).map((tab) => (
             <button
@@ -405,9 +443,40 @@ const HptCorporateTab = memo(function HptCorporateTab({
           ))}
         </div>
 
+        <div role="group" aria-label="Lọc theo sắc thái" className="flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-xs text-slate-400">Sắc thái</span>
+          {(
+            [
+              { id: null, label: 'Tất cả', count: hptIntel?.items.length ?? 0, on: 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200' },
+              { id: 'positive', label: 'Tích cực', count: sentimentStats.pos, on: 'border-emerald-500/50 bg-emerald-500/18 text-emerald-200' },
+              { id: 'neutral', label: 'Trung lập', count: sentimentStats.neu, on: 'border-sky-500/50 bg-sky-500/18 text-sky-200' },
+              { id: 'negative', label: 'Tiêu cực', count: sentimentStats.neg, on: 'border-rose-500/50 bg-rose-500/18 text-rose-200' },
+            ] as const
+          ).map((opt) => {
+            const active = sentimentFilter === opt.id;
+            const empty = opt.id !== null && opt.count === 0;
+            return (
+              <button
+                key={opt.label}
+                type="button"
+                aria-pressed={active}
+                disabled={empty}
+                onClick={() => setSentimentFilter(opt.id)}
+                className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                  active ? `${opt.on} font-semibold` : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+                <span className="tabular-nums opacity-80">{opt.count}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="relative">
           <MagnifyingGlass
             size={13}
+            aria-hidden="true"
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
@@ -418,15 +487,25 @@ const HptCorporateTab = memo(function HptCorporateTab({
             onChange={(e) => setHptQuery(e.target.value)}
             placeholder="Tìm nhanh cổ tức, đấu thầu, đối tác Microsoft, HSOC, Reddit..."
             aria-label="Tìm tin tức về HPT"
-            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
+            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-7 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
+          {hptQuery && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa tìm kiếm"
+              onClick={() => setHptQuery('')}
+              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-sm leading-none text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            >
+              ×
+            </button>
+          )}
         </div>
         <p className="text-xs text-slate-400" aria-live="polite">
           {filteredHptItems.length} bài phù hợp trong {hptIntel?.items.length ?? 0} bài hiện có
         </p>
       </div>
 
-      <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
+      <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredHptItems.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             {!hptIntel || hptIntel.items.length === 0
@@ -435,7 +514,9 @@ const HptCorporateTab = memo(function HptCorporateTab({
           </div>
         ) : (
           <>
-            {filteredHptItems.slice(0, visibleLimit).map((item) => {
+            {filteredHptItems.slice(0, visibleLimit).map((item, index, shown) => {
+              const dayKey = dayKeyOfItem(item);
+              const newDay = startsNewDay(shown, index, dayKeyOfItem);
               const sentBadge: Record<HptSentiment, { text: string; cls: string }> = {
                 positive: {
                   text: 'TÍCH CỰC',
@@ -443,7 +524,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                 },
                 neutral: {
                   text: 'TRUNG LẬP',
-                  cls: 'border-slate-700 bg-slate-800/90 text-slate-300',
+                  cls: 'border-sky-500/45 bg-sky-500/18 text-sky-200',
                 },
                 negative: {
                   text: 'TIÊU CỰC',
@@ -452,31 +533,36 @@ const HptCorporateTab = memo(function HptCorporateTab({
               };
               const sb = sentBadge[item.sentiment];
               return (
+                <Fragment key={item.id}>
+                {newDay && <DayHeading dayKey={dayKey} />}
                 <article
-                  key={item.id}
                   className="perf-card px-3 py-2.5 transition hover:bg-slate-900/65"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
                     <div className="flex flex-wrap items-center gap-1">
                       <span
-                        className={`rounded border px-1.5 py-0.2 font-bold ${
+                        className={`rounded border px-1.5 py-0.5 font-bold ${
                           item.category === 'exchange_filing'
                             ? 'border-amber-400/50 bg-amber-500/18 text-amber-200'
                             : item.category === 'bidding_project'
                               ? 'border-emerald-400/50 bg-emerald-500/18 text-emerald-200'
                               : item.category === 'it_press_partner'
                                 ? 'border-violet-500/45 bg-violet-500/15 text-violet-200'
-                                : 'border-slate-700 bg-slate-800 text-slate-300'
+                                : 'border-indigo-400/45 bg-indigo-500/18 text-indigo-200'
                         }`}
                       >
                         {item.badge}
                       </span>
-                      <span className={`rounded border px-1 py-0.2 font-semibold ${sb.cls}`}>
+                      <span className={`rounded border px-1 py-0.5 font-semibold ${sb.cls}`}>
                         {sb.text}
                       </span>
                     </div>
-                    <span className="text-slate-500 tabular-nums">
-                      {item.dateLabel ?? formatRelativeTime(item.publishedAt)}
+                    <span className="font-medium text-slate-300 tabular-nums">
+                      {item.dateLabel === UNDATED
+                        ? <span className="item-rel !ml-0">chưa rõ ngày</span>
+                        : item.dateLabel
+                          ? <span className="item-rel !ml-0">chỉ có ngày</span>
+                          : <ItemTime ts={item.publishedAt} />}
                     </span>
                   </div>
 
@@ -484,7 +570,8 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     href={safeHref(item.url)}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-1.5 block text-[13px] font-semibold leading-relaxed text-slate-100 hover:text-cyan-300"
+                    title={item.title}
+                    className="mt-1.5 line-clamp-3 break-words text-[13px] font-semibold leading-relaxed text-slate-100 hover:text-cyan-300"
                   >
                     {item.title}
                   </a>
@@ -504,7 +591,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                           href={safeHref(item.pdfUrl)}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-0.5 rounded border border-rose-500/45 bg-rose-600/20 px-1.5 py-0.2 font-semibold text-rose-200 hover:bg-rose-600/35"
+                          className="inline-flex items-center gap-0.5 rounded border border-rose-500/45 bg-rose-600/20 px-1.5 py-0.5 font-semibold text-rose-200 hover:bg-rose-600/35"
                         >
                           <FilePdf size={11} weight="fill" />
                           PDF gốc
@@ -521,6 +608,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     </div>
                   </div>
                 </article>
+                </Fragment>
               );
             })}
             {filteredHptItems.length > visibleLimit && (

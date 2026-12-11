@@ -81,13 +81,15 @@ describe('observation freshness', () => {
       },
       fred: [
         { id: 'CPIAUCSL', label: 'CPI', subtitle: 'CPI', value: 3, change: 0, unit: '%', date: '2026-12-01', sparkline: [] },
-        { id: 'FEDFUNDS', label: 'Fed', subtitle: 'Fed', value: 4, change: 0, unit: '%', date: '2026-11-01', sparkline: [] },
+        { id: 'FEDFUNDS', label: 'Fed', subtitle: 'Fed', value: 4, change: 0, unit: '%', date: '2026-10-01', sparkline: [] },
         { id: 'A191RL1Q225SBEA', label: 'GDP', subtitle: 'GDP', value: 2, change: 0, unit: '%', date: '2026-10-01', sparkline: [] },
       ],
     };
     const original = structuredClone(market);
     const usable = usableMacroInputs(market, now);
-    expect(usable.macro[0]).toMatchObject({ gdpGrowthPct: 7, gdpCurrentUsd: null, cpiInflationPct: null, creditPctGdp: null });
+    // World Bank publishes year Y around mid Y+1: in January 2027 the 2025 figure is still the latest.
+    expect(usable.macro[0]).toMatchObject({ gdpGrowthPct: 7, gdpCurrentUsd: 100, cpiInflationPct: null, creditPctGdp: null });
+    expect(usableMacroInputs({ ...market, macro: [{ ...market.macro[0], gdpCurrentYear: 2024 }] }, now).macro[0].gdpCurrentUsd).toBeNull();
     expect(usable.vnMacroPulse).toMatchObject({ quarterlyGdpPct: 6, manufacturingPmi: 52 });
     expect(usable.vnMacroPulse?.monthlyCpiPct).toBeUndefined();
     expect(usable.fred?.map((metric) => metric.id)).toEqual(['CPIAUCSL', 'A191RL1Q225SBEA']);
@@ -133,7 +135,7 @@ describe('observation freshness', () => {
     expect(collectExpiredMacroNotices(market, now).vn).toContainEqual(expect.objectContaining({ id: 'vn-fx' }));
   });
 
-  it('reports an old World Bank observation once, independently of live pulse fields', () => {
+  it('does not warn about old World Bank years, which are hidden rather than refreshable', () => {
     const now = Date.UTC(2026, 10, 23);
     const market: MarketSnapshot = {
       quotes: [], crypto: [], fearGreed: null, updatedAt: now,
@@ -141,7 +143,7 @@ describe('observation freshness', () => {
         gdpGrowthPct: 6, gdpGrowthYear: 2017, gdpCurrentUsd: null, gdpCurrentYear: null,
         cpiInflationPct: null, cpiYear: null }],
     };
-    expect(collectObservationWarnings(market, now).vn).toEqual(['GDP World Bank: 2017']);
+    expect(collectObservationWarnings(market, now).vn).toEqual([]);
     market.vnMacroPulse = {
       updatedAt: now, manufacturingPmi: 50, interbankRatePct: 5,
       fieldMeta: {
@@ -149,7 +151,7 @@ describe('observation freshness', () => {
         interbankRatePct: { source: 'TE', period: '01/11/2026', fetchedAt: now },
       },
     };
-    expect(collectObservationWarnings(market, now).vn).toEqual(['GDP World Bank: 2017']);
+    expect(collectObservationWarnings(market, now).vn).toEqual([]);
   });
 
   it('produces a partial Vietnam report when quarterly GDP exists without World Bank data', () => {
@@ -702,7 +704,8 @@ describe('Macro indicator source, period, and retained-on-failure tracking', () 
         .find((m) => m.id === 'vn-cpi'),
     ).toBeUndefined();
 
-    // 2. At Vietnam New Year (2027-01-01 00:00 ICT), 2026 YTD trade ('12T/2026') is dropped synchronously with 2026 YTD CPI
+    // 2. At Vietnam New Year (2027-01-01 00:00 ICT) a partial 2026 YTD trade ('11T/2026') is dropped, while the
+    //    full-year '12T/2026' stays the latest cumulative figure until 2T/2027 (early March)
     const newYearVn = Date.UTC(2026, 11, 31, 17, 0, 0);
     const crossYearTradeSnap: MarketSnapshot = {
       ...legacyNoMeta,
@@ -713,7 +716,7 @@ describe('Macro indicator source, period, and retained-on-failure tracking', () 
         updatedAt: newYearVn,
         fieldMeta: {
           tradeBalanceBillionUsd: { source: 'Hải quan / TE', period: 'T12/2026', fetchedAt: newYearVn, retained: false },
-          ytdTradeBalanceBillionUsd: { source: 'Cục Thống kê (NSO)', period: '12T/2026', fetchedAt: newYearVn, retained: false },
+          ytdTradeBalanceBillionUsd: { source: 'Cục Thống kê (NSO)', period: '11T/2026', fetchedAt: newYearVn, retained: false },
         },
       },
     };
@@ -722,6 +725,12 @@ describe('Macro indicator source, period, and retained-on-failure tracking', () 
     expect(nyTradeMetric).toBeDefined();
     expect(nyTradeMetric?.trendLabel ?? '').not.toContain('-12.07');
     expect(nyHealth.vn?.warningFlags.some((f) => f.text.includes('-12.07'))).toBe(false);
+    const fullYear = structuredClone(crossYearTradeSnap);
+    fullYear.vnMacroPulse!.fieldMeta!.ytdTradeBalanceBillionUsd!.period = '12T/2026';
+    const fullYearTrade = (at: number) => evaluateMacroHealth(fullYear, [], at).vn?.pillars
+      .flatMap((p) => p.metrics).find((m) => m.id === 'vn-trade')?.trendLabel ?? '';
+    expect(fullYearTrade(Date.UTC(2027, 0, 20))).toContain('Lũy kế 12T/2026: -12.07B$');
+    expect(fullYearTrade(Date.UTC(2027, 2, 10))).not.toContain('-12.07');
 
     // 3. Retained indicators > 7 days are excluded from scoring BUT surfaced via expiredMetrics / collectExpiredMacroNotices
     const expiredSnap: MarketSnapshot = {

@@ -15,7 +15,7 @@ import {
 } from '../collectors/news/dedup';
 import { judgeTitles } from '../lib/news-relevance';
 import { getVerdictsVersion } from '../lib/news-verdicts';
-import { NAMED_APP_UA, fetchJsonWithTimeout } from '../lib/http';
+import { NAMED_APP_UA, fetchJsonWithTimeout, sanitizeHttpUrl } from '../lib/http';
 import { globalViTranslator } from '../lib/translator';
 import type { RealtimeHub } from './hub';
 
@@ -113,6 +113,11 @@ export class WikimediaBurstDetector {
       for (const [k, b] of this.buckets) {
         if (now - b.firstSeenMs > this.windowMs) this.buckets.delete(k);
       }
+      while (this.buckets.size > 5_000) {
+        const oldestKey = this.buckets.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.buckets.delete(oldestKey);
+      }
     }
 
     const combinedText = `${title} ${ev.comment ?? ''}`;
@@ -124,9 +129,8 @@ export class WikimediaBurstDetector {
     bucket.lastEmittedMs = now;
 
     const langTag = wiki.replace('wiki', '').toUpperCase();
-    const articleUrl =
-      ev.meta?.uri ||
-      `https://${wiki.replace('wiki', '')}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+    const fallbackArticleUrl = `https://${wiki.replace('wiki', '')}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+    const articleUrl = sanitizeHttpUrl(ev.meta?.uri) ?? fallbackArticleUrl;
 
     const cleanComment = decodeHtmlEntities(ev.comment ?? '')
       .replace(/\/\*.*?\*\//g, '')
@@ -184,10 +188,7 @@ export function normalizeHackerNewsItems(items: readonly RawHackerNewsItem[]): N
     const score = Number(item.score ?? 0);
     if (!id || !title || score < 20) continue;
 
-    const url =
-      item.url && item.url.startsWith('http')
-        ? item.url
-        : `https://news.ycombinator.com/item?id=${id}`;
+    const url = sanitizeHttpUrl(item.url) ?? `https://news.ycombinator.com/item?id=${id}`;
     const publishedAt = item.time ? item.time * 1_000 : Date.now();
     const loc = matchGeoLocation(title);
 
@@ -262,11 +263,22 @@ export function normalizeRedditPosts(
     if (!title || title.length < 20) continue;
 
     const sub = post.subreddit || defaultSub;
-    const externalUrl = post.url && post.url.startsWith('http') ? post.url : '';
-    const permalinkUrl = post.permalink
-      ? `https://www.reddit.com${post.permalink}`
-      : externalUrl;
-    const url = externalUrl || permalinkUrl;
+    const externalUrl = sanitizeHttpUrl(post.url);
+    let permalinkUrl: string | undefined;
+    if (typeof post.permalink === 'string') {
+      const rawPerm = post.permalink.trim();
+      if (
+        rawPerm &&
+        !rawPerm.startsWith('//') &&
+        !/^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(rawPerm)
+      ) {
+        const relPath = rawPerm.startsWith('/') ? rawPerm : `/${rawPerm}`;
+        permalinkUrl = sanitizeHttpUrl(relPath, 'https://www.reddit.com');
+      } else if (/^https?:\/\//i.test(rawPerm)) {
+        permalinkUrl = sanitizeHttpUrl(rawPerm);
+      }
+    }
+    const url = externalUrl ?? permalinkUrl;
     if (!url) continue;
 
     const publishedAt = post.created_utc ? post.created_utc * 1_000 : Date.now();

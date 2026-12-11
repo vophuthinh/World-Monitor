@@ -1,69 +1,11 @@
 import type { GeoPointFeature } from '../shared/types';
 import { describe, expect, it } from 'vitest';
-import { advanceCyberArcPackets, buildCyberAttackArcs } from '../shared/cyber-arcs';
 import { computeGlobalThreat24h, computeGlobalThreatLevel, detectMitreTechniques } from '../shared/intelligence';
 import { parseBlocklistDeIps, parseFireholNetset } from '../server/collectors/cyber-threats';
 import { parseNasaFirmsCsv } from '../server/collectors/natural-events';
 import { normalizeNvdCveLookup, normalizeShodanInternetDb } from '../server/lib/ioc-scanner';
 
 describe('OSINT & Cyber Ecosystem Upgrades (Attack Arcs, MITRE ATT&CK, Shodan/NVD Scanner, NASA FIRMS, FireHOL)', () => {
-  it('builds antimeridian-safe geodesic Cyber Attack Arcs and animates live attack packets', () => {
-    const arcs = buildCyberAttackArcs([
-      {
-        id: 'apt:mustang-panda',
-        layer: 'cyberThreats',
-        title: 'Mustang Panda',
-        category: 'apt_group',
-        severity: 'high',
-        lat: 22.54,
-        lon: 114.05,
-        timestamp: 0,
-        source: 'MITRE ATT&CK',
-        meta: { shortName: 'Mustang Panda', country: 'CN', targets: 'ASEAN Maritime' },
-      },
-      {
-        id: 'ioc:45.148.10.240',
-        layer: 'cyberThreats',
-        title: 'CobaltStrike C2 — 45.148.10.240',
-        category: 'c2_ioc',
-        severity: 'critical',
-        lat: 52.37,
-        lon: 4.89,
-        timestamp: Date.now(),
-        source: 'C2IntelFeeds',
-        meta: { ipAddress: '45.148.10.240', threatClass: 'CobaltStrike C2', country: 'NL' },
-      },
-      // Cross-Pacific arc test (Russia Far East / KP -> US West/East) to verify antimeridian safety
-      {
-        id: 'apt:lazarus',
-        layer: 'cyberThreats',
-        title: 'Lazarus Group',
-        category: 'apt_group',
-        severity: 'critical',
-        lat: 39.02,
-        lon: 125.74,
-        timestamp: 0,
-        source: 'MITRE ATT&CK',
-        meta: { shortName: 'Lazarus Group', country: 'KP', targets: 'Crypto & SWIFT' },
-      },
-    ]);
-
-    expect(arcs.length).toBeGreaterThanOrEqual(3);
-    for (const arc of arcs) {
-      expect(arc.coordinates.length).toBeGreaterThan(0);
-      for (const seg of arc.coordinates) {
-        for (let i = 1; i < seg.length; i++) {
-          expect(Math.abs(seg[i][0] - seg[i - 1][0])).toBeLessThan(180);
-        }
-      }
-    }
-
-    const packets = advanceCyberArcPackets(arcs, 1_700_000_002_500);
-    expect(packets).toHaveLength(arcs.length);
-    expect(Math.abs(packets[0].lat)).toBeLessThanOrEqual(90);
-    expect(Math.abs(packets[0].lon)).toBeLessThanOrEqual(180);
-  });
-
   it('parses FireHOL Level 1 netset and Blocklist.de live SSH brute-force feeds cleanly', () => {
     const firehol = parseFireholNetset(
       `# FireHOL Level 1

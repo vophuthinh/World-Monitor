@@ -1,11 +1,10 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createSearchMatcher } from '@shared/search';
 import { matchThreatActorProfile } from '@shared/registries/misp-galaxy-profiles';
 import {
   ArrowSquareOut,
   Brain,
   Cpu,
-  Crosshair,
   Fire,
   GithubLogo,
   MagnifyingGlass,
@@ -16,6 +15,7 @@ import {
   Translate,
 } from '@phosphor-icons/react';
 import type {
+  CloudflareRadarSnapshot,
   CollectorId,
   GeoPointFeature,
   IocLookupResult,
@@ -24,6 +24,7 @@ import type {
   TechSubCategory,
 } from '@shared/types';
 import { IocCyberPanel } from './IocCyberPanel';
+import { CloudflareRadarSection } from './CloudflareRadarSection';
 import { GithubTrendingPanel } from './GithubTrendingPanel';
 import {
   MicrosoftTechPanel,
@@ -32,7 +33,8 @@ import {
   type MsTopicFilter,
 } from './MicrosoftTechPanel';
 import { MicrosoftLogoIcon, VietnamFlagIcon } from '../ui/TacticalIcons';
-import { formatRelativeTime, techBadgeStyle } from './shared';
+import { techBadgeStyle } from './shared';
+import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
 
 export interface TechCyberJumpPayload {
@@ -44,23 +46,25 @@ export interface TechCyberJumpPayload {
 export interface TechCyberTabProps {
   techCyber?: TechCyberSnapshot;
   cyberThreats: GeoPointFeature[];
+  cloudflareRadar?: CloudflareRadarSnapshot;
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   translateVi: boolean;
   onToggleTranslateVi: () => void;
   jumpPayload: TechCyberJumpPayload | null;
+  onConsumeJump?: (seq: number) => void;
 }
 
 const TechCyberTab = memo(function TechCyberTab({
   techCyber,
   cyberThreats,
+  cloudflareRadar,
   refreshingIds,
   onForceRefresh,
-  onFlyToLocation,
   translateVi,
   onToggleTranslateVi,
   jumpPayload,
+  onConsumeJump,
 }: TechCyberTabProps) {
   const [techFilter, setTechFilter] = useState<'all' | TechSubCategory>('all');
   const [msTopicFilter, setMsTopicFilter] = useState<MsTopicFilter>('all');
@@ -141,7 +145,8 @@ const TechCyberTab = memo(function TechCyberTab({
       setMitreFilter(null);
       setTechQuery(jumpPayload.query);
     }
-  }, [jumpPayload, runIocScan]);
+    onConsumeJump?.(jumpPayload.seq);
+  }, [jumpPayload, onConsumeJump, runIocScan]);
 
   const techItems = techCyber?.items ?? [];
 
@@ -249,6 +254,7 @@ const TechCyberTab = memo(function TechCyberTab({
       return true;
     });
   }, [techItems, techFilter, msTopicFilter, msPillarFilter, msOriginFilter, mitreFilter, techSearchMatcher]);
+  const sortedTech = useMemo(() => sortNewestFirst([...filteredTech], (x) => x.publishedAt), [filteredTech]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
@@ -381,7 +387,7 @@ const TechCyberTab = memo(function TechCyberTab({
             <button
               type="button"
               onClick={() => setMitreFilter(null)}
-              className="rounded border border-rose-400/40 px-1.5 py-0.2 hover:bg-rose-500/25"
+              className="rounded border border-rose-400/40 px-1.5 py-0.5 hover:bg-rose-500/25"
             >
               Xóa lọc ×
             </button>
@@ -391,6 +397,7 @@ const TechCyberTab = memo(function TechCyberTab({
         <div className="relative">
           <MagnifyingGlass
             size={13}
+            aria-hidden="true"
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
@@ -401,8 +408,18 @@ const TechCyberTab = memo(function TechCyberTab({
             onChange={(e) => setTechQuery(e.target.value)}
             placeholder="Tìm Microsoft, MS Learn, GitHub Trending, OpenAI, lỗ hổng CVE..."
             aria-label="Tìm tin AI Machine Learning An ninh mạng"
-            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
+            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-7 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
+          {techQuery && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa tìm kiếm"
+              onClick={() => setTechQuery('')}
+              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-sm leading-none text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            >
+              ×
+            </button>
+          )}
         </div>
         <p className="text-xs text-slate-400" aria-live="polite">
           {filteredTech.length} tin phù hợp trong {techItems.length} tin hiện có
@@ -410,7 +427,32 @@ const TechCyberTab = memo(function TechCyberTab({
         </p>
       </div>
 
-      <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
+      <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
+        {cloudflareRadar?.configured &&
+          !mitreFilter &&
+          !techQuery.trim() &&
+          (techFilter === 'all' ||
+            techFilter === 'cyber' ||
+            techFilter === 'tech_infra' ||
+            techFilter === 'vn_tech') && (
+            <>
+              <CloudflareRadarSection
+                radar={cloudflareRadar}
+                variant="cyber"
+                translateVi={translateVi}
+              />
+              <div className="border-b border-slate-800/80 px-3 py-2.5 empty:hidden">
+                <CloudflareRadarSection
+                  radar={cloudflareRadar}
+                  variant="intel"
+                  translateVi={translateVi}
+                  onForceRefresh={onForceRefresh}
+                  refreshingIds={refreshingIds}
+                />
+              </div>
+            </>
+          )}
+
         {techFilter === 'cyber' && (
           <IocCyberPanel cyberThreats={cyberThreats} iocQuery={iocQuery} setIocQuery={setIocQuery} iocLoading={iocLoading} iocError={iocError} iocResult={iocResult} setIocResult={setIocResult} runIocScan={runIocScan} translateVi={translateVi} />
         )}
@@ -439,7 +481,7 @@ const TechCyberTab = memo(function TechCyberTab({
         )}
 
         {techFilter === 'all' && !mitreFilter && !techQuery.trim() && ghTrendingDaily.length > 0 && (
-          <div className="bg-slate-900/45 px-3 py-2.5">
+          <div className="@container bg-slate-900/45 px-3 py-2.5">
             <div className="mb-2 flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-100">
                 <Fire size={13} weight="fill" className="text-amber-400" />
@@ -453,7 +495,7 @@ const TechCyberTab = memo(function TechCyberTab({
                 Xem tất cả {ghTrendingDaily.length} repo →
               </button>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 @4xl:grid @4xl:grid-cols-3 @4xl:gap-2 @4xl:space-y-0">
               {ghTrendingDaily.slice(0, 3).map((repo) => (
                 <a
                   key={repo.id}
@@ -464,7 +506,7 @@ const TechCyberTab = memo(function TechCyberTab({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 font-mono text-xs">
-                      <span className="shrink-0 rounded border border-slate-800 bg-slate-900/80 px-1 py-0.2 text-[11px] font-bold text-cyan-300">
+                      <span className="shrink-0 rounded border border-slate-800 bg-slate-900/80 px-1 py-0.5 text-[11px] font-bold text-cyan-300">
                         #{repo.rank}
                       </span>
                       <span className="truncate font-semibold text-slate-100">{repo.fullName}</span>
@@ -507,7 +549,8 @@ const TechCyberTab = memo(function TechCyberTab({
           </div>
         ) : (
           <>
-            {filteredTech.slice(0, visibleLimit).map((item) => {
+            {sortedTech.slice(0, visibleLimit).map((item, index, shown) => {
+              const dayKey = dayKeyOf(item.publishedAt);
               const isTranslated =
                 Boolean(item.titleVi) && item.titleVi !== item.title && item.subCategory !== 'vn_tech';
               const headline = translateVi ? item.titleVi || item.title : item.title;
@@ -517,19 +560,26 @@ const TechCyberTab = memo(function TechCyberTab({
                   : null;
 
               return (
+                <Fragment key={item.id}>
+                {startsNewDay(shown, index, (x) => dayKeyOf(x.publishedAt)) && <DayHeading dayKey={dayKey} />}
                 <article
-                  key={item.id}
                   className="perf-card px-3 py-2.5 transition hover:bg-slate-900/65"
                 >
                   <div className="flex items-center justify-between gap-2 font-mono text-xs">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className={`truncate rounded px-1.5 py-0.2 font-semibold ${techBadgeStyle(item)}`}>
+                      <span className={`truncate rounded px-1.5 py-0.5 font-semibold ${techBadgeStyle(item)}`}>
                         {item.source}
                       </span>
                       {item.subCategory === 'microsoft' && item.msOrigin === 'community' && (
-                        <span className="shrink-0 rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.2 text-[10px] font-bold text-amber-200">
-                          MVP · ĐỘC LẬP
-                        </span>
+                        /\b(The Verge|Neowin|Microsoft tại Việt Nam)\b/i.test(item.source) ? (
+                          <span className="shrink-0 rounded border border-sky-500/40 bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-bold text-sky-200">
+                            BÁO CHÍ · MS
+                          </span>
+                        ) : (
+                          <span className="shrink-0 rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-200">
+                            MVP · ĐỘC LẬP
+                          </span>
+                        )
                       )}
                       {item.cveId && (
                         <button
@@ -542,7 +592,7 @@ const TechCyberTab = memo(function TechCyberTab({
                             void runIocScan(item.cveId!);
                           }}
                           title="Bấm để tra cứu điểm CVSS, xác suất khai thác EPSS & chi tiết trên NIST NVD"
-                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-rose-500/45 bg-rose-500/20 px-1.5 py-0.2 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-rose-500/45 bg-rose-500/20 px-1.5 py-0.5 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
                         >
                           <ShieldWarning size={10} weight="fill" />
                           {item.cveId}
@@ -553,19 +603,19 @@ const TechCyberTab = memo(function TechCyberTab({
                       {actorProfile && (
                         <span
                           title={`${actorProfile.primaryName} (${actorProfile.originLabelVi}): ${actorProfile.summaryVi}`}
-                          className="shrink-0 rounded border border-fuchsia-500/45 bg-fuchsia-500/15 px-1.5 py-0.2 text-[10px] font-bold text-fuchsia-200"
+                          className="shrink-0 rounded border border-fuchsia-500/45 bg-fuchsia-500/15 px-1.5 py-0.5 text-[11px] font-bold text-fuchsia-200"
                         >
                           MISP · {actorProfile.aliases[0]}
                         </span>
                       )}
                       {translateVi && isTranslated && (
-                        <span className="shrink-0 rounded bg-emerald-500/15 px-1 py-0.2 text-xs text-emerald-300">
+                        <span className="shrink-0 rounded bg-emerald-500/15 px-1 py-0.5 text-xs text-emerald-300">
                           VI
                         </span>
                       )}
                     </div>
-                    <span className="shrink-0 text-slate-500 tabular-nums">
-                      {formatRelativeTime(item.publishedAt)}
+                    <span className="shrink-0 font-medium text-slate-300 tabular-nums">
+                      {<ItemTime ts={item.publishedAt} />}
                     </span>
                   </div>
 
@@ -578,7 +628,7 @@ const TechCyberTab = memo(function TechCyberTab({
                           onClick={() =>
                             setMitreFilter((prev) => (prev === ttp.id ? null : ttp.id))
                           }
-                          className={`rounded border px-1.5 py-0.2 font-semibold transition ${
+                          className={`rounded border px-1.5 py-0.5 font-semibold transition ${
                             mitreFilter === ttp.id
                               ? 'border-rose-400 bg-rose-500/30 text-rose-100'
                               : 'border-rose-500/35 bg-rose-950/50 text-rose-300 hover:bg-rose-500/20'
@@ -606,15 +656,8 @@ const TechCyberTab = memo(function TechCyberTab({
                   )}
 
                   <div className="mt-1.5 flex items-center justify-between">
-                    {item.matchedLat !== undefined && item.matchedLon !== undefined ? (
-                      <button
-                        type="button"
-                        onClick={() => onFlyToLocation(item.matchedLat!, item.matchedLon!, 5.5)}
-                        className="inline-flex items-center gap-1 rounded border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 font-mono text-xs font-medium text-cyan-300 transition hover:bg-cyan-500/20 active:scale-[0.98]"
-                      >
-                        <Crosshair size={11} />
-                        Bay tới: {item.matchedLocation}
-                      </button>
+                    {item.matchedLocation ? (
+                      <span className="font-mono text-xs text-slate-400">{item.matchedLocation}</span>
                     ) : (
                       <span />
                     )}
@@ -628,6 +671,7 @@ const TechCyberTab = memo(function TechCyberTab({
                     </a>
                   </div>
                 </article>
+                </Fragment>
               );
             })}
             {filteredTech.length > visibleLimit && (

@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CollectorId, SourceHealth, SourceHealthStatus } from '@shared/types';
+import type { CollectorId, PolicyLegalSnapshot, SourceHealth, SourceHealthStatus } from '@shared/types';
 
 export interface SnapshotEnvelope<T> {
   version: 1;
@@ -33,6 +33,49 @@ interface FailureRecord {
 }
 
 const FORCE_REFRESH_COOLDOWN_MS = 10_000;
+const MAX_SANITIZED_ERROR_CHARS = 160;
+let snapshotTmpSeq = 0;
+
+/**
+ * Strips URL credentials/query strings, API keys/tokens, and raw HTML/body dumps from upstream
+ * error messages before exposing them in `SourceHealth.lastError` (/api/health, /api/bootstrap).
+ */
+export function sanitizeSourceError(rawError: unknown): string {
+  const raw = rawError instanceof Error ? rawError.message : String(rawError ?? 'Unknown error');
+  let cleaned = raw
+    // Redact Telegram bot path tokens before general URL stripping
+    .replace(/\/bot\d+:[A-Za-z0-9_-]+/gi, '/bot[redacted]')
+    // Strip embedded credentials and ?query / #fragment strings from HTTP(S) URLs
+    // (supports IPv6 hosts like http://[::1]:8888 and colons in paths like :generateContent)
+    .replace(
+      /\b(https?:\/\/)(?:[^/?#@\s]+@)?((?:\[[^\]]+\]|[^\s/?#:]+)(?::\d+)?(?:\/[^\s?#]*)?)(?:\?[^\s"'<>)]*)?(?:#[^\s"'<>)]*)?/gi,
+      '$1$2',
+    )
+    // Redact Cloudflare scannable User / Account API tokens (cfut_*, cfat_*)
+    .replace(/\bcf(?:ut|at)_[A-Za-z0-9_-]+/g, '[redacted]')
+    // Redact Bearer / Basic tokens
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, '$1 [redacted]')
+    // Redact snake_case & standalone secret keys (bot_token=, page_access_token=, private_key=, cse_key=, etc.)
+    .replace(
+      /\b([a-z0-9_-]*?(?:token|secret|password|passwd|api[_-]?key|[_-]key|key|auth|sig))\s*([:=])\s*[^\s&"',;)]+/gi,
+      '$1$2[redacted]',
+    );
+
+  // Strip raw HTML error pages / stack dumps (including snippets with only orphan closing tags like </div></body></html>)
+  if (/<!doctype|<html\b|<body\b|<head\b|<script\b|<\/\w+>/i.test(cleaned)) {
+    cleaned = cleaned.replace(/<(?:!doctype|\/?[a-zA-Z]\w*\b)[\s\S]*$/i, '[upstream HTML body redacted]');
+  }
+  cleaned = cleaned.replace(/<\/?[a-zA-Z!?][^>]*>/g, ' ');
+
+  // Redact large raw JSON body dumps
+  cleaned = cleaned.replace(/\{[\s\S]{100,}\}$/g, '[upstream body redacted]');
+  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+
+  if (!cleaned) return 'Upstream collector error';
+  return cleaned.length > MAX_SANITIZED_ERROR_CHARS
+    ? `${cleaned.slice(0, MAX_SANITIZED_ERROR_CHARS - 1).trim()}…`
+    : cleaned;
+}
 
 export class SnapshotStore {
   private readonly registrations = new Map<CollectorId, CollectorRegistration<any>>();
@@ -41,6 +84,7 @@ export class SnapshotStore {
   private readonly bareFailures = new Map<CollectorId, FailureRecord>();
   private readonly inFlight = new Map<CollectorId, Promise<any>>();
   private readonly lastForceRefreshAt = new Map<CollectorId, number>();
+  private readonly writeChains = new Map<string, Promise<void>>();
 
   constructor(private readonly cacheDir: string) {}
 
@@ -73,8 +117,12 @@ export class SnapshotStore {
             Number.isSafeInteger(parsed.retainedUntil) &&
             (reg.validate ? reg.validate(parsed.data) : parsed.data !== null && parsed.data !== undefined)
           ) {
-            if (reg.retainExpiredForDiagnostics) this.diagnosticSnapshots.set(reg.id, parsed);
-            if (now < parsed.retainedUntil) this.snapshots.set(reg.id, parsed);
+            const sanitizedEnvelope: SnapshotEnvelope<unknown> =
+              parsed.lastError !== null && typeof parsed.lastError === 'string'
+                ? { ...parsed, lastError: sanitizeSourceError(parsed.lastError) }
+                : parsed;
+            if (reg.retainExpiredForDiagnostics) this.diagnosticSnapshots.set(reg.id, sanitizedEnvelope);
+            if (now < sanitizedEnvelope.retainedUntil) this.snapshots.set(reg.id, sanitizedEnvelope);
           }
         } catch {
           // Missing or corrupted cache file is safely ignored on cold boot
@@ -160,6 +208,28 @@ export class SnapshotStore {
       this.diagnosticSnapshots.set(id, nextEnvelope);
     }
     await this.persistAtomically(id, nextEnvelope);
+    return nextData;
+  }
+
+  /**
+   * Swaps an existing snapshot's payload in memory using an immutable updater (for high-frequency
+   * live WebSocket ticks) without mutating held references in-place or renewing `fetchedAt`/`retainedUntil`.
+   */
+  replaceDataInMemory<T>(id: CollectorId, updater: (current: T) => T): T | null {
+    const snap = this.snapshots.get(id) as SnapshotEnvelope<T> | undefined;
+    if (!snap) return null;
+    const reg = this.registrations.get(id) as CollectorRegistration<T> | undefined;
+    const nextData = updater(snap.data);
+    if (nextData === snap.data) return nextData;
+    const nextEnvelope: SnapshotEnvelope<T> = {
+      ...snap,
+      data: nextData,
+      itemCount: reg ? reg.countItems(nextData) : snap.itemCount,
+    };
+    this.snapshots.set(id, nextEnvelope);
+    if (reg?.retainExpiredForDiagnostics) {
+      this.diagnosticSnapshots.set(id, nextEnvelope);
+    }
     return nextData;
   }
 
@@ -267,11 +337,48 @@ export class SnapshotStore {
     const previous = this.snapshots.get(reg.id) as SnapshotEnvelope<T> | undefined;
 
     try {
-      const value = await fetcher();
+      let value: T = await fetcher();
       const now = nowOverride ?? Date.now();
       const isValid = reg.validate ? reg.validate(value) : value !== null && value !== undefined;
       if (!isValid) {
         throw new Error(`Validation failed for collector "${reg.id}"`);
+      }
+
+      // Preserve user-triggered on-demand AI summaries (`aiSummarized: true`) even if `patchData`
+      // completed while this scheduled `policy-legal` refresh was in-flight.
+      if (reg.id === 'policy-legal' && value && typeof value === 'object') {
+        const latestPolicy = (this.snapshots.get('policy-legal')?.data ?? previous?.data) as
+          | PolicyLegalSnapshot
+          | undefined;
+        if (latestPolicy && Array.isArray(latestPolicy.items)) {
+          const summarizedById = new Map<string, string[]>();
+          const summarizedByCode = new Map<string, string[]>();
+          for (const prevItem of latestPolicy.items) {
+            if (prevItem?.aiSummarized && Array.isArray(prevItem.highlights) && prevItem.highlights.length > 0) {
+              summarizedById.set(prevItem.id, prevItem.highlights);
+              if (prevItem.docCode) {
+                summarizedByCode.set(prevItem.docCode, prevItem.highlights);
+              }
+            }
+          }
+          if (summarizedById.size > 0) {
+            const incomingPolicy = value as unknown as PolicyLegalSnapshot;
+            if (Array.isArray(incomingPolicy.items)) {
+              value = {
+                ...incomingPolicy,
+                items: incomingPolicy.items.map((item) => {
+                  if (item.aiSummarized) return item;
+                  const savedHighlights =
+                    summarizedById.get(item.id) ??
+                    (item.docCode ? summarizedByCode.get(item.docCode) : undefined);
+                  return savedHighlights
+                    ? { ...item, highlights: savedHighlights, aiSummarized: true }
+                    : item;
+                }),
+              } as unknown as T;
+            }
+          }
+        }
       }
 
       const envelope: SnapshotEnvelope<T> = {
@@ -294,7 +401,8 @@ export class SnapshotStore {
       return value;
     } catch (error) {
       const now = nowOverride ?? Date.now();
-      const errMessage = error instanceof Error ? error.message : String(error);
+      const sanitizedError = sanitizeSourceError(error);
+      console.warn(`[snapshot-store] Collector "${reg.id}" refresh failed:`, sanitizedError);
 
       // selectSourceSnapshot invariant: retain previous valid snapshot without renewing fetchedAt/retainedUntil
       const usablePrevious =
@@ -321,7 +429,7 @@ export class SnapshotStore {
           consecutiveFailures: Math.min(priorFailures + 1, 100),
           firstFailureAt: priorFailures > 0 ? previous.firstFailureAt : now,
           lastAttemptAt: now,
-          lastError: errMessage,
+          lastError: sanitizedError,
         };
 
         this.snapshots.set(reg.id, retainedEnvelope);
@@ -339,7 +447,7 @@ export class SnapshotStore {
         consecutiveFailures: Math.min(priorCount + 1, 100),
         firstFailureAt: prevBare?.firstFailureAt ?? previous?.firstFailureAt ?? now,
         lastAttemptAt: now,
-        lastError: errMessage,
+        lastError: sanitizedError,
       });
 
       return null;
@@ -350,15 +458,28 @@ export class SnapshotStore {
     return join(this.cacheDir, `${id}.json`);
   }
 
-  private async persistAtomically(id: CollectorId, envelope: SnapshotEnvelope<any>): Promise<void> {
-    try {
-      await mkdir(this.cacheDir, { recursive: true });
-      const finalPath = this.filePathFor(id);
-      const tmpPath = `${finalPath}.${process.pid}.${Date.now()}.tmp`;
-      await writeFile(tmpPath, JSON.stringify(envelope), 'utf8');
-      await rename(tmpPath, finalPath);
-    } catch (err) {
-      console.warn(`[snapshot-store] Failed to persist ${id}:`, (err as Error)?.message);
-    }
+  private persistAtomically(id: CollectorId, envelope: SnapshotEnvelope<any>): Promise<void> {
+    const payload = JSON.stringify(envelope);
+    const prev = this.writeChains.get(id) ?? Promise.resolve();
+    const next = prev
+      .catch(() => {})
+      .then(async () => {
+        try {
+          await mkdir(this.cacheDir, { recursive: true });
+          const finalPath = this.filePathFor(id);
+          const tmpPath = `${finalPath}.${process.pid}.${Date.now()}.${++snapshotTmpSeq}.tmp`;
+          await writeFile(tmpPath, payload, 'utf8');
+          await rename(tmpPath, finalPath);
+        } catch (err) {
+          console.warn(`[snapshot-store] Failed to persist ${id}:`, sanitizeSourceError(err));
+        }
+      });
+    const tracked = next.finally(() => {
+      if (this.writeChains.get(id) === tracked) {
+        this.writeChains.delete(id);
+      }
+    });
+    this.writeChains.set(id, tracked);
+    return tracked;
   }
 }

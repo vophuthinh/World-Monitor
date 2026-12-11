@@ -38,7 +38,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   props = {
-    news, onFlyToLocation: vi.fn(), translateVi: false,
+    news, translateVi: false,
     onToggleTranslateVi: vi.fn(), jumpPayload: null,
   };
 });
@@ -75,7 +75,7 @@ describe('news filters', () => {
   it('updates the time window while open and excludes undated news', async () => {
     await act(async () => root.render(<NewsFirehoseTab {...props} />));
     await select('Thời gian', '1');
-    expect(headlines()).toEqual(['Tin Hà Nội', 'Hanoi global event']);
+    expect(headlines()).toEqual(['Hanoi global event', 'Tin Hà Nội']); // newest first
     await act(async () => vi.advanceTimersByTime(31 * 60_000));
     expect(headlines()).toEqual(['Hanoi global event']);
   });

@@ -50,7 +50,7 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
           return (
             <span
               key={term}
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs transition ${
+              className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-xs transition ${
                 active
                   ? 'border-cyan-500/55 bg-cyan-500/18 text-cyan-200'
                   : count > 0
@@ -97,7 +97,7 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
                 rel="noreferrer"
                 className="block py-1.5 text-xs leading-snug text-slate-200 hover:text-cyan-200"
               >
-                <span className="mr-1.5 rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.2 font-mono text-[11px] text-cyan-300">
+                <span className="mr-1.5 rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[11px] text-cyan-300">
                   {hit.source}
                 </span>
                 <span>{hit.title}</span>

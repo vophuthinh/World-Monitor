@@ -3,11 +3,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 
+// The collector refreshes the CT radar in the background; keep crt.sh off the network in these tests.
+vi.mock('../server/collectors/hpt/ct-radar', () => ({
+  getHptCtBrandRadar: (_now: number, previous?: unknown) => previous,
+}));
+
 it('throttles Serper after empty results and errors, including across module reloads', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wm-serper-'));
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-23T00:00:00Z'));
   vi.stubEnv('SERPER_API_KEY', 'test-key');
+  vi.stubEnv('APIFY_API_TOKEN', '');
   vi.stubEnv('SEARXNG_BASE_URL', 'off');
   vi.stubEnv('GROQ_API_KEY', '');
   vi.stubEnv('GEMINI_API_KEY', '');
@@ -64,6 +70,7 @@ it.each(['failure', 'empty'])('does not renew HPT from an expired Serper slot af
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-23T00:00:00Z'));
   vi.stubEnv('SERPER_API_KEY', 'test-key');
+  vi.stubEnv('APIFY_API_TOKEN', '');
   vi.stubEnv('SEARXNG_BASE_URL', 'off');
   vi.stubEnv('GROQ_API_KEY', '');
   vi.stubEnv('GEMINI_API_KEY', '');
@@ -111,6 +118,7 @@ it.each(['failure', 'empty'])('throttles SearXNG and CSE after %s results', asyn
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-23T00:00:00Z'));
   vi.stubEnv('SERPER_API_KEY', '');
+  vi.stubEnv('APIFY_API_TOKEN', '');
   vi.stubEnv('SEARXNG_BASE_URL', 'http://127.0.0.1:8888');
   vi.stubEnv('GOOGLE_CSE_API_KEY', 'test-key');
   vi.stubEnv('GOOGLE_CSE_CX', 'test-cx');
@@ -154,6 +162,7 @@ it.each(['failure', 'empty'])('throttles SearXNG and CSE after %s results', asyn
 it('labels Simplize reference price without inventing trading change or volume', async () => {
   vi.stubEnv('SEARXNG_BASE_URL', 'off');
   vi.stubEnv('SERPER_API_KEY', '');
+  vi.stubEnv('APIFY_API_TOKEN', '');
   vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => String(url).includes('api2.simplize.vn')
     ? new Response(JSON.stringify({ data: { priceReferrance: 24500 } }), { status: 200 })
     : new Response('unavailable', { status: 404 })));

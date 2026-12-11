@@ -281,7 +281,7 @@ export function evaluateInvestmentCompass(
       avoidAssets.push(
         `Vàng miếng SJC đang chênh lệch rộng so với giá thế giới quy đổi (+${sjcGold.premiumVsWorldMillionVnd.toFixed(1)} tr/lượng)`,
       );
-    } else if (usdVnd && usdVnd.price >= VN_MACRO_CALIBRATION.usdVndCompassAvoidWarn) {
+    } else if (usdVnd && usdVnd.price > VN_MACRO_CALIBRATION.usdVndWarnAbove) {
       avoidAssets.push(
         `Nhóm nhạy cảm chi phí vốn ngoại tệ khi tỷ giá USD/VND (${Math.round(usdVnd.price).toLocaleString('en-US')}₫) neo cao`,
       );

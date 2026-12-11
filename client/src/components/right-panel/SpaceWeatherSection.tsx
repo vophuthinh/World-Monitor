@@ -57,16 +57,16 @@ export function SpaceWeatherSection({
 
   const statusBadge = isStormActive
     ? {
-        label: `CẢNH BÁO BÃO TỪ G${gScale} · R${rScale}`,
+        label: `Cảnh báo bão từ G${gScale} · R${rScale}`,
         cls: 'border-rose-500/50 bg-rose-500/20 text-rose-200',
       }
     : isUnsettled
       ? {
-          label: `BIẾN ĐỘNG ĐỊA TỪ · G${gScale} R${rScale}`,
+          label: `Biến động địa từ · G${gScale} R${rScale}`,
           cls: 'border-amber-500/45 bg-amber-500/18 text-amber-200',
         }
       : {
-          label: `ỔN ĐỊNH · G${gScale} R${rScale} S${sScale}`,
+          label: `Ổn định · G${gScale} R${rScale} S${sScale}`,
           cls: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200',
         };
 
@@ -79,7 +79,7 @@ export function SpaceWeatherSection({
         </h2>
         <div className="flex items-center gap-1.5">
           <span
-            className={`rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${statusBadge.cls}`}
+            className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-5 tabular-nums ${statusBadge.cls}`}
           >
             {statusBadge.label}
           </span>
@@ -184,7 +184,7 @@ export function SpaceWeatherSection({
                     className={`w-full rounded-t-xs transition-all ${getKpBarColorClass(bar.kp)}`}
                     style={{ height: `${heightPct}%` }}
                   />
-                  <span className="font-mono text-[9px] leading-none text-slate-500 tabular-nums">
+                  <span className="font-mono text-[11px] leading-none text-slate-500 tabular-nums">
                     {slotLabel.slice(0, 2)}h
                   </span>
                 </div>
@@ -230,7 +230,7 @@ export function SpaceWeatherSection({
               <span className="font-mono">
                 G{gScale} · R{rScale} · Kp {kpCurrent.toFixed(1)}
               </span>
-              ), nên <strong>{gpsOutagesCount} điểm nhiễu GPS/BGP</strong> trên bản đồ mang tính cục bộ (gây nhiễu vô tuyến điện tử hoặc sự cố định tuyến mặt đất), không do bão từ tự nhiên.
+              ), nên <strong>{gpsOutagesCount} điểm nhiễu GPS/BGP ghi nhận</strong> mang tính cục bộ (gây nhiễu vô tuyến điện tử hoặc sự cố định tuyến mặt đất), không do bão từ tự nhiên.
             </>
           ) : (
             <>

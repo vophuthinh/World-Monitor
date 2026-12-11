@@ -4,7 +4,6 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { describeEnsemble } from '../client/src/lib/ensemble-format';
 import { VietnamEnvSection } from '../client/src/components/right-panel/VietnamEnvSection';
-import { CountryLookupSection } from '../client/src/components/right-panel/CountryLookupSection';
 import type { VietnamEnvEnsemble, VietnamEnvLocation } from '../shared/types';
 
 const ens = (over: Partial<VietnamEnvEnsemble> = {}): VietnamEnvEnsemble => ({
@@ -63,9 +62,7 @@ async function render(locations: VietnamEnvLocation[]) {
     root.render(
       <VietnamEnvSection
         vietnamEnv={{ locations, updatedAt: 1 } as never}
-        onFlyToLocation={vi.fn()}
         onForceRefresh={vi.fn()}
-        onOpenWindy={vi.fn()}
         refreshingIds={new Set()}
       />,
     ),
@@ -79,7 +76,7 @@ it('shows the multi-model line on a location that has an ensemble, and nothing o
     loc({ id: 'vn-hanoi', name: 'Hà Nội' }),
   ]);
   try {
-    const cards = [...container.querySelectorAll('button')].filter((b) => b.textContent?.includes('TP.HCM') || b.textContent?.includes('Hà Nội'));
+    const cards = [...container.querySelectorAll('section .grid > div')].filter((b) => b.textContent?.includes('TP.HCM') || b.textContent?.includes('Hà Nội'));
     const hcm = cards.find((b) => b.textContent?.includes('TP.HCM'))!;
     const hanoi = cards.find((b) => b.textContent?.includes('Hà Nội'))!;
     expect(hcm.textContent).toContain('6 mô hình');
@@ -103,25 +100,3 @@ it('shows marine and hourly data as model estimates', async () => {
   } finally { await cleanup(); }
 });
 
-it('reports country lookup failures instead of showing an empty success state', async () => {
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  const container = document.createElement('div');
-  document.body.appendChild(container);
-  const root = createRoot(container);
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Chưa cấu hình RESTCOUNTRIES_API_KEY trên máy chủ.' }), { status: 503 })));
-  try {
-    await act(async () => root.render(<CountryLookupSection />));
-    const input = container.querySelector('input')!;
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-    await act(async () => {
-      setter.call(input, 'Canada');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
-    expect(container.querySelector('[role=alert]')?.textContent).toContain('Chưa cấu hình');
-  } finally {
-    await act(async () => root.unmount());
-    container.remove();
-    vi.unstubAllGlobals();
-  }
-});

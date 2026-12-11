@@ -32,14 +32,17 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
         </div>
         <span className="text-xs text-slate-400">Thời điểm theo từng nguồn</span>
       </div>
-      <div className="mt-2.5 grid grid-cols-2 gap-2">
+      <div className="mt-2.5 grid grid-cols-2 gap-2 @4xl:grid-cols-3">
         {cards.map((card) => {
           const value = card.value;
           const available = value !== undefined && Number.isFinite(value);
-          const old = available && !isFreshMarketObservation(card.time, now);
+          // Sub-second WebSocket ticks can advance up to ~60s ahead of the minute-granularity `now` prop
+          const effectiveNow =
+            card.time !== undefined && card.time > now && card.time - now <= 120_000 ? card.time : now;
+          const old = available && !isFreshMarketObservation(card.time, effectiveNow);
           // Some sources stand still for days (closed market, daily publication); failed fetches arrive as retained.
           const quiet = old && card.quietDays !== undefined && !card.retained &&
-            card.time !== undefined && card.time <= now && now - card.time <= card.quietDays * 86_400_000;
+            card.time !== undefined && card.time <= effectiveNow && effectiveNow - card.time <= card.quietDays * 86_400_000;
           const stale = available && (card.retained || (old && !quiet));
           const timestamp = card.time === undefined ? null : new Date(card.time);
           return (
@@ -75,8 +78,26 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
         })}
       </div>
       <nav aria-label="Đi tới mục thị trường" className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-slate-800/80 pt-2 text-xs font-semibold text-cyan-300">
-        <a className="hover:underline underline-offset-2" href="#market-analysis">Phân tích vĩ mô ↓</a>
-        <a className="hover:underline underline-offset-2" href="#market-details">Xem dữ liệu chi tiết ↓</a>
+        <a
+          className="hover:underline underline-offset-2"
+          href="#market-analysis"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById('market-analysis')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        >
+          Phân tích vĩ mô ↓
+        </a>
+        <a
+          className="hover:underline underline-offset-2"
+          href="#market-details"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById('market-details')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        >
+          Xem dữ liệu chi tiết ↓
+        </a>
       </nav>
     </section>
   );

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import {
   Anchor,
   ArrowSquareOut,
-  Crosshair,
   Detective,
   GlobeHemisphereEast,
   MagnifyingGlass,
@@ -24,13 +23,12 @@ const INTEL_TOPIC_ICONS: Record<IntelTopicId | 'c2_ioc', ReactNode> = {
   intelligence: <Detective size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-indigo-300" />,
 };
 
-export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, intelTopicBuckets, translateVi, onFlyToLocation, onJumpToTechCyber }: {
+export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, intelTopicBuckets, translateVi, onJumpToTechCyber }: {
   cyberThreats: GeoPointFeature[];
   intelTopic: IntelTopicId | 'c2_ioc';
   setIntelTopic: (topic: IntelTopicId | 'c2_ioc') => void;
   intelTopicBuckets: ReturnType<typeof classifyLiveIntelTopics>;
   translateVi: boolean;
-  onFlyToLocation: (lat: number, lon: number, zoom?: number) => void;
   onJumpToTechCyber: (opts: { query?: string; scanIoc?: string }) => void;
 }) {
   return (
@@ -69,7 +67,7 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
             <div key={ioc.id} className="px-2.5 py-2 transition hover:bg-slate-900">
               <div className="flex items-center justify-between gap-2 font-mono text-xs">
                 <span
-                  className={`rounded border px-1.5 py-0.2 font-semibold ${
+                  className={`rounded border px-1.5 py-0.5 font-semibold ${
                     ioc.category === 'apt_group'
                       ? 'border-rose-500/45 bg-rose-500/20 text-rose-200'
                       : 'border-slate-800 bg-[#0a1220] text-cyan-300'
@@ -85,14 +83,6 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
               )}
               <div className="mt-1.5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onFlyToLocation(ioc.lat, ioc.lon, 6.0)}
-                    className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/12 px-2 py-0.5 font-mono text-xs text-cyan-200 hover:bg-cyan-500/20"
-                  >
-                    <Crosshair size={10} />
-                    Định vị C2
-                  </button>
                   {typeof ioc.meta.ipAddress === 'string' && (
                     <button
                       type="button"
@@ -130,11 +120,11 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
               <div key={item.id} className="px-2.5 py-2 transition hover:bg-slate-900/70">
                 <div className="flex items-center justify-between gap-2 font-mono text-xs">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate rounded bg-slate-800 px-1.5 py-0.2 font-semibold text-slate-300">
+                    <span className="truncate rounded bg-slate-800 px-1.5 py-0.5 font-semibold text-slate-300">
                       {item.source}
                     </span>
                     {item.cveId && (
-                      <span className="shrink-0 rounded border border-rose-500/45 bg-rose-500/20 px-1 py-0.2 font-bold text-rose-200">
+                      <span className="shrink-0 rounded border border-rose-500/45 bg-rose-500/20 px-1 py-0.5 font-bold text-rose-200">
                         {item.cveId}
                       </span>
                     )}
@@ -151,18 +141,6 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
                 >
                   {headline}
                 </a>
-                {item.matchedLat !== undefined && item.matchedLon !== undefined && (
-                  <div className="mt-1">
-                    <button
-                      type="button"
-                      onClick={() => onFlyToLocation(item.matchedLat!, item.matchedLon!, 5.5)}
-                      className="inline-flex items-center gap-1 font-mono text-xs text-cyan-300 hover:underline"
-                    >
-                      <Crosshair size={10} />
-                      Bay tới: {item.matchedLocation}
-                    </button>
-                  </div>
-                )}
               </div>
             );
           })

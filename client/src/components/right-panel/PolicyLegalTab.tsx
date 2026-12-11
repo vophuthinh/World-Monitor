@@ -1,4 +1,4 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createSearchMatcher } from '@shared/search';
 import {
   ArrowsClockwise,
@@ -24,7 +24,8 @@ import type {
   PolicyLegalItem,
   PolicyLegalSnapshot,
 } from '@shared/types';
-import { formatRelativeTime, legalBadgeStyle, renderInlineMarkdown } from './shared';
+import { legalBadgeStyle, renderInlineMarkdown } from './shared';
+import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
 import { LegalKnowledgeGraphView } from './LegalKnowledgeGraphView';
 import { LegalValidity } from './LegalValidity';
@@ -65,16 +66,27 @@ export function buildTimLuatLookupUrl(docCode?: string, title = ''): string {
     : 'https://timluat.vn/theo-ngay/sap-co-hieu-luc?khoang=90';
 }
 
+export interface PolicyJumpPayload {
+  seq: number;
+  query: string;
+}
+
 export interface PolicyLegalTabProps {
   policyLegal?: PolicyLegalSnapshot;
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
+  jumpPayload?: PolicyJumpPayload | null;
+  onConsumeJump?: (seq: number) => void;
+  onSubViewChange?: (mode: 'list' | 'graph') => void;
 }
 
 const PolicyLegalTab = memo(function PolicyLegalTab({
   policyLegal,
   refreshingIds,
   onForceRefresh,
+  jumpPayload,
+  onConsumeJump,
+  onSubViewChange,
 }: PolicyLegalTabProps) {
   const [legalFilter, setLegalFilter] = useState<
     'all' | 'most' | 'effective_watch' | 'ai_only' | LegalDocType
@@ -89,6 +101,21 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
 
   const deferredLegalQuery = useDeferredValue(legalQuery);
   const summaryAbortMapRef = useRef(new Map<string, AbortController>());
+  const lastJumpSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    onSubViewChange?.(viewMode);
+  }, [viewMode, onSubViewChange]);
+
+  useEffect(() => {
+    if (!jumpPayload || jumpPayload.seq === lastJumpSeqRef.current) return;
+    lastJumpSeqRef.current = jumpPayload.seq;
+    setViewMode('list');
+    setLegalFilter('all');
+    setLegalPillar(null);
+    setLegalQuery(jumpPayload.query);
+    onConsumeJump?.(jumpPayload.seq);
+  }, [jumpPayload, onConsumeJump]);
 
   useEffect(() => {
     const map = summaryAbortMapRef.current;
@@ -182,12 +209,13 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         const relationsText = doc.legalRelations
           ? doc.legalRelations.map((r) => `${r.label} ${r.targetCode} ${r.clauseRef ?? ''}`).join(' ')
           : '';
-        const haystack = `${doc.title} ${doc.docCode ?? ''} ${doc.effectiveDate ?? ''} ${doc.issuingBody ?? ''} ${doc.signer ?? ''} ${relationsText} ${doc.typeBadge} ${doc.sector} ${doc.source}`;
+        const haystack = `${doc.title} ${doc.typeBadge} ${doc.docCode ?? ''} ${doc.effectiveDate ?? ''} ${doc.issuingBody ?? ''} ${doc.signer ?? ''} ${relationsText} ${doc.sector} ${doc.source}`;
         if (!matcher(haystack)) return false;
       }
       return true;
     });
   }, [policyItems, legalFilter, legalPillar, deferredLegalQuery, onDemandPolicyAi]);
+  const sortedPolicy = useMemo(() => sortNewestFirst([...filteredPolicy], (x) => x.publishedAt), [filteredPolicy]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
@@ -216,8 +244,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <ListBullets size={12} />
-              <span>Danh sách</span>
+              <ListBullets size={12} aria-hidden="true" />
+              <span>Văn bản</span>
             </button>
             <button
               type="button"
@@ -413,6 +441,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         <div className="relative">
           <MagnifyingGlass
             size={13}
+            aria-hidden="true"
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
           />
           <input
@@ -423,8 +452,18 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
             onChange={(e) => setLegalQuery(e.target.value)}
             placeholder="Tìm NQ 57, NQ 59, NQ 66, NQ 68, TT-BKHCN, Bộ Khoa học & Công nghệ..."
             aria-label="Tìm văn bản pháp luật"
-            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
+            className="min-h-9 w-full rounded-md border border-slate-800 bg-slate-900/70 py-1.5 pl-7 pr-7 text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
+          {legalQuery && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa tìm kiếm"
+              onClick={() => setLegalQuery('')}
+              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-sm leading-none text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            >
+              ×
+            </button>
+          )}
         </div>
         <p className="text-xs text-slate-400" aria-live="polite">
           {filteredPolicy.length} văn bản phù hợp trong {policyItems.length} văn bản hiện có
@@ -441,7 +480,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           onRequestAiSummary={requestPolicyAiSummary}
         />
       ) : (
-      <div className="divide-y divide-slate-800/80 bg-[#0a1220]">
+      <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredPolicy.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-400">
             {policyItems.length === 0
@@ -450,23 +489,25 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           </div>
         ) : (
           <>
-            {filteredPolicy.slice(0, visibleLimit).map((doc) => {
+            {sortedPolicy.slice(0, visibleLimit).map((doc, index, shown) => {
+              const dayKey = dayKeyOf(doc.publishedAt);
               const aiBullets =
                 onDemandPolicyAi[doc.id] ?? (doc.aiSummarized ? doc.highlights : null);
               const isSummarizing = policyAiLoadingIds.has(doc.id);
 
               return (
+                <Fragment key={doc.id}>
+                {startsNewDay(shown, index, (x) => dayKeyOf(x.publishedAt)) && <DayHeading dayKey={dayKey} />}
                 <article
-                  key={doc.id}
                   className="perf-card px-3 py-2.5 transition hover:bg-slate-900/65"
                 >
                   <div className="flex items-center justify-between gap-2 font-mono text-xs">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className={`shrink-0 rounded px-1.5 py-0.2 font-bold ${legalBadgeStyle(doc)}`}>
+                      <span className={`shrink-0 rounded px-1.5 py-0.5 font-bold ${legalBadgeStyle(doc)}`}>
                         {doc.typeBadge}
                       </span>
                       {doc.docCode && (
-                        <span className="shrink-0 rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.2 font-semibold text-cyan-200">
+                        <span className="shrink-0 rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-semibold text-cyan-200">
                           {doc.docCode}
                         </span>
                       )}
@@ -477,12 +518,12 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                               ? 'Văn bản chưa tới ngày bắt đầu có hiệu lực thi hành'
                               : 'Đã tới ngày bắt đầu hiệu lực, chưa tính sửa đổi/bãi bỏ về sau'
                           }
-                          className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.2 font-semibold ${
+                          className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-semibold ${
                             doc.effectiveStatus === 'upcoming'
                               ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
                               : doc.effectiveStatus === 'recent_active'
                                 ? 'border-teal-400/50 bg-teal-500/18 text-teal-200'
-                                : 'border-slate-700 bg-slate-800/80 text-slate-300'
+                                : 'border-sky-500/45 bg-sky-500/15 text-sky-200'
                           }`}
                         >
                           {doc.effectiveStatus === 'upcoming' ? (
@@ -498,14 +539,21 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                         </span>
                       )}
                       {doc.isMost && (
-                        <span className="shrink-0 rounded border border-violet-500/45 bg-violet-500/20 px-1.5 py-0.2 font-bold text-violet-200">
+                        <span className="shrink-0 rounded border border-violet-500/45 bg-violet-500/20 px-1.5 py-0.5 font-bold text-violet-200">
                           BỘ KH&amp;CN
                         </span>
                       )}
                       <span className="truncate text-xs text-slate-400">{doc.source}</span>
                     </div>
-                    <span className="shrink-0 text-slate-500 tabular-nums">
-                      {doc.issuedDate ?? formatRelativeTime(doc.publishedAt)}
+                    <span className="shrink-0 font-medium text-slate-300 tabular-nums">
+                      {doc.issuedDate ? (
+                        <>
+                          {doc.issuedDate}
+                          <span className="item-rel">ban hành</span>
+                        </>
+                      ) : (
+                        <ItemTime ts={doc.publishedAt} />
+                      )}
                     </span>
                   </div>
 
@@ -609,6 +657,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                     </div>
                   </div>
                 </article>
+                </Fragment>
               );
             })}
             {filteredPolicy.length > visibleLimit && (

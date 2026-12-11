@@ -99,7 +99,7 @@ export function CryptoDerivativesSection({
                         {c.fundingRate8hPct >= 0 ? '+' : ''}
                         {c.fundingRate8hPct.toFixed(4)}%
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[11px] text-slate-400">
                         Năm {c.fundingAnnualizedPct >= 0 ? '+' : ''}
                         {c.fundingAnnualizedPct.toFixed(1)}%
                       </div>

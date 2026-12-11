@@ -39,7 +39,7 @@ export const FRED_SERIES_TARGETS: readonly FredSeriesTarget[] = [
     benchmarkValue: 0.0,
   },
   { id: 'VIXCLS', label: 'CBOE VIX', subtitle: 'Chỉ số Biến động Phố Wall', unit: 'pts', pillar: 'market' },
-  { id: 'DTWEXBGS', label: 'Broad USD (DXY)', subtitle: 'Chỉ số Sức mạnh Đồng USD', unit: 'idx', pillar: 'market' },
+  { id: 'DTWEXBGS', label: 'Broad USD (Fed)', subtitle: 'Chỉ số USD rộng của Fed (không phải DXY)', unit: 'idx', pillar: 'market' },
 
   // 3 Core Macroeconomic Health Pillars (Growth/Production · Inflation/Costs · Labor)
   {

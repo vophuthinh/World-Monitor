@@ -3,7 +3,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { selectTopHotPolymarket } from '@shared/intelligence';
 import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
 import type { NewsCategory, NewsItem, PredictionCategory, PredictionItem } from '@shared/types';
-import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
+import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout, sanitizeHttpUrl } from '../lib/http';
 import { globalViTranslator, isLikelyVietnamese } from '../lib/translator';
 import {
   areSameNewsStory,
@@ -50,6 +50,7 @@ export interface RawPolymarketMarket {
   groupItemTitle?: string;
   closed?: boolean;
   active?: boolean;
+  outcomes?: string | string[];
   outcomePrices?: string | number[];
   volume?: string | number;
   volume24hr?: string | number;
@@ -70,23 +71,44 @@ export interface RawPolymarketEvent {
   markets?: RawPolymarketMarket[];
 }
 
-function parseYesPercent(rawPrices?: string | number[]): number | null {
-  if (!rawPrices) return null;
-  let arr: unknown[] | null = null;
-  if (Array.isArray(rawPrices)) {
-    arr = rawPrices;
-  } else if (typeof rawPrices === 'string') {
+function parseArrayField(raw?: string | unknown[]): unknown[] | null {
+  if (!raw) return null;
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
     try {
-      const parsed = JSON.parse(rawPrices);
-      if (Array.isArray(parsed)) arr = parsed;
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) return parsed;
     } catch {
       return null;
     }
   }
-  if (!arr || arr.length === 0) return null;
-  const first = Number(arr[0]);
-  if (!Number.isFinite(first) || first < 0 || first > 1.0001) return null;
-  return Math.round(first * 100);
+  return null;
+}
+
+function resolvePrimaryOutcomeSlot(outcomesRaw?: string | string[]): {
+  index: number;
+  nonBinaryOutcomeLabel?: string;
+} {
+  const arr = parseArrayField(outcomesRaw);
+  if (!arr || arr.length === 0) return { index: 0 };
+  const labels = arr.map((v) => String(v ?? '').trim());
+  const yesIdx = labels.findIndex((l) => l.toLowerCase() === 'yes');
+  if (yesIdx >= 0) {
+    return { index: yesIdx };
+  }
+  const firstLabel = labels[0] ?? '';
+  return {
+    index: 0,
+    ...(firstLabel && !/^(?:yes|no)$/i.test(firstLabel) ? { nonBinaryOutcomeLabel: firstLabel } : {}),
+  };
+}
+
+function parseOutcomePercentAt(rawPrices?: string | number[], index = 0): number | null {
+  const arr = parseArrayField(rawPrices);
+  if (!arr || index < 0 || index >= arr.length) return null;
+  const val = Number(arr[index]);
+  if (!Number.isFinite(val) || val < 0 || val > 1.0001) return null;
+  return Math.round(val * 100);
 }
 
 function classifyPredictionCategory(title: string, tags: string): PredictionCategory {
@@ -121,22 +143,11 @@ function isSportsNoise(title: string, tags: string): boolean {
 const HIGH_SIGNAL_MACRO_GEO_RE =
   /\b(fed\b|interest rate|fomc|recession|inflation|cpi|gdp|tariff|trade deal|oil\b|crude|gold\b|ceasefire|ukraine|russia|iran|israel|gaza|china|taiwan|north korea|hormuz|red sea|nato|nuclear|sanction|central bank|ecb|boj)\b/i;
 
-function parseFirstClobTokenId(raw?: string | string[]): string | undefined {
-  if (!raw) return undefined;
-  if (Array.isArray(raw)) {
-    const first = String(raw[0] ?? '').trim();
-    return first || undefined;
-  }
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      const first = String(parsed[0] ?? '').trim();
-      return first || undefined;
-    }
-  } catch {
-    // Ignore malformed token array
-  }
-  return undefined;
+function parseClobTokenIdAt(raw?: string | string[], index = 0): string | undefined {
+  const arr = parseArrayField(raw);
+  if (!arr || index < 0 || index >= arr.length) return undefined;
+  const token = String(arr[index] ?? '').trim();
+  return token || undefined;
 }
 
 function selectBestOpenSubMarket(markets?: RawPolymarketMarket[]): {
@@ -155,9 +166,11 @@ function selectBestOpenSubMarket(markets?: RawPolymarketMarket[]): {
 
   if (pool.length === 1) {
     const m = pool[0];
-    const yesPercent = parseYesPercent(m.outcomePrices) ?? 50;
+    const slot = resolvePrimaryOutcomeSlot(m.outcomes);
+    const yesPercent = parseOutcomePercentAt(m.outcomePrices, slot.index) ?? 50;
     const rawChange = Number(m.oneDayPriceChange);
-    const label = (m.groupItemTitle ?? '').trim();
+    const groupLabel = (m.groupItemTitle ?? '').trim();
+    const label = groupLabel || slot.nonBinaryOutcomeLabel || '';
     return {
       market: m,
       yesPercent,
@@ -165,17 +178,19 @@ function selectBestOpenSubMarket(markets?: RawPolymarketMarket[]): {
       ...(Number.isFinite(rawChange) && rawChange !== 0
         ? { change24hPct: Math.round(rawChange * 1000) / 10 }
         : {}),
-      clobTokenId: parseFirstClobTokenId(m.clobTokenIds),
+      clobTokenId: parseClobTokenIdAt(m.clobTokenIds, slot.index),
     };
   }
 
   // Multi-bracket event: prefer active outcomes not already locked at 0% or 100%, ranked by probability then 24h volume
   const scored = pool
     .map((m) => {
-      const prob = parseYesPercent(m.outcomePrices);
+      const slot = resolvePrimaryOutcomeSlot(m.outcomes);
+      const prob = parseOutcomePercentAt(m.outcomePrices, slot.index);
       const vol24 = Number(m.volume24hr ?? m.volume ?? 0);
       return {
         m,
+        slot,
         prob: prob ?? 50,
         hasValidProb: prob !== null,
         isLiveContested: prob !== null && prob >= 2 && prob <= 98,
@@ -192,7 +207,8 @@ function selectBestOpenSubMarket(markets?: RawPolymarketMarket[]): {
 
   const best = scored[0];
   const rawChange = Number(best.m.oneDayPriceChange);
-  const label = (best.m.groupItemTitle ?? '').trim();
+  const groupLabel = (best.m.groupItemTitle ?? '').trim();
+  const label = groupLabel || best.slot.nonBinaryOutcomeLabel || '';
 
   return {
     market: best.m,
@@ -201,7 +217,7 @@ function selectBestOpenSubMarket(markets?: RawPolymarketMarket[]): {
     ...(Number.isFinite(rawChange) && rawChange !== 0
       ? { change24hPct: Math.round(rawChange * 1000) / 10 }
       : {}),
-    clobTokenId: parseFirstClobTokenId(best.m.clobTokenIds),
+    clobTokenId: parseClobTokenIdAt(best.m.clobTokenIds, best.slot.index),
   };
 }
 
@@ -265,7 +281,53 @@ export function normalizePolymarketEvents(events: RawPolymarketEvent[]): Predict
     .slice(0, 45);
 }
 
-export async function fetchPolymarketPredictions(): Promise<PredictionItem[]> {
+const LIVE_WS_PROB_HOLD_MS = 60_000;
+
+/**
+ * Preserves fresher (< 60s) live CLOB WebSocket probabilities on matching `clobTokenId`s
+ * so Gamma's ~90s lagging REST CDN cache does not roll back real-time WS ticks.
+ */
+export function mergeLivePolymarketPredictions(
+  fresh: readonly PredictionItem[],
+  previous?: readonly PredictionItem[] | null,
+  now = Date.now(),
+): PredictionItem[] {
+  if (!previous || previous.length === 0) return [...fresh];
+  const recentByToken = new Map<string, PredictionItem>();
+  for (const prev of previous) {
+    if (
+      prev?.clobTokenId &&
+      typeof prev.updatedAt === 'number' &&
+      Number.isFinite(prev.updatedAt) &&
+      prev.updatedAt <= now &&
+      now - prev.updatedAt < LIVE_WS_PROB_HOLD_MS &&
+      prev.yesPercent > 0 &&
+      prev.yesPercent < 100
+    ) {
+      const existing = recentByToken.get(prev.clobTokenId);
+      if (!existing || (existing.updatedAt ?? 0) < prev.updatedAt) {
+        recentByToken.set(prev.clobTokenId, prev);
+      }
+    }
+  }
+  if (recentByToken.size === 0) return [...fresh];
+
+  return fresh.map((item) => {
+    if (!item.clobTokenId) return item;
+    const held = recentByToken.get(item.clobTokenId);
+    if (!held) return item;
+    return {
+      ...item,
+      yesPercent: held.yesPercent,
+      updatedAt: held.updatedAt,
+    };
+  });
+}
+
+export async function fetchPolymarketPredictions(
+  previous?: PredictionItem[] | null,
+  getLatest?: () => PredictionItem[] | null,
+): Promise<PredictionItem[]> {
   const [mainRes, econRes] = await Promise.allSettled([
     fetchJsonWithTimeout<RawPolymarketEvent[]>(POLYMARKET_EVENTS_URL, {
       timeoutMs: 12_000,
@@ -301,10 +363,12 @@ export async function fetchPolymarketPredictions(): Promise<PredictionItem[]> {
 
   const prioritized = [...combinedMap.values()];
   const translated = await globalViTranslator.translateBatch(prioritized.map((p) => p.title));
-  return prioritized.map((item, idx) => ({
+  const enriched = prioritized.map((item, idx) => ({
     ...item,
     titleVi: translated[idx] || item.title,
   }));
+  const latestPrev = getLatest?.() ?? previous;
+  return mergeLivePolymarketPredictions(enriched, latestPrev, Date.now());
 }
 
 const xmlParser = new XMLParser({
@@ -365,11 +429,14 @@ export function parseRssFeedXml(
     if (isGoogleSiteFeed) {
       title = title.replace(/\s+-\s+[^-]{2,40}$/, '').trim();
     }
-    const url = extractLink(entry?.link) || cleanText(entry?.guid);
-    if (!title || !url || !url.startsWith('http')) continue;
+    const url = sanitizeHttpUrl(extractLink(entry?.link)) ?? sanitizeHttpUrl(cleanText(entry?.guid));
+    if (!title || !url) continue;
 
+    const isVnDayFirstFeed =
+      (category === 'vietnam' || /\.(?:vn|gov\.vn)(?:[/?#]|$)|[?&]hl=vi\b/i.test(feedUrl)) &&
+      !/tuoitre\.vn/i.test(feedUrl);
     const rawDate = cleanText(entry?.pubDate ?? entry?.published ?? entry?.updated);
-    const parsedTs = rawDate ? parseFeedDate(rawDate) : Number.NaN;
+    const parsedTs = rawDate ? parseFeedDate(rawDate, { preferDayFirst: isVnDayFirstFeed }) : Number.NaN;
     const publishedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
 
     const loc = matchGeoLocation(title);

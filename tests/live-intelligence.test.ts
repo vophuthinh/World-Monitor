@@ -14,10 +14,6 @@ import {
   computeTheaterPostures,
   detectTrendingSpikes,
 } from '../shared/intelligence';
-import {
-  AI_DATACENTER_FEATURES,
-  buildStaticGeoBundle,
-} from '../shared/registries/index';
 
 describe('WorldMonitor Live Intelligence, Cyber Threats IOCs, BBC Suite & Strategic Layers', () => {
   it('parses Feodo Tracker, C2IntelFeeds CSV, SANS DShield attackers and merges geolocated Cyber Threat map points + APT groups', () => {
@@ -62,20 +58,6 @@ describe('WorldMonitor Live Intelligence, Cyber Threats IOCs, BBC Suite & Strate
     expect(features.length).toBeGreaterThanOrEqual(2 + APT_THREAT_GROUP_FEATURES.length);
     expect(features.some((f) => f.layer === 'cyberThreats' && f.title.includes('QakBot'))).toBe(true);
     expect(features.some((f) => f.id.startsWith('apt:'))).toBe(true);
-  });
-
-  it('includes AI Datacenters + Rare Earths (TSMC, xAI, Viettel Hòa Lạc, Đông Pao) without military bases', () => {
-    expect(AI_DATACENTER_FEATURES.length).toBeGreaterThanOrEqual(18);
-
-    const aiIds = new Set(AI_DATACENTER_FEATURES.map((f) => f.id));
-    expect(aiIds.has('aidc:tsmc-hsinchu')).toBe(true);
-    expect(aiIds.has('aidc:xai-colossus')).toBe(true);
-    expect(aiIds.has('aidc:viettel-hoa-lac')).toBe(true);
-    expect(aiIds.has('mineral:dong-pao-vn')).toBe(true);
-
-    const bundle = buildStaticGeoBundle();
-    expect('militaryBases' in bundle).toBe(false);
-    expect(bundle.aiDatacenters.length).toBeGreaterThanOrEqual(18);
   });
 
   it('includes full BBC World & Regional/Business/Tech/Science desks across news and AI/ML catalogs', () => {
@@ -170,4 +152,17 @@ describe('WorldMonitor Live Intelligence, Cyber Threats IOCs, BBC Suite & Strate
     const spikes = detectTrendingSpikes(sampleNews, []);
     expect(spikes.some((s) => s.term.toUpperCase() === 'CVE-2026-9999')).toBe(true);
   });
+});
+
+import { groupNewsByCountry } from '../shared/intelligence';
+
+it('groups news by country, newest first, Vietnam first, empty countries dropped', () => {
+  const mk = (id: string, title: string, publishedAt: number) => ({ id, title, source: 's', category: 'world', publishedAt, url: `https://x/${id}` }) as never;
+  const groups = groupNewsByCountry([
+    mk('a', 'Ukraine strikes Kharkiv', 1),
+    mk('b', 'Ukraine ceasefire talks', 3),
+    mk('c', 'Hà Nội mưa lớn', 2),
+  ]);
+  expect(groups.map((g) => g.code)).toEqual(['VN', 'UA']);
+  expect(groups[1].items.map((i) => i.id)).toEqual(['b', 'a']);
 });

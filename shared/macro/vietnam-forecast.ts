@@ -44,7 +44,12 @@ export function forecastVietnamSeries(
   const contiguous: ForecastObservation[] = [];
   for (const point of sorted) {
     if (!Number.isInteger(point.period) || !Number.isFinite(point.value)) continue;
-    if (contiguous.length && point.period !== contiguous[contiguous.length - 1].period + 1) {
+    const prev = contiguous[contiguous.length - 1];
+    if (prev && point.period === prev.period) {
+      contiguous[contiguous.length - 1] = point;
+      continue;
+    }
+    if (prev && point.period !== prev.period + 1) {
       contiguous.length = 0;
     }
     contiguous.push(point);

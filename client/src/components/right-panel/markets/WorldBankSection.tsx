@@ -63,13 +63,13 @@ export function WorldBankSection({ markets }: {
                 >
                   <div>{row.gdpGrowthPct !== null ? `${row.gdpGrowthPct.toFixed(1)}%` : '-'}</div>
                   {row.gdpGrowthYear && (
-                    <div className="text-[10px] font-normal text-slate-500">{row.gdpGrowthYear}</div>
+                    <div className="text-[11px] font-normal text-slate-500">{row.gdpGrowthYear}</div>
                   )}
                 </td>
                 <td className="px-1.5 py-1.5 text-right text-amber-300">
                   <div>{row.cpiInflationPct !== null ? `${row.cpiInflationPct.toFixed(1)}%` : '-'}</div>
                   {row.cpiYear && (
-                    <div className="text-[10px] font-normal text-slate-500">{row.cpiYear}</div>
+                    <div className="text-[11px] font-normal text-slate-500">{row.cpiYear}</div>
                   )}
                 </td>
                 <td className="px-1.5 py-1.5 text-right text-slate-300">
@@ -79,13 +79,13 @@ export function WorldBankSection({ markets }: {
                       : '-'}
                   </div>
                   {row.unemploymentYear && (
-                    <div className="text-[10px] font-normal text-slate-500">{row.unemploymentYear}</div>
+                    <div className="text-[11px] font-normal text-slate-500">{row.unemploymentYear}</div>
                   )}
                 </td>
                 <td className="px-2 py-1.5 text-right text-slate-300">
                   <div>{formatCompactUsd(row.gdpCurrentUsd)}</div>
                   {row.gdpCurrentYear && (
-                    <div className="text-[10px] font-normal text-slate-500">{row.gdpCurrentYear}</div>
+                    <div className="text-[11px] font-normal text-slate-500">{row.gdpCurrentYear}</div>
                   )}
                 </td>
               </tr>

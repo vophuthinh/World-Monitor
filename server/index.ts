@@ -6,28 +6,29 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { compress } from 'hono/compress';
 import type {
   AiSitrepSnapshot,
+  CloudflareRadarSnapshot,
   GeoPointFeature,
   GoogleTrendsSnapshot,
+  WorldAttentionSnapshot,
   HptCompanyIntelSnapshot,
   MacroCountryIndicator,
   MarketSnapshot,
   NewsItem,
-  OrbitalSatelliteSnapshot,
   PolicyLegalSnapshot,
   PredictionItem,
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
-  TropicalCycloneSnapshot,
   VietnamEnvSnapshot,
-  WeatherSatelliteSnapshot,
 } from '@shared/types';
-import { createApp } from './app';
+import { createApp, isAllowedRequestHost } from './app';
 import { CollectorScheduler } from './cache/scheduler';
 import { SnapshotStore } from './cache/snapshot-store';
 import { fetchCyberThreats } from './collectors/cyber-threats';
+import { fetchCloudflareRadar } from './collectors/cloudflare-radar';
 import { fetchEarthquakes } from './collectors/earthquakes';
 import { fetchGeopoliticsGdelt } from './collectors/geopolitics-gdelt';
 import { fetchGoogleTrendsRealtime } from './collectors/google-trends';
+import { fetchWorldAttention } from './collectors/world-attention';
 import { fetchHptCompanyIntelligence } from './collectors/hpt-company-intel';
 import { fetchWorldBankMacro } from './collectors/macro-worldbank';
 import { MaritimeVesselStreamManager } from './collectors/maritime-vessels';
@@ -38,10 +39,6 @@ import { fetchCuratedRssNews, fetchPolymarketPredictions } from './collectors/po
 import { fetchTechCyberIntelligence } from './collectors/tech-cyber-intel';
 import { fetchGpsAndBgpOutages, fetchVietnamEnvironment } from './collectors/vietnam-env-outages';
 import { fetchVietnamPolicyLegal } from './collectors/vietnam-policy-legal';
-import { fetchTropicalCyclones } from './collectors/tropical-cyclones';
-import { fetchWeatherRadar } from './collectors/weather-radar';
-import { fetchWeatherSatellite } from './collectors/weather-satellite';
-import { fetchOrbitalSatellites } from './collectors/orbital-satellites';
 import { fetchSpaceWeather } from './collectors/space-weather';
 import { generateAiSitrep } from './lib/groq-intel';
 import { loadVerdicts } from './lib/news-verdicts';
@@ -159,6 +156,20 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     fetcher: () => fetchGpsAndBgpOutages(),
   });
 
+  scheduler.registerCollector<CloudflareRadarSnapshot>({
+    id: 'cloudflare-radar',
+    label: process.env.CLOUDFLARE_API_TOKEN?.trim()
+      ? 'Cloudflare Radar (Đứt cáp · BGP · DDoS & AI Bot VN · 10p)'
+      : 'Cloudflare Radar (Tùy chọn CLOUDFLARE_API_TOKEN · 10p)',
+    intervalMs: 600_000,
+    retainMs: 6 * 3_600_000,
+    countItems: (snap) =>
+      snap.configured
+        ? snap.outages.length + snap.anomalies.length + snap.bgpHijacks.length + snap.vnTopDomains.length
+        : 0,
+    fetcher: (prev) => fetchCloudflareRadar(prev),
+  });
+
   scheduler.registerCollector({
     id: 'earthquakes',
     label: 'Động đất Toàn cầu (USGS · 3p)',
@@ -186,49 +197,13 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     fetcher: () => fetchGeopoliticsGdelt(),
   });
 
-  scheduler.registerCollector({
-    id: 'weather-radar',
-    label: 'Radar Mưa/Bão (RainViewer · 5p)',
-    intervalMs: 300_000,
-    retainMs: 2 * 3_600_000,
-    countItems: (radar) => (radar ? radar.pastFrames.length : 0),
-    fetcher: () => fetchWeatherRadar(),
-  });
-
-  scheduler.registerCollector<TropicalCycloneSnapshot>({
-    id: 'tropical-cyclones',
-    label: 'Bão & Áp thấp nhiệt đới (JTWC qua GDACS · 15p)',
-    intervalMs: 900_000,
-    retainMs: 6 * 3_600_000,
-    countItems: (snap) => snap.cyclones.length,
-    fetcher: () => fetchTropicalCyclones(),
-  });
-
-  scheduler.registerCollector<WeatherSatelliteSnapshot>({
-    id: 'weather-satellite',
-    label: 'Ảnh vệ tinh Himawari-9 hồng ngoại (JMA · 5p)',
-    intervalMs: 300_000,
-    retainMs: 2 * 3_600_000,
-    countItems: (snap) => snap.frames.length,
-    fetcher: () => fetchWeatherSatellite(),
-  });
-
-  scheduler.registerCollector<OrbitalSatelliteSnapshot>({
-    id: 'orbital-satellites',
-    label: 'Quỹ đạo Vệ tinh CelesTrak SGP4 (VNREDSat-1 · ISS · SAR · 2h)',
-    intervalMs: 2 * 3_600_000,
-    retainMs: 48 * 3_600_000,
-    countItems: (snap) => snap.satellites.length,
-    fetcher: () => fetchOrbitalSatellites(),
-  });
-
   scheduler.registerCollector<SpaceWeatherSnapshot>({
     id: 'space-weather',
     label: 'Thời tiết Không gian & Bão từ NOAA SWPC (Kp · G/R/S · 5p)',
     intervalMs: 300_000,
     retainMs: 6 * 3_600_000,
     countItems: (snap) => snap.kpHistory24h.length || 1,
-    fetcher: () => fetchSpaceWeather(),
+    fetcher: (prev) => fetchSpaceWeather(prev),
   });
 
   scheduler.registerCollector<VietnamEnvSnapshot>({
@@ -237,7 +212,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     intervalMs: 300_000,
     retainMs: 4 * 3_600_000,
     countItems: (snap) => snap.locations.length + (snap.alerts?.length ?? 0),
-    fetcher: () => fetchVietnamEnvironment(),
+    fetcher: (prev) => fetchVietnamEnvironment(prev),
   });
 
   scheduler.registerCollector<MarketSnapshot>({
@@ -248,7 +223,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     retainExpiredForDiagnostics: true,
     countItems: (snap) =>
       snap.quotes.length + snap.crypto.length + (snap.vnGold?.length ?? 0) + (snap.vn30?.length ?? 0),
-    fetcher: (prev) => fetchMarketsAndCrypto(prev),
+    fetcher: (prev, getLatest) => fetchMarketsAndCrypto(prev, getLatest),
   });
 
   scheduler.registerCollector({
@@ -260,13 +235,13 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     fetcher: () => fetchWorldBankMacro(),
   });
 
-  scheduler.registerCollector({
+  scheduler.registerCollector<PredictionItem[]>({
     id: 'polymarket',
     label: 'Polymarket Top Hot (+ CLOB Live WS · 90s)',
     intervalMs: 90_000,
     retainMs: 6 * 3_600_000,
     countItems: (items) => items.length,
-    fetcher: () => fetchPolymarketPredictions(),
+    fetcher: (prev, getLatest) => fetchPolymarketPredictions(prev, getLatest),
   });
 
   scheduler.registerCollector<GoogleTrendsSnapshot>({
@@ -276,6 +251,15 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     retainMs: 6 * 3_600_000,
     countItems: (snap) => snap.vn.length + snap.global.length,
     fetcher: () => fetchGoogleTrendsRealtime(),
+  });
+
+  scheduler.registerCollector<WorldAttentionSnapshot>({
+    id: 'world-attention',
+    label: 'World Attention (Wikipedia · GDELT · Mastodon · 30p)',
+    intervalMs: 1_800_000,
+    retainMs: 6 * 3_600_000,
+    countItems: (snap) => snap.items.length,
+    fetcher: (prev) => fetchWorldAttention(prev),
   });
 
   scheduler.registerCollector({
@@ -294,7 +278,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     retainMs: 8 * 3_600_000,
     countItems: (snap) =>
       snap.items.length + (snap.githubTrending?.daily.length ?? 0),
-    fetcher: () => fetchTechCyberIntelligence(),
+    fetcher: (prev) => fetchTechCyberIntelligence(prev),
   });
 
   scheduler.registerCollector<PolicyLegalSnapshot>({
@@ -312,7 +296,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     intervalMs: 300_000,
     retainMs: 12 * 3_600_000,
     countItems: (snap) => snap.items.length + (snap.stock ? 1 : 0),
-    fetcher: (prev) => fetchHptCompanyIntelligence(prev),
+    fetcher: (prev, getLatest) => fetchHptCompanyIntelligence(prev, getLatest),
   });
 
   scheduler.registerCollector<AiSitrepSnapshot>({
@@ -385,6 +369,9 @@ async function main(): Promise<void> {
       if (c.req.path.startsWith('/api/')) {
         await next();
         return;
+      }
+      if (!isAllowedRequestHost(c.req.url, c.req.header('host'))) {
+        return c.text('Host not allowed', 403);
       }
       await staticCompress(c, next);
       if (c.req.path.startsWith('/assets/')) {
