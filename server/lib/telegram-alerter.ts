@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import type { HptCompanyIntelSnapshot, HptCompanyItem } from '@shared/types';
+import type { CollectorId, HptCompanyIntelSnapshot, HptCompanyItem } from '@shared/types';
 import { sanitizeSourceError, type SnapshotStore } from '../cache/snapshot-store';
 import { buildHptStoryFingerprint, canonicalizeHptUrl } from '../collectors/hpt/config';
+import { wichartFailureStreak } from '../collectors/markets/vn-official-macro';
 import { sanitizeHttpUrl } from './http';
 
 interface PersistedTelegramState {
@@ -175,6 +176,35 @@ export class TelegramAlertEngine {
       this.state.lastError = sanitizeSourceError(err instanceof Error ? err.message : 'Lỗi kết nối Telegram API');
       await this.saveToDisk();
       return 'retryable_failure';
+    }
+  }
+
+  /** Outages already reported, so overlapping refreshes send one alert and recovery re-arms it. */
+  private readonly outagesSent = new Set<string>();
+
+  /** One alert per outage, when a source has failed three runs in a row (usually blocked or redesigned). */
+  async alertSourceHealth(collectorId: string, store: SnapshotStore): Promise<void> {
+    const check = async (key: string, failures: number, message: () => string) => {
+      if (failures < 3) {
+        this.outagesSent.delete(key);
+        return;
+      }
+      if (this.outagesSent.has(key)) return;
+      this.outagesSent.add(key);
+      if ((await this.sendMessageHtml(message())) === 'retryable_failure') this.outagesSent.delete(key);
+    };
+    try {
+      const health = store.getHealth(collectorId as CollectorId);
+      await check(collectorId, health?.consecutiveFailures ?? 0, () =>
+        `⚠️ <b>Nguồn dữ liệu lỗi 3 lần liên tiếp:</b> ${escapeHtml(health?.label ?? collectorId)}`,
+      );
+      if (collectorId === 'markets-crypto') {
+        await check('wichart', wichartFailureStreak(), () =>
+          '⚠️ <b>WiChart lỗi hoặc ngừng cập nhật 3 lần liên tiếp</b> (lãi suất liên ngân hàng, CPI)',
+        );
+      }
+    } catch (err) {
+      console.error('[telegram] source health alert failed:', sanitizeSourceError(err));
     }
   }
 

@@ -81,6 +81,8 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   const scheduler = new CollectorScheduler(store, (id, data, succeeded) => {
     const now = Date.now();
+    // Before the failure return: a failed run is exactly what this alert is about.
+    void telegramAlerter.alertSourceHealth(id, store);
     if (!succeeded) {
       hub.publish({ type: 'collector_sync', collectorId: id, health: store.getAllHealth(now), ts: now });
       return;
@@ -340,6 +342,16 @@ async function main(): Promise<void> {
   } = buildProductionRuntime();
   await store.hydrateFromDisk();
   scheduler.startAll({ runImmediately: true });
+  // Dead-man switch (e.g. healthchecks.io): the outside service alerts when these pings stop.
+  const heartbeatUrl = process.env.HEARTBEAT_URL?.trim();
+  if (heartbeatUrl) {
+    const ping = () =>
+      void fetch(heartbeatUrl, { signal: AbortSignal.timeout(8_000) }).catch(() =>
+        console.warn('[heartbeat] ping failed'),
+      );
+    ping();
+    setInterval(ping, 5 * 60_000).unref();
+  }
   // Refresh AI Sitrep once at +7.5s after initial upstream collectors populate RAM
   const warmupSitrepTimer = setTimeout(() => {
     // A restart must not spend quota on a briefing that is still fresh on disk.
