@@ -73,6 +73,27 @@ describe('HPT namesake, self-post and filing dedup rules', () => {
     ).toHaveLength(1);
   });
 
+  it('merges a generic filing title with the specific one from another outlet the same day', () => {
+    const generic = filing('HPT: Nghị quyết Hội đồng quản trị', 0, 'https://news.google.com/rss/articles/abc');
+    const specific = filing(
+      'HPT: Nghị quyết HĐQT thông qua việc sửa đổi Điều lệ và điều chỉnh Giấy chứng nhận Đăng ký doanh nghiệp',
+      0,
+      'https://cafef.vn/du-lieu/HPT-3030153/hpt-nghi-quyet-hdqt-thong-qua-viec-sua-doi.chn',
+    );
+    const merged = deduplicateHptItems([generic, specific]);
+    expect(merged).toHaveLength(1);
+    // the specific headline is the one worth showing
+    expect(merged[0].title).toContain('sửa đổi Điều lệ');
+    // two days apart is a different filing
+    expect(deduplicateHptItems([generic, { ...specific, publishedAt: specific.publishedAt - 2 * 86_400_000 }])).toHaveLength(2);
+  });
+
+  it('keeps two specific resolutions on the same day apart', () => {
+    const a = filing('HPT: Nghị quyết HĐQT thông qua việc sửa đổi Điều lệ', 0, 'https://cafef.vn/du-lieu/HPT-1/a.chn');
+    const b = filing('HPT: Nghị quyết HĐQT thông qua việc bổ nhiệm Tổng giám đốc', 0, 'https://cafef.vn/du-lieu/HPT-2/b.chn');
+    expect(deduplicateHptItems([a, b])).toHaveLength(2);
+  });
+
   it('merges a headline that another outlet only extends', () => {
     const short = press('HPT và Saigon Co.op đưa AI vào trải nghiệm mua sắm', 0, 'https://a.vn/1', 'bidding_project');
     const long = press('HPT cùng Saigon Co.op đưa AI vào trải nghiệm mua sắm tại TP.HCM', 0, 'https://b.vn/2', 'it_press_partner');
