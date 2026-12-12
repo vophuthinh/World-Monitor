@@ -99,7 +99,7 @@ const LiveClockLine = memo(function LiveClockLine() {
   });
 
   return (
-    <div className="font-mono text-[11px] text-slate-400 tabular-nums">
+    <div className="font-mono text-[11px] leading-none tracking-wide text-slate-400 tabular-nums">
       VN {vnClock} · UTC {utcClock}
     </div>
   );
@@ -234,11 +234,11 @@ export const TopCommandBar = memo(function TopCommandBar({
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="font-mono text-xs font-bold tracking-wide text-slate-100">
+              <span className="font-mono text-[11px] font-bold leading-none tracking-wide text-slate-100">
                 TRẠM TIN
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
+                className={`inline-flex items-center gap-1 rounded border px-1.5 py-px font-sans text-[10px] font-semibold leading-4 tracking-wide ${
                   streamConnected
                     ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
                     : 'border-amber-500/40 bg-amber-500/12 text-amber-300'
@@ -256,7 +256,7 @@ export const TopCommandBar = memo(function TopCommandBar({
                 </span>
               </span>
             </div>
-            <div className="hidden sm:block">
+            <div className="mt-1 hidden sm:block">
               <LiveClockLine />
             </div>
           </div>

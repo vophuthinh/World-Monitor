@@ -260,6 +260,15 @@ dialog.command-palette-dialog::backdrop {
   padding-inline: max(0.75rem, calc((100% - 1440px) / 2));
 }
 
+/* This tab's root holds a fixed bar plus the scroller, so the gutter goes on those children:
+   padding on the root would leave dead side strips where the wheel does not scroll. */
+.intel-panel[data-wide] .spa-tab-active > [data-wide-gutter="inner"] {
+  padding-inline: 0;
+}
+.intel-panel[data-wide] [data-wide-gutter="inner"] > * {
+  padding-inline: max(0.75rem, calc((100% - 1440px) / 2));
+}
+
 /* Panel-only view mode: the legal graph is drawn at 400 units wide and capped at 720px,
    so give its scroll box room for more rows instead of the side-column 340px. */
 .intel-panel[data-wide] .legal-graph-scroll {
