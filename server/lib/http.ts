@@ -1,5 +1,6 @@
 import { lookup as dnsLookup } from 'node:dns';
 import { Agent } from 'undici';
+import { setBounded } from './bounded-map';
 
 export const DEFAULT_BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
@@ -221,6 +222,82 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Outbound politeness shared by every caller: collectors hitting one host take turns, a 429 (or a
+ * 503 with Retry-After) pauses that host, and a 403 pauses that URL, so a refusal is not hammered.
+ * shortcut: in memory only, a restart forgets the pauses; persist them if restarts re-trigger blocks.
+ */
+const DEFAULT_GAP_MS = 250;
+const HOST_GAP_MS: Record<string, number> = { 'news.google.com': 1_000, 'www.reddit.com': 2_000 };
+const FIRST_PAUSE_MS = 60_000;
+const MAX_BACKOFF_MS = 3_600_000;
+const MAX_RETRY_AFTER_MS = 6 * 3_600_000;
+const REFUSED_URL_PAUSE_MS = 3_600_000;
+
+const nextSlot = new Map<string, number>();
+const paused = new Map<string, { until: number; status: number }>(); // key: host or full URL
+const strikes = new Map<string, number>();
+
+// Off under Vitest, like the scheduler's startup stagger: mocked fetches need no politeness.
+let spacing = process.env.VITEST !== 'true';
+
+export function resetHostGuard(options: { spacing?: boolean } = {}): void {
+  spacing = options.spacing ?? process.env.VITEST !== 'true';
+  nextSlot.clear();
+  paused.clear();
+  strikes.clear();
+}
+
+function assertNotPaused(url: string, host: string): void {
+  const now = Date.now();
+  const pause = [paused.get(host), paused.get(url)].find((p) => p && p.until > now);
+  if (!pause) return;
+  const left = pause.until - now;
+  const seconds = Math.ceil(left / 1000);
+  throw Object.assign(new Error(`HTTP ${pause.status} from ${host}: paused for ${seconds}s, request not sent`), {
+    status: pause.status,
+    retryAfter: String(seconds),
+    noRetry: true,
+  });
+}
+
+/** Returns a promise only when the caller has to queue, so an idle host is fetched synchronously. */
+function waitForTurn(url: string): Promise<void> | undefined {
+  const host = new URL(url).hostname;
+  assertNotPaused(url, host);
+  if (!spacing) return;
+  const now = Date.now();
+  const at = Math.max(now, nextSlot.get(host) ?? 0);
+  setBounded(nextSlot, host, at + (HOST_GAP_MS[host] ?? DEFAULT_GAP_MS), 1_000);
+  if (at <= now) return;
+  // Check again: the host may have refused an earlier request while this one queued.
+  return sleep(at - now).then(() => assertNotPaused(url, host));
+}
+
+function noteResponse(url: string, status: number, retryAfter: string | null | undefined): void {
+  const host = new URL(url).hostname;
+  const now = Date.now();
+  if (status < 400) {
+    strikes.delete(host);
+    return;
+  }
+  const seconds = Number(retryAfter || Number.NaN);
+  const asked = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retryAfter ?? '') - now;
+  if (status === 429 || (status === 503 && asked > 0)) {
+    // Replies to requests already in flight belong to the same burst: do not escalate on them.
+    const active = (paused.get(host)?.until ?? 0) > now;
+    const strike = (strikes.get(host) ?? 0) + (active ? 0 : 1);
+    setBounded(strikes, host, strike, 1_000);
+    const ms =
+      asked > 0
+        ? Math.min(asked, MAX_RETRY_AFTER_MS)
+        : Math.min(FIRST_PAUSE_MS * 2 ** Math.max(0, strike - 1), MAX_BACKOFF_MS);
+    setBounded(paused, host, { until: Math.max(now + ms, paused.get(host)?.until ?? 0), status }, 1_000);
+  } else if (status === 403) {
+    setBounded(paused, url, { until: now + REFUSED_URL_PAUSE_MS, status }, 1_000);
+  }
+}
+
 export async function fetchTextWithTimeout(url: string, options: HttpFetchOptions = {}): Promise<{
   text: string;
   contentType: string;
@@ -253,10 +330,6 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
       await sleep(retryDelayMs * attempt);
     }
     const byteAbort = new AbortController();
-    const signal =
-      typeof AbortSignal.any === 'function'
-        ? AbortSignal.any([AbortSignal.timeout(timeoutMs), byteAbort.signal])
-        : AbortSignal.timeout(timeoutMs);
     try {
       let currentUrl = url;
       let currentMethod: 'GET' | 'POST' = method;
@@ -278,6 +351,13 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
       for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
         const crossOrigin = new URL(currentUrl).origin !== originUrl;
         hostLabel = hostLabelOf(currentUrl);
+        const turn = waitForTurn(currentUrl);
+        if (turn) await turn;
+        // Timeout per hop, started after the turn: time spent queueing is not the upstream being slow.
+        const signal =
+          typeof AbortSignal.any === 'function'
+            ? AbortSignal.any([AbortSignal.timeout(timeoutMs), byteAbort.signal])
+            : AbortSignal.timeout(timeoutMs);
         const hopResp = await fetch(currentUrl, {
           method: currentMethod,
           body: currentBody,
@@ -337,6 +417,7 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
           continue;
         }
 
+        noteResponse(currentUrl, hopResp.status, hopResp.headers?.get?.('retry-after'));
         response = hopResp;
         break;
       }
