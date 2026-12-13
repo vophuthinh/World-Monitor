@@ -228,7 +228,7 @@ function sleep(ms: number): Promise<void> {
  * shortcut: in memory only, a restart forgets the pauses; persist them if restarts re-trigger blocks.
  */
 const DEFAULT_GAP_MS = 250;
-const HOST_GAP_MS: Record<string, number> = { 'news.google.com': 1_000, 'www.reddit.com': 2_000 };
+const HOST_GAP_MS: Record<string, number> = { 'news.google.com': 1_000, 'vnexpress.net': 1_000, 'www.reddit.com': 2_000 };
 const FIRST_PAUSE_MS = 60_000;
 const MAX_BACKOFF_MS = 3_600_000;
 const MAX_RETRY_AFTER_MS = 6 * 3_600_000;
