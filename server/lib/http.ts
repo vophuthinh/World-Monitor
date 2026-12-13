@@ -249,9 +249,10 @@ export function resetHostGuard(options: { spacing?: boolean } = {}): void {
 }
 
 function assertNotPaused(url: string, host: string): void {
-  const pause = paused.get(host) ?? paused.get(url);
-  const left = (pause?.until ?? 0) - Date.now();
-  if (!pause || left <= 0) return;
+  const now = Date.now();
+  const pause = [paused.get(host), paused.get(url)].find((p) => p && p.until > now);
+  if (!pause) return;
+  const left = pause.until - now;
   const seconds = Math.ceil(left / 1000);
   throw Object.assign(new Error(`HTTP ${pause.status} from ${host}: paused for ${seconds}s, request not sent`), {
     status: pause.status,
@@ -291,7 +292,7 @@ function noteResponse(url: string, status: number, retryAfter: string | null | u
       asked > 0
         ? Math.min(asked, MAX_RETRY_AFTER_MS)
         : Math.min(FIRST_PAUSE_MS * 2 ** Math.max(0, strike - 1), MAX_BACKOFF_MS);
-    setBounded(paused, host, { until: now + ms, status }, 1_000);
+    setBounded(paused, host, { until: Math.max(now + ms, paused.get(host)?.until ?? 0), status }, 1_000);
   } else if (status === 403) {
     setBounded(paused, url, { until: now + REFUSED_URL_PAUSE_MS, status }, 1_000);
   }
@@ -328,14 +329,7 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
     if (attempt > 0 && retryDelayMs > 0) {
       await sleep(retryDelayMs * attempt);
     }
-    // Before the timeout starts: time spent queueing is not the upstream being slow.
-    const turn = waitForTurn(url);
-    if (turn) await turn;
     const byteAbort = new AbortController();
-    const signal =
-      typeof AbortSignal.any === 'function'
-        ? AbortSignal.any([AbortSignal.timeout(timeoutMs), byteAbort.signal])
-        : AbortSignal.timeout(timeoutMs);
     try {
       let currentUrl = url;
       let currentMethod: 'GET' | 'POST' = method;
@@ -357,6 +351,13 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
       for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
         const crossOrigin = new URL(currentUrl).origin !== originUrl;
         hostLabel = hostLabelOf(currentUrl);
+        const turn = waitForTurn(currentUrl);
+        if (turn) await turn;
+        // Timeout per hop, started after the turn: time spent queueing is not the upstream being slow.
+        const signal =
+          typeof AbortSignal.any === 'function'
+            ? AbortSignal.any([AbortSignal.timeout(timeoutMs), byteAbort.signal])
+            : AbortSignal.timeout(timeoutMs);
         const hopResp = await fetch(currentUrl, {
           method: currentMethod,
           body: currentBody,

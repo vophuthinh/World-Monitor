@@ -39,6 +39,12 @@ describe('outbound host guard', () => {
     expect(await blocked).toContain('429');
     expect(calls).toHaveLength(1);
 
+    vi.setSystemTime(119_000);
+    const early = get('https://example.org/b');
+    await vi.runAllTimersAsync();
+    expect(await early).toContain('429');
+    expect(calls).toHaveLength(1);
+
     vi.setSystemTime(121_000);
     const after = get('https://example.org/b');
     await vi.runAllTimersAsync();
@@ -63,5 +69,49 @@ describe('outbound host guard', () => {
     expect(await same).toContain('403');
     expect(await other).toBe('ok');
     expect(calls).toHaveLength(2);
+  });
+
+  it('never shortens a pause when a later refusal asks for less', async () => {
+    const waits = ['600', '10'];
+    reply = () => new Response('', { status: 429, headers: { 'retry-after': waits.shift()! } });
+    const release: Array<() => void> = [];
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((done) => release.push(() => done(reply())))));
+    const both = Promise.all([get('https://example.org/a'), get('https://example.org/b')]);
+    await vi.advanceTimersByTimeAsync(250);
+    release.forEach((r) => r());
+    await both;
+    vi.setSystemTime(60_000);
+    expect(await get('https://example.org/c')).toContain('paused');
+  });
+
+  it('keeps a refused URL paused after an older host pause expired', async () => {
+    reply = () => new Response('', { status: 403 });
+    await get('https://example.org/a');
+    reply = () => new Response('', { status: 429, headers: { 'retry-after': '5' } });
+    const limited = get('https://example.org/b');
+    await vi.runAllTimersAsync();
+    await limited;
+    vi.setSystemTime(60_000);
+    reply = () => new Response('x');
+    expect(await get('https://example.org/a')).toContain('403');
+    expect(calls).toHaveLength(2);
+  });
+
+  it('spaces redirect hops and does not follow them into a paused host', async () => {
+    const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } });
+    const replies = [redirect('https://news.google.com/b'), new Response('x')];
+    reply = () => replies.shift()!;
+    const moved = get('https://news.google.com/a');
+    await vi.runAllTimersAsync();
+    expect(await moved).toBe('ok');
+    expect(calls).toEqual([0, 1000]);
+
+    reply = () => new Response('', { status: 429 });
+    await get('https://example.org/a');
+    reply = () => redirect('https://example.org/b');
+    const blocked = get('https://example.net/a');
+    await vi.runAllTimersAsync();
+    expect(await blocked).toContain('paused');
+    expect(calls).toHaveLength(4);
   });
 });
