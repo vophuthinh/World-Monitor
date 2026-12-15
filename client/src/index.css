@@ -407,14 +407,14 @@ dialog.command-palette-dialog::backdrop {
   color-scheme: light;
   /* Muted cool-gray ground with soft-white cards: less glare than white-on-white,
      and each card reads as a distinct block. */
-  --bg-canvas: #d6dde6;
-  --bg-panel: #e3e8ee;
-  --bg-elevated: #f8fafc;
-  --bg-hover: #edf1f6;
-  --border-hairline: #c2cdd9;
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #475569;
+  --bg-canvas: #e8edf0;
+  --bg-panel: #f2f5f7;
+  --bg-elevated: #fbfcfd;
+  --bg-hover: #ecf0f2;
+  --border-hairline: #cdd6dc;
+  --text-primary: #1f3038;
+  --text-secondary: #34464f;
+  --text-muted: #4a5c66;
   --hm-up-fill: #d1fae5;
   --hm-down-fill: #ffe4e6;
   --hm-ceil-fill: #f3e8ff;
@@ -431,7 +431,7 @@ dialog.command-palette-dialog::backdrop {
   --color-slate-800: #c2cdd9;
   --color-slate-900: #e8edf3;
   --color-slate-950: #dfe5ec;
-  --color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0c637d; --color-cyan-400: #0c637d; --color-cyan-950: #cffafe;
+  --color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0d7480; --color-cyan-400: #0d7480; --color-cyan-950: #cffafe;
   --color-emerald-100: #065f46; --color-emerald-200: #065f46; --color-emerald-300: #065f46; --color-emerald-400: #065f46; --color-emerald-950: #d1fae5;
   --color-sky-100: #075985; --color-sky-200: #075985; --color-sky-300: #075985; --color-sky-400: #075985; --color-sky-950: #e0f2fe;
   --color-violet-100: #5b21b6; --color-violet-200: #5b21b6; --color-violet-300: #6d28d9; --color-violet-400: #6d28d9; --color-violet-950: #ede9fe;
@@ -775,4 +775,17 @@ dialog.command-palette-dialog::backdrop {
 :is(.rounded-lg, .rounded-xl, .rounded-md, .rounded).border
   :is(div, ul, li, p, article, section).border:is(.rounded-md, .rounded-lg, .rounded-xl, .rounded, .rounded-sm)[class*="border-slate-"] {
   border-width: 0;
+}
+
+/* Linked cards and photos answer the pointer: lift 2px, settle on press. Skipped under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .intel-panel :is(a, button).border:is(.rounded-md, .rounded-lg, .rounded-xl) {
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  }
+  .intel-panel :is(a, button).border:is(.rounded-md, .rounded-lg, .rounded-xl):hover {
+    transform: translateY(-2px);
+  }
+  .intel-panel :is(a, button).border:is(.rounded-md, .rounded-lg, .rounded-xl):active {
+    transform: translateY(0);
+  }
 }
