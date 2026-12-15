@@ -492,14 +492,14 @@ dialog.command-palette-dialog::backdrop {
 .kw-chip[data-kind="tech"], .kw-legend-pill[data-kind="tech"] { --kw-accent: #2dd4bf; --kw-text: #5eead4; }
 .kw-chip[data-kind="policy"],
 .kw-legend-pill[data-kind="policy"] {
-  --kw-bg: rgba(168, 85, 247, 0.18);
-  --kw-bg-hover: rgba(168, 85, 247, 0.30);
-  --kw-border: rgba(216, 180, 254, 0.46);
-  --kw-border-hover: #d8b4fe;
-  --kw-accent: #d8b4fe;
-  --kw-dot: #d8b4fe;
-  --kw-text: #d8b4fe;
-  --kw-pill-text: #f3e8ff;
+  --kw-bg: rgba(245, 158, 11, 0.16);
+  --kw-bg-hover: rgba(245, 158, 11, 0.28);
+  --kw-border: rgba(252, 211, 77, 0.46);
+  --kw-border-hover: #fcd34d;
+  --kw-accent: #fcd34d;
+  --kw-dot: #fcd34d;
+  --kw-text: #fcd34d;
+  --kw-pill-text: #fef3c7;
 }
 .kw-chip[data-kind="trend"], .kw-legend-pill[data-kind="trend"] { --kw-accent: #fb7185; --kw-text: #fda4af; }
 
@@ -513,7 +513,7 @@ dialog.command-palette-dialog::backdrop {
   --kw-text: #0369a1;
 }
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="tech"] { --kw-accent: #0d9488; --kw-text: #115e59; }
-:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="policy"] { --kw-accent: #7e22ce; --kw-text: #6b21a8; }
+:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="policy"] { --kw-accent: #b45309; --kw-text: #92400e; }
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="trend"] { --kw-accent: #e11d48; --kw-text: #be123c; }
 
 .kw-chip {
