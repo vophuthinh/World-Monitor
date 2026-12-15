@@ -94,6 +94,9 @@
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  /* IBM Plex at 600/700 reads heavy at dashboard sizes: shift the bold utilities one step down. */
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
 }
