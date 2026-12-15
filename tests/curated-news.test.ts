@@ -34,6 +34,15 @@ describe('fetchCuratedRssNews orchestration', () => {
     await expect(fetchCuratedRssNews()).rejects.toThrow(/All curated RSS feeds failed/);
   }, 60_000);
 
+  it('throws when only USGS answers (earthquake is not curated RSS)', async () => {
+    apiList.items = [apiItem(1)];
+    const quake = { features: [{ id: 'q1', properties: { mag: 6.5, place: '10 km N of Test', time: Date.now(), url: 'https://earthquake.usgs.gov/q1', title: 'M 6.5 - Test' }, geometry: { coordinates: [0, 0, 10] } }] };
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL) =>
+      String(url).includes('earthquake.usgs.gov') ? new Response(JSON.stringify(quake), { status: 200 }) : new Response('nope', { status: 500 })));
+    const { fetchCuratedRssNews } = await import('../server/collectors/polymarket-news');
+    await expect(fetchCuratedRssNews()).rejects.toThrow(/All curated RSS feeds failed/);
+  }, 60_000);
+
   it('keeps API items outside the RSS cut and the whole result inside 185', async () => {
     apiList.items = Array.from({ length: 58 }, (_, i) => apiItem(i));
     let n = 0;
