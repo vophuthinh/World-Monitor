@@ -238,7 +238,7 @@ export const TopCommandBar = memo(function TopCommandBar({
                 TRẠM TIN
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded border px-1.5 py-px font-sans text-[11px] font-semibold leading-4 tracking-wide ${
+                className={`inline-flex items-center gap-1 rounded border px-1.5 py-px font-sans text-[11px] font-semibold leading-5 tracking-wide ${
                   streamConnected
                     ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
                     : 'border-amber-500/40 bg-amber-500/12 text-amber-300'
