@@ -22,6 +22,7 @@ import type {
   FearGreedSnapshot,
   MarketQuote,
   SourceHealth,
+  VnGoldQuote,
 } from '@shared/types';
 import type { FlashDirection, SearchHit } from '../hooks/useMonitorData';
 
@@ -37,6 +38,7 @@ interface TopCommandBarProps {
   onForceRefresh: (id: CollectorId | 'polymarket-news') => void;
   quotes: MarketQuote[];
   crypto: CryptoQuote[];
+  vnGold?: VnGoldQuote[];
   fearGreed: FearGreedSnapshot | null;
   streamConnected: boolean;
   liveTickCount: number;
@@ -117,6 +119,7 @@ export const TopCommandBar = memo(function TopCommandBar({
   onForceRefresh,
   quotes,
   crypto,
+  vnGold,
   fearGreed,
   streamConnected,
   liveTickCount,
@@ -195,20 +198,18 @@ export const TopCommandBar = memo(function TopCommandBar({
   const vnIdx = findQuote('VN-Index') ?? findQuote('VNM ETF');
   const sp500 = findQuote('S&P 500');
   const gold = findQuote('Gold');
-  const brent = findQuote('Brent Crude');
+  const sjc = vnGold?.find((g) => g.code === 'SJC');
   const btc = crypto.find((c) => c.symbol === 'BTC');
   const eth = crypto.find((c) => c.symbol === 'ETH');
-  const sol = crypto.find((c) => c.symbol === 'SOL');
 
   const tickerItems = [
     usdVnd && { key: 'USD/VND', label: 'USD/VND', price: usdVnd.price.toLocaleString('en-US'), chg: usdVnd.changePercent24h, highlight: true },
     vnIdx && { key: vnIdx.symbol, label: vnIdx.symbol, price: vnIdx.price.toLocaleString('en-US'), chg: vnIdx.changePercent24h, highlight: true },
     btc && { key: 'BTC', label: 'BTC', price: `$${btc.priceUsd.toLocaleString('en-US', { maximumFractionDigits: 0 })}`, chg: btc.changePercent24h },
     eth && { key: 'ETH', label: 'ETH', price: `$${eth.priceUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, chg: eth.changePercent24h },
-    sol && { key: 'SOL', label: 'SOL', price: `$${sol.priceUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, chg: sol.changePercent24h },
+    sjc && { key: 'SJC', label: 'VÀNG SJC', price: `${sjc.sellPerLuongMillionVnd.toLocaleString('en-US', { maximumFractionDigits: 2 })} tr`, chg: sjc.changeSellPercent, highlight: true },
     gold && { key: 'Gold', label: 'GOLD', price: `$${gold.price.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, chg: gold.changePercent24h },
     sp500 && { key: 'S&P 500', label: 'S&P 500', price: sp500.price.toLocaleString('en-US'), chg: sp500.changePercent24h },
-    brent && { key: 'Brent Crude', label: 'BRENT', price: `$${brent.price.toFixed(2)}`, chg: brent.changePercent24h },
   ].filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   const dropdownOpen = searchFocused && searchQuery.trim().length > 0;
