@@ -79,13 +79,17 @@ describe('category hygiene', () => {
     process.env.GUARDIAN_API_KEY = 'k';
     const { fetchGuardian, resetGuardianStateForTest } = await import('../server/collectors/news/guardian');
     resetGuardianStateForTest();
-    const resp = { response: { status: 'ok', results: [
-      { id: 'a', webTitle: 'Hackers access Sainsbury customer data', webUrl: 'https://x.test/a', webPublicationDate: '2026-12-15T01:00:00Z' },
-      { id: 'b', webTitle: 'Bank raises interest rates', webUrl: 'https://x.test/b', webPublicationDate: '2026-12-15T01:00:00Z' },
-    ] } };
-    // guardian query order: world, vietnam-as-world, business (3rd call), defence
+    // each query answers with its own ids: the same story from two queries would rightly take one slot
+    let call = 0;
+    const answer = () => {
+      const c = call++;
+      return { response: { status: 'ok', results: [
+        { id: `a${c}`, webTitle: 'Hackers access Sainsbury customer data', webUrl: `https://x.test/a${c}`, webPublicationDate: '2026-12-15T01:00:00Z' },
+        { id: `b${c}`, webTitle: 'Bank raises interest rates', webUrl: `https://x.test/b${c}`, webPublicationDate: '2026-12-15T01:00:00Z' },
+      ] } };
+    };
     let n = 0;
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(resp), { headers: { 'content-type': 'application/json' } })));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(answer()), { headers: { 'content-type': 'application/json' } })));
     let out: Awaited<ReturnType<typeof fetchGuardian>> = [];
     for (let i = 0; i < 3; i++) out = await fetchGuardian(Date.UTC(2026, 11, 15, 12) + n++ * 11 * 60_000);
     const byTitle = Object.fromEntries(out.filter((x) => x.category !== 'world').map((x) => [x.title, x.category]));
