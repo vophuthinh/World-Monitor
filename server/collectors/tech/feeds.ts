@@ -58,13 +58,14 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'Release · LangGraph', subCategory: 'github_release', url: 'https://github.com/langchain-ai/langgraph/releases.atom', maxItems: 2 },
   { name: 'Release · Cline AI', subCategory: 'github_release', url: 'https://github.com/cline/cline/releases.atom', maxItems: 2 },
 
-  // 2. National CERTs, APT Threat Labs, Cloud/RCE & OSS Supply-Chain Security (42 verified feeds)
+  // 2. National CERTs, APT Threat Labs, Cloud/RCE & OSS Supply-Chain Security (43 verified feeds)
   {
     name: 'Cục ATTT · VNCERT & NCA VN',
     subCategory: 'cyber',
     url: 'https://news.google.com/rss/search?q=(%22C%E1%BB%A5c+An+to%C3%A0n+th%C3%B4ng+tin%22+OR+%22VNCERT%22+OR+%22Hi%E1%BB%87p+h%E1%BB%99i+An+ninh+m%E1%BA%A1ng+qu%E1%BB%91c+gia%22+OR+%22t%E1%BA%A5n+c%C3%B4ng+m%E1%BA%A1ng%22+Vi%E1%BB%87t+Nam)+when:7d&hl=vi&gl=VN&ceid=VN:vi',
     maxItems: 4,
   },
+  { name: 'AdSec VN · An ninh mạng', subCategory: 'cyber', url: 'https://adsecvn.com/rss.xml', maxItems: 6 },
   {
     name: 'SingCERT (CSA Singapore)',
     subCategory: 'cyber',

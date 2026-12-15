@@ -46,7 +46,7 @@ function remergeInFlightLiveFields<T>(
 
 export class CollectorScheduler {
   private readonly collectors = new Map<CollectorId, ManagedCollector<any>>();
-  private readonly timers = new Map<CollectorId, ReturnType<typeof setInterval>>();
+  private readonly timers = new Map<CollectorId, ReturnType<typeof setTimeout>>();
   private running = false;
 
   constructor(
@@ -96,6 +96,7 @@ export class CollectorScheduler {
     const { runImmediately = true } = options;
     const enableStartupStagger = process.env.VITEST !== 'true';
     let startupDelayMs = 0;
+    let index = 0;
 
     for (const collector of this.collectors.values()) {
       if (runImmediately) {
@@ -122,20 +123,30 @@ export class CollectorScheduler {
         }
       }
 
-      const timer = setInterval(() => {
-        void this.refreshCollector(collector.id);
-      }, collector.intervalMs);
-
-      if (typeof timer.unref === 'function') {
-        timer.unref();
-      }
-      this.timers.set(collector.id, timer);
+      // Spread repeat runs: with plain setInterval, every collector with the same period fires within
+      // ~350 ms of the others for ever. Each one gets its own phase inside min(period, 5 min).
+      const phaseMs = enableStartupStagger
+        ? Math.floor((index / this.collectors.size) * Math.min(collector.intervalMs, 300_000))
+        : 0;
+      const cid = collector.id;
+      const tick = () => {
+        if (!this.running) return;
+        void this.refreshCollector(cid);
+        schedule(collector.intervalMs);
+      };
+      const schedule = (delayMs: number) => {
+        const timer = setTimeout(tick, delayMs);
+        if (typeof timer.unref === 'function') timer.unref();
+        this.timers.set(cid, timer);
+      };
+      schedule(collector.intervalMs + phaseMs);
+      index += 1;
     }
   }
 
   stopAll(): void {
     for (const timer of this.timers.values()) {
-      clearInterval(timer);
+      clearTimeout(timer);
     }
     this.timers.clear();
     this.running = false;
