@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { NewsItem } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
 import { formatRelativeTime } from './shared';
@@ -8,13 +9,19 @@ const COUNT = 3;
 /** The few stories most outlets repeated in the last 12 hours, newest first among equals. */
 export function pickLeadStories(news: readonly NewsItem[], now = Date.now()): NewsItem[] {
   return news
-    .filter((n) => n.url && now - n.publishedAt <= WINDOW_MS && (n.corroborationCount ?? 1) > 1)
+    .filter((n) => n.url && Number.isFinite(n.publishedAt) && n.publishedAt <= now && now - n.publishedAt <= WINDOW_MS && (n.corroborationCount ?? 1) > 1)
     .sort((a, b) => (b.corroborationCount ?? 1) - (a.corroborationCount ?? 1) || b.publishedAt - a.publishedAt)
     .slice(0, COUNT);
 }
 
 export function LeadStoriesSection({ news, translateVi }: { news: readonly NewsItem[]; translateVi: boolean }) {
-  const lead = pickLeadStories(news);
+  // Re-check the 12 h cutoff every minute so an unchanged feed does not keep an expired lead.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const lead = pickLeadStories(news, now);
   if (lead.length === 0) return null;
   return (
     <section aria-labelledby="lead-stories-title" className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">

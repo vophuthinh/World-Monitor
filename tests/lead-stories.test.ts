@@ -22,4 +22,14 @@ describe('pickLeadStories', () => {
   it('returns nothing when no story has more than one source', () => {
     expect(pickLeadStories([item('solo', {})], NOW)).toEqual([]);
   });
+  it('breaks ties newest first, and skips no-url, future and non-finite timestamps', () => {
+    const list = [
+      item('older', { corroborationCount: 3, publishedAt: NOW - 5 * 3_600_000 }),
+      item('newer', { corroborationCount: 3, publishedAt: NOW - 1 * 3_600_000 }),
+      item('nourl', { corroborationCount: 9, url: '' }),
+      item('future', { corroborationCount: 9, publishedAt: NOW + 3_600_000 }),
+      item('nan', { corroborationCount: 9, publishedAt: Number.NaN }),
+    ];
+    expect(pickLeadStories(list, NOW).map((n) => n.id)).toEqual(['newer', 'older']);
+  });
 });

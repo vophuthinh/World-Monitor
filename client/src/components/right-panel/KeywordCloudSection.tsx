@@ -57,7 +57,7 @@ export function KeywordCloudSection({
                 style={{ '--kw-size': `${px}px`, '--kw-w': `${Math.round(8 + (w.weight / maxWeight) ** 1.4 * 92)}%` } as CSSProperties}
                 className="kw-chip flex w-full items-baseline gap-1.5 rounded px-1.5 py-1 text-left font-semibold leading-tight transition"
               >
-                <span className="min-w-0 truncate">{w.term}</span>
+                <span className="min-w-0 truncate" title={w.term}>{w.term}</span>
                 {w.context && <span className="text-xs font-normal text-slate-400">{w.context}</span>}
                 {w.surging && (
                   <Fire

@@ -480,7 +480,7 @@ dialog.command-palette-dialog::backdrop {
 }
 
 /* Keyword Cloud: neutral slate chips; kind shown only by dot + left edge,
-   using the same muted sky / teal / indigo / rose tones as the feed badges. */
+   using the same muted sky / teal / amber / rose tones as the feed badges. */
 .kw-chip,
 .kw-legend-pill {
   --kw-bg: rgba(148, 163, 184, 0.08);

@@ -177,7 +177,7 @@ describe('Task 2: index.html, index.css & KeywordCloudSection', () => {
     expect(css).toContain('--color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0d7480; --color-cyan-400: #0d7480;');
     expect(css).toContain('--color-yellow-300: #854d0e; --color-yellow-400: #854d0e;');
     expect(css).toContain('rgba(245, 158, 11, 0.16)');
-    expect(css).toContain('#fcd34d');
+    expect(css).toMatch(/\.kw-chip\[data-kind="policy"\][\s\S]*?--kw-text: #fcd34d;/);
   });
 
   it('does not force system-ui font on KeywordCloudSection chips so IBM Plex Sans renders Vietnamese cleanly', async () => {
