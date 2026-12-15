@@ -2,6 +2,18 @@ import { ArrowsClockwise, PaperPlaneRight, Sparkle } from '@phosphor-icons/react
 import { FormattedAiMarkdown, formatRelativeTime, renderInlineMarkdown } from './shared';
 import type { AiAskResponse, AiSitrepSnapshot } from '@shared/types';
 
+const BULLET_TAG_TONE_DEFAULT = 'border-cyan-500/40 bg-cyan-500/12 text-cyan-200';
+// One accent per briefing section so the list can be scanned by colour.
+const BULLET_TAG_TONE: Record<string, string> = {
+  'TIN NỔI BẬT': 'border-rose-500/45 bg-rose-500/15 text-rose-200',
+  'THỊ TRƯỜNG & VÀNG SJC': 'border-amber-500/45 bg-amber-500/15 text-amber-200',
+  'CHÍNH SÁCH': 'border-sky-500/45 bg-sky-500/15 text-sky-200',
+  'THỜI TIẾT & MÔI TRƯỜNG': 'border-teal-500/45 bg-teal-500/15 text-teal-200',
+  'CÔNG NGHỆ': 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200',
+  HPT: 'border-cyan-500/45 bg-cyan-500/15 text-cyan-200',
+};
+
+
 export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitrepError, refreshAiSitrep, askInput, setAskInput, askLoading, askError, askReply, setAskReply, submitAiQuestion }: {
   effectiveSitrep: AiSitrepSnapshot | null;
   sitrepRefreshing: boolean;
@@ -57,7 +69,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           <ul className="space-y-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 p-2.5 text-xs leading-snug text-slate-200">
             {effectiveSitrep.bullets.map((b, idx) => (
               <li key={idx} className="flex flex-col items-start gap-0.5 sm:flex-row sm:gap-1.5">
-                <span className="mt-0.5 shrink-0 rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-200">
+                <span className={`mt-0.5 shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold ${BULLET_TAG_TONE[b.tag] ?? BULLET_TAG_TONE_DEFAULT}`}>
                   {b.tag}
                 </span>
                 <span className="text-slate-200">{renderInlineMarkdown(b.text)}</span>
