@@ -64,7 +64,7 @@ export function techBadgeStyle(item: TechCyberItem): string {
       : 'border border-amber-500/40 bg-amber-500/15 text-amber-300';
   }
   if (item.subCategory === 'ai') {
-    return 'border border-sky-500/40 bg-sky-500/15 text-sky-300';
+    return 'border border-teal-500/40 bg-teal-500/15 text-teal-300';
   }
   if (item.subCategory === 'microsoft') {
     if (item.msTopic === 'ms_learn') {
@@ -125,7 +125,7 @@ export const AQI_BADGE_STYLE: Record<AqiBand, { label: string; cls: string }> = 
   moderate: { label: 'TB', cls: 'border-yellow-500/45 bg-yellow-500/15 text-yellow-200' },
   sensitive: { label: 'Kém', cls: 'border-orange-500/50 bg-orange-500/20 text-orange-200' },
   unhealthy: { label: 'Xấu', cls: 'border-rose-500/50 bg-rose-500/20 text-rose-200' },
-  hazardous: { label: 'Nguy hại', cls: 'border-amber-500/60 bg-amber-500/25 text-amber-100' },
+  hazardous: { label: 'Nguy hại', cls: 'border-red-500/60 bg-red-600/30 text-red-100' },
 };
 
 export const VN_ENV_DISPLAY_ORDER: Record<string, number> = {

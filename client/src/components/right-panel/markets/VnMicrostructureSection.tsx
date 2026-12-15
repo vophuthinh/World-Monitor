@@ -132,7 +132,7 @@ export function VnMicrostructureSection({
             <span className="text-rose-300">-{hose.declines}</span>
           </div>
           <div className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
-            Trần <span className="font-semibold text-amber-300">{hose.ceiling}</span> · Sàn{' '}
+            Trần <span className="font-semibold text-fuchsia-300">{hose.ceiling}</span> · Sàn{' '}
             <span className="font-semibold text-sky-300">{hose.floor}</span>
           </div>
         </div>
@@ -141,7 +141,7 @@ export function VnMicrostructureSection({
       {/* 5-Band Market Breadth Bar (Ceiling / Up / Flat / Down / Floor) */}
       <div className="mt-2 overflow-hidden rounded-full bg-slate-800">
         <div className="flex h-2 w-full">
-          {ceilPct > 0 && <div style={{ width: `${ceilPct}%` }} className="bg-amber-400" title={`Trần: ${hose.ceiling}`} />}
+          {ceilPct > 0 && <div style={{ width: `${ceilPct}%` }} className="bg-fuchsia-400" title={`Trần: ${hose.ceiling}`} />}
           {upOnlyPct > 0 && <div style={{ width: `${upOnlyPct}%` }} className="bg-emerald-400" title={`Tăng: ${hose.advances}`} />}
           {flatPct > 0 && <div style={{ width: `${flatPct}%` }} className="bg-amber-400/80" title={`Tham chiếu: ${hose.unchanged}`} />}
           {downOnlyPct > 0 && <div style={{ width: `${downOnlyPct}%` }} className="bg-rose-400" title={`Giảm: ${hose.declines}`} />}

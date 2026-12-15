@@ -804,7 +804,7 @@ export function InteractiveChartSection({
                   title="Bật/tắt Volume Profile (VPVR) · Vùng tích lũy POC & Value Area 70%"
                   className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
                     showVolumeProfile
-                      ? 'border-amber-400/55 bg-amber-500/15 font-semibold text-amber-200'
+                      ? 'border-fuchsia-400/55 bg-fuchsia-500/15 font-semibold text-fuchsia-200'
                       : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -819,7 +819,7 @@ export function InteractiveChartSection({
                   title="Bật/tắt đường Anchored VWAP neo từ đáy nhịp"
                   className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
                     showAnchoredVwap
-                      ? 'border-amber-400/55 bg-amber-500/15 font-semibold text-amber-200'
+                      ? 'border-fuchsia-400/55 bg-fuchsia-500/15 font-semibold text-fuchsia-200'
                       : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -902,7 +902,7 @@ export function InteractiveChartSection({
           {viewMode === 'price_ma' && showAnchoredVwap && anchoredVwapSlice.length >= 2 && (
             <span
               title={`Anchored VWAP neo từ đáy phiên ${anchoredVwapSlice[0].anchorTime}`}
-              className="rounded border border-amber-500/40 bg-amber-500/12 px-1.5 py-0.5 text-xs font-semibold text-amber-200"
+              className="rounded border border-fuchsia-500/40 bg-fuchsia-500/12 px-1.5 py-0.5 text-xs font-semibold text-fuchsia-200"
             >
               AVWAP {anchoredVwapSlice[anchoredVwapSlice.length - 1].value}
             </span>

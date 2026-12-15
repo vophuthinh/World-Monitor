@@ -48,7 +48,7 @@ function relationChipStyle(kind: LegalRelationKind): string {
     case 'guides':
       return 'border-indigo-500/45 bg-indigo-500/12 text-indigo-200 hover:bg-indigo-500/25';
     case 'consolidates':
-      return 'border-sky-500/45 bg-sky-500/12 text-sky-200 hover:bg-sky-500/25';
+      return 'border-teal-500/45 bg-teal-500/12 text-teal-200 hover:bg-teal-500/25';
     case 'amends':
     default:
       return 'border-sky-500/45 bg-sky-500/12 text-sky-200 hover:bg-sky-500/25';
