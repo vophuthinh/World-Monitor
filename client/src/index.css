@@ -777,15 +777,16 @@ dialog.command-palette-dialog::backdrop {
   border-width: 0;
 }
 
-/* Linked cards and photos answer the pointer: lift 2px, settle on press. Skipped under reduced motion. */
+/* Linked cards answer the pointer: lift 2px, settle on press. Anchors only (buttons keep their own
+   states); skipped under reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .intel-panel :is(a, button).border:is(.rounded-md, .rounded-lg, .rounded-xl) {
-    transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  .intel-panel a.border:is(.rounded-md, .rounded-lg, .rounded-xl) {
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
   }
-  .intel-panel :is(a, button).border:is(.rounded-md, .rounded-lg, .rounded-xl):hover {
+  .intel-panel a.border:is(.rounded-md, .rounded-lg, .rounded-xl):hover {
     transform: translateY(-2px);
   }
-  .intel-panel :is(a, button).border:is(.rounded-md, .rounded-lg, .rounded-xl):active {
+  .intel-panel a.border:is(.rounded-md, .rounded-lg, .rounded-xl):active {
     transform: translateY(0);
   }
 }
