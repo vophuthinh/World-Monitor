@@ -19,9 +19,9 @@ import {
 import type {
   CollectorId,
   CryptoQuote,
-  FearGreedSnapshot,
   MarketQuote,
   SourceHealth,
+  VnFuelQuote,
   VnGoldQuote,
 } from '@shared/types';
 import type { FlashDirection, SearchHit } from '../hooks/useMonitorData';
@@ -39,7 +39,7 @@ interface TopCommandBarProps {
   quotes: MarketQuote[];
   crypto: CryptoQuote[];
   vnGold?: VnGoldQuote[];
-  fearGreed: FearGreedSnapshot | null;
+  vnFuel?: VnFuelQuote[];
   streamConnected: boolean;
   liveTickCount: number;
   priceFlashes: Record<string, FlashDirection>;
@@ -120,7 +120,7 @@ export const TopCommandBar = memo(function TopCommandBar({
   quotes,
   crypto,
   vnGold,
-  fearGreed,
+  vnFuel,
   streamConnected,
   liveTickCount,
   priceFlashes,
@@ -198,6 +198,7 @@ export const TopCommandBar = memo(function TopCommandBar({
   const vnIdx = findQuote('VN-Index') ?? findQuote('VNM ETF');
   const sp500 = findQuote('S&P 500');
   const gold = findQuote('Gold');
+  const e10 = vnFuel?.find((f) => f.code === 'E10_RON95_III');
   const sjc = vnGold?.find((g) => g.code === 'SJC');
   const btc = crypto.find((c) => c.symbol === 'BTC');
   const eth = crypto.find((c) => c.symbol === 'ETH');
@@ -210,6 +211,12 @@ export const TopCommandBar = memo(function TopCommandBar({
     sjc && { key: 'SJC', label: 'VÀNG SJC', price: `${sjc.sellPerLuongMillionVnd.toLocaleString('en-US', { maximumFractionDigits: 2 })} tr`, chg: sjc.changeSellPercent, highlight: true },
     gold && { key: 'Gold', label: 'GOLD', price: `$${gold.price.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, chg: gold.changePercent24h },
     sp500 && { key: 'S&P 500', label: 'S&P 500', price: sp500.price.toLocaleString('en-US'), chg: sp500.changePercent24h },
+  e10 && {
+      key: 'E10',
+      label: 'XĂNG E10',
+      price: `${e10.zone1Vnd.toLocaleString('en-US')} đ`,
+      chg: e10.changeVnd ? (e10.changeVnd / (e10.zone1Vnd - e10.changeVnd)) * 100 : null,
+    },
   ].filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   const dropdownOpen = searchFocused && searchQuery.trim().length > 0;
@@ -585,22 +592,6 @@ export const TopCommandBar = memo(function TopCommandBar({
               </div>
             );
           })}
-          {fearGreed && (
-            <div className="hidden items-center gap-1 border-l border-slate-800 pl-2 xl:flex">
-              <span className="text-slate-400">F&amp;G</span>
-              <span
-                className={`font-semibold ${
-                  fearGreed.value >= 60
-                    ? 'text-emerald-400'
-                    : fearGreed.value <= 40
-                      ? 'text-amber-400'
-                      : 'text-slate-200'
-                }`}
-              >
-                {fearGreed.value}
-              </span>
-            </div>
-          )}
         </div>
       </div>
     </header>

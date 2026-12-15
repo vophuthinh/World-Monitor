@@ -232,7 +232,7 @@ export function App() {
         quotes={data?.markets.quotes ?? EMPTY_QUOTES}
         crypto={data?.markets.crypto ?? EMPTY_CRYPTO}
         vnGold={data?.markets.vnGold}
-        fearGreed={data?.markets.fearGreed ?? null}
+        vnFuel={data?.markets.vnFuel}
         streamConnected={streamConnected}
         liveTickCount={liveTickCount}
         priceFlashes={priceFlashes}
