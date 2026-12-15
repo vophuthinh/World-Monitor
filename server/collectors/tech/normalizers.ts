@@ -415,3 +415,126 @@ export function parseGitHubTrendingHtml(
 
   return out;
 }
+
+export const NCA_VIETNAM_SOURCE_NAME = 'Hiệp hội An ninh mạng quốc gia (NCA)';
+
+export interface NcaVietnamArticleEntry {
+  id?: number | string;
+  content_path?: string;
+  title?: string;
+  slug?: string;
+  intro?: string;
+  published_time?: number | string;
+  create_time?: number | string;
+  is_hot?: number;
+}
+
+export function buildNcaVietnamArticleUrl(
+  entry: Pick<NcaVietnamArticleEntry, 'slug' | 'content_path'>,
+): string | undefined {
+  const slug = String(entry?.slug ?? '').trim();
+  if (!slug || !/^[A-Za-z0-9_-]+$/.test(slug)) return undefined;
+
+  const contentPath = String(entry?.content_path ?? '')
+    .trim()
+    .replace(/^\/+/, '')
+    .toLowerCase();
+
+  let routePrefix = '/news/detail/';
+  if (contentPath.startsWith('statics/hoat-dong/su-kien/')) {
+    routePrefix = '/activities/event/detail/';
+  } else if (contentPath.startsWith('statics/hoat-dong/dao-tao/')) {
+    routePrefix = '/activities/training/detail/';
+  } else if (contentPath.startsWith('statics/hoat-dong/du-thao-luat/')) {
+    routePrefix = '/activities/policy-legislation/detail/';
+  } else if (contentPath.startsWith('statics/hoat-dong/hop-tac-quoc-te/')) {
+    routePrefix = '/activities/international-cooperation/detail/';
+  }
+
+  return `https://www.nca.org.vn${routePrefix}${encodeURIComponent(slug)}?l=vi`;
+}
+
+export function normalizeNcaVietnamArticles(
+  newsPayload: unknown,
+  eventsPayload?: unknown,
+  fallbackNow = Date.now(),
+  maxItems = 6,
+): TechCyberItem[] {
+  const combined: NcaVietnamArticleEntry[] = [
+    ...(Array.isArray(newsPayload) ? (newsPayload as NcaVietnamArticleEntry[]) : []),
+    ...(Array.isArray(eventsPayload) ? (eventsPayload as NcaVietnamArticleEntry[]) : []),
+  ];
+  if (combined.length === 0) return [];
+
+  const sorted = [...combined].sort((a, b) => {
+    const tsA = Number(a?.published_time ?? a?.create_time) || 0;
+    const tsB = Number(b?.published_time ?? b?.create_time) || 0;
+    return tsB - tsA;
+  });
+
+  const out: TechCyberItem[] = [];
+  const seenSlugs = new Set<string>();
+  const seenTitles = new Set<string>();
+
+  for (const row of sorted) {
+    const title = decodeHtmlEntities(String(row?.title ?? '').trim())
+      .replace(/\s+/g, ' ')
+      .trim();
+    const url = buildNcaVietnamArticleUrl(row ?? {});
+    if (!title || !url) continue;
+
+    const slug = String(row.slug ?? '').trim();
+    if (seenSlugs.has(slug)) continue;
+
+    const titleKey = title
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+    if (titleKey.length >= 16 && seenTitles.has(titleKey)) continue;
+
+    seenSlugs.add(slug);
+    if (titleKey.length >= 16) seenTitles.add(titleKey);
+
+    const intro = decodeHtmlEntities(String(row?.intro ?? '').replace(/<[^>]*>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
+    const combinedText = `${title} ${intro}`.trim();
+
+    const rawTs = Number(row?.published_time ?? row?.create_time);
+    const publishedAt =
+      Number.isFinite(rawTs) && rawTs > 0 ? Math.min(rawTs, fallbackNow) : fallbackNow;
+
+    const cveMatch = /\b(CVE-\d{4}-\d{4,7})\b/i.exec(combinedText);
+    const isCritical =
+      /(?:\[(?:kritisch|nghiêm trọng)\])|\b(zero-day|0-day|actively exploited|ransomware|critical|rce|remote code execution|cve-\d{4}-\d+|backdoor|apt\d*)\b/i.test(
+        combinedText,
+      );
+    const mitreTtps = detectMitreTechniques(combinedText);
+    const loc = matchGeoLocation(combinedText);
+
+    out.push({
+      id: `nca-vn:${slug}`,
+      title,
+      titleVi: title,
+      ...(intro ? { excerpt: intro.slice(0, 800) } : {}),
+      source: NCA_VIETNAM_SOURCE_NAME,
+      subCategory: 'cyber',
+      severity: isCritical ? 'critical' : 'high',
+      ...(cveMatch ? { cveId: cveMatch[1].toUpperCase() } : {}),
+      ...(mitreTtps.length > 0 ? { mitreTtps } : {}),
+      publishedAt,
+      url,
+      ...(loc
+        ? {
+            matchedLat: loc.lat,
+            matchedLon: loc.lon,
+            matchedLocation: loc.name,
+          }
+        : {}),
+    });
+
+    if (out.length >= maxItems) break;
+  }
+
+  return out;
+}

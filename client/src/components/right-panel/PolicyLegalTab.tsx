@@ -48,7 +48,7 @@ function relationChipStyle(kind: LegalRelationKind): string {
     case 'guides':
       return 'border-indigo-500/45 bg-indigo-500/12 text-indigo-200 hover:bg-indigo-500/25';
     case 'consolidates':
-      return 'border-purple-500/45 bg-purple-500/12 text-purple-200 hover:bg-purple-500/25';
+      return 'border-teal-500/45 bg-teal-500/12 text-teal-200 hover:bg-teal-500/25';
     case 'amends':
     default:
       return 'border-sky-500/45 bg-sky-500/12 text-sky-200 hover:bg-sky-500/25';
@@ -222,7 +222,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
       <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-slate-100">Văn bản &amp; hiệu lực</h2>
+            <h2 className="text-[17px] font-semibold text-slate-100">Văn bản &amp; hiệu lực</h2>
             <p className="mt-0.5 text-xs text-slate-400">
               {viewMode === 'list'
                 ? 'Tìm văn bản, bấm “Còn hiệu lực không?” để tra tình trạng trên vbpl.vn.'
@@ -232,7 +232,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           <div
             role="group"
             aria-label="Chế độ xem văn bản pháp luật"
-            className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900/75 p-0.5 font-mono text-[11px]"
+            className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900/75 p-0.5 font-mono text-xs"
           >
             <button
               type="button"
@@ -323,7 +323,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
               {
                 id: 'most',
                 label: `Bộ KH&CN (${mostPolicyCount})`,
-                icon: <Atom size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-violet-300" />,
+                icon: <Atom size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
               },
               {
                 id: 'nq_tw_cp',
@@ -368,7 +368,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         </div>
 
         {legalFilter === 'effective_watch' && (
-          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-[11px] text-slate-300">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-xs text-slate-300">
             <span>Đối chiếu lịch hiệu lực trực tiếp trên TimLuat.vn:</span>
             <div className="flex items-center gap-2">
               <a
@@ -539,7 +539,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                         </span>
                       )}
                       {doc.isMost && (
-                        <span className="shrink-0 rounded border border-violet-500/45 bg-violet-500/20 px-1.5 py-0.5 font-bold text-violet-200">
+                        <span className="shrink-0 rounded border border-sky-500/45 bg-sky-500/20 px-1.5 py-0.5 font-bold text-sky-200">
                           BỘ KH&amp;CN
                         </span>
                       )}
@@ -567,7 +567,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                   </a>
 
                   {(doc.issuingBody || doc.signer) && (
-                    <p className="mt-0.5 text-[11px] text-slate-400">
+                    <p className="mt-0.5 text-xs text-slate-400">
                       {doc.issuingBody}
                       {doc.issuingBody && doc.signer ? ' · ' : ''}
                       {doc.signer ? `Người ký: ${doc.signer}` : ''}
@@ -575,7 +575,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                   )}
 
                   {doc.legalRelations && doc.legalRelations.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1 font-mono text-[11px]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1 font-mono text-xs">
                       {doc.legalRelations.map((rel) => (
                         <a
                           key={`${rel.kind}:${rel.targetCode}`}

@@ -7,7 +7,7 @@ export function TheaterPostureSection({ theaterPostures }: {
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-[13px] font-semibold text-slate-100">
+        <h2 className="text-[17px] font-semibold text-slate-100">
           Hành lang chiến lược
         </h2>
       </div>
@@ -17,12 +17,12 @@ export function TheaterPostureSection({ theaterPostures }: {
             <div className="flex items-center justify-between gap-1">
               <span className="truncate text-xs font-semibold text-slate-100">{th.name}</span>
               <span
-                className={`shrink-0 rounded border px-1 py-0.5 font-mono text-[11px] font-bold ${POSTURE_BADGE[th.posture]}`}
+                className={`shrink-0 rounded border px-1 py-0.5 font-mono text-xs font-bold ${POSTURE_BADGE[th.posture]}`}
               >
                 {th.posture}
               </span>
             </div>
-            <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-slate-400 tabular-nums">
+            <div className="mt-1.5 flex items-center justify-between font-mono text-xs text-slate-400 tabular-nums">
               <span>AIS {th.seaCount}</span>
               <span>GEO {th.conflictCount}</span>
               <span className="text-slate-300">CYB {th.cyberCount}</span>

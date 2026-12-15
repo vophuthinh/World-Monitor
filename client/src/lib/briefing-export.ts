@@ -84,7 +84,7 @@ export function buildExecutiveBriefingMarkdown(
     lines.push('## 4. Cảnh báo An ninh mạng & Lỗ hổng CVE');
     for (const c of cyberItems) {
       const epss = c.epssPercent !== undefined ? ` · EPSS ${c.epssPercent}%` : '';
-      lines.push(`- **${c.source}${epss}**: ${c.titleVi || c.title}`);
+      lines.push(`- **${c.source}${epss}**: ${c.titleVi || c.title} (${c.url})`);
     }
     lines.push('');
   }
@@ -93,7 +93,7 @@ export function buildExecutiveBriefingMarkdown(
   if (policies.length > 0) {
     lines.push('## 5. Văn bản Chính sách & Pháp luật Việt Nam Mới');
     for (const p of policies) {
-      lines.push(`- **[${p.docCode ?? p.typeBadge}]** ${p.title} (${p.source})`);
+      lines.push(`- **[${p.docCode ?? p.typeBadge}]** ${p.title} (${p.source}) (${p.url})`);
     }
     lines.push('');
   }
@@ -105,7 +105,7 @@ export function buildExecutiveBriefingMarkdown(
       lines.push(`- **Giá HPT**: ${data.hptIntel.stock.priceThousandVnd.toFixed(1)} nghìn ₫/cp`);
     }
     for (const h of data.hptIntel.items.slice(0, 4)) {
-      lines.push(`- **[${h.badge}]** ${h.title} (${h.source})`);
+      lines.push(`- **[${h.badge}]** ${h.title} (${h.source}) (${h.url})`);
     }
     lines.push('');
   }
@@ -140,7 +140,9 @@ export function printExecutiveBriefing(markdown: string, preOpenedWin?: Window |
 
   for (const line of markdown.split('\n')) {
     if (line.startsWith('- ')) {
-      const formatted = escapeHtml(line.slice(2)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      const formatted = escapeHtml(line.slice(2)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        // Trailing "(url)" becomes a link; already escaped above, http(s) only.
+        .replace(/\((https?:\/\/\S+)\)$/, '(<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>)');
       listItems.push(`<li>${formatted}</li>`);
       continue;
     }
@@ -167,7 +169,7 @@ export function printExecutiveBriefing(markdown: string, preOpenedWin?: Window |
       h1 { font-size: 18px; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 8px; }
       h2 { font-size: 14px; color: #0369a1; margin-top: 18px; margin-bottom: 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
       ul { margin: 6px 0 10px; padding-left: 20px; }
-      li { margin-bottom: 4px; }
+      li { margin-bottom: 4px; overflow-wrap: anywhere; }
       @media print { body { margin: 12mm; } }
     </style></head><body>${htmlBody}</body></html>`);
   win.document.close();

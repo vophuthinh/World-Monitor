@@ -17,7 +17,7 @@ export function CryptoSentimentSection({ markets, priceFlashes, volatileCrypto }
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[13px] font-semibold text-slate-100">
+        <h2 className="text-[17px] font-semibold text-slate-100">
           Tiền số &amp; tâm lý thị trường
         </h2>
         {markets.fearGreed && (
@@ -67,7 +67,7 @@ export function CryptoSentimentSection({ markets, priceFlashes, volatileCrypto }
                   {coin.symbol}
                 </span>
                 <span className="ml-1.5 text-xs text-slate-400">{coin.name}</span>
-                {coin.retained && <span className="ml-1 text-[11px] text-amber-300">dữ liệu cũ</span>}
+                {coin.retained && <span className="ml-1 text-xs text-amber-300">dữ liệu cũ</span>}
               </div>
               <div className="shrink-0 text-right font-mono tabular-nums">
                 <div

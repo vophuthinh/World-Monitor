@@ -159,7 +159,7 @@ function buildContextLine(item: NewsItem, countryLabel: string): string | null {
 
 function Byline({ item, context }: { item: NewsItem; context: string | null }) {
   return (
-    <div className="mt-2 flex items-center gap-2 text-[11px] font-medium text-[var(--nbc-ink-muted)]">
+    <div className="mt-2 flex items-center gap-2 text-xs font-medium text-[var(--nbc-ink-muted)]">
       <span className="truncate text-[var(--nbc-ink-secondary)]">{cleanDashes(item.source)}</span>
       <span className="shrink-0">{formatRelativeTime(item.publishedAt)}</span>
       {context && <span className="truncate">{context}</span>}
@@ -290,6 +290,7 @@ export function NewsByCountrySection({
                   aria-controls={panelId}
                   onClick={() => setPicked(g.code)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  data-hue={[...g.code].reduce((h, ch) => h + ch.charCodeAt(0), 0) % 8}
                   className="nbc-tab flex min-w-[88px] shrink-0 flex-col gap-1 rounded-md px-2.5 pt-1.5 pb-2 text-left whitespace-nowrap active:translate-y-[1px]"
                 >
                   <span className="flex items-baseline justify-between gap-3">
@@ -338,7 +339,7 @@ export function NewsByCountrySection({
             rel="noopener noreferrer"
             className="nbc-dispatch-link nbc-lead group block px-4 py-4"
           >
-            <h3 className="nbc-headline max-w-[60ch] text-[17px] leading-[1.35] font-semibold tracking-[-0.012em] text-balance transition-colors @2xl:text-[20px]">
+            <h3 className="nbc-headline max-w-[60ch] text-[17px] leading-[1.35] font-semibold tracking-[-0.012em] text-balance transition-colors @2xl:text-[18px]">
               {cleanDashes(translateVi ? leadItem.titleVi || leadItem.title : leadItem.title)}
             </h3>
             <Byline item={leadItem} context={leadContext} />
@@ -383,7 +384,7 @@ export function NewsByCountrySection({
                   className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`}
                 />
               </button>
-              <span className="text-[11px] text-[var(--nbc-ink-muted)]">
+              <span className="text-xs text-[var(--nbc-ink-muted)]">
                 <span className="tabular-nums">
                   {visibleItems.length}/{active.items.length}
                 </span>{' '}

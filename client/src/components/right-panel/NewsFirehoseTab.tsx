@@ -164,7 +164,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
       <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
         <div>
-          <h2 className="text-sm font-semibold text-slate-100">Tin tức mới nhất</h2>
+          <h2 className="text-[17px] font-semibold text-slate-100">Tin tức mới nhất</h2>
           <p className="mt-0.5 text-xs text-slate-400">Tin mới không đồng nghĩa cảnh báo khẩn cấp. Kiểm tra hướng dẫn từ cơ quan chức năng địa phương.</p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5">
@@ -193,7 +193,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-x-4 gap-y-0 border-b border-slate-800">
           {(
             [
               {
@@ -238,10 +238,10 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
               type="button"
               aria-pressed={newsFilter === cat.id}
               onClick={() => setNewsFilter(cat.id)}
-              className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition ${
+              className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 py-1.5 text-[13px] font-medium transition ${
                 newsFilter === cat.id
-                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
-                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
+                  ? 'border-cyan-400 font-semibold text-cyan-200'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
               {cat.icon}

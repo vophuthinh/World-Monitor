@@ -17,7 +17,7 @@ export function InvestmentCompassSection({
   return (
       <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-200">
+          <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
             <Target size={14} weight="duotone" className="shrink-0 text-cyan-400" />
             <span>KHẨU VỊ RỦI RO &amp; TÍN HIỆU THỊ TRƯỜNG</span>
           </h2>
@@ -83,7 +83,7 @@ export function InvestmentCompassSection({
               </li>
             ))}
           </ul>
-          <p className="mt-2 flex items-start gap-1.5 rounded border border-slate-700 bg-[#0a1220] px-2.5 py-1.5 text-[11px] leading-snug text-slate-300">
+          <p className="mt-2 flex items-start gap-1.5 rounded border border-slate-700 bg-[#0a1220] px-2.5 py-1.5 text-xs leading-snug text-slate-300">
             <Warning size={13} weight="duotone" aria-hidden="true" className="mt-0.5 shrink-0 text-amber-300" />
             <span>
               Chỉ mô tả trạng thái, không phải khuyến nghị đầu tư: kiểm định 2019-2026 (thiếu một số đầu vào) cho thấy <strong className="text-slate-100">điểm cao không báo trước lợi nhuận cao hơn</strong>.
@@ -94,7 +94,7 @@ export function InvestmentCompassSection({
             <div className="mt-2 rounded-md border border-slate-800 bg-[#0a1220] p-2.5 font-mono">
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-xs">
                 <span className="font-semibold text-slate-200">5 nhân tố trạng thái &amp; rủi ro</span>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-xs text-slate-400">
                   {missingPillarCount > 0
                     ? `${missingPillarCount}/5 thiếu dữ liệu (tạm tính 52)`
                     : 'Trọng số 100%'}
@@ -168,13 +168,13 @@ export function InvestmentCompassSection({
                     {sig.valueDisplay}
                   </span>
                 </div>
-                <div className="mt-0.5 text-[11px] leading-snug text-slate-400">
+                <div className="mt-0.5 text-xs leading-snug text-slate-400">
                   {sig.subtext}
                 </div>
               </div>
               <div className="mt-1.5">
                 <span
-                  className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
+                  className={`inline-block rounded border px-1.5 py-0.5 font-mono text-xs font-semibold ${
                     sig.tone === 'bullish'
                       ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                       : sig.tone === 'bearish'

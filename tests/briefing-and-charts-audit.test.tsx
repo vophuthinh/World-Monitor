@@ -170,14 +170,14 @@ describe('Task 2: index.html, index.css & KeywordCloudSection', () => {
     expect(html).not.toContain('tilecache.rainviewer.com');
   });
 
-  it('configures pointer cursors, 5.5rem list rail, differentiated light-mode cyan/yellow, and warm dark-mode policy purple in index.css', () => {
+  it('configures pointer cursors, 5.5rem list rail, differentiated light-mode cyan/yellow, and warm dark-mode policy amber in index.css', () => {
     const css = readFileSync(resolve(ROOT_DIR, 'client/src/index.css'), 'utf8');
     expect(css).toMatch(/button:not\(:disabled\)[\s\S]*?cursor:\s*pointer/);
     expect(css).toContain('grid-template-columns: 5.5rem minmax(0, 72rem);');
-    expect(css).toContain('--color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0e7490; --color-cyan-400: #0e7490;');
+    expect(css).toContain('--color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0d7480; --color-cyan-400: #0d7480;');
     expect(css).toContain('--color-yellow-300: #854d0e; --color-yellow-400: #854d0e;');
-    expect(css).toContain('rgba(168, 85, 247, 0.18)');
-    expect(css).toContain('#d8b4fe');
+    expect(css).toContain('rgba(245, 158, 11, 0.16)');
+    expect(css).toMatch(/\.kw-chip\[data-kind="policy"\][\s\S]*?--kw-text: #fcd34d;/);
   });
 
   it('does not force system-ui font on KeywordCloudSection chips so IBM Plex Sans renders Vietnamese cleanly', async () => {

@@ -15,10 +15,10 @@ export function PolymarketSection({ top5HotPolymarket, predictionFlashes, stream
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
           <Fire size={13} className="text-cyan-400" weight="fill" />
           <span>Polymarket sôi động 24h</span>
-          <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+          <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             {streamConnected ? 'LIVE WS' : '45S LIVE'}
           </span>
@@ -73,7 +73,7 @@ export function PolymarketSection({ top5HotPolymarket, predictionFlashes, stream
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                        className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 font-mono text-xs font-bold ${
                           idx === 0
                             ? 'border-cyan-500/45 bg-cyan-500/15 text-cyan-200'
                             : 'border-slate-800 bg-[#0a1220] text-slate-300'
@@ -82,7 +82,7 @@ export function PolymarketSection({ top5HotPolymarket, predictionFlashes, stream
                         #{idx + 1}
                       </span>
                       {item.outcomeLabel && (
-                        <span className="truncate rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-300">
+                        <span className="truncate rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-xs font-medium text-slate-300">
                           {item.outcomeLabel}
                         </span>
                       )}

@@ -49,6 +49,8 @@ import {
   GITHUB_TRENDING_WEEKLY_URL,
   HF_DAILY_PAPERS_URL,
   INFRA_STATUS_TARGETS,
+  NCA_VN_EVENTS_JSON_URL,
+  NCA_VN_NEWS_JSON_URL,
   RANSOMWARE_LIVE_RECENT_URL,
   TECH_CYBER_FEEDS,
   type TechFeedDefinition,
@@ -56,13 +58,17 @@ import {
 import {
   type CisaKevPayload,
   type HuggingFaceDailyPaperEntry,
+  NCA_VIETNAM_SOURCE_NAME,
+  type NcaVietnamArticleEntry,
   type RansomwareLiveVictim,
   type RawGitHubSecurityAdvisory,
   type StatuspageSummaryPayload,
+  buildNcaVietnamArticleUrl,
   normalizeAzureStatusRss,
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
   normalizeHuggingFaceDailyPapers,
+  normalizeNcaVietnamArticles,
   normalizeRansomwareLiveVictims,
   normalizeStatuspageSummary,
   parseGitHubTrendingHtml,
@@ -71,15 +77,21 @@ import {
 export {
   type CisaKevPayload,
   type HuggingFaceDailyPaperEntry,
+  NCA_VIETNAM_SOURCE_NAME,
+  NCA_VN_EVENTS_JSON_URL,
+  NCA_VN_NEWS_JSON_URL,
+  type NcaVietnamArticleEntry,
   type RansomwareLiveVictim,
   type RawGitHubSecurityAdvisory,
   type StatuspageSummaryPayload,
   TECH_CYBER_FEEDS,
   type TechFeedDefinition,
+  buildNcaVietnamArticleUrl,
   normalizeAzureStatusRss,
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
   normalizeHuggingFaceDailyPapers,
+  normalizeNcaVietnamArticles,
   normalizeRansomwareLiveVictims,
   normalizeStatuspageSummary,
   parseGitHubTrendingHtml,
@@ -205,6 +217,16 @@ function isMicrosoftFeedNoise(title: string, url: string, feed: TechFeedDefiniti
   return false;
 }
 
+const EXCERPT_CHARS = 800;
+
+/** Nội dung bài trong feed, bỏ thẻ HTML; không có thì agent chỉ còn mỗi tiêu đề để viết. */
+function feedExcerpt(entry: any): string | undefined {
+  const raw = entry?.['content:encoded'] ?? entry?.content ?? entry?.description ?? entry?.summary
+    ?? entry?.['media:group']?.['media:description'];
+  const text = cleanNodeText(raw).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return text ? text.slice(0, EXCERPT_CHARS) : undefined;
+}
+
 export function parseTechFeedXml(
   xml: string,
   feed: TechFeedDefinition,
@@ -282,7 +304,11 @@ export function parseTechFeedXml(
     out.push({
       id: `tech:${feed.name}:${url}`,
       title: displayTitle,
-      titleVi: feed.subCategory === 'vn_tech' || isReleaseFeed ? displayTitle : undefined,
+      titleVi:
+        feed.subCategory === 'vn_tech' || isReleaseFeed || /tapchianninhmang\.vn/i.test(feed.url)
+          ? displayTitle
+          : undefined,
+      excerpt: feedExcerpt(entry),
       source: feed.name,
       subCategory: feed.subCategory,
       ...(feed.msTopic ? { msTopic: feed.msTopic } : {}),
@@ -514,7 +540,11 @@ const needsRelevanceJudging = (item: {
   subCategory?: TechSubCategory;
   msOrigin?: TechFeedDefinition['msOrigin'];
 }): boolean =>
-  canClusterTechStory(item) && (item.subCategory !== 'microsoft' || GENERAL_PRESS_RE.test(item.source));
+  canClusterTechStory(item) &&
+  item.subCategory !== 'vn_tech' && // Nguồn Việt: chỉ lọc quảng cáo, theo yêu cầu người dùng.
+  item.source !== NCA_VIETNAM_SOURCE_NAME &&
+  !item.source.startsWith('Tạp chí An ninh mạng') &&
+  (item.subCategory !== 'microsoft' || GENERAL_PRESS_RE.test(item.source));
 
 export function isTechArticle(item: {
   source: string;
@@ -574,6 +604,8 @@ export async function fetchTechCyberIntelligence(
     ghMalwarePayload,
     hfPapersPayload,
     ransomwarePayload,
+    ncaNewsPayload,
+    ncaEventsPayload,
     hnResult,
     ghDailyRepos,
     ghWeeklyRepos,
@@ -613,6 +645,16 @@ export async function fetchTechCyberIntelligence(
       timeoutMs: 6_500,
       retries: 0,
       userAgent: NAMED_APP_UA,
+    }).catch(() => null),
+    fetchJsonWithTimeout<unknown>(NCA_VN_NEWS_JSON_URL, {
+      timeoutMs: 6_500,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    }).catch(() => null),
+    fetchJsonWithTimeout<unknown>(NCA_VN_EVENTS_JSON_URL, {
+      timeoutMs: 6_500,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
     }).catch(() => null),
     fetchHackerNewsTop().catch(() => []),
     fetchGitHubTrendingPeriod(GITHUB_TRENDING_DAILY_URL, 'daily').catch(() => []),
@@ -680,6 +722,16 @@ export async function fetchTechCyberIntelligence(
     if (rwItems.length > 0) {
       activeSourceCount += 1;
       rawItems.push(...rwItems);
+    }
+  }
+
+  if (ncaNewsPayload || ncaEventsPayload) {
+    const ncaItems = normalizeNcaVietnamArticles(ncaNewsPayload, ncaEventsPayload, now);
+    if (ncaItems.length > 0) {
+      activeSourceCount +=
+        (Array.isArray(ncaNewsPayload) && ncaNewsPayload.length > 0 ? 1 : 0) +
+        (Array.isArray(ncaEventsPayload) && ncaEventsPayload.length > 0 ? 1 : 0);
+      rawItems.push(...ncaItems);
     }
   }
 
