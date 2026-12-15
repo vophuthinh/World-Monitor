@@ -564,11 +564,12 @@ export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   ]);
 
   const rssItems: NewsItem[] = [];
-  const apiItems: NewsItem[] = [];
   let curatedFeedItems = 0; // USGS alone must not count as curated RSS
   for (const res of feedResults) if (res.status === 'fulfilled') { rssItems.push(...res.value); curatedFeedItems += res.value.length; }
   for (const res of usgsResult) if (res.status === 'fulfilled') rssItems.push(...res.value);
-  for (const res of apiResult) if (res.status === 'fulfilled') apiItems.push(...res.value);
+  const apiRaw: NewsItem[] = [];
+  for (const res of apiResult) if (res.status === 'fulfilled') apiRaw.push(...res.value);
+  const apiItems = deduplicateNewsItems(apiRaw); // count distinct stories before reserving RSS slots
 
   // Cached API headlines alone must not replace the last full snapshot.
   if (curatedFeedItems === 0) {
