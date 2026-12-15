@@ -30,6 +30,7 @@ import { TheaterPostureSection } from './TheaterPostureSection';
 import { WatchlistSection } from './WatchlistSection';
 import type { ResolvedCloudWord } from '@shared/keyword-cloud';
 import { KeywordCloudSection } from './KeywordCloudSection';
+import { LeadStoriesSection } from './LeadStoriesSection';
 import { TrendingSpikesSection } from './TrendingSpikesSection';
 import { InstabilityIndexSection } from './InstabilityIndexSection';
 import { GoogleTrendsSection } from './GoogleTrendsSection';
@@ -392,6 +393,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           <a onClick={(e) => handleSectionJump(e, 'intel-feeds')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 text-cyan-300 transition hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
         </nav>
       </header>
+      <LeadStoriesSection news={news} translateVi={translateVi} />
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}
       <ThreatSummaryBar globalThreat={globalThreat} vessels={vessels} cyberThreats={cyberThreats} translateVi={translateVi} onToggleTranslateVi={onToggleTranslateVi} />
 

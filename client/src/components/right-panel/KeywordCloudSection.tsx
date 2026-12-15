@@ -13,10 +13,6 @@ const MAX_WORDS = 24;
 const MIN_PX = 13;
 const MAX_PX = 26;
 
-// Visual order only: biggest words in the middle, smaller ones alternating outward, so the
-// cloud reads as a shape. DOM order stays by rank for keyboard and screen readers.
-const cloudOrder = (rank: number) => (rank % 2 === 0 ? 1000 + rank : 1000 - rank);
-
 export function KeywordCloudSection({
   words,
   onPick,
@@ -40,8 +36,8 @@ export function KeywordCloudSection({
         <span className="text-xs text-slate-400">Đang được tìm kiếm, đọc và bàn tán nhiều nhất trên mạng</span>
       </div>
 
-      <ul className="mt-3 flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1 px-1 py-0.5 sm:mt-4 sm:gap-x-5 sm:gap-y-1.5 sm:px-2 sm:py-1">
-        {shown.map((w, rank) => {
+      <ul className="kw-rank mt-3 grid gap-x-6 gap-y-0.5 @2xl:grid-cols-2">
+        {shown.map((w) => {
           // Long phrases would dominate at full size, so cap them by length.
           const lenCap = w.term.length > 28 ? 15 : w.term.length > 18 ? 19 : MAX_PX;
           const px = Math.min(lenCap, Math.round(MIN_PX + (w.weight / maxWeight) ** 1.4 * (MAX_PX - MIN_PX)));
@@ -51,17 +47,17 @@ export function KeywordCloudSection({
               : `${KIND_LABEL[w.kind]}${w.note ? ` · ${w.note}` : ''}${w.leadHeadline ? `\n— ${w.leadHeadline}` : ''}`;
           const ariaLabel = `${w.term}${w.context ? `, ${w.context}` : ''} — ${KIND_LABEL[w.kind]}${w.docs > 0 ? `, ${w.docs} bài trong 24 giờ` : ''}${w.surging ? ', đang tăng tốc' : ''}`;
           return (
-            <li key={`${w.kind}:${w.term}`} style={{ order: cloudOrder(rank) }}>
+            <li key={`${w.kind}:${w.term}`}>
               <button
                 type="button"
                 data-kind={w.kind}
                 onClick={() => onPick(w)}
                 title={tooltip}
                 aria-label={ariaLabel}
-                style={{ '--kw-size': `${px}px` } as CSSProperties}
-                className="kw-chip inline-flex items-baseline gap-1 rounded px-1 py-0.5 font-semibold leading-tight tracking-tight transition sm:px-1.5"
+                style={{ '--kw-size': `${px}px`, '--kw-w': `${Math.round(8 + (w.weight / maxWeight) ** 1.4 * 92)}%` } as CSSProperties}
+                className="kw-chip flex w-full items-baseline gap-1.5 rounded px-1.5 py-1 text-left font-semibold leading-tight transition"
               >
-                <span>{w.term}</span>
+                <span className="min-w-0 truncate">{w.term}</span>
                 {w.context && <span className="text-xs font-normal text-slate-400">{w.context}</span>}
                 {w.surging && (
                   <Fire
@@ -73,7 +69,7 @@ export function KeywordCloudSection({
                   />
                 )}
                 {w.docs > 0 && (
-                  <sup className="font-mono text-xs font-medium text-slate-400 tabular-nums">{w.docs}</sup>
+                  <sup className="ml-auto pl-2 text-xs font-medium text-slate-400 tabular-nums">{w.docs}</sup>
                 )}
               </button>
             </li>
@@ -99,7 +95,7 @@ export function KeywordCloudSection({
             Tăng tốc 6h
           </span>
         )}
-        <span className="ml-1">Chữ càng to càng được quan tâm nhiều. Bấm để mở nguồn gốc.</span>
+        <span className="ml-1">Thanh càng dài càng được quan tâm nhiều. Bấm để mở nguồn gốc.</span>
       </div>
     </section>
   );

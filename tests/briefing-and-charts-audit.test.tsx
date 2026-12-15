@@ -197,7 +197,7 @@ describe('Task 2: index.html, index.css & KeywordCloudSection', () => {
     expect(chip!.className).not.toContain('system-ui');
     expect(chip!.style.getPropertyValue('--kw-size')).toBe('26px');
     const css = readFileSync(resolve(ROOT_DIR, 'client/src/index.css'), 'utf8');
-    expect(css).toContain('clamp(12px, calc(var(--kw-size, 14px) * 0.72), 26px)');
+    expect(css).toContain('.kw-rank .kw-chip::after');
   });
 });
 

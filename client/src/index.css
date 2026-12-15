@@ -521,13 +521,21 @@ dialog.command-palette-dialog::backdrop {
 .kw-chip {
   cursor: pointer;
   color: var(--kw-text);
-  font-size: clamp(12px, calc(var(--kw-size, 14px) * 0.72), 26px);
+  font-size: 14px;
+  position: relative;
 }
 
-@media (min-width: 640px) {
-  .kw-chip {
-    font-size: var(--kw-size, 14px);
-  }
+/* Ranked list: a thin bar under each term, its length is the term's weight (--kw-w). */
+.kw-rank .kw-chip::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  bottom: 0;
+  height: 2px;
+  width: calc(var(--kw-w, 10%) - 12px);
+  border-radius: 1px;
+  background: var(--kw-accent);
+  opacity: 0.55;
 }
 
 .kw-chip:hover {
