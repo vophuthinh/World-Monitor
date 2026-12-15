@@ -565,11 +565,13 @@ export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
 
   const rssItems: NewsItem[] = [];
   const apiItems: NewsItem[] = [];
-  for (const res of [...feedResults, ...usgsResult]) if (res.status === 'fulfilled') rssItems.push(...res.value);
+  let curatedFeedItems = 0; // USGS alone must not count as curated RSS
+  for (const res of feedResults) if (res.status === 'fulfilled') { rssItems.push(...res.value); curatedFeedItems += res.value.length; }
+  for (const res of usgsResult) if (res.status === 'fulfilled') rssItems.push(...res.value);
   for (const res of apiResult) if (res.status === 'fulfilled') apiItems.push(...res.value);
 
   // Cached API headlines alone must not replace the last full snapshot.
-  if (rssItems.length === 0) {
+  if (curatedFeedItems === 0) {
     throw new Error('All curated RSS feeds failed or timed out');
   }
 
@@ -577,7 +579,7 @@ export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   // Cut the RSS window first, then merge the API items (already capped per source) into it.
   const rssWindow = deduplicateNewsItems(rssItems)
     .sort((a, b) => b.publishedAt - a.publishedAt)
-    .slice(0, Math.max(100, NEWS_WINDOW - apiItems.length)); // RSS + API together stay within the window
+    .slice(0, NEWS_WINDOW - apiItems.length); // RSS + API together stay within the window
   const sorted = deduplicateNewsItems([...rssWindow, ...apiItems]).sort((a, b) => b.publishedAt - a.publishedAt);
   return globalViTranslator.enrichNewsItems(sorted);
 }
