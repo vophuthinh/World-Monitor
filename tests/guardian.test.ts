@@ -13,7 +13,7 @@ describe('guardian budget', () => {
     process.env.GUARDIAN_API_KEY = 'k';
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })));
   });
-  afterEach(() => { vi.unstubAllGlobals(); delete process.env.GUARDIAN_API_KEY; });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.GUARDIAN_API_KEY; delete process.env.API_BUDGET_DIR; });
 
   it('parses webPublicationDate', () => {
     expect(normalizeGuardian(body, 'world')[0].publishedAt).toBe(Date.parse('2026-12-15T01:00:00Z'));
@@ -32,6 +32,7 @@ describe('guardian budget', () => {
 });
 
 describe('guardian item share per query', () => {
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.GUARDIAN_API_KEY; delete process.env.API_BUDGET_DIR; });
   it('a fresher query cannot take every slot', async () => {
     process.env.API_BUDGET_DIR = mkdtempSync(join(tmpdir(), 'budget-'));
     process.env.GUARDIAN_API_KEY = 'k';
@@ -48,7 +49,5 @@ describe('guardian item share per query', () => {
     const tags = new Set(items.map((x) => x.title[0]));
     expect(tags).toEqual(new Set(['w', 'v', 'b', 'd']));
     expect(items.length).toBeLessThanOrEqual(14);
-    vi.unstubAllGlobals();
-    delete process.env.GUARDIAN_API_KEY;
   });
 });

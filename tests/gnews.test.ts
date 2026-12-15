@@ -13,7 +13,7 @@ describe('gnews budget', () => {
     process.env.GNEWS_API_KEY = 'k';
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })));
   });
-  afterEach(() => { vi.unstubAllGlobals(); delete process.env.GNEWS_API_KEY; });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.GNEWS_API_KEY; delete process.env.API_BUDGET_DIR; });
 
   it('parses publishedAt', () => {
     expect(normalizeGnews(body, 'world')[0].publishedAt).toBe(Date.parse('2026-12-15T01:00:00Z'));

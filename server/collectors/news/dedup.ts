@@ -253,6 +253,14 @@ const OUTLET_BY_HOST: Readonly<Record<string, string>> = {
   'vietstock.vn': 'Vietstock',
   'vneconomy.vn': 'VnEconomy',
   'vietnambiz.vn': 'VietnamBiz',
+  'nld.com.vn': 'Người Lao Động',
+  'tiasang.com.vn': 'Tia Sáng',
+  'aljazeera.com': 'Al Jazeera',
+  'bbc.co.uk': 'BBC',
+  'bbc.com': 'BBC',
+  'cnbc.com': 'CNBC',
+  'marketwatch.com': 'MarketWatch',
+  'theguardian.com': 'The Guardian',
 };
 
 export function extractOutletRootName(source: string): string {

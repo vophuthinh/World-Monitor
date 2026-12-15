@@ -13,7 +13,7 @@ describe('newsdata budget', () => {
     process.env.NEWSDATA_API_KEY = 'k';
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })));
   });
-  afterEach(() => { vi.unstubAllGlobals(); delete process.env.NEWSDATA_API_KEY; });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.NEWSDATA_API_KEY; delete process.env.API_BUDGET_DIR; });
 
   it('parses UTC pubDate', () => {
     expect(normalizeNewsdata(body, 'world')[0].publishedAt).toBe(Date.parse('2026-12-15T01:00:00Z'));
@@ -36,7 +36,7 @@ describe('newsdata budget', () => {
 });
 
 describe('newsdata persisted budget', () => {
-  it('survives a restart and stops on 429 until the next day', async () => {
+  it('a 429 spends the whole period budget and persists it', async () => {
     process.env.API_BUDGET_DIR = mkdtempSync(join(tmpdir(), 'budget-'));
     process.env.NEWSDATA_API_KEY = 'k';
     resetNewsdataStateForTest();
@@ -61,6 +61,9 @@ describe('outlet root', () => {
     expect(root('Báo VietNamNet (Google News)')).toBe(root('VietNamNet Kinh doanh'));
     expect(root('The Guardian (API)')).toBe(root('The Guardian World'));
     expect(root('Al Jazeera English (newsapi.org)')).toBe(root('Al Jazeera'));
+    expect(root('aljazeera.com (worldnewsapi)')).toBe(root('Al Jazeera'));
+    expect(root('bbc.co.uk (worldnewsapi)')).toBe(root('BBC World'));
+    expect(root('nld.com.vn (currents)')).toBe(root('Người Lao Động Kinh tế'));
     expect(root('Reuters (newsapi.org)')).not.toBe(root('BBC World'));
   });
 });

@@ -14,7 +14,7 @@ const CYBER_RE = /(?<![\p{L}\p{N}])(?:hack(?:ed|ers?|ing)?|cyber\w*|ransomware|m
 // Vietnamese outlets cover world affairs too; a story about foreign events with no Vietnamese anchor goes to the world tab.
 const word = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, 'iu');
 const FOREIGN_RE = word(
-  'Nga|Ukraine|Mỹ|Hoa Kỳ|Trung Quốc|Israel|Iran|Gaza|Palestine|châu Âu|EU|NATO|G20|G7|Liên Hợp Quốc|LHQ|Trump|Putin|Tập Cận Bình|Venezuela|Syria|Triều Tiên|Hàn Quốc|Nhật Bản|Đài Loan|Ấn Độ|Thái Lan|Philippines|Indonesia|Pháp|Đức|Anh|Brazil|Nigeria',
+  'Nga|Ukraine|Mỹ(?! phẩm)|Hoa Kỳ|Trung Quốc|Israel|Iran|Gaza|Palestine|châu Âu|EU|NATO|G20|G7|Liên Hợp Quốc|LHQ|Trump|Putin|Tập Cận Bình|Venezuela|Syria|Triều Tiên|Hàn Quốc|Nhật Bản|Đài Loan|Ấn Độ|Thái Lan|Philippines|Indonesia|nước Pháp|nước Đức|nước Anh|Vương quốc Anh|Brazil|Nigeria',
 );
 const DOMESTIC_RE = word(
   'Việt Nam|VN|Hà Nội|TP\\.? ?HCM|Sài Gòn|Đà Nẵng|Huế|Hải Phòng|Cần Thơ|tỉnh|Quốc hội|Chính phủ|Thủ tướng|Tổng Bí thư|Chủ tịch nước|Bộ Công an|Bộ Quốc phòng|Tô Lâm|công an|VN-Index|NHNN|Biển Đông|Hoàng Sa|Trường Sa',
@@ -111,9 +111,14 @@ export function createQuotaSource<R>(cfg: QuotaSourceConfig<R>) {
 
   /** Fresh entries, newest first within each query, taken round-robin so every query gets a slot and the total stays <= maxItems. */
   const pick = (now: number): NewsItem[] => {
+    const seen = new Set<string>(); // two queries can return the same story; it must take one slot
     const lists = [...cache.values()]
       .filter((c) => now - c.at <= maxAgeMs)
-      .map((c) => [...c.items].sort((a, b) => b.publishedAt - a.publishedAt));
+      .map((c) =>
+        [...c.items]
+          .sort((a, b) => b.publishedAt - a.publishedAt)
+          .filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true))),
+      );
     const out: NewsItem[] = [];
     for (let rank = 0; out.length < cfg.maxItems && lists.some((l) => l.length > rank); rank++) {
       for (const l of lists) if (l[rank] && out.length < cfg.maxItems) out.push(l[rank]);

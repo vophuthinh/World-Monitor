@@ -25,7 +25,7 @@ export function normalizeOpenWebNinja(data: OpenWebNinjaResponse, category: News
     const ts = Date.parse(a.published_datetime_utc ?? '');
     const loc = matchGeoLocation(title);
     out.push({
-      id: `owninja:${a.article_id?.slice(-40) ?? url}`,
+      id: `owninja:${a.article_id ?? url}`,
       title,
       ...(category === 'vietnam' || isLikelyVietnamese(title) ? { titleVi: title } : {}),
       source: `${a.source_name || new URL(url).hostname.replace(/^www\./, '')} (Google News)`,
