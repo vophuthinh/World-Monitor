@@ -257,7 +257,8 @@ const OUTLET_BY_HOST: Readonly<Record<string, string>> = {
 
 export function extractOutletRootName(source: string): string {
   const stripped = source.trim().replace(AGGREGATOR_SUFFIX_RE, '');
-  const s = OUTLET_BY_HOST[stripped.toLowerCase().replace(/^www\./, '')] ?? stripped;
+  const hostKey = stripped.toLowerCase().replace(/^www\./, '');
+  const s = Object.hasOwn(OUTLET_BY_HOST, hostKey) ? OUTLET_BY_HOST[hostKey] : stripped;
   const noBao = s.replace(/^Báo\s+/i, ''); // only used to match a known outlet; unknown names keep "Báo".
   const prefixes = [
     'The Guardian',

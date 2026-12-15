@@ -89,7 +89,7 @@ export function isPrivateOrReservedHost(rawHost: string): boolean {
   return false;
 }
 
-const CREDENTIAL_HEADER_RE = /^(?:authorization|proxy-authorization|cookie|x-api-key|x-goog-api-key|x-auth-token)$/i;
+const CREDENTIAL_HEADER_RE = /^(?:authorization|proxy-authorization|cookie|x-api-key|api-key|x-access-key|x-rapidapi-key|x-goog-api-key|x-auth-token)$/i;
 
 /** Like fetch's own redirect handling: never forward credentials to another origin. */
 export function stripCredentialHeaders(headers: Record<string, string>): Record<string, string> {

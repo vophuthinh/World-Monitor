@@ -18,11 +18,11 @@ describe('currents budget', () => {
   it('parses published as UTC', () => {
     expect(normalizeCurrents(body, 'world')[0].publishedAt).toBe(Date.parse('2026-12-15T01:00:00Z'));
   });
-  it('one call per 15 min, <=96 in a day of per-minute polling', async () => {
+  it('one call per 15 min, exactly 96 in a day of per-minute polling', async () => {
     const f = fetch as unknown as ReturnType<typeof vi.fn>;
     const d = Date.UTC(2026, 11, 16);
     for (let i = 0; i < 1440; i++) await fetchCurrents(d + i * 60_000);
-    expect(f.mock.calls.length).toBeLessThanOrEqual(96);
+    expect(f.mock.calls.length).toBe(96);
   });
   it('no key, no call', async () => {
     delete process.env.CURRENTS_API_KEY;

@@ -58,7 +58,7 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'Release · LangGraph', subCategory: 'github_release', url: 'https://github.com/langchain-ai/langgraph/releases.atom', maxItems: 2 },
   { name: 'Release · Cline AI', subCategory: 'github_release', url: 'https://github.com/cline/cline/releases.atom', maxItems: 2 },
 
-  // 2. National CERTs, APT Threat Labs, Cloud/RCE & OSS Supply-Chain Security (42 verified feeds)
+  // 2. National CERTs, APT Threat Labs, Cloud/RCE & OSS Supply-Chain Security (43 verified feeds)
   {
     name: 'Cục ATTT · VNCERT & NCA VN',
     subCategory: 'cyber',

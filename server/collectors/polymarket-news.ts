@@ -535,8 +535,6 @@ async function mapFeedsWithConcurrency<T, R>(
   return out;
 }
 
-const KEYED_API_ID_RE = /^(newsdata|gnews|currents|guardian|newsapi|worldnews|owninja|rapid-gnews):/;
-
 export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   const now = Date.now();
   const [feedResults, usgsResult, apiResult] = await Promise.all([
@@ -563,24 +561,20 @@ export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
     Promise.allSettled([fetchNewsdata(now), fetchGnews(now), fetchCurrents(now), fetchGuardian(now), fetchNewsapi(now), fetchWorldNews(now), fetchOpenWebNinja(now), fetchRapidGnews(now)]),
   ]);
 
-  const collected: NewsItem[] = [];
-  for (const res of [...feedResults, ...usgsResult, ...apiResult]) {
-    if (res.status === 'fulfilled') {
-      collected.push(...res.value);
-    }
-  }
+  const rssItems: NewsItem[] = [];
+  const apiItems: NewsItem[] = [];
+  for (const res of [...feedResults, ...usgsResult]) if (res.status === 'fulfilled') rssItems.push(...res.value);
+  for (const res of apiResult) if (res.status === 'fulfilled') apiItems.push(...res.value);
 
-  if (collected.length === 0) {
+  if (rssItems.length + apiItems.length === 0) {
     throw new Error('All curated RSS feeds failed or timed out');
   }
 
-  const deduped = deduplicateNewsItems(collected);
   // The keyed APIs lag 12-24 h on free plans, so a plain newest-first cut would drop all of them.
-  // They are already capped per source; keep them outside the RSS window.
-  const newestFirst = deduped.sort((a, b) => b.publishedAt - a.publishedAt);
-  const sorted = [
-    ...newestFirst.filter((i) => !KEYED_API_ID_RE.test(i.id)).slice(0, 150),
-    ...newestFirst.filter((i) => KEYED_API_ID_RE.test(i.id)),
-  ].sort((a, b) => b.publishedAt - a.publishedAt);
+  // Cut the RSS window first, then merge the API items (already capped per source) into it.
+  const rssWindow = deduplicateNewsItems(rssItems)
+    .sort((a, b) => b.publishedAt - a.publishedAt)
+    .slice(0, 150);
+  const sorted = deduplicateNewsItems([...rssWindow, ...apiItems]).sort((a, b) => b.publishedAt - a.publishedAt);
   return globalViTranslator.enrichNewsItems(sorted);
 }

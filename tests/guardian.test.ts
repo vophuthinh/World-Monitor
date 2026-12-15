@@ -18,11 +18,11 @@ describe('guardian budget', () => {
   it('parses webPublicationDate', () => {
     expect(normalizeGuardian(body, 'world')[0].publishedAt).toBe(Date.parse('2026-12-15T01:00:00Z'));
   });
-  it('one call per 10 min, <=144 in a day of per-minute polling', async () => {
+  it('one call per 10 min, exactly 144 in a day of per-minute polling', async () => {
     const f = fetch as unknown as ReturnType<typeof vi.fn>;
     const d = Date.UTC(2026, 11, 16);
     for (let i = 0; i < 1440; i++) await fetchGuardian(d + i * 60_000);
-    expect(f.mock.calls.length).toBeLessThanOrEqual(144);
+    expect(f.mock.calls.length).toBe(144);
   });
   it('no key, no call', async () => {
     delete process.env.GUARDIAN_API_KEY;
@@ -47,7 +47,7 @@ describe('guardian item share per query', () => {
     for (let i = 0; i < 4; i++) items = await fetchGuardian(Date.UTC(2026, 11, 15, 12) + i * 11 * 60_000);
     const tags = new Set(items.map((x) => x.title[0]));
     expect(tags).toEqual(new Set(['w', 'v', 'b', 'd']));
-    expect(items.length).toBeLessThanOrEqual(16);
+    expect(items.length).toBeLessThanOrEqual(14);
     vi.unstubAllGlobals();
     delete process.env.GUARDIAN_API_KEY;
   });

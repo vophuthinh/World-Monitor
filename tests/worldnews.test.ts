@@ -18,11 +18,11 @@ describe('worldnews budget', () => {
   it('parses publish_date', () => {
     expect(normalizeWorldNews(body, 'world')[0].publishedAt).toBe(Date.parse('2026-12-15T01:00:00Z'));
   });
-  it('one call per 10 min, <=144 in a day of per-minute polling', async () => {
+  it('one call per 60 min, exactly 24 in a day of per-minute polling', async () => {
     const f = fetch as unknown as ReturnType<typeof vi.fn>;
     const d = Date.UTC(2026, 11, 16);
     for (let i = 0; i < 1440; i++) await fetchWorldNews(d + i * 60_000);
-    expect(f.mock.calls.length).toBeLessThanOrEqual(144);
+    expect(f.mock.calls.length).toBe(24);
   });
   it('no key, no call', async () => {
     delete process.env.WORLDNEWS_API_KEY;

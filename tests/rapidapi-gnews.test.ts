@@ -20,11 +20,11 @@ describe('rapidapi-gnews monthly budget', () => {
   it('parses epoch-ms timestamp', () => {
     expect(normalizeRapidGnews(body, 'world')[0].publishedAt).toBe(1797319020000);
   });
-  it('one call per 62 h, at most 12 in a 31-day month polled every 10 min', async () => {
+  it('one call per 62 h, exactly 12 in a 31-day month polled every 10 min', async () => {
     const f = fetch as unknown as ReturnType<typeof vi.fn>;
     const t0 = Date.UTC(2026, 11, 1);
     for (let i = 0; i < 31 * 144; i++) await fetchRapidGnews(t0 + i * 600_000);
-    expect(f.mock.calls.length).toBeLessThanOrEqual(12);
+    expect(f.mock.calls.length).toBe(12);
   });
   it('a restart keeps the last items and does not spend a call', async () => {
     const f = fetch as unknown as ReturnType<typeof vi.fn>;

@@ -18,15 +18,15 @@ describe('newsdata budget', () => {
   it('parses UTC pubDate', () => {
     expect(normalizeNewsdata(body, 'world')[0].publishedAt).toBe(Date.parse('2026-12-15T01:00:00Z'));
   });
-  it('one call per 20 min, never over cap', async () => {
+  it('exactly one call per 20 min', async () => {
     const t0 = Date.UTC(2026, 11, 15);
     for (let i = 0; i < 200; i++) await fetchNewsdata(t0 + i * 60_000); // 200 min
     const f = fetch as unknown as ReturnType<typeof vi.fn>;
-    expect(f.mock.calls.length).toBeLessThanOrEqual(14);
+    expect(f.mock.calls.length).toBe(10);
     f.mockClear();
     const d1 = Date.UTC(2026, 11, 16);
     for (let i = 0; i < 1440; i++) await fetchNewsdata(d1 + i * 60_000); // one full day, polled every minute
-    expect(f.mock.calls.length).toBeLessThanOrEqual(72);
+    expect(f.mock.calls.length).toBe(72);
   });
   it('no key, no call', async () => {
     delete process.env.NEWSDATA_API_KEY;
@@ -90,5 +90,26 @@ describe('category hygiene', () => {
     expect(byTitle['Bank raises interest rates']).toBe('finance');
     vi.unstubAllGlobals();
     delete process.env.GUARDIAN_API_KEY;
+  });
+});
+
+describe('vietnam vs world split', () => {
+  it('moves foreign-affairs headlines from Vietnamese outlets to world, keeps domestic ones', async () => {
+    process.env.API_BUDGET_DIR = mkdtempSync(join(tmpdir(), 'budget-'));
+    process.env.CURRENTS_API_KEY = 'k';
+    const { fetchCurrents, resetCurrentsStateForTest } = await import('../server/collectors/news/currents');
+    resetCurrentsStateForTest();
+    const t = (id: string, title: string) => ({ id, title, url: `https://x.test/${id}`, published: '2026-12-15 01:00:00 +0000' });
+    const resp = { status: 'ok', news: [
+      t('a', 'Nga nói về sự chỉ trích của châu Âu liên quan đến Ukraine tại G20'),
+      t('b', 'Tổng Bí thư Tô Lâm gặp Tổng thống Uzbekistan'),
+      t('c', 'Công an Huế khởi tố 79 vụ trong đợt cao điểm'),
+    ] };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(resp), { headers: { 'content-type': 'application/json' } })));
+    const out = await fetchCurrents(Date.UTC(2026, 11, 15, 12)); // first query is the Vietnamese one; 3 items per query
+    const cat = Object.fromEntries(out.map((x) => [x.url.slice(-1), x.category]));
+    expect(cat).toEqual({ a: 'world', b: 'vietnam', c: 'vietnam' });
+    vi.unstubAllGlobals();
+    delete process.env.CURRENTS_API_KEY;
   });
 });
