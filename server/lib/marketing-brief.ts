@@ -15,6 +15,7 @@ export type BriefItem = {
   publishedAt: number;
   url: string;
   summaryFacts: string[];
+  excerpt?: string;
 };
 
 const TECH_SUB_LABEL: Partial<Record<TechCyberItem['subCategory'], string>> = {
@@ -73,6 +74,7 @@ function mapTechItem(item: TechCyberItem, bucket: 'cyber' | 'ai' | 'microsoft' |
     publishedAt: item.publishedAt,
     url,
     summaryFacts,
+    ...(item.excerpt ? { excerpt: item.excerpt } : {}),
   };
 }
 

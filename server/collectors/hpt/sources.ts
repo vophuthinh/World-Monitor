@@ -3,6 +3,11 @@ import { XMLParser } from 'fast-xml-parser';
 import type { HptCompanyItem, HptFundamentals } from '@shared/types';
 import { DEFAULT_BROWSER_UA, fetchTextWithTimeout, isPrivateOrReservedHost, sanitizeHttpUrl } from '../../lib/http';
 import { decodeHtmlEntities } from '../polymarket-news';
+import {
+  NCA_VIETNAM_SOURCE_NAME,
+  type NcaVietnamArticleEntry,
+  buildNcaVietnamArticleUrl,
+} from '../tech/normalizers';
 import { setBounded } from '../../lib/bounded-map';
 import { ExternalRssFeedDef, HPT_RECRUITMENT_DOMAIN_RE, HPT_SELF_SOCIAL_URL_RE, HPT_TAX_CODE, classifyHptExternalItem, isAuthenticHptMention, isHptSelfSocialPost } from './config';
 
@@ -1110,6 +1115,58 @@ export function parseApifyLinkedinPostsJson(
       url: link,
       sentiment: classified.sentiment,
     });
+  }
+
+  return out;
+}
+
+export function parseNcaHptMentionsJson(
+  payloads: readonly unknown[],
+  fallbackNow = Date.now(),
+  customKeywords: readonly string[] = [],
+): HptCompanyItem[] {
+  const out: HptCompanyItem[] = [];
+  const seenUrls = new Set<string>();
+
+  for (const payload of payloads) {
+    if (!Array.isArray(payload)) continue;
+    for (const raw of payload as NcaVietnamArticleEntry[]) {
+      const title = decodeHtmlEntities(String(raw?.title ?? '').trim())
+        .replace(/\s+/g, ' ')
+        .trim();
+      const intro = decodeHtmlEntities(String(raw?.intro ?? '').replace(/<[^>]*>/g, ' '))
+        .replace(/\s+/g, ' ')
+        .trim();
+      const url = buildNcaVietnamArticleUrl(raw ?? {});
+      if (!title || !url || seenUrls.has(url)) continue;
+
+      if (!isAuthenticHptMention(title, intro, url, customKeywords, NCA_VIETNAM_SOURCE_NAME)) {
+        continue;
+      }
+      seenUrls.add(url);
+
+      const rawTs = Number(raw?.published_time ?? raw?.create_time);
+      const publishedAt =
+        Number.isFinite(rawTs) && rawTs > 0 ? Math.min(rawTs, fallbackNow) : fallbackNow;
+      const classified = classifyHptExternalItem(
+        title,
+        NCA_VIETNAM_SOURCE_NAME,
+        url,
+        'it_press_partner',
+        intro,
+      );
+
+      out.push({
+        id: `hpt-nca:${raw?.slug ?? url}`,
+        title,
+        category: classified.category,
+        badge: classified.badge,
+        source: NCA_VIETNAM_SOURCE_NAME,
+        publishedAt,
+        url,
+        sentiment: classified.sentiment,
+      });
+    }
   }
 
   return out;

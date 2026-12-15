@@ -8,8 +8,9 @@ import { dchartObservationTime, type VndDchartPayload } from './markets/vn-gold-
 import { maybeEnrichHptWithGroqSentiment } from './hpt/ai';
 import { getOptionalApifySocialMentions } from './hpt/apify-social';
 import { getHptCtBrandRadar } from './hpt/ct-radar';
+import { NCA_VN_EVENTS_JSON_URL, NCA_VN_NEWS_JSON_URL } from './tech/feeds';
 import { BAOMOI_HPT_SEARCH_URL, CAFEF_HPT_EVENTS_URL, CAFEF_HPT_NEWS_URL, DEFAULT_HPT_TELEGRAM_CHANNELS, HPT_EXTERNAL_FEEDS, HPT_FALSE_POSITIVE_NOISE_RE, HPT_HQ_LAT, HPT_HQ_LON, HPT_RECRUITMENT_DOMAIN_RE, HPT_RECRUITMENT_NOISE_RE, HPT_STATIC_DIRECTORY_URL_RE, HPT_TAX_CODE, REDDIT_HPT_SEARCH_URL, SIMPLIZE_HPT_SUMMARY_URL, areSameHptStory, isHptSelfSocialPost } from './hpt/config';
-import { GoogleCseSearchPayload, MetaGraphPostsPayload, RedditSearchPayload, SearxngSearchPayload, SerperSearchPayload, SimplizeSummaryPayload, enrichTopDisclosuresWithPdfLinks, normalizeSimplizeHptSummary, parseBaoMoiHptSearchHtml, parseCafeFHptDisclosuresHtml, parseGoogleCseHptSearchJson, parseHptExternalRss, parseMetaPageMentionsJson, parseRedditHptSearchJson, parseSearxngHptSearchJson, parseSerperHptSearchJson, parseTelegramPublicChannelHtml } from './hpt/sources';
+import { GoogleCseSearchPayload, MetaGraphPostsPayload, RedditSearchPayload, SearxngSearchPayload, SerperSearchPayload, SimplizeSummaryPayload, enrichTopDisclosuresWithPdfLinks, normalizeSimplizeHptSummary, parseBaoMoiHptSearchHtml, parseCafeFHptDisclosuresHtml, parseGoogleCseHptSearchJson, parseHptExternalRss, parseMetaPageMentionsJson, parseNcaHptMentionsJson, parseRedditHptSearchJson, parseSearxngHptSearchJson, parseSerperHptSearchJson, parseTelegramPublicChannelHtml } from './hpt/sources';
 
 export * from './hpt/config';
 export * from './hpt/sources';
@@ -583,7 +584,7 @@ export async function fetchHptCompanyIntelligence(
   const tgChannels = resolvePublicTelegramChannels();
   const apifySocial = getOptionalApifySocialMentions(now);
 
-  const [stockRes, cfNewsRes, cfEventsRes, baoMoiRes, redditRes, serperRes, searxngRes, cseRes, metaRes, ...restResults] =
+  const [stockRes, cfNewsRes, cfEventsRes, baoMoiRes, redditRes, ncaNewsRes, ncaEventsRes, serperRes, searxngRes, cseRes, metaRes, ...restResults] =
     await Promise.allSettled([
       fetchHptUpcomStockAndFundamentals(now),
       fetchTextWithTimeout(CAFEF_HPT_NEWS_URL, {
@@ -607,6 +608,16 @@ export async function fetchHptCompanyIntelligence(
         timeoutMs: 6_500,
         retries: 0,
         userAgent: 'WorldMonitor-HPT-Intel/1.0',
+      }),
+      fetchJsonWithTimeout<unknown>(NCA_VN_NEWS_JSON_URL, {
+        timeoutMs: 6_500,
+        retries: 0,
+        userAgent: DEFAULT_BROWSER_UA,
+      }),
+      fetchJsonWithTimeout<unknown>(NCA_VN_EVENTS_JSON_URL, {
+        timeoutMs: 6_500,
+        retries: 0,
+        userAgent: DEFAULT_BROWSER_UA,
       }),
       fetchOptionalSerperMentions(now),
       fetchOptionalSearxngMentions(now),
@@ -660,6 +671,20 @@ export async function fetchHptCompanyIntelligence(
   }
   if (redditRes.status === 'fulfilled') {
     const items = parseRedditHptSearchJson(redditRes.value, now);
+    if (items.length > 0) {
+      sourceCount += 1;
+      rawCollected.push(...items);
+      freshCollected.push(...items);
+    }
+  }
+  if (ncaNewsRes.status === 'fulfilled' || ncaEventsRes.status === 'fulfilled') {
+    const items = parseNcaHptMentionsJson(
+      [
+        ncaNewsRes.status === 'fulfilled' ? ncaNewsRes.value : null,
+        ncaEventsRes.status === 'fulfilled' ? ncaEventsRes.value : null,
+      ],
+      now,
+    );
     if (items.length > 0) {
       sourceCount += 1;
       rawCollected.push(...items);

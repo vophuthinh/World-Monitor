@@ -6,8 +6,18 @@ import type {
   PolicyLegalItem,
   PolicyLegalSnapshot,
 } from '@shared/types';
-import { DEFAULT_BROWSER_UA, fetchTextWithTimeout, sanitizeHttpUrl } from '../lib/http';
+import {
+  DEFAULT_BROWSER_UA,
+  fetchJsonWithTimeout,
+  fetchTextWithTimeout,
+  sanitizeHttpUrl,
+} from '../lib/http';
 import { decodeHtmlEntities } from './news/dedup';
+import {
+  NCA_VIETNAM_SOURCE_NAME,
+  type NcaVietnamArticleEntry,
+  buildNcaVietnamArticleUrl,
+} from './tech/normalizers';
 import {
   attachCachedOnDemandAiSummaries,
   deduplicatePolicyLegalItems,
@@ -16,6 +26,7 @@ import {
 import {
   type LegalRssFeedDef,
   MST_VANBAN_LIST_URL,
+  NCA_VN_POLICY_JSON_URL,
   PILLAR_RESOLUTION_CONTEXT,
   SECTOR_RULES,
   VANBAN_CHINHPHU_LIST_URL,
@@ -34,6 +45,7 @@ import {
 
 export {
   type LegalRssFeedDef,
+  NCA_VN_POLICY_JSON_URL,
   VIETNAM_LEGAL_FEEDS,
   cleanLegalNodeSubtitle,
   computeLegalEffectiveStatus,
@@ -171,12 +183,23 @@ export function classifyVietnameseLegalDoc(
     } else if (leadsWithChiThi && !docCode.includes('CT-')) {
       const ownCt = /\b(\d{1,4}\/(?:\d{4}\/)?CT-[A-ZĐ0-9-]+)\b/i.exec(text);
       docCode = ownCt ? ownCt[1].toUpperCase() : undefined;
+    } else if (leadsWithLuat && !docCode.includes('QH')) {
+      const ownQh = /\b(\d{1,4}\/\d{4}\/(?:VBHN-)?(?:QH\d+|UBTVQH\d+))\b/i.exec(text);
+      docCode = ownQh ? ownQh[1].toUpperCase() : undefined;
     }
   }
 
   const pillarResolution = detectPillarResolution(text, docCode);
 
-  if (!docCode && pillarResolution && !leadsWithThongTu && !leadsWithQuyetDinh && !leadsWithChiThi && !leadsWithNghiDinh) {
+  if (
+    !docCode &&
+    pillarResolution &&
+    !leadsWithThongTu &&
+    !leadsWithQuyetDinh &&
+    !leadsWithChiThi &&
+    !leadsWithNghiDinh &&
+    !leadsWithLuat
+  ) {
     docCode = `${pillarResolution}-NQ/TW`;
   }
 
@@ -578,6 +601,76 @@ export function parseCongBaoOrLegalRss(
   return out;
 }
 
+export function parseNcaPolicyLegalJson(
+  payload: unknown,
+  fallbackNow = Date.now(),
+  maxItems = 10,
+): PolicyLegalItem[] {
+  if (!Array.isArray(payload)) return [];
+
+  const sorted = [...(payload as NcaVietnamArticleEntry[])].sort((a, b) => {
+    const tsA = Number(a?.published_time ?? a?.create_time) || 0;
+    const tsB = Number(b?.published_time ?? b?.create_time) || 0;
+    return tsB - tsA;
+  });
+
+  const out: PolicyLegalItem[] = [];
+  const seenUrls = new Set<string>();
+
+  for (const row of sorted) {
+    const rawTitle = decodeHtmlEntities(String(row?.title ?? '').trim());
+    const rawIntro = decodeHtmlEntities(String(row?.intro ?? '').replace(/<[^>]*>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
+    const title = cleanLegalNodeSubtitle(rawTitle || rawIntro);
+    const url = buildNcaVietnamArticleUrl(row ?? {});
+    if (!title || title.length < 12 || !url || seenUrls.has(url)) continue;
+    seenUrls.add(url);
+
+    const rawTs = Number(row?.published_time ?? row?.create_time);
+    const publishedAt =
+      Number.isFinite(rawTs) && rawTs > 0 ? Math.min(rawTs, fallbackNow) : fallbackNow;
+
+    const cleanDesc = cleanLegalNodeSubtitle(rawIntro);
+    const combinedText = `${title} ${cleanDesc}`.trim();
+    const classified = classifyVietnameseLegalDoc(combinedText, undefined, NCA_VIETNAM_SOURCE_NAME);
+    const eff = extractVietnameseEffectiveDate(combinedText, NCA_VIETNAM_SOURCE_NAME, fallbackNow);
+    const legalRelations = extractVietnameseLegalRelations(combinedText, classified.docCode);
+
+    out.push({
+      id: `legal:nca:${url}`,
+      title,
+      docCode: classified.docCode,
+      docType: classified.docType,
+      typeBadge: classified.typeBadge,
+      sector: classified.sector,
+      source: NCA_VIETNAM_SOURCE_NAME,
+      ...(eff.effectiveDate ? { effectiveDate: eff.effectiveDate } : {}),
+      ...(eff.effectiveStatus ? { effectiveStatus: eff.effectiveStatus } : {}),
+      ...(eff.isEffectiveWatch ? { isEffectiveWatch: true } : {}),
+      ...(legalRelations.length > 0 ? { legalRelations } : {}),
+      publishedAt,
+      url,
+      isMost: classified.isMost,
+      ...(classified.pillarResolution ? { pillarResolution: classified.pillarResolution } : {}),
+      highlights: buildStructuredHighlights({
+        title,
+        description: cleanDesc !== title ? cleanDesc : undefined,
+        docCode: classified.docCode,
+        typeBadge: classified.typeBadge,
+        sector: classified.sector,
+        effectiveDate: eff.effectiveDate,
+        isMost: classified.isMost,
+        pillarResolution: classified.pillarResolution,
+      }),
+    });
+
+    if (out.length >= maxItems) break;
+  }
+
+  return out;
+}
+
 const POLICY_SUBSOURCE_RETAIN_MS = 12 * 3_600_000;
 const lastGoodPolicyBySubSource = new Map<
   string,
@@ -591,7 +684,7 @@ export function resetPolicySubSourceCacheForTest(): void {
 export async function fetchVietnamPolicyLegal(): Promise<PolicyLegalSnapshot> {
   const now = Date.now();
 
-  const [vbHtmlRes, mstHtmlRes, ...rssResults] = await Promise.allSettled([
+  const [vbHtmlRes, mstHtmlRes, ncaPolicyRes, ...rssResults] = await Promise.allSettled([
     fetchTextWithTimeout(VANBAN_CHINHPHU_LIST_URL, {
       timeoutMs: 8_500,
       retries: 0,
@@ -599,6 +692,11 @@ export async function fetchVietnamPolicyLegal(): Promise<PolicyLegalSnapshot> {
     }),
     fetchTextWithTimeout(MST_VANBAN_LIST_URL, {
       timeoutMs: 8_500,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    }),
+    fetchJsonWithTimeout<unknown>(NCA_VN_POLICY_JSON_URL, {
+      timeoutMs: 7_500,
       retries: 0,
       userAgent: DEFAULT_BROWSER_UA,
     }),
@@ -639,6 +737,11 @@ export async function fetchVietnamPolicyLegal(): Promise<PolicyLegalSnapshot> {
   collectOrRetain(
     'portal:mst.gov.vn',
     mstHtmlRes.status === 'fulfilled' ? parseMstVanBanHtml(mstHtmlRes.value.text, now) : null,
+  );
+
+  collectOrRetain(
+    'portal:nca.org.vn',
+    ncaPolicyRes.status === 'fulfilled' ? parseNcaPolicyLegalJson(ncaPolicyRes.value, now) : null,
   );
 
   for (let i = 0; i < rssResults.length; i += 1) {

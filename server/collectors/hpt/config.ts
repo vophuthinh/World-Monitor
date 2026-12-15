@@ -39,9 +39,14 @@ export const HPT_EXTERNAL_FEEDS: readonly ExternalRssFeedDef[] = [
     url: 'https://news.google.com/rss/search?q=(%22HPT%22+OR+%220301447436%22)+(%22tr%C3%BAng+th%E1%BA%A7u%22+OR+%22g%C3%B3i+th%E1%BA%A7u%22+OR+%22%C4%91%E1%BA%A5u+th%E1%BA%A7u%22+OR+%22l%E1%BB%B1a+ch%E1%BB%8Dn+nh%C3%A0+th%E1%BA%A7u%22+OR+site:baodauthau.vn)+(%22c%C3%B4ng+ngh%E1%BB%87%22+OR+%22tin+h%E1%BB%8Dc%22+OR+%22ng%C3%A2n+h%C3%A0ng%22+OR+%22an+to%C3%A0n+th%C3%B4ng+tin%22)&hl=vi&gl=VN&ceid=VN:vi',
   },
   {
-    name: 'Báo CNTT · Chuyển đổi số · Hiệp hội VINASA/VNISA',
+    name: 'Báo CNTT · Chuyển đổi số · Hiệp hội VINASA/VNISA/NCA',
     defaultCategory: 'it_press_partner',
-    url: 'https://news.google.com/rss/search?q=(site:ictvietnam.vn+OR+site:vietnamnet.vn+OR+site:vneconomy.vn+OR+site:nhipsongthitruong.vn+OR+site:antoanthongtin.vn+OR+site:vinasa.org.vn+OR+site:vnisa.org.vn)+(%22HPT%22+OR+%22HSOC%22)&hl=vi&gl=VN&ceid=VN:vi',
+    url: 'https://news.google.com/rss/search?q=(site:ictvietnam.vn+OR+site:tapchianninhmang.vn+OR+site:vietnamnet.vn+OR+site:vneconomy.vn+OR+site:nhipsongthitruong.vn+OR+site:antoanthongtin.vn+OR+site:vinasa.org.vn+OR+site:vnisa.org.vn)+(%22HPT%22+OR+%22HSOC%22)&hl=vi&gl=VN&ceid=VN:vi',
+  },
+  {
+    name: 'Tạp chí An ninh mạng VN (NCA)',
+    defaultCategory: 'it_press_partner',
+    url: 'https://tapchianninhmang.vn/rss.xml',
   },
   {
     name: 'Hệ sinh thái Hãng Quốc tế (Microsoft / IBM / Cisco / NetApp)',
@@ -136,7 +141,7 @@ export const HPT_FALSE_POSITIVE_NOISE_RE =
   /(?:\b(?:hải phòng tourist|hai phong tourist|hypertension|pulmonary|hyperparathyroidism|high[- ]pressure turbine|blade inspection|bệnh nhân|huyết áp|phẫu thuật|y khoa|clinical study)\b|hptvietnam\.vn|\bhpt[\s-]*(?:cons|trans|logistics|land|travel|pharma|express)\b|(?:công\s+ty|ctcp|tập\s+đoàn)\s+(?:cổ\s+phần\s+|cp\s+)?(?:đầu\s+tư|xây\s+dựng|xây\s+lắp|vận\s+tải|giao\s+nhận|du\s+lịch|bất\s+động\s+sản|địa\s+ốc)(?:\s+(?:và|&|thương\s+mại|dịch\s+vụ|phát\s+triển))*\s+hpt\b|nongsanxuatkhau|ai\s+x-ray|showroom\s+(?:công\s+nghệ\s+)?ai\s*(?:và|&)\s*tự\s+động\s+hóa|công\s+ty\s+tnhh[^.|]{0,90}\bhpt\b|^\s*\d{10}\s*-\s*công\s+ty\b|(?:hpt\s+vietnam(?:\s+corporation)?|công\s+nghệ\s+tin\s+học\s+hpt)'s\s+post\b|công\s+ty[^|.-]{0,45}\bhpt\s*-\s*trang\s+chủ\b|\bhồ\s+sơ\s+(?:lãnh\s+đạo|doanh\s+nghiệp)\b|\bthông\s+tin\s+cá\s+nhân\b[^|]{0,50}\bhpt\b|\bgiá\s+cổ\s+phiếu\s+(?:ctcp|công\s+ty)[^|]{0,50}\bhôm\s+nay\b|^hpt\s*:\s*ctcp\s+dịch\s+vụ\s+công\s+nghệ\s+tin\s+học\s+hpt(?:\s*-\s*hpt\s+vietnam\s+corporation)?\s*$|^công\s+ty\s+(?:cổ\s+phần|cp)\s+dịch\s+vụ\s+công\s+nghệ\s+tin\s+học\s+hpt\s*$|^cổ\s+phiếu\s+hpt\s*-\s*bsc\b|công\s+nghệ\s+tin\s+học\s+hpt\s*-\s*hà\s+nội\s*-\s*hnx\b)/i;
 
 export const HPT_VALID_CONTEXT_RE =
-  /(0301447436|hpt\s+cyber|công nghệ|tin học|hạ tầng|chuyển đổi số|tích hợp hệ thống|an toàn thông tin|an ninh mạng|bảo mật|soc\b|erp\b|cyber|ai\b|trí tuệ nhân tạo|điện toán|cloud|lượng tử|microsoft|ibm|netapp|cisco|oracle|fortinet|vnpt|vinasa|vnisa|sao khuê|thái hà|thực tập|môi trường làm việc|review\s+về\s+(?:cty|công\s+ty)\s+hpt|cổ phiếu|mã hpt|hpt\s*:|upcom|hnx|hose|ubck|chứng khoán|cổ tức|chốt quyền|đkcc|phát hành|cổ đông|hđqt|hội đồng quản trị|đhđcđ|nghị quyết|báo cáo tài chính|quản trị công ty|lợi nhuận|doanh thu|đấu thầu|trúng thầu|gói thầu|nhà thầu|ngô vi đồng|đinh hà duy linh)/i;
+  /(0301447436|hpt\s+cyber|công nghệ|tin học|hạ tầng|chuyển đổi số|tích hợp hệ thống|an toàn thông tin|an ninh mạng|hiệp hội an ninh mạng|\bnca\b|bảo mật|soc\b|erp\b|cyber|ai\b|trí tuệ nhân tạo|điện toán|cloud|lượng tử|microsoft|ibm|netapp|cisco|oracle|fortinet|vnpt|vinasa|vnisa|sao khuê|thái hà|thực tập|môi trường làm việc|review\s+về\s+(?:cty|công\s+ty)\s+hpt|cổ phiếu|mã hpt|hpt\s*:|upcom|hnx|hose|ubck|chứng khoán|cổ tức|chốt quyền|đkcc|phát hành|cổ đông|hđqt|hội đồng quản trị|đhđcđ|nghị quyết|báo cáo tài chính|quản trị công ty|lợi nhuận|doanh thu|đấu thầu|trúng thầu|gói thầu|nhà thầu|ngô vi đồng|đinh hà duy linh)/i;
 
 // Direct URL patterns for official/self-owned HPT accounts across Facebook, LinkedIn (/posts, /pulse, /company), Threads, and TikTok
 export const HPT_SELF_SOCIAL_URL_RE = new RegExp(

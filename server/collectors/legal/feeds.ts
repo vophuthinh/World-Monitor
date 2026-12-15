@@ -1,5 +1,7 @@
 export const VANBAN_CHINHPHU_LIST_URL = 'https://vanban.chinhphu.vn/he-thong-van-ban?classid=1&mode=1';
 export const MST_VANBAN_LIST_URL = 'https://mst.gov.vn/van-ban-phap-luat.htm';
+export const NCA_VN_POLICY_JSON_URL =
+  'https://www.nca.org.vn/statics/hoat-dong/du-thao-luat/vi/index.json';
 
 export interface LegalRssFeedDef {
   name: string;
@@ -69,6 +71,11 @@ export const VIETNAM_LEGAL_FEEDS: readonly LegalRssFeedDef[] = [
   {
     name: 'Xây dựng Chính sách · KH&CN',
     url: 'https://xaydungchinhsach.chinhphu.vn/khoa-hoc-cong-nghe.rss',
+    maxItems: 8,
+  },
+  {
+    name: 'Tạp chí An ninh mạng · Hành lang pháp lý',
+    url: 'https://tapchianninhmang.vn/rss/hanh-lang-phap-ly.xml',
     maxItems: 8,
   },
   {
