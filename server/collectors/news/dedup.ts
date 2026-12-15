@@ -430,7 +430,11 @@ const PRESS_NOISE_RE = word(
 /** An award or contest headline that also carries a company result stays. */
 const PRESS_KEEP_RE = word('cổ phiếu|lợi nhuận|doanh thu|cổ tức|phát hành|tăng vốn|niêm yết|ipo|hợp đồng|dự án');
 
+/** Paid press-release wires: company promotion, not news; they filled the finance tab from the business queries. */
+const PRESS_WIRE_URL_RE = /^https?:\/\/(?:[\w-]+\.)*(?:prnewswire|businesswire|globenewswire|einpresswire|accesswire|newswire|prweb)\.(?:com|net)\//i;
+
 export function isRelevantNews(item: NewsItem): boolean {
+  if (PRESS_WIRE_URL_RE.test(item.url)) return false;
   // GDELT stays on the map only: its event labels and headlines misread too often for a news feed.
   if (item.id.startsWith('gdelt-')) return false;
   if (item.id.startsWith('snapi:')) return false; // space news is outside the chosen topics

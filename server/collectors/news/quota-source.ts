@@ -9,6 +9,11 @@ interface Query<R> {
   parse: (data: R, category: NewsCategory) => NewsItem[] | null;
 }
 
+// A "business" query also returns cyber incidents at companies; they belong with tech, not the finance tab.
+const CYBER_RE = /(?<![\p{L}\p{N}])(?:hack(?:ed|ers?|ing)?|cyber\w*|ransomware|malware|data breach|tin tặc|tấn công mạng|mã độc|rò rỉ dữ liệu)(?![\p{L}\p{N}])/iu;
+const retag = (items: NewsItem[]): NewsItem[] =>
+  items.map((i) => (i.category === 'finance' && CYBER_RE.test(i.title) ? { ...i, category: 'tech' as const } : i));
+
 export interface QuotaSourceConfig<R> {
   name: string;
   envKey: string;
@@ -86,7 +91,7 @@ export function createQuotaSource<R>(cfg: QuotaSourceConfig<R>) {
     try {
       const items = q.parse(await cfg.fetchJson(q.url, cfg.headers(key)), q.category);
       if (items) {
-        cache.set(idx, items);
+        cache.set(idx, retag(items));
         s.items = Object.fromEntries(cache);
         save();
       }
