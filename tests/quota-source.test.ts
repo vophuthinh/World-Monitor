@@ -130,10 +130,25 @@ describe('vietnam vs world split, ambiguous words', () => {
       t('a', 'Thị trường mỹ phẩm tăng trưởng mạnh'),
       t('b', 'Đạo đức nghề nghiệp của giáo viên'),
       t('c', 'Pháp luật về dữ liệu cá nhân có hiệu lực'),
+      t('d', 'Khánh thành cầu mới ở Nga Sơn'),
+      t('e', 'Mỹ Tho đón du khách dịp cuối năm'),
     ] }), { headers: { 'content-type': 'application/json' } })));
     const out = await c.fetchCurrents(Date.UTC(2026, 11, 15, 12));
-    expect(out.map((x) => x.category)).toEqual(['vietnam', 'vietnam', 'vietnam']);
+    expect(out.map((x) => x.category)).toEqual(['vietnam', 'vietnam', 'vietnam', 'vietnam', 'vietnam']);
     vi.unstubAllGlobals();
     delete process.env.CURRENTS_API_KEY;
+  });
+
+  it('a budget file holding null pauses the source instead of throwing', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'budget-'));
+    process.env.API_BUDGET_DIR = dir;
+    process.env.CURRENTS_API_KEY = 'k';
+    writeFileSync(join(dir, 'api-budget-currents.json'), 'null');
+    vi.resetModules();
+    const c = await import('../server/collectors/news/currents');
+    const f = vi.fn(async () => new Response('{}'));
+    vi.stubGlobal('fetch', f);
+    await expect(c.fetchCurrents(Date.UTC(2026, 11, 15, 12))).resolves.toEqual([]);
+    expect(f).not.toHaveBeenCalled();
   });
 });

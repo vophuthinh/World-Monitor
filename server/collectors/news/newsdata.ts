@@ -28,7 +28,8 @@ export function normalizeNewsdata(data: NewsdataResponse, category: NewsCategory
     out.push({
       id: `newsdata:${r.article_id ?? url}`,
       title,
-      ...(category === 'vietnam' || isLikelyVietnamese(title) ? { titleVi: title } : {}),
+      // The first query has no language filter, so an English headline can arrive tagged vietnam.
+      ...(isLikelyVietnamese(title) ? { titleVi: title } : {}),
       source: `${r.source_name || r.source_id || 'newsdata'} (newsdata.io)`,
       category,
       streamSource: 'rss',

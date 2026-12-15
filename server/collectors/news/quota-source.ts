@@ -14,7 +14,7 @@ const CYBER_RE = /(?<![\p{L}\p{N}])(?:hack(?:ed|ers?|ing)?|cyber\w*|ransomware|m
 // Vietnamese outlets cover world affairs too; a story about foreign events with no Vietnamese anchor goes to the world tab.
 const word = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, 'iu');
 const FOREIGN_RE = word(
-  'Nga|Ukraine|Mỹ(?! phẩm)|Hoa Kỳ|Trung Quốc|Israel|Iran|Gaza|Palestine|châu Âu|EU|NATO|G20|G7|Liên Hợp Quốc|LHQ|Trump|Putin|Tập Cận Bình|Venezuela|Syria|Triều Tiên|Hàn Quốc|Nhật Bản|Đài Loan|Ấn Độ|Thái Lan|Philippines|Indonesia|nước Pháp|nước Đức|nước Anh|Vương quốc Anh|Brazil|Nigeria',
+  'Nga(?! Sơn)|Ukraine|Mỹ(?! phẩm| Tho| Đình| Hào| Đức| Lộc)|Hoa Kỳ|Trung Quốc|Israel|Iran|Gaza|Palestine|châu Âu|EU|NATO|G20|G7|Liên Hợp Quốc|LHQ|Trump|Putin|Tập Cận Bình|Venezuela|Syria|Triều Tiên|Hàn Quốc|Nhật Bản|Đài Loan|Ấn Độ|Thái Lan|Philippines|Indonesia|nước Pháp|nước Đức|nước Anh|Vương quốc Anh|Brazil|Nigeria',
 );
 const DOMESTIC_RE = word(
   'Việt Nam|VN|Hà Nội|TP\\.? ?HCM|Sài Gòn|Đà Nẵng|Huế|Hải Phòng|Cần Thơ|tỉnh|Quốc hội|Chính phủ|Thủ tướng|Tổng Bí thư|Chủ tịch nước|Bộ Công an|Bộ Quốc phòng|Tô Lâm|công an|VN-Index|NHNN|Biển Đông|Hoàng Sa|Trường Sa',
@@ -77,14 +77,21 @@ export function createQuotaSource<R>(cfg: QuotaSourceConfig<R>) {
     try {
       raw = readFileSync(stateFile(cfg.name), 'utf8');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        // Unreadable (permissions, a directory...): treat like a damaged file instead of killing the source silently.
+        console.warn(`${cfg.name}: budget file unreadable (${(error as NodeJS.ErrnoException).code}), pausing until the next period`);
+        state = { day: periodKey(now), used: cfg.cap, lastCallAt: now, nextQuery: 0 };
+        return state;
+      }
     }
     if (raw === null) {
       state = { day: '', used: 0, lastCallAt: 0, nextQuery: 0 };
       return state;
     }
     try {
-      state = JSON.parse(raw) as PersistedState;
+      const parsed = JSON.parse(raw) as PersistedState | null;
+      if (parsed === null || typeof parsed !== 'object') throw new Error('not a budget object');
+      state = parsed;
     } catch {
       // A damaged file must not look like a fresh budget: assume the period is spent.
       console.warn(`${cfg.name}: budget file unreadable, pausing until the next period`);
