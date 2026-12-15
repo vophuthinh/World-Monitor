@@ -290,6 +290,7 @@ export function NewsByCountrySection({
                   aria-controls={panelId}
                   onClick={() => setPicked(g.code)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  data-hue={[...g.code].reduce((h, ch) => h + ch.charCodeAt(0), 0) % 8}
                   className="nbc-tab flex min-w-[88px] shrink-0 flex-col gap-1 rounded-md px-2.5 pt-1.5 pb-2 text-left whitespace-nowrap active:translate-y-[1px]"
                 >
                   <span className="flex items-baseline justify-between gap-3">

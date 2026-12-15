@@ -688,6 +688,36 @@ dialog.command-palette-dialog::backdrop {
   background-color: var(--nbc-accent);
 }
 
+/* Each country tab gets its own hue (stable per country code) on the bar and the count. */
+.nbc-tab { --nbc-hue: #38bdf8; }
+.nbc-tab[data-hue="1"] { --nbc-hue: #34d399; }
+.nbc-tab[data-hue="2"] { --nbc-hue: #fbbf24; }
+.nbc-tab[data-hue="3"] { --nbc-hue: #fb7185; }
+.nbc-tab[data-hue="4"] { --nbc-hue: #2dd4bf; }
+.nbc-tab[data-hue="5"] { --nbc-hue: #fb923c; }
+.nbc-tab[data-hue="6"] { --nbc-hue: #a3e635; }
+.nbc-tab[data-hue="7"] { --nbc-hue: #22d3ee; }
+:root[data-theme="light"] .nbc-tab { --nbc-hue: #0369a1; }
+:root[data-theme="light"] .nbc-tab[data-hue="1"] { --nbc-hue: #047857; }
+:root[data-theme="light"] .nbc-tab[data-hue="2"] { --nbc-hue: #b45309; }
+:root[data-theme="light"] .nbc-tab[data-hue="3"] { --nbc-hue: #be123c; }
+:root[data-theme="light"] .nbc-tab[data-hue="4"] { --nbc-hue: #0f766e; }
+:root[data-theme="light"] .nbc-tab[data-hue="5"] { --nbc-hue: #c2410c; }
+:root[data-theme="light"] .nbc-tab[data-hue="6"] { --nbc-hue: #4d7c0f; }
+:root[data-theme="light"] .nbc-tab[data-hue="7"] { --nbc-hue: #0e7490; }
+.nbc-tab .nbc-track { height: 4px; }
+.nbc-tab .nbc-track > span,
+.nbc-tab[aria-selected="true"] .nbc-track > span {
+  background-color: var(--nbc-hue);
+}
+.nbc-tab .nbc-tab-count,
+.nbc-tab[aria-selected="true"] .nbc-tab-count {
+  color: var(--nbc-hue);
+}
+.nbc-tab[aria-selected="true"] {
+  border-color: var(--nbc-hue);
+}
+
 .nbc-meter {
   height: 5px;
 }
