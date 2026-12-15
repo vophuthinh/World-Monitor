@@ -234,8 +234,8 @@ export const TopCommandBar = memo(function TopCommandBar({
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="font-mono text-xs font-bold leading-none tracking-wide text-slate-100">
-                TRẠM TIN
+              <span className="text-base font-semibold leading-none text-slate-100">
+                Trạm tin
               </span>
               <span
                 className={`inline-flex items-center gap-1 rounded border px-1.5 py-px font-sans text-[11px] font-semibold leading-5 tracking-wide ${

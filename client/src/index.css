@@ -94,6 +94,8 @@
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
 }
 
 :root {
@@ -789,4 +791,11 @@ dialog.command-palette-dialog::backdrop {
   .intel-panel a.border:is(.rounded-md, .rounded-lg, .rounded-xl):active {
     transform: translateY(0);
   }
+}
+
+/* Header and ticker read as a news product, not a terminal: sans face, normal tracking, aligned digits. */
+.top-command-bar .font-mono {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
 }
