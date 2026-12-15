@@ -535,9 +535,11 @@ async function mapFeedsWithConcurrency<T, R>(
   return out;
 }
 
+const KEYED_API_ID_RE = /^(newsdata|gnews|currents|guardian|newsapi|worldnews|owninja|rapid-gnews):/;
+
 export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   const now = Date.now();
-  const [feedResults, usgsResult, newsdataResult] = await Promise.all([
+  const [feedResults, usgsResult, apiResult] = await Promise.all([
     mapFeedsWithConcurrency(CURATED_RSS_FEEDS, 12, async (feed) => {
       const { text } = await fetchTextWithTimeout(feed.url, {
         timeoutMs: 8_000,
@@ -562,7 +564,7 @@ export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   ]);
 
   const collected: NewsItem[] = [];
-  for (const res of [...feedResults, ...usgsResult, ...newsdataResult]) {
+  for (const res of [...feedResults, ...usgsResult, ...apiResult]) {
     if (res.status === 'fulfilled') {
       collected.push(...res.value);
     }
@@ -573,6 +575,12 @@ export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   }
 
   const deduped = deduplicateNewsItems(collected);
-  const sorted = deduped.sort((a, b) => b.publishedAt - a.publishedAt).slice(0, 185);
+  // The keyed APIs lag 12-24 h on free plans, so a plain newest-first cut would drop all of them.
+  // They are already capped per source; keep them outside the RSS window.
+  const newestFirst = deduped.sort((a, b) => b.publishedAt - a.publishedAt);
+  const sorted = [
+    ...newestFirst.filter((i) => !KEYED_API_ID_RE.test(i.id)).slice(0, 150),
+    ...newestFirst.filter((i) => KEYED_API_ID_RE.test(i.id)),
+  ].sort((a, b) => b.publishedAt - a.publishedAt);
   return globalViTranslator.enrichNewsItems(sorted);
 }
