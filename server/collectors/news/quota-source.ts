@@ -38,7 +38,7 @@ const stateFile = (name: string) =>
 
 /**
  * Rotating-query news source with a persisted daily budget. The counter survives restarts, so
- * redeploys and crash loops cannot reset it. A 401/403/429 stops the source until the next UTC day.
+ * redeploys and crash loops cannot reset it. A 401/402/403/429 stops the source until the next UTC day.
  */
 export function createQuotaSource<R>(cfg: QuotaSourceConfig<R>) {
   const cache = new Map<number, NewsItem[]>();
@@ -71,8 +71,10 @@ export function createQuotaSource<R>(cfg: QuotaSourceConfig<R>) {
     const s = load();
     const today = new Date(now).toISOString().slice(0, cfg.period === 'month' ? 7 : 10);
     if (s.day !== today) Object.assign(s, { day: today, used: 0 });
+    // Equal share per query: sorting everything by time would let the freshest query take every slot.
+    const share = Math.ceil(cfg.maxItems / cfg.queries.length);
     const cached = () =>
-      [...cache.values()].flat().sort((a, b) => b.publishedAt - a.publishedAt).slice(0, cfg.maxItems);
+      [...cache.values()].flatMap((items) => [...items].sort((a, b) => b.publishedAt - a.publishedAt).slice(0, share));
     if (now - s.lastCallAt < cfg.minIntervalMs || s.used >= cfg.cap) return cached();
 
     const idx = s.nextQuery % cfg.queries.length;
@@ -90,7 +92,7 @@ export function createQuotaSource<R>(cfg: QuotaSourceConfig<R>) {
       }
     } catch (error) {
       const status = (error as { status?: number }).status;
-      if (status === 401 || status === 403 || status === 429) {
+      if (status === 401 || status === 402 || status === 403 || status === 429) {
         s.used = cfg.cap;
         save();
       }

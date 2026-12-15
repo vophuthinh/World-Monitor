@@ -53,3 +53,14 @@ describe('newsdata persisted budget', () => {
     delete process.env.NEWSDATA_API_KEY;
   });
 });
+
+describe('outlet root', () => {
+  it('folds aggregator names into the RSS outlet, so one outlet is not two sources', async () => {
+    const { extractOutletRootName: root } = await import('../server/collectors/news/dedup');
+    expect(root('vnexpress.net (currents)')).toBe(root('VnExpress Thế giới'));
+    expect(root('Báo VietNamNet (Google News)')).toBe(root('VietNamNet Kinh doanh'));
+    expect(root('The Guardian (API)')).toBe(root('The Guardian World'));
+    expect(root('Al Jazeera English (newsapi.org)')).toBe(root('Al Jazeera'));
+    expect(root('Reuters (newsapi.org)')).not.toBe(root('BBC World'));
+  });
+});

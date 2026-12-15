@@ -238,9 +238,30 @@ function isGoogleWrappedNewsUrl(url: string): boolean {
   return url.includes('news.google.com/rss/') || url.includes('news.google.com/articles/');
 }
 
+// Keyed APIs name the outlet by host ("vnexpress.net (currents)") or add a suffix; fold them into the
+// same root as the RSS feed, otherwise one outlet seen twice counts as two corroborating sources.
+const AGGREGATOR_SUFFIX_RE = /\s*\((?:newsdata\.io|gnews\.io|currents|worldnewsapi|newsapi\.org|Google News|API)\)$/i;
+const OUTLET_BY_HOST: Readonly<Record<string, string>> = {
+  'vnexpress.net': 'VnExpress',
+  'tuoitre.vn': 'Tuổi Trẻ',
+  'thanhnien.vn': 'Thanh Niên',
+  'dantri.com.vn': 'Dân Trí',
+  'vietnamnet.vn': 'VietNamNet',
+  'vietnamplus.vn': 'VietnamPlus',
+  'vtv.vn': 'VTV',
+  'cafef.vn': 'CafeF',
+  'vietstock.vn': 'Vietstock',
+  'vneconomy.vn': 'VnEconomy',
+  'vietnambiz.vn': 'VietnamBiz',
+};
+
 export function extractOutletRootName(source: string): string {
-  const s = source.trim();
+  const stripped = source.trim().replace(AGGREGATOR_SUFFIX_RE, '');
+  const s = OUTLET_BY_HOST[stripped.toLowerCase().replace(/^www\./, '')] ?? stripped;
+  const noBao = s.replace(/^Báo\s+/i, ''); // only used to match a known outlet; unknown names keep "Báo".
   const prefixes = [
+    'The Guardian',
+    'Al Jazeera',
     'VnExpress',
     'VnEconomy',
     'VietnamBiz',
@@ -262,8 +283,10 @@ export function extractOutletRootName(source: string): string {
     'Reddit',
     'Wikimedia SSE',
   ];
-  for (const p of prefixes) {
-    if (s === p || s.startsWith(`${p} `) || s.startsWith(`${p} ·`)) return p;
+  for (const name of s === noBao ? [s] : [s, noBao]) {
+    for (const p of prefixes) {
+      if (name === p || name.startsWith(`${p} `) || name.startsWith(`${p} ·`)) return p;
+    }
   }
   return s;
 }
