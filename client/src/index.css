@@ -768,3 +768,10 @@ dialog.command-palette-dialog::backdrop {
     max-width: 66ch;
   }
 }
+
+/* No card inside a card: a bordered, rounded box nested in another one loses its border and keeps its
+   background tint and spacing. Inputs, buttons and chips (non-block elements) are not affected. */
+:is(.rounded-lg, .rounded-xl, .rounded-md, .rounded).border
+  :is(div, ul, li, p, article, section).border:is(.rounded-md, .rounded-lg, .rounded-xl, .rounded, .rounded-sm) {
+  border-width: 0;
+}
