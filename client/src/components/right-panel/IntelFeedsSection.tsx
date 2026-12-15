@@ -33,7 +33,7 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
 }) {
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
-      <h2 className="text-[13px] font-semibold text-slate-100">
+      <h2 className="text-base font-semibold text-slate-100">
         Luồng tình báo &amp; chỉ báo C2/IOC
       </h2>
       <div className="mt-2 flex flex-wrap gap-1">

@@ -5,7 +5,7 @@ export function FxRatesSection({ fxQuotes }: {
 }) {
   return (
     <section>
-      <h2 className="text-[13px] font-semibold text-slate-100">
+      <h2 className="text-base font-semibold text-slate-100">
         Tỷ giá ngoại hối
       </h2>
       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -29,7 +29,7 @@ export function FxRatesSection({ fxQuotes }: {
                   {fx.symbol}
                 </span>
                 {isVnd && (
-                  <span className="rounded bg-cyan-500/20 px-1 py-0.5 font-mono text-[11px] font-bold text-cyan-200">
+                  <span className="rounded bg-cyan-500/20 px-1 py-0.5 font-mono text-xs font-bold text-cyan-200">
                     VN
                   </span>
                 )}
@@ -44,8 +44,8 @@ export function FxRatesSection({ fxQuotes }: {
                   {fx.changePercent24h >= 0 ? '+' : ''}{fx.changePercent24h.toFixed(2)}% trong phiên
                 </div>
               )}
-              <div className="mt-0.5 truncate text-[11px] text-slate-400">{fx.name}{fx.retained ? ' · dữ liệu cũ' : ''}</div>
-              <div className="truncate text-[11px] text-slate-400">
+              <div className="mt-0.5 truncate text-xs text-slate-400">{fx.name}{fx.retained ? ' · dữ liệu cũ' : ''}</div>
+              <div className="truncate text-xs text-slate-400">
                 Giá lúc: {fx.observedAt ? new Date(fx.observedAt).toLocaleString('vi-VN') : 'không rõ'}
               </div>
             </div>

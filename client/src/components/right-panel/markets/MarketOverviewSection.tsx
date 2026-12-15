@@ -28,7 +28,7 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
     <section aria-labelledby="market-overview-heading" className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 id="market-overview-heading" className="text-sm font-semibold text-slate-100">Toàn cảnh giá</h2>
+          <h2 id="market-overview-heading" className="text-base font-semibold text-slate-100">Toàn cảnh giá</h2>
         </div>
         <span className="text-xs text-slate-400">Thời điểm theo từng nguồn</span>
       </div>
@@ -53,15 +53,15 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
               <div className="mt-0.5 font-mono text-[15px] font-bold text-slate-100 tabular-nums">
                 {available ? value.toLocaleString('en-US', { maximumFractionDigits: card.digits }) : '-'}
               </div>
-              <div className="text-[11px] text-slate-400">{card.unit}</div>
+              <div className="text-xs text-slate-400">{card.unit}</div>
               {available ? (
                 <>
                   {card.change != null && Number.isFinite(card.change) && (
                     <div className={`mt-1 font-mono text-xs font-semibold tabular-nums ${card.change >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-                      {card.change >= 0 ? '+' : ''}{card.change.toFixed(2)}% <span className="font-sans text-[11px] font-normal text-slate-400">{card.changeNote ?? (card.label === 'Bitcoin' ? '· 24 giờ' : '· phiên trước')}</span>
+                      {card.change >= 0 ? '+' : ''}{card.change.toFixed(2)}% <span className="font-sans text-xs font-normal text-slate-400">{card.changeNote ?? (card.label === 'Bitcoin' ? '· 24 giờ' : '· phiên trước')}</span>
                     </div>
                   )}
-                  <div className="mt-1 truncate text-[11px] text-slate-400">
+                  <div className="mt-1 truncate text-xs text-slate-400">
                     {timestamp && Number.isFinite(timestamp.getTime()) && timestamp.getTime() > 0
                       // A daily bar is stamped midnight UTC: show the date only, not a made-up 07:00.
                       ? card.label === 'VN-Index' && timestamp.getTime() % 86_400_000 === 0
@@ -69,8 +69,8 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
                         : timestamp.toLocaleString('vi-VN')
                       : 'Không rõ thời điểm'}
                   </div>
-                  {quiet && <div className="mt-0.5 text-[11px] text-slate-400">{card.quietLabel}</div>}
-                  {stale && <div className="mt-0.5 text-[11px] font-semibold text-amber-300">Dữ liệu cũ hoặc chưa rõ</div>}
+                  {quiet && <div className="mt-0.5 text-xs text-slate-400">{card.quietLabel}</div>}
+                  {stale && <div className="mt-0.5 text-xs font-semibold text-amber-300">Dữ liệu cũ hoặc chưa rõ</div>}
                 </>
               ) : <div className="mt-1 text-xs text-slate-400">Chưa có dữ liệu</div>}
             </div>

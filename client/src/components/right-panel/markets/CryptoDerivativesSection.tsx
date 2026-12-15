@@ -12,7 +12,7 @@ export function CryptoDerivativesSection({
     <section className="space-y-2">
       {stablecoinSupply && (
         <div className="rounded-md border border-slate-800 bg-slate-900/70 p-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
             <span className="inline-flex items-center gap-1 font-semibold text-cyan-300">
               <Coins size={13} weight="duotone" />
               THANH KHOẢN STABLECOIN TOÀN CẦU (DEFILLAMA)
@@ -63,7 +63,7 @@ export function CryptoDerivativesSection({
 
       {contracts.length > 0 && (
         <div className="overflow-x-auto rounded-md border border-slate-800">
-          <div className="flex items-center justify-between bg-slate-900/90 px-2.5 py-1.5 font-mono text-[11px] text-slate-300">
+          <div className="flex items-center justify-between bg-slate-900/90 px-2.5 py-1.5 font-mono text-xs text-slate-300">
             <span className="inline-flex items-center gap-1 font-semibold text-slate-200">
               <Flame size={12} weight="duotone" className="text-amber-400" />
               Phái sinh Perpetual (Binance USDⓈ-M)
@@ -71,7 +71,7 @@ export function CryptoDerivativesSection({
             <span className="text-slate-400">Funding · OI · L/S</span>
           </div>
           <table className="w-full text-left font-mono text-xs">
-            <thead className="border-t border-slate-800 bg-slate-900/75 text-[11px] text-slate-400">
+            <thead className="border-t border-slate-800 bg-slate-900/75 text-xs text-slate-400">
               <tr>
                 <th className="px-2 py-1 font-medium">HĐ</th>
                 <th className="px-1.5 py-1 text-right font-medium">Funding 8h</th>
@@ -99,7 +99,7 @@ export function CryptoDerivativesSection({
                         {c.fundingRate8hPct >= 0 ? '+' : ''}
                         {c.fundingRate8hPct.toFixed(4)}%
                       </div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-xs text-slate-400">
                         Năm {c.fundingAnnualizedPct >= 0 ? '+' : ''}
                         {c.fundingAnnualizedPct.toFixed(1)}%
                       </div>

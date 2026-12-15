@@ -33,11 +33,11 @@ export function KeywordCloudSection({
   return (
     <section className="@container rounded-lg border border-slate-800 bg-[#0a1220] p-3" aria-labelledby="keyword-cloud-title">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <h2 id="keyword-cloud-title" className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+        <h2 id="keyword-cloud-title" className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
           <Hash size={13} weight="bold" aria-hidden="true" className="text-cyan-400" />
           <span>Chủ đề nóng hôm nay</span>
         </h2>
-        <span className="text-[11px] text-slate-400">Đang được tìm kiếm, đọc và bàn tán nhiều nhất trên mạng</span>
+        <span className="text-xs text-slate-400">Đang được tìm kiếm, đọc và bàn tán nhiều nhất trên mạng</span>
       </div>
 
       <ul className="mt-3 flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1 px-1 py-0.5 sm:mt-4 sm:gap-x-5 sm:gap-y-1.5 sm:px-2 sm:py-1">
@@ -62,7 +62,7 @@ export function KeywordCloudSection({
                 className="kw-chip inline-flex items-baseline gap-1 rounded px-1 py-0.5 font-semibold leading-tight tracking-tight transition sm:px-1.5"
               >
                 <span>{w.term}</span>
-                {w.context && <span className="text-[11px] font-normal text-slate-400">{w.context}</span>}
+                {w.context && <span className="text-xs font-normal text-slate-400">{w.context}</span>}
                 {w.surging && (
                   <Fire
                     data-surging="true"
@@ -73,7 +73,7 @@ export function KeywordCloudSection({
                   />
                 )}
                 {w.docs > 0 && (
-                  <sup className="font-mono text-[11px] font-medium text-slate-400 tabular-nums">{w.docs}</sup>
+                  <sup className="font-mono text-xs font-medium text-slate-400 tabular-nums">{w.docs}</sup>
                 )}
               </button>
             </li>
@@ -81,7 +81,7 @@ export function KeywordCloudSection({
         })}
       </ul>
 
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
         {(Object.keys(KIND_LABEL) as CloudKind[])
           .filter((k) => present.has(k))
           .map((k) => (

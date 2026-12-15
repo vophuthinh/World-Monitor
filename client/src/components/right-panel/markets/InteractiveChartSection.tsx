@@ -613,7 +613,7 @@ export function InteractiveChartSection({
           <span className="truncate leading-6">ĐỒ THỊ TƯƠNG TÁC · KỸ THUẬT</span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900/75 p-0.5 font-mono text-[11px]">
+        <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900/75 p-0.5 font-mono text-xs">
           {(['3M', '6M', '1Y'] as const).map((tf) => (
             <button
               key={tf}
@@ -645,7 +645,7 @@ export function InteractiveChartSection({
                 setTickerLoading(false);
                 setSelectedSymbol(s.symbol);
               }}
-              className={`min-h-7 shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition sm:min-h-0 ${
+              className={`min-h-7 shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-xs font-semibold transition sm:min-h-0 ${
                 active
                   ? 'border-cyan-500/55 bg-cyan-500/15 text-cyan-200'
                   : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200'
@@ -681,7 +681,7 @@ export function InteractiveChartSection({
             <button
               type="submit"
               disabled={tickerLoading}
-              className="inline-flex min-h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-60 sm:min-h-6"
+              className="inline-flex min-h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-60 sm:min-h-6"
             >
               {tickerLoading ? <ArrowsClockwise size={11} className="animate-spin" /> : <MagnifyingGlass size={11} />}
               <span>Soi mã</span>
@@ -691,7 +691,7 @@ export function InteractiveChartSection({
                 type="button"
                 onClick={() => toggleWatchlistSymbol(activeSeries.symbol)}
                 title="Lưu/bỏ lưu mã này vào Watchlist cá nhân"
-                className={`inline-flex min-h-8 items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] transition sm:min-h-6 ${
+                className={`inline-flex min-h-8 items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-xs transition sm:min-h-6 ${
                   watchlist.includes(activeSeries.symbol)
                     ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
                     : 'border-slate-700 bg-[#0a1220] text-slate-400 hover:text-amber-200'
@@ -714,7 +714,7 @@ export function InteractiveChartSection({
                     setTickerInput(sym);
                     void loadCustomStock(sym);
                   }}
-                  className={`inline-flex min-h-7 shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold transition sm:min-h-6 ${
+                  className={`inline-flex min-h-7 shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-xs font-semibold transition sm:min-h-6 ${
                     active
                       ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
                       : 'border-slate-800 bg-[#0a1220] text-slate-300 hover:border-amber-400/45 hover:text-amber-200'
@@ -727,11 +727,11 @@ export function InteractiveChartSection({
             })}
           </div>
         </div>
-        {tickerError && <p className="mt-1 font-mono text-[11px] text-rose-300">{tickerError}</p>}
+        {tickerError && <p className="mt-1 font-mono text-xs text-rose-300">{tickerError}</p>}
       </div>
 
       {/* Row 4: Live Price + Chart View Mode Bar */}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 font-mono text-[11px]">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 font-mono text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-bold text-slate-100 tabular-nums">
             {lastBar.close.toLocaleString('en-US')}
@@ -744,7 +744,7 @@ export function InteractiveChartSection({
           {activeSeries.retained && <span className="text-amber-300">· lưu tạm</span>}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1 text-xs">
           <button
             type="button"
             aria-pressed={viewMode === 'price_ma'}
@@ -838,11 +838,11 @@ export function InteractiveChartSection({
       />
 
       {/* Technical Indicators + Support/Resistance Strip */}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[11px] text-slate-400">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 font-mono text-xs text-slate-400">
         <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
           {rsi14 !== null && (
             <span
-              className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
+              className={`rounded border px-1.5 py-0.5 text-xs font-semibold ${
                 rsi14 >= 70
                   ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
                   : rsi14 <= 30
@@ -856,7 +856,7 @@ export function InteractiveChartSection({
           )}
           {technicals && technicals.macdState !== 'neutral' && (
             <span
-              className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
+              className={`rounded border px-1.5 py-0.5 text-xs font-semibold ${
                 technicals.macdState === 'bullish_cross' || technicals.macdState === 'positive'
                   ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
                   : 'border-rose-500/40 bg-rose-500/12 text-rose-300'
@@ -873,14 +873,14 @@ export function InteractiveChartSection({
             </span>
           )}
           {technicals?.latestVolumeZ !== null && technicals?.latestVolumeZ !== undefined && Math.abs(technicals.latestVolumeZ) >= 1.5 && (
-            <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 text-[11px] font-semibold text-cyan-200">
+            <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 text-xs font-semibold text-cyan-200">
               KL {technicals.latestVolumeZ > 0 ? '+' : ''}
               {technicals.latestVolumeZ}σ
             </span>
           )}
           {technicals?.latestCandlePattern && (
             <span
-              className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
+              className={`rounded border px-1.5 py-0.5 text-xs font-semibold ${
                 technicals.latestCandlePattern.bias === 'bullish'
                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                   : technicals.latestCandlePattern.bias === 'bearish'
@@ -894,7 +894,7 @@ export function InteractiveChartSection({
           {viewMode === 'price_ma' && showVolumeProfile && volumeProfile && (
             <span
               title={`Vùng giá trị 70% khối lượng (VAL - VAH): ${volumeProfile.valPrice} - ${volumeProfile.vahPrice}`}
-              className="rounded border border-amber-500/45 bg-amber-500/12 px-1.5 py-0.5 text-[11px] font-semibold text-amber-200"
+              className="rounded border border-amber-500/45 bg-amber-500/12 px-1.5 py-0.5 text-xs font-semibold text-amber-200"
             >
               POC {volumeProfile.pocPrice} · VA {volumeProfile.valPrice}-{volumeProfile.vahPrice}
             </span>
@@ -902,7 +902,7 @@ export function InteractiveChartSection({
           {viewMode === 'price_ma' && showAnchoredVwap && anchoredVwapSlice.length >= 2 && (
             <span
               title={`Anchored VWAP neo từ đáy phiên ${anchoredVwapSlice[0].anchorTime}`}
-              className="rounded border border-fuchsia-500/40 bg-fuchsia-500/12 px-1.5 py-0.5 text-[11px] font-semibold text-fuchsia-200"
+              className="rounded border border-fuchsia-500/40 bg-fuchsia-500/12 px-1.5 py-0.5 text-xs font-semibold text-fuchsia-200"
             >
               AVWAP {anchoredVwapSlice[anchoredVwapSlice.length - 1].value}
             </span>
@@ -939,42 +939,42 @@ export function InteractiveChartSection({
               <Buildings size={13} weight="duotone" className="shrink-0 text-cyan-300" />
               <span className="truncate text-xs font-semibold text-slate-100">{fund.companyName}</span>
               {fund.exchange && (
-                <span className="shrink-0 rounded border border-cyan-400/40 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[11px] font-bold text-cyan-200">
+                <span className="shrink-0 rounded border border-cyan-400/40 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-xs font-bold text-cyan-200">
                   {fund.exchange}
                 </span>
               )}
             </div>
-            {fund.industry && <span className="truncate text-[11px] text-slate-400">{fund.industry}</span>}
+            {fund.industry && <span className="truncate text-xs text-slate-400">{fund.industry}</span>}
           </div>
 
           <div className="mt-2 grid grid-cols-3 gap-1.5 font-mono text-xs">
             {fund.peRatio !== undefined && (
               <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
-                <div className="text-[11px] text-slate-400">P/E</div>
+                <div className="text-xs text-slate-400">P/E</div>
                 <div className="mt-0.5 font-bold text-slate-100 tabular-nums">{fund.peRatio.toFixed(2)}</div>
               </div>
             )}
             {fund.pbRatio !== undefined && (
               <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
-                <div className="text-[11px] text-slate-400">P/B</div>
+                <div className="text-xs text-slate-400">P/B</div>
                 <div className="mt-0.5 font-bold text-slate-100 tabular-nums">{fund.pbRatio.toFixed(2)}</div>
               </div>
             )}
             {fund.roePct !== undefined && (
               <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
-                <div className="text-[11px] text-slate-400">ROE</div>
+                <div className="text-xs text-slate-400">ROE</div>
                 <div className="mt-0.5 font-bold text-emerald-300 tabular-nums">{fund.roePct.toFixed(1)}%</div>
               </div>
             )}
             {fund.roaPct !== undefined && (
               <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
-                <div className="text-[11px] text-slate-400">ROA</div>
+                <div className="text-xs text-slate-400">ROA</div>
                 <div className="mt-0.5 font-bold text-slate-100 tabular-nums">{fund.roaPct.toFixed(1)}%</div>
               </div>
             )}
             {fund.marketCapBillionVnd !== undefined && (
               <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
-                <div className="text-[11px] text-slate-400">Vốn hóa</div>
+                <div className="text-xs text-slate-400">Vốn hóa</div>
                 <div className="mt-0.5 font-bold text-cyan-200 tabular-nums">
                   {fund.marketCapBillionVnd >= 1000
                     ? `${(fund.marketCapBillionVnd / 1000).toFixed(1)}k tỷ`
@@ -984,7 +984,7 @@ export function InteractiveChartSection({
             )}
             {fund.dividendYieldPct !== undefined && (
               <div className="rounded border border-slate-800 bg-[#0a1220] px-2 py-1.5">
-                <div className="text-[11px] text-slate-400">Cổ tức</div>
+                <div className="text-xs text-slate-400">Cổ tức</div>
                 <div className="mt-0.5 font-bold text-amber-300 tabular-nums">{fund.dividendYieldPct.toFixed(2)}%</div>
               </div>
             )}
@@ -996,11 +996,11 @@ export function InteractiveChartSection({
       {backtestSummary && (
         <div className="mt-2 rounded-md border border-slate-800 bg-slate-900/65 p-2.5 font-mono text-xs">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-200">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-200">
               <Flask size={12} weight="duotone" className="text-cyan-400" />
               <span>BACKTEST TÍN HIỆU T+2.5 (TP +8% · SL -5% · PHÍ 0.35%)</span>
             </span>
-            <div className="flex flex-wrap gap-1 text-[11px]">
+            <div className="flex flex-wrap gap-1 text-xs">
               {(
                 [
                   { id: 'breakout_20d', label: 'Vượt đỉnh 20P' },
@@ -1026,7 +1026,7 @@ export function InteractiveChartSection({
           </div>
 
           {backtestSummary.tradesCount > 0 ? (
-            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums">
+            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs tabular-nums">
               <span className="text-slate-400">
                 Số lệnh 1N: <strong className="text-slate-100">{backtestSummary.tradesCount}</strong>
               </span>
@@ -1057,7 +1057,7 @@ export function InteractiveChartSection({
               </span>
             </div>
           ) : (
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-1.5 text-xs text-slate-500">
               Chưa xuất hiện điểm kích hoạt chiến lược này trên dữ liệu hiện có.
             </p>
           )}

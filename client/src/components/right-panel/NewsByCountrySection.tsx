@@ -159,7 +159,7 @@ function buildContextLine(item: NewsItem, countryLabel: string): string | null {
 
 function Byline({ item, context }: { item: NewsItem; context: string | null }) {
   return (
-    <div className="mt-2 flex items-center gap-2 text-[11px] font-medium text-[var(--nbc-ink-muted)]">
+    <div className="mt-2 flex items-center gap-2 text-xs font-medium text-[var(--nbc-ink-muted)]">
       <span className="truncate text-[var(--nbc-ink-secondary)]">{cleanDashes(item.source)}</span>
       <span className="shrink-0">{formatRelativeTime(item.publishedAt)}</span>
       {context && <span className="truncate">{context}</span>}
@@ -383,7 +383,7 @@ export function NewsByCountrySection({
                   className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`}
                 />
               </button>
-              <span className="text-[11px] text-[var(--nbc-ink-muted)]">
+              <span className="text-xs text-[var(--nbc-ink-muted)]">
                 <span className="tabular-nums">
                   {visibleItems.length}/{active.items.length}
                 </span>{' '}

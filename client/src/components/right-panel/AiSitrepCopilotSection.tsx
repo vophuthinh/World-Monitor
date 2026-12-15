@@ -18,10 +18,10 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
           <Sparkle size={13} className="text-cyan-400" weight="fill" />
           <span>Bản tin &amp; trợ lý AI</span>
-          <span className="rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200">
+          <span className="rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-200">
             {effectiveSitrep?.provider === 'groq-lpu'
               ? `GROQ LPU · ${effectiveSitrep.latencyMs}ms`
               : effectiveSitrep?.provider === 'gemini'
@@ -50,14 +50,14 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
 
       {effectiveSitrep ? (
         <div className="mt-2 space-y-2">
-          <p className="text-[11px] text-slate-400">Bản tin tạo {formatRelativeTime(effectiveSitrep.generatedAt)} · Dữ liệu tùy nguồn có thể cập nhật chậm.</p>
+          <p className="text-xs text-slate-400">Bản tin tạo {formatRelativeTime(effectiveSitrep.generatedAt)} · Dữ liệu tùy nguồn có thể cập nhật chậm.</p>
           <div className="text-[13px] font-semibold leading-snug text-slate-100">
             {renderInlineMarkdown(effectiveSitrep.headline)}
           </div>
           <ul className="space-y-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 p-2.5 text-xs leading-snug text-slate-200">
             {effectiveSitrep.bullets.map((b, idx) => (
               <li key={idx} className="flex flex-col items-start gap-0.5 sm:flex-row sm:gap-1.5">
-                <span className="mt-0.5 shrink-0 rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200">
+                <span className="mt-0.5 shrink-0 rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-200">
                   {b.tag}
                 </span>
                 <span className="text-slate-200">{renderInlineMarkdown(b.text)}</span>
@@ -76,7 +76,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
         </div>
       )}
 
-      <h3 className="mt-3 text-xs font-semibold text-slate-200">Hỏi về dữ liệu hiện có</h3>
+      <h3 className="mt-3 text-sm font-semibold text-slate-200">Hỏi về dữ liệu hiện có</h3>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -106,7 +106,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
         </button>
       </form>
 
-      <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
+      <div className="mt-2 flex flex-wrap gap-1 text-xs">
         {[
           'Tin Việt Nam và thế giới nổi bật?',
           'Giá vàng SJC, USD/VND & VN-Index?',

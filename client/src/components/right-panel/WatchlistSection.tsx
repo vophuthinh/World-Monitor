@@ -14,7 +14,7 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
           <Broadcast size={13} className="text-cyan-400" weight="fill" />
           <span>Theo dõi từ khóa tự động</span>
         </h2>
@@ -64,7 +64,7 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
                 className="inline-flex items-center gap-1 font-medium"
               >
                 <span>{term}</span>
-                <span className="rounded bg-[#0a1220] px-1 font-mono text-[11px] tabular-nums">{count}</span>
+                <span className="rounded bg-[#0a1220] px-1 font-mono text-xs tabular-nums">{count}</span>
               </button>
               <button
                 type="button"
@@ -97,7 +97,7 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
                 rel="noreferrer"
                 className="block py-1.5 text-xs leading-snug text-slate-200 hover:text-cyan-200"
               >
-                <span className="mr-1.5 rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[11px] text-cyan-300">
+                <span className="mr-1.5 rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-xs text-cyan-300">
                   {hit.source}
                 </span>
                 <span>{hit.title}</span>

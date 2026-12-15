@@ -431,7 +431,7 @@ dialog.command-palette-dialog::backdrop {
   --color-slate-800: #c2cdd9;
   --color-slate-900: #e8edf3;
   --color-slate-950: #dfe5ec;
-  --color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0e7490; --color-cyan-400: #0e7490; --color-cyan-950: #cffafe;
+  --color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0c637d; --color-cyan-400: #0c637d; --color-cyan-950: #cffafe;
   --color-emerald-100: #065f46; --color-emerald-200: #065f46; --color-emerald-300: #065f46; --color-emerald-400: #065f46; --color-emerald-950: #d1fae5;
   --color-sky-100: #075985; --color-sky-200: #075985; --color-sky-300: #075985; --color-sky-400: #075985; --color-sky-950: #e0f2fe;
   --color-violet-100: #5b21b6; --color-violet-200: #5b21b6; --color-violet-300: #6d28d9; --color-violet-400: #6d28d9; --color-violet-950: #ede9fe;
@@ -474,7 +474,7 @@ dialog.command-palette-dialog::backdrop {
 
 :root[data-theme="light"] input::placeholder,
 :root[data-theme="light"] textarea::placeholder {
-  color: #64748b;
+  color: #526074; /* 5.6:1 on the light input background */
 }
 
 /* Keyword Cloud: neutral slate chips; kind shown only by dot + left edge,
@@ -540,8 +540,17 @@ dialog.command-palette-dialog::backdrop {
 .kw-legend-pill {
   background-color: var(--kw-bg);
   border: 1px solid var(--kw-border);
-  border-left: 2.5px solid var(--kw-accent);
   color: var(--kw-pill-text);
+}
+/* A dot, not a coloured side stripe, marks the kind. */
+.kw-legend-pill::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--kw-accent);
 }
 
 .kw-surge-flame {

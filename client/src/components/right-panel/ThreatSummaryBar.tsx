@@ -45,7 +45,7 @@ export function ThreatSummaryBar({ globalThreat, vessels, cyberThreats, translat
           <span>{translateVi ? 'VI: BẬT' : 'VI: TẮT'}</span>
         </button>
       </div>
-      <p className="mt-2 max-w-none border-t border-slate-800/80 pt-2 text-[11px] leading-snug text-slate-400">
+      <p className="mt-2 max-w-none border-t border-slate-800/80 pt-2 text-xs leading-snug text-slate-400">
         Điểm DEFCON tính theo lượng tín hiệu thu được trong 24 giờ, không phải mức cảnh báo chính thức.
       </p>
     </div>

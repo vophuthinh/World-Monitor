@@ -22,10 +22,10 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
           <MagnifyingGlass size={13} className="text-cyan-400" weight="bold" />
           <span>Xu hướng tìm kiếm Google</span>
-          <span className="inline-flex items-center gap-1 rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200">
+          <span className="inline-flex items-center gap-1 rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-200">
             <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
             60s
           </span>
@@ -77,7 +77,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
       <div className="mt-1 flex items-center justify-between text-xs text-slate-400">
         <span>Từ khóa tìm kiếm tăng mạnh trên Google</span>
         {googleTrends?.updatedAt ? (
-          <span className="font-mono text-[11px]">Cập nhật {formatRelativeTime(googleTrends.updatedAt)}</span>
+          <span className="font-mono text-xs">Cập nhật {formatRelativeTime(googleTrends.updatedAt)}</span>
         ) : null}
       </div>
 
@@ -96,7 +96,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span
-                      className={`inline-flex h-4 min-w-[20px] shrink-0 items-center justify-center rounded border px-1 font-mono text-[11px] font-bold ${
+                      className={`inline-flex h-4 min-w-[20px] shrink-0 items-center justify-center rounded border px-1 font-mono text-xs font-bold ${
                         idx === 0
                           ? 'border-cyan-500/45 bg-cyan-500/15 text-cyan-200'
                           : 'border-slate-800 bg-[#0a1220] text-slate-400'

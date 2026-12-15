@@ -15,11 +15,11 @@ export function FredSection({ markets }: {
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="text-[13px] font-semibold text-slate-100">
+        <h2 className="text-base font-semibold text-slate-100">
           Lãi suất Fed, lợi suất TP Mỹ &amp; VIX <span className="font-normal text-xs text-slate-400">(FRED)</span>
         </h2>
         <span
-          className={`font-mono text-[11px] ${anyRetained ? 'text-amber-300' : 'text-slate-400'}`}
+          className={`font-mono text-xs ${anyRetained ? 'text-amber-300' : 'text-slate-400'}`}
         >
           {anyRetained ? 'St. Louis Fed · Có số giữ lại' : 'St. Louis Fed'}
         </span>
@@ -47,8 +47,8 @@ export function FredSection({ markets }: {
                   {fm.unit === '%' ? '%' : ''}
                 </span>
               </div>
-              <div className="mt-0.5 truncate text-[11px] text-slate-400">{fm.subtitle}</div>
-              <div className="mt-0.5 flex items-center justify-between gap-1 font-mono text-[11px] text-slate-400">
+              <div className="mt-0.5 truncate text-xs text-slate-400">{fm.subtitle}</div>
+              <div className="mt-0.5 flex items-center justify-between gap-1 font-mono text-xs text-slate-400">
                 <span className="truncate">Kỳ: {fm.date}</span>
                 {fm.retained ? (
                   <span
@@ -73,7 +73,7 @@ export function FredSection({ markets }: {
                 </span>
               </div>
               {fm.alertBadge && (
-                <div className="mt-1 rounded border border-rose-500/45 bg-rose-500/20 px-1.5 py-0.5 text-center font-mono text-[11px] font-bold text-rose-200">
+                <div className="mt-1 rounded border border-rose-500/45 bg-rose-500/20 px-1.5 py-0.5 text-center font-mono text-xs font-bold text-rose-200">
                   {fm.alertBadge}
                 </div>
               )}

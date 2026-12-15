@@ -167,7 +167,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
     <div className="space-y-2.5 p-3">
       {/* Relation Kind Filter & Hub Focus Strip */}
       <div className="space-y-1.5 rounded-md border border-slate-800 bg-slate-900/70 p-2">
-        <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono text-xs">
           <span className="inline-flex items-center gap-1 font-semibold text-cyan-200">
             <Graph size={13} weight="duotone" className="text-cyan-400" />
             MẠNG LƯỚI DẪN CHIẾU ({graph.nodes.length} nút · {graph.edges.length} quan hệ)
@@ -202,7 +202,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
         </div>
 
         {graph.hubs.length > 0 && (
-          <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pt-0.5 font-mono text-[11px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pt-0.5 font-mono text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <span className="text-slate-400">Trụ cột:</span>
             <button
               type="button"
@@ -401,7 +401,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
         </svg>
       </div>
       {layout.svgHeight > 340 && (
-        <p className="text-center font-mono text-[11px] text-slate-400">
+        <p className="text-center font-mono text-xs text-slate-400">
           Cuộn để xem toàn bộ nút
         </p>
       )}
@@ -411,7 +411,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
       {/* Selected Node Inspector & AI Summary Action Card */}
       {activeSelectedNode && (
         <div className="rounded-md border border-slate-800 bg-slate-900/75 p-2.5 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono text-xs">
             <div className="flex items-center gap-1.5">
               <span className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 font-bold text-cyan-200">
                 {activeSelectedNode.code}

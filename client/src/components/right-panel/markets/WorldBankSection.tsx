@@ -10,17 +10,17 @@ export function WorldBankSection({ markets }: {
   return (
     <section>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[13px] font-semibold text-slate-100">
+        <h2 className="text-base font-semibold text-slate-100">
           Vĩ mô 8 nền kinh tế <span className="font-normal text-xs text-slate-400">(World Bank)</span>
         </h2>
-        <span className={`font-mono text-[11px] ${anyRetained ? 'text-amber-300' : 'text-slate-400'}`}>
+        <span className={`font-mono text-xs ${anyRetained ? 'text-amber-300' : 'text-slate-400'}`}>
           {anyRetained ? 'Giữ từ cache' : 'Chu kỳ năm'}
         </span>
       </div>
       <div className="mt-2 overflow-x-auto rounded-md border border-slate-800">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-slate-800 bg-slate-900/85 font-mono text-[11px] text-slate-400">
+            <tr className="border-b border-slate-800 bg-slate-900/85 font-mono text-xs text-slate-400">
               <th className="px-2 py-1.5 font-medium">Quốc gia</th>
               <th className="px-1.5 py-1.5 text-right font-medium">GDP</th>
               <th className="px-1.5 py-1.5 text-right font-medium">CPI</th>
@@ -37,13 +37,13 @@ export function WorldBankSection({ markets }: {
                 <td className="px-2 py-1.5 font-sans">
                   <div>
                     <span className="font-semibold">{row.countryName}</span>
-                    <span className="ml-1 font-mono text-[11px] text-slate-400">
+                    <span className="ml-1 font-mono text-xs text-slate-400">
                       {row.countryCode}
                     </span>
                   </div>
                   {row.manufacturingGrowthPct !== null &&
                     row.manufacturingGrowthPct !== undefined && (
-                      <div className="font-mono text-[11px] text-slate-400">
+                      <div className="font-mono text-xs text-slate-400">
                         Chế tạo: {row.manufacturingGrowthPct >= 0 ? '+' : ''}
                         {row.manufacturingGrowthPct.toFixed(1)}%
                         {row.fdiPctGdp !== null && row.fdiPctGdp !== undefined
@@ -63,13 +63,13 @@ export function WorldBankSection({ markets }: {
                 >
                   <div>{row.gdpGrowthPct !== null ? `${row.gdpGrowthPct.toFixed(1)}%` : '-'}</div>
                   {row.gdpGrowthYear && (
-                    <div className="text-[11px] font-normal text-slate-500">{row.gdpGrowthYear}</div>
+                    <div className="text-xs font-normal text-slate-500">{row.gdpGrowthYear}</div>
                   )}
                 </td>
                 <td className="px-1.5 py-1.5 text-right text-amber-300">
                   <div>{row.cpiInflationPct !== null ? `${row.cpiInflationPct.toFixed(1)}%` : '-'}</div>
                   {row.cpiYear && (
-                    <div className="text-[11px] font-normal text-slate-500">{row.cpiYear}</div>
+                    <div className="text-xs font-normal text-slate-500">{row.cpiYear}</div>
                   )}
                 </td>
                 <td className="px-1.5 py-1.5 text-right text-slate-300">
@@ -79,13 +79,13 @@ export function WorldBankSection({ markets }: {
                       : '-'}
                   </div>
                   {row.unemploymentYear && (
-                    <div className="text-[11px] font-normal text-slate-500">{row.unemploymentYear}</div>
+                    <div className="text-xs font-normal text-slate-500">{row.unemploymentYear}</div>
                   )}
                 </td>
                 <td className="px-2 py-1.5 text-right text-slate-300">
                   <div>{formatCompactUsd(row.gdpCurrentUsd)}</div>
                   {row.gdpCurrentYear && (
-                    <div className="text-[11px] font-normal text-slate-500">{row.gdpCurrentYear}</div>
+                    <div className="text-xs font-normal text-slate-500">{row.gdpCurrentYear}</div>
                   )}
                 </td>
               </tr>

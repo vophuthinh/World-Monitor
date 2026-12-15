@@ -107,7 +107,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
             <span className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-xs font-bold text-cyan-200">
               HPT · UPCoM
             </span>
-            <h2 className="truncate text-sm font-semibold text-slate-100">
+            <h2 className="truncate text-base font-semibold text-slate-100">
               Tin về HPT
             </h2>
             <span className="hidden font-mono text-xs text-slate-500 sm:inline">
@@ -281,7 +281,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     </span>
                   </span>
                   <span
-                    className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] tabular-nums ${
+                    className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs tabular-nums ${
                       hptIntel.brandRadar.suspiciousLookalikes.length > 0
                         ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
                         : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
@@ -293,7 +293,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                   </span>
                 </summary>
 
-                <div className="mt-1.5 space-y-2 text-[11px]">
+                <div className="mt-1.5 space-y-2 text-xs">
                   {hptIntel.brandRadar.suspiciousLookalikes.length > 0 ? (
                     <div className="space-y-1 rounded border border-amber-500/40 bg-amber-950/30 p-2">
                       <div className="font-semibold text-amber-200">
@@ -305,7 +305,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                       ).map((entry) => (
                         <div key={entry.domain} className="flex flex-wrap items-center justify-between gap-1 text-slate-200">
                           <span className="font-semibold text-amber-300">{entry.domain}</span>
-                          <span className="text-[11px] text-amber-200/90">
+                          <span className="text-xs text-amber-200/90">
                             Rủi ro {entry.riskScore}/100 · {entry.reasons[0]}
                           </span>
                         </div>
@@ -315,7 +315,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                           type="button"
                           aria-expanded={showAllLookalikes}
                           onClick={() => setShowAllLookalikes((v) => !v)}
-                          className="mt-1 rounded border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/25"
+                          className="mt-1 rounded border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
                         >
                           {showAllLookalikes
                             ? 'Thu gọn'
@@ -346,7 +346,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                           <span
                             key={asset.domain}
                             title={asset.issuer ? `CA: ${asset.issuer}${asset.loggedAt ? ` · ${asset.loggedAt}` : ''}` : asset.domain}
-                            className="rounded border border-slate-700/80 bg-slate-800/75 px-1.5 py-0.5 text-[11px] text-cyan-200"
+                            className="rounded border border-slate-700/80 bg-slate-800/75 px-1.5 py-0.5 text-xs text-cyan-200"
                           >
                             {asset.domain}
                           </span>
@@ -356,7 +356,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                             type="button"
                             aria-expanded={showAllVerifiedDomains}
                             onClick={() => setShowAllVerifiedDomains((v) => !v)}
-                            className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+                            className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
                           >
                             {showAllVerifiedDomains
                               ? 'Thu gọn'

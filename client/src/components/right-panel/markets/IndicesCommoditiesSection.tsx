@@ -9,7 +9,7 @@ export function IndicesCommoditiesSection({ indexAndCommodityQuotes, priceFlashe
 }) {
   return (
     <section>
-      <h2 className="text-[13px] font-semibold text-slate-100">
+      <h2 className="text-base font-semibold text-slate-100">
         Chỉ số chứng khoán &amp; hàng hóa chiến lược
       </h2>
       <div className="mt-2 divide-y divide-slate-800/80 rounded-md border border-slate-800 bg-slate-900/65">
@@ -35,14 +35,14 @@ export function IndicesCommoditiesSection({ indexAndCommodityQuotes, priceFlashe
                   <span className="font-mono text-[13px] font-semibold text-slate-100">
                     {q.symbol}
                   </span>
-                  <span className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[11px] uppercase text-slate-400">
+                  <span className="rounded bg-slate-800 px-1 py-0.5 font-mono text-xs uppercase text-slate-400">
                     {q.group}
                   </span>
-                  {q.retained && <span className="text-[11px] text-amber-300">dữ liệu cũ</span>}
+                  {q.retained && <span className="text-xs text-amber-300">dữ liệu cũ</span>}
                 </div>
                 <div className="truncate text-xs text-slate-400">{q.name}</div>
                 {(q.source === 'Yahoo Finance Chart v8' || q.source === 'HOSE / VNDirect Feed' || q.source === 'HOSE / Stooq Feed') && (
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-xs text-slate-400">
                     {q.symbol === 'VN-Index' ? 'Phiên' : 'Giá lúc'}: {q.observedAt
                       ? q.symbol === 'VN-Index' ? new Date(q.observedAt).toLocaleDateString('vi-VN', { timeZone: 'UTC' }) : new Date(q.observedAt).toLocaleString('vi-VN')
                       : 'không rõ'}

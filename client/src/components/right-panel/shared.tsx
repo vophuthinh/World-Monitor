@@ -223,7 +223,7 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
               : `Nhật ký điểm hàng ngày (${observedCount} ngày)`}
           </span>
           {reconstructedCount > 0 && (
-            <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1 py-0.5 text-[11px] font-bold text-amber-200">
+            <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1 py-0.5 text-xs font-bold text-amber-200">
               KHÔNG DÙNG BACKTEST
             </span>
           )}

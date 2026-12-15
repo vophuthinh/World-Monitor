@@ -222,7 +222,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
       <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-slate-100">Văn bản &amp; hiệu lực</h2>
+            <h2 className="text-base font-semibold text-slate-100">Văn bản &amp; hiệu lực</h2>
             <p className="mt-0.5 text-xs text-slate-400">
               {viewMode === 'list'
                 ? 'Tìm văn bản, bấm “Còn hiệu lực không?” để tra tình trạng trên vbpl.vn.'
@@ -232,7 +232,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           <div
             role="group"
             aria-label="Chế độ xem văn bản pháp luật"
-            className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900/75 p-0.5 font-mono text-[11px]"
+            className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900/75 p-0.5 font-mono text-xs"
           >
             <button
               type="button"
@@ -368,7 +368,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         </div>
 
         {legalFilter === 'effective_watch' && (
-          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-[11px] text-slate-300">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-xs text-slate-300">
             <span>Đối chiếu lịch hiệu lực trực tiếp trên TimLuat.vn:</span>
             <div className="flex items-center gap-2">
               <a
@@ -567,7 +567,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                   </a>
 
                   {(doc.issuingBody || doc.signer) && (
-                    <p className="mt-0.5 text-[11px] text-slate-400">
+                    <p className="mt-0.5 text-xs text-slate-400">
                       {doc.issuingBody}
                       {doc.issuingBody && doc.signer ? ' · ' : ''}
                       {doc.signer ? `Người ký: ${doc.signer}` : ''}
@@ -575,7 +575,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                   )}
 
                   {doc.legalRelations && doc.legalRelations.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1 font-mono text-[11px]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1 font-mono text-xs">
                       {doc.legalRelations.map((rel) => (
                         <a
                           key={`${rel.kind}:${rel.targetCode}`}

@@ -11,13 +11,13 @@ export function PredictionOddsSection({ topMacroGeopoliticsPredictions, translat
   return (
     <section>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
           <ChartBar size={14} weight="duotone" className="shrink-0 text-cyan-400" />
           <span>Kỳ vọng hàm ý thị trường</span>
         </h2>
-        <span className="font-mono text-[11px] text-slate-400">Polymarket</span>
+        <span className="font-mono text-xs text-slate-400">Polymarket</span>
       </div>
-      <p className="mt-0.5 text-[11px] text-slate-400">
+      <p className="mt-0.5 text-xs text-slate-400">
         Xác suất quy đổi từ giá hợp đồng trên Polymarket, không phải dự báo do hệ thống tự xây.
       </p>
 
@@ -38,7 +38,7 @@ export function PredictionOddsSection({ topMacroGeopoliticsPredictions, translat
                     {label}
                   </span>
                   {item.outcomeLabel && (
-                    <span className="ml-1.5 inline-block rounded border border-cyan-500/35 bg-cyan-500/12 px-1 py-0.5 font-mono text-[11px] text-cyan-200">
+                    <span className="ml-1.5 inline-block rounded border border-cyan-500/35 bg-cyan-500/12 px-1 py-0.5 font-mono text-xs text-cyan-200">
                       {item.outcomeLabel}
                     </span>
                   )}
@@ -54,7 +54,7 @@ export function PredictionOddsSection({ topMacroGeopoliticsPredictions, translat
                     style={{ width: `${Math.max(2, Math.min(98, item.yesPercent))}%` }}
                   />
                 </div>
-                <span className="shrink-0 font-mono text-[11px] text-slate-400 tabular-nums">
+                <span className="shrink-0 font-mono text-xs text-slate-400 tabular-nums">
                   Vol {formatCompactUsd(item.volumeUsd)}
                 </span>
               </div>

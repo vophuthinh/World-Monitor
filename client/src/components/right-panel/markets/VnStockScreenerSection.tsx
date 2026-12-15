@@ -105,11 +105,11 @@ export function VnStockScreenerSection({
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h3 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-200">
+        <h3 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
           <Funnel size={13} className="text-cyan-400" weight="duotone" />
           <span>BỘ LỌC CỔ PHIẾU HOSE · DÒNG TIỀN &amp; CƠ BẢN</span>
         </h3>
-        <span className="text-[11px] text-slate-400">Bấm mã để soi nến</span>
+        <span className="text-xs text-slate-400">Bấm mã để soi nến</span>
       </div>
 
       <div className="mt-2 flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -121,7 +121,7 @@ export function VnStockScreenerSection({
               type="button"
               aria-pressed={isActive}
               onClick={() => setPreset(t.id)}
-              className={`inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition sm:min-h-6 ${
+              className={`inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold transition sm:min-h-6 ${
                 isActive
                   ? 'border border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
                   : 'border border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
@@ -164,7 +164,7 @@ export function VnStockScreenerSection({
 
       <div className="mt-2 overflow-x-auto rounded-md border border-slate-800">
         <table className="w-full text-left font-mono text-xs">
-          <thead className="bg-slate-900/85 text-[11px] text-slate-400">
+          <thead className="bg-slate-900/85 text-xs text-slate-400">
             <tr>
               <th className="px-2 py-1.5 font-medium">Mã</th>
               <th className="px-1.5 py-1.5 text-right font-medium">Giá · %</th>
@@ -190,7 +190,7 @@ export function VnStockScreenerSection({
                         {row.symbol}
                       </div>
                       {row.sector && (
-                        <div className="max-w-[160px] truncate font-sans text-[11px] text-slate-400 sm:max-w-[210px]">
+                        <div className="max-w-[160px] truncate font-sans text-xs text-slate-400 sm:max-w-[210px]">
                           {row.sector}
                         </div>
                       )}
@@ -199,7 +199,7 @@ export function VnStockScreenerSection({
                   <td className="px-1.5 py-1.5 text-right tabular-nums">
                     <div className="font-semibold text-slate-100">{row.priceThousandVnd.toFixed(2)}</div>
                     {row.changePercent !== null && (
-                      <div className={`text-[11px] font-semibold ${up ? 'text-emerald-300' : 'text-rose-300'}`}>
+                      <div className={`text-xs font-semibold ${up ? 'text-emerald-300' : 'text-rose-300'}`}>
                         {up ? '+' : ''}
                         {row.changePercent.toFixed(2)}%
                       </div>
@@ -208,7 +208,7 @@ export function VnStockScreenerSection({
                   <td className="px-1.5 py-1.5 text-right tabular-nums">
                     {ab !== undefined ? (
                       <span
-                        className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-bold ${
+                        className={`inline-block rounded px-1.5 py-0.5 text-xs font-bold ${
                           ab >= 55
                             ? 'bg-emerald-500/18 text-emerald-300'
                             : ab <= 45
@@ -224,7 +224,7 @@ export function VnStockScreenerSection({
                     {row.netPressurePct !== undefined && (
                       <div
                         title="Áp lực trong phiên (%) và điểm dòng tiền"
-                        className={`mt-0.5 whitespace-nowrap text-[11px] font-semibold ${
+                        className={`mt-0.5 whitespace-nowrap text-xs font-semibold ${
                           row.netPressurePct > 0 ? 'text-emerald-300' : row.netPressurePct < 0 ? 'text-rose-300' : 'text-slate-400'
                         }`}
                       >
@@ -250,7 +250,7 @@ export function VnStockScreenerSection({
                     <div className="font-semibold text-amber-200">
                       {row.roePct !== undefined ? `${row.roePct.toFixed(1)}%` : '-'}
                     </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-xs text-slate-400">
                       {row.tradedValueBillionVnd.toFixed(0)} tỷ
                     </div>
                   </td>
@@ -260,7 +260,7 @@ export function VnStockScreenerSection({
           </tbody>
         </table>
       </div>
-      <p className="mt-1.5 text-[11px] text-slate-400">
+      <p className="mt-1.5 text-xs text-slate-400">
         Áp lực: vị trí giá trong biên phiên so tham chiếu (%). Số sau dấu · là điểm dòng tiền: áp lực nhân hệ số khối lượng so trung bình 60 phiên,
         quy đổi theo đường khối lượng trong phiên. Chỉ cho biết hôm nay tiền đang chạy vào đâu. Backtest HOSE 12/2024–12/2026: điểm cao không đi kèm giá tăng tiếp (hơi ngược), đừng dùng làm tín hiệu mua. ROE, nợ/vốn, cổ tức: tệp tỷ số tĩnh vnstock-js, không ghi kỳ báo cáo; có thể chậm vài quý.
       </p>

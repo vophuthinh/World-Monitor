@@ -18,7 +18,7 @@ export function GithubTrendingPanel({ activeGhTrending, filteredGhTrending, filt
         <div className="flex items-center gap-1.5">
           <Fire size={13} weight="fill" className="text-amber-400" />
           <span className="font-semibold text-slate-100">GitHub Trending</span>
-          <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[11px] text-slate-300">
+          <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-xs text-slate-300">
             {filteredGhTrending.length} repo
           </span>
         </div>
@@ -64,7 +64,7 @@ export function GithubTrendingPanel({ activeGhTrending, filteredGhTrending, filt
             href={`https://github.com/trending?since=${ghTrendingPeriod}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-0.5 rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[11px] text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200"
+            className="inline-flex items-center gap-0.5 rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-xs text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200"
           >
             github.com/trending <ArrowSquareOut size={10} />
           </a>
