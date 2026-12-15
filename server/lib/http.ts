@@ -89,11 +89,14 @@ export function isPrivateOrReservedHost(rawHost: string): boolean {
   return false;
 }
 
-const CREDENTIAL_HEADER_RE = /^(?:authorization|proxy-authorization|cookie|x-api-key|api-key|x-access-key|x-rapidapi-key|x-goog-api-key|x-auth-token)$/i;
+// Allowlist, not a denylist: every new keyed source names its key header differently, and a header
+// missing from a denylist would leak on a cross-origin redirect.
+const CROSS_ORIGIN_SAFE_HEADER_RE =
+  /^(?:accept|accept-language|accept-encoding|content-type|user-agent|referer|cache-control|range|if-none-match|if-modified-since)$/i;
 
-/** Like fetch's own redirect handling: never forward credentials to another origin. */
+/** Like fetch's own redirect handling, but stricter: to another origin, forward only plain request metadata. */
 export function stripCredentialHeaders(headers: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(Object.entries(headers).filter(([k]) => !CREDENTIAL_HEADER_RE.test(k)));
+  return Object.fromEntries(Object.entries(headers).filter(([k]) => CROSS_ORIGIN_SAFE_HEADER_RE.test(k)));
 }
 
 /**

@@ -15,7 +15,7 @@ describe('rapidapi-gnews monthly budget', () => {
     resetRapidGnewsStateForTest();
     mockFetch();
   });
-  afterEach(() => { vi.unstubAllGlobals(); delete process.env.RAPIDAPI_KEY; });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.RAPIDAPI_KEY; delete process.env.API_BUDGET_DIR; });
 
   it('parses epoch-ms timestamp', () => {
     expect(normalizeRapidGnews(body, 'world')[0].publishedAt).toBe(1797319020000);

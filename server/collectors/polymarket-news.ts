@@ -535,6 +535,8 @@ async function mapFeedsWithConcurrency<T, R>(
   return out;
 }
 
+const NEWS_WINDOW = 185;
+
 export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   const now = Date.now();
   const [feedResults, usgsResult, apiResult] = await Promise.all([
@@ -566,7 +568,8 @@ export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   for (const res of [...feedResults, ...usgsResult]) if (res.status === 'fulfilled') rssItems.push(...res.value);
   for (const res of apiResult) if (res.status === 'fulfilled') apiItems.push(...res.value);
 
-  if (rssItems.length + apiItems.length === 0) {
+  // Cached API headlines alone must not replace the last full snapshot.
+  if (rssItems.length === 0) {
     throw new Error('All curated RSS feeds failed or timed out');
   }
 
@@ -574,7 +577,7 @@ export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   // Cut the RSS window first, then merge the API items (already capped per source) into it.
   const rssWindow = deduplicateNewsItems(rssItems)
     .sort((a, b) => b.publishedAt - a.publishedAt)
-    .slice(0, 150);
+    .slice(0, Math.max(100, NEWS_WINDOW - apiItems.length)); // RSS + API together stay within the window
   const sorted = deduplicateNewsItems([...rssWindow, ...apiItems]).sort((a, b) => b.publishedAt - a.publishedAt);
   return globalViTranslator.enrichNewsItems(sorted);
 }

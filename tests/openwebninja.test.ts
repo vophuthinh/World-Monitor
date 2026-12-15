@@ -15,7 +15,7 @@ describe('openwebninja monthly budget', () => {
     resetOpenWebNinjaStateForTest();
     mockFetch();
   });
-  afterEach(() => { vi.unstubAllGlobals(); delete process.env.OPENWEBNINJA_API_KEY; });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.OPENWEBNINJA_API_KEY; delete process.env.API_BUDGET_DIR; });
 
   it('parses published_datetime_utc', () => {
     expect(normalizeOpenWebNinja(body, 'world')[0].publishedAt).toBe(Date.parse('2026-12-15T01:00:00Z'));

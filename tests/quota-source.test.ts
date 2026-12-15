@@ -74,13 +74,32 @@ describe('quota source', () => {
     expect((await (await fresh()).fetchNewsdata(t + 161 * 60_000)).length).toBe(0);
   });
 
-  it('never returns more than maxItems, even when queries do not divide it evenly', async () => {
-    const many = { status: 'success', results: Array.from({ length: 10 }, (_, i) => ({ article_id: `a${i}`, title: `T ${i}`, link: `https://x.test/${i}`, pubDate: '2026-12-15 01:00:00' })) };
-    stub(200, many);
+  it('keeps every query represented and never exceeds maxItems when it does not divide evenly', async () => {
+    // guardian: maxItems 14 over 4 queries (3.5 each), 20 items per answer, one tag per call
+    process.env.GUARDIAN_API_KEY = 'k';
+    let n = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      const tag = `q${n++}`;
+      const results = Array.from({ length: 20 }, (_, i) => ({ id: `${tag}-${i}`, webTitle: `${tag} ${i}`, webUrl: `https://x.test/${tag}-${i}`, webPublicationDate: '2026-12-15T01:00:00Z' }));
+      return new Response(JSON.stringify({ response: { status: 'ok', results } }), { headers: { 'content-type': 'application/json' } });
+    }));
+    vi.resetModules();
+    const g = await import('../server/collectors/news/guardian');
+    let out: Awaited<ReturnType<typeof g.fetchGuardian>> = [];
+    for (let i = 0; i < 4; i++) out = await g.fetchGuardian(Date.UTC(2026, 11, 15, 8) + i * 11 * 60_000);
+    expect(fetchMock().mock.calls.length).toBe(4);
+    expect(out.length).toBe(14);
+    expect(new Set(out.map((x) => x.title.split(' ')[0]))).toEqual(new Set(['q0', 'q1', 'q2', 'q3']));
+    delete process.env.GUARDIAN_API_KEY;
+  });
+
+  it('a story returned by two queries takes one slot', async () => {
+    const same = { status: 'success', results: Array.from({ length: 5 }, (_, i) => ({ article_id: `s${i}`, title: `Same ${i}`, link: `https://x.test/s${i}`, pubDate: '2026-12-15 01:00:00' })) };
+    stub(200, same);
     const m = await fresh();
     let out: Awaited<ReturnType<Mod['fetchNewsdata']>> = [];
-    for (let i = 0; i < 4; i++) out = await m.fetchNewsdata(Date.UTC(2026, 11, 15, 8) + i * 21 * 60_000);
-    expect(out.length).toBe(8); // newsdata maxItems, 4 queries x 10 items available
+    for (let i = 0; i < 2; i++) out = await m.fetchNewsdata(Date.UTC(2026, 11, 15, 8) + i * 21 * 60_000);
+    expect(out.length).toBe(5);
   });
 });
 
@@ -93,9 +112,28 @@ describe('outlet root', () => {
 });
 
 describe('credential headers', () => {
-  it('every key header used by the news sources is stripped on a cross-origin redirect', async () => {
+  it('only plain request metadata is forwarded on a cross-origin redirect', async () => {
     const { stripCredentialHeaders } = await import('../server/lib/http');
     const h = { 'X-ACCESS-KEY': 'a', 'X-Api-Key': 'b', Authorization: 'c', 'api-key': 'd', 'x-rapidapi-key': 'e', 'x-rapidapi-host': 'h', Accept: 'j' };
-    expect(Object.keys(stripCredentialHeaders(h)).sort()).toEqual(['Accept', 'x-rapidapi-host']);
+    expect(Object.keys(stripCredentialHeaders({ ...h, 'x-some-new-key': 'z', 'User-Agent': 'u' })).sort()).toEqual(['Accept', 'User-Agent']);
+  });
+});
+
+describe('vietnam vs world split, ambiguous words', () => {
+  it('Vietnamese words that look like country names stay domestic', async () => {
+    process.env.API_BUDGET_DIR = mkdtempSync(join(tmpdir(), 'budget-'));
+    process.env.CURRENTS_API_KEY = 'k';
+    vi.resetModules();
+    const c = await import('../server/collectors/news/currents');
+    const t = (id: string, title: string) => ({ id, title, url: `https://x.test/${id}`, published: '2026-12-15 01:00:00 +0000' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'ok', news: [
+      t('a', 'Thị trường mỹ phẩm tăng trưởng mạnh'),
+      t('b', 'Đạo đức nghề nghiệp của giáo viên'),
+      t('c', 'Pháp luật về dữ liệu cá nhân có hiệu lực'),
+    ] }), { headers: { 'content-type': 'application/json' } })));
+    const out = await c.fetchCurrents(Date.UTC(2026, 11, 15, 12));
+    expect(out.map((x) => x.category)).toEqual(['vietnam', 'vietnam', 'vietnam']);
+    vi.unstubAllGlobals();
+    delete process.env.CURRENTS_API_KEY;
   });
 });
