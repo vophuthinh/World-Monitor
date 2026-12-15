@@ -22,6 +22,14 @@ import {
   type GeoKeywordRule,
   matchGeoLocation,
 } from './news/feeds';
+import { fetchCurrents } from './news/currents';
+import { fetchGnews } from './news/gnews';
+import { fetchGuardian } from './news/guardian';
+import { fetchRapidGnews } from './news/rapidapi-gnews';
+import { fetchOpenWebNinja } from './news/openwebninja';
+import { fetchWorldNews } from './news/worldnews';
+import { fetchNewsapi } from './news/newsapi';
+import { fetchNewsdata } from './news/newsdata';
 
 export {
   CURATED_RSS_FEEDS,
@@ -529,7 +537,7 @@ async function mapFeedsWithConcurrency<T, R>(
 
 export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   const now = Date.now();
-  const [feedResults, usgsResult] = await Promise.all([
+  const [feedResults, usgsResult, newsdataResult] = await Promise.all([
     mapFeedsWithConcurrency(CURATED_RSS_FEEDS, 12, async (feed) => {
       const { text } = await fetchTextWithTimeout(feed.url, {
         timeoutMs: 8_000,
@@ -550,10 +558,11 @@ export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
           throw error;
         }),
     ]),
+    Promise.allSettled([fetchNewsdata(now), fetchGnews(now), fetchCurrents(now), fetchGuardian(now), fetchNewsapi(now), fetchWorldNews(now), fetchOpenWebNinja(now), fetchRapidGnews(now)]),
   ]);
 
   const collected: NewsItem[] = [];
-  for (const res of [...feedResults, ...usgsResult]) {
+  for (const res of [...feedResults, ...usgsResult, ...newsdataResult]) {
     if (res.status === 'fulfilled') {
       collected.push(...res.value);
     }
