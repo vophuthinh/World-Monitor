@@ -5,7 +5,7 @@ export function FxRatesSection({ fxQuotes }: {
 }) {
   return (
     <section>
-      <h2 className="text-[19px] font-semibold text-slate-100">
+      <h2 className="text-[17px] font-semibold text-slate-100">
         Tỷ giá ngoại hối
       </h2>
       <div className="mt-2 grid grid-cols-2 gap-2">

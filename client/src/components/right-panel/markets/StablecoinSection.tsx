@@ -6,7 +6,7 @@ export function StablecoinSection({ stablecoins }: {
   if (!(stablecoins.length > 0)) return null;
   return (
     <section>
-      <h2 className="text-[19px] font-semibold text-slate-100">
+      <h2 className="text-[17px] font-semibold text-slate-100">
         Giám sát neo giá Stablecoin <span className="font-normal text-xs text-slate-400">(Peg 1.00 USD)</span>
       </h2>
       <div className="mt-2 grid grid-cols-2 gap-2">

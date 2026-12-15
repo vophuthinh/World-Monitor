@@ -15,7 +15,7 @@ export function FredSection({ markets }: {
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="text-[19px] font-semibold text-slate-100">
+        <h2 className="text-[17px] font-semibold text-slate-100">
           Lãi suất Fed, lợi suất TP Mỹ &amp; VIX <span className="font-normal text-xs text-slate-400">(FRED)</span>
         </h2>
         <span

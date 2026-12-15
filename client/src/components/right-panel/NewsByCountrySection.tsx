@@ -338,7 +338,7 @@ export function NewsByCountrySection({
             rel="noopener noreferrer"
             className="nbc-dispatch-link nbc-lead group block px-4 py-4"
           >
-            <h3 className="nbc-headline max-w-[60ch] text-[17px] leading-[1.35] font-semibold tracking-[-0.012em] text-balance transition-colors @2xl:text-[20px]">
+            <h3 className="nbc-headline max-w-[60ch] text-[17px] leading-[1.35] font-semibold tracking-[-0.012em] text-balance transition-colors @2xl:text-[18px]">
               {cleanDashes(translateVi ? leadItem.titleVi || leadItem.title : leadItem.title)}
             </h3>
             <Byline item={leadItem} context={leadContext} />

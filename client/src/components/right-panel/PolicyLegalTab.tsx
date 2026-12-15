@@ -222,7 +222,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
       <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-[19px] font-semibold text-slate-100">Văn bản &amp; hiệu lực</h2>
+            <h2 className="text-[17px] font-semibold text-slate-100">Văn bản &amp; hiệu lực</h2>
             <p className="mt-0.5 text-xs text-slate-400">
               {viewMode === 'list'
                 ? 'Tìm văn bản, bấm “Còn hiệu lực không?” để tra tình trạng trên vbpl.vn.'

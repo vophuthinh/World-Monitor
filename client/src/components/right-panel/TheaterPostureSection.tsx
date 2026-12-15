@@ -7,7 +7,7 @@ export function TheaterPostureSection({ theaterPostures }: {
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-[19px] font-semibold text-slate-100">
+        <h2 className="text-[17px] font-semibold text-slate-100">
           Hành lang chiến lược
         </h2>
       </div>

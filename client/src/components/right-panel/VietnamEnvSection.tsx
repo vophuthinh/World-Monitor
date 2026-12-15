@@ -121,7 +121,7 @@ export function VietnamEnvSection({
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 text-[19px] font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
           <CloudSun size={14} className="text-cyan-400" weight="fill" />
           <span>Thời tiết Việt Nam · ĐBSCL &amp; Biển Đông</span>
         </h2>

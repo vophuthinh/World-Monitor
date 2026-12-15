@@ -54,7 +54,7 @@ export function Vn30Section({
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="text-[19px] font-semibold text-slate-100">
+        <h2 className="text-[17px] font-semibold text-slate-100">
           Rổ cổ phiếu VN30 <span className="font-normal text-xs text-slate-400">(HOSE · nghìn ₫)</span>
         </h2>
         <span className="font-mono text-xs text-slate-400">

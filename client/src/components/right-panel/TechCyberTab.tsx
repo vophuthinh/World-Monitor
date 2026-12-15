@@ -260,7 +260,7 @@ const TechCyberTab = memo(function TechCyberTab({
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
       <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px] font-semibold text-slate-100">Công nghệ &amp; an ninh mạng</h2>
+          <h2 className="text-[17px] font-semibold text-slate-100">Công nghệ &amp; an ninh mạng</h2>
           <span className="text-xs text-slate-400">Chọn chủ đề, tìm bản tin hoặc quét IOC</span>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5">

@@ -9,7 +9,7 @@ export function TrendingSpikesSection({ trendingSpikes, onJumpToNews, onJumpToTe
   if (!(trendingSpikes.length > 0)) return null;
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
-      <h2 className="flex items-center gap-1.5 text-[19px] font-semibold text-slate-100">
+      <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
         <Fire size={13} className="text-amber-400" weight="fill" />
         <span>Từ khóa &amp; lỗ hổng tăng đột biến</span>
       </h2>
