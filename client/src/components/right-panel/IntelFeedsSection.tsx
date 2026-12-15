@@ -16,7 +16,7 @@ import { safeHref } from '../../lib/safe-href';
 
 const INTEL_TOPIC_ICONS: Record<IntelTopicId | 'c2_ioc', ReactNode> = {
   cyber: <ShieldWarning size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-300" />,
-  c2_ioc: <GlobeHemisphereEast size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-fuchsia-300" />,
+  c2_ioc: <GlobeHemisphereEast size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-300" />,
   maritime: <Anchor size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
   nuclear: <Radioactive size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-yellow-300" />,
   sanctions: <Prohibit size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-orange-300" />,

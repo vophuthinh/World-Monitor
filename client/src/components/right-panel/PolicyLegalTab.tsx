@@ -48,7 +48,7 @@ function relationChipStyle(kind: LegalRelationKind): string {
     case 'guides':
       return 'border-indigo-500/45 bg-indigo-500/12 text-indigo-200 hover:bg-indigo-500/25';
     case 'consolidates':
-      return 'border-purple-500/45 bg-purple-500/12 text-purple-200 hover:bg-purple-500/25';
+      return 'border-sky-500/45 bg-sky-500/12 text-sky-200 hover:bg-sky-500/25';
     case 'amends':
     default:
       return 'border-sky-500/45 bg-sky-500/12 text-sky-200 hover:bg-sky-500/25';
@@ -323,7 +323,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
               {
                 id: 'most',
                 label: `Bộ KH&CN (${mostPolicyCount})`,
-                icon: <Atom size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-violet-300" />,
+                icon: <Atom size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
               },
               {
                 id: 'nq_tw_cp',
@@ -539,7 +539,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                         </span>
                       )}
                       {doc.isMost && (
-                        <span className="shrink-0 rounded border border-violet-500/45 bg-violet-500/20 px-1.5 py-0.5 font-bold text-violet-200">
+                        <span className="shrink-0 rounded border border-sky-500/45 bg-sky-500/20 px-1.5 py-0.5 font-bold text-sky-200">
                           BỘ KH&amp;CN
                         </span>
                       )}

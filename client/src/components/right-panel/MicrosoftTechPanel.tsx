@@ -113,7 +113,7 @@ export function MicrosoftTechPanel({
     {
       id: 'ai_copilot',
       label: `AI & Copilot (${counts.pillars.ai_copilot})`,
-      icon: <Brain size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-violet-300" />,
+      icon: <Brain size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
     },
     {
       id: 'azure_cloud',

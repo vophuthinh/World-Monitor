@@ -193,7 +193,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-x-4 gap-y-0 border-b border-slate-800">
           {(
             [
               {
@@ -238,10 +238,10 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
               type="button"
               aria-pressed={newsFilter === cat.id}
               onClick={() => setNewsFilter(cat.id)}
-              className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition ${
+              className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 py-1.5 text-[13px] font-medium transition ${
                 newsFilter === cat.id
-                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
-                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
+                  ? 'border-cyan-400 font-semibold text-cyan-200'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
               {cat.icon}

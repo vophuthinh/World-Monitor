@@ -306,7 +306,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
           {vn && vn.aiCrawlers.length > 0 && (
             <div className="rounded-md border border-slate-800 bg-[#0a1220] p-2.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                <Robot size={13} weight="duotone" aria-hidden="true" className="text-violet-400" />
+                <Robot size={13} weight="duotone" aria-hidden="true" className="text-sky-400" />
                 <span>Thị phần Bot &amp; AI Crawler quét web VN</span>
               </div>
               <div className="mt-1.5 space-y-1">
@@ -319,7 +319,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                       <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                         <span className="truncate font-mono text-slate-200">{bot.label}</span>
                         {isAiAgent && (
-                          <span className="shrink-0 rounded border border-violet-500/40 bg-violet-500/15 px-1 text-xs text-violet-200">
+                          <span className="shrink-0 rounded border border-sky-500/40 bg-sky-500/15 px-1 text-xs text-sky-200">
                             AI
                           </span>
                         )}

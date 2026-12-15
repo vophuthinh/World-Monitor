@@ -40,8 +40,8 @@ const RELATION_STYLE: Record<
     shortVi: 'Hướng dẫn',
   },
   consolidates: {
-    stroke: 'var(--color-purple-400)',
-    badgeClass: 'border-purple-500/45 bg-purple-500/15 text-purple-200',
+    stroke: 'var(--color-sky-400)',
+    badgeClass: 'border-sky-500/45 bg-sky-500/15 text-sky-200',
     shortVi: 'Hợp nhất',
   },
 };

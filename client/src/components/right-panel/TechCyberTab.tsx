@@ -324,7 +324,7 @@ const TechCyberTab = memo(function TechCyberTab({
               {
                 id: 'ai',
                 label: `AI & ML (${techCounts.ai})`,
-                icon: <Brain size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-violet-300" />,
+                icon: <Brain size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
               },
               {
                 id: 'github_release',
@@ -600,7 +600,7 @@ const TechCyberTab = memo(function TechCyberTab({
                       {actorProfile && (
                         <span
                           title={`${actorProfile.primaryName} (${actorProfile.originLabelVi}): ${actorProfile.summaryVi}`}
-                          className="shrink-0 rounded border border-fuchsia-500/45 bg-fuchsia-500/15 px-1.5 py-0.5 text-xs font-bold text-fuchsia-200"
+                          className="shrink-0 rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 text-xs font-bold text-amber-200"
                         >
                           MISP · {actorProfile.aliases[0]}
                         </span>

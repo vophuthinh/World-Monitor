@@ -50,10 +50,12 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
               card.flash === 'up' ? 'border-emerald-400' : card.flash === 'down' ? 'border-rose-400' : 'border-slate-800'
             }`}>
               <div className="truncate text-xs font-medium text-slate-300">{card.label}</div>
-              <div className="mt-0.5 font-mono text-[15px] font-bold text-slate-100 tabular-nums">
-                {available ? value.toLocaleString('en-US', { maximumFractionDigits: card.digits }) : '-'}
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+                <span className="font-mono text-xl font-bold text-slate-100 tabular-nums">
+                  {available ? value.toLocaleString('en-US', { maximumFractionDigits: card.digits }) : '-'}
+                </span>
+                <span className="text-xs text-slate-400">{card.unit}</span>
               </div>
-              <div className="text-xs text-slate-400">{card.unit}</div>
               {available ? (
                 <>
                   {card.change != null && Number.isFinite(card.change) && (
@@ -61,7 +63,7 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
                       {card.change >= 0 ? '+' : ''}{card.change.toFixed(2)}% <span className="font-sans text-xs font-normal text-slate-400">{card.changeNote ?? (card.label === 'Bitcoin' ? '· 24 giờ' : '· phiên trước')}</span>
                     </div>
                   )}
-                  <div className="mt-1 truncate text-xs text-slate-400">
+                  <div className="mt-0.5 truncate text-xs text-slate-400">
                     {timestamp && Number.isFinite(timestamp.getTime()) && timestamp.getTime() > 0
                       // A daily bar is stamped midnight UTC: show the date only, not a made-up 07:00.
                       ? card.label === 'VN-Index' && timestamp.getTime() % 86_400_000 === 0
