@@ -12,7 +12,7 @@ export function VnFuelSection({ markets }: { markets: MarketSnapshot }) {
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-[19px] font-semibold text-slate-100">
           <GasPump size={14} weight="duotone" className="shrink-0 text-cyan-400" />
           <span>Petrolimex bán lẻ (đ/lít)</span>
           {isRetained && <span className="font-mono text-xs font-normal text-amber-300">· dữ liệu lưu tạm</span>}

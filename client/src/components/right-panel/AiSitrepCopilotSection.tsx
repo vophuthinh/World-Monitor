@@ -18,7 +18,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-[19px] font-semibold text-slate-100">
           <Sparkle size={13} className="text-cyan-400" weight="fill" />
           <span>Bản tin &amp; trợ lý AI</span>
           <span className="rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-200">
@@ -76,7 +76,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
         </div>
       )}
 
-      <h3 className="mt-3 text-sm font-semibold text-slate-200">Hỏi về dữ liệu hiện có</h3>
+      <h3 className="mt-3 text-[15px] font-semibold text-slate-200">Hỏi về dữ liệu hiện có</h3>
       <form
         onSubmit={(e) => {
           e.preventDefault();

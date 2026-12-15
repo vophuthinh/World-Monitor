@@ -49,7 +49,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
           <div className="min-w-0">
             <h2
               id="cf-radar-intel-heading"
-              className="flex flex-wrap items-center gap-1.5 text-base font-semibold text-slate-100"
+              className="flex flex-wrap items-center gap-1.5 text-[19px] font-semibold text-slate-100"
             >
               <WifiSlash size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-400" />
               <span>Hạ tầng Internet, Cáp biển &amp; Định tuyến BGP (Cloudflare Radar)</span>

@@ -14,7 +14,7 @@ export function VnGoldSection({ markets, onForceRefresh, refreshingIds }: {
   return (
     <section>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-[19px] font-semibold text-slate-100">
           <Coins size={14} className="shrink-0 text-amber-400" weight="duotone" />
           <span>Giá vàng trong nước <span className="font-normal text-xs text-slate-400">(triệu ₫ / lượng)</span></span>
         </h2>

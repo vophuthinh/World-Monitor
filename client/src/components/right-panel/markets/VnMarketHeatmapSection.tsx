@@ -292,7 +292,7 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
                   <span
                     className={
                       isNarrowTile && isShortTicker
-                        ? `whitespace-nowrap text-[10px] font-bold leading-tight tracking-tighter ${tone.text}`
+                        ? `whitespace-nowrap text-[11px] font-bold leading-tight tracking-tighter ${tone.text}`
                         : `max-w-full truncate text-xs font-bold leading-tight ${tone.text}`
                     }
                   >
@@ -321,7 +321,7 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
                 <span
                   className={
                     isNarrowTile && isShortTicker
-                      ? `whitespace-nowrap text-[10px] font-semibold leading-tight tracking-tighter ${tone.text}`
+                      ? `whitespace-nowrap text-[11px] font-semibold leading-tight tracking-tighter ${tone.text}`
                       : `max-w-full truncate text-xs font-semibold leading-tight ${tone.text}`
                   }
                 >

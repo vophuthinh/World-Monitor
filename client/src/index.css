@@ -769,9 +769,10 @@ dialog.command-palette-dialog::backdrop {
   }
 }
 
-/* No card inside a card: a bordered, rounded box nested in another one loses its border and keeps its
-   background tint and spacing. Inputs, buttons and chips (non-block elements) are not affected. */
+/* No card inside a card: a neutral (slate-bordered) rounded box nested in another bordered, rounded box loses
+   its border and keeps its background tint and spacing. Coloured status and warning outlines, inputs, buttons
+   and chips are not touched. */
 :is(.rounded-lg, .rounded-xl, .rounded-md, .rounded).border
-  :is(div, ul, li, p, article, section).border:is(.rounded-md, .rounded-lg, .rounded-xl, .rounded, .rounded-sm) {
+  :is(div, ul, li, p, article, section).border:is(.rounded-md, .rounded-lg, .rounded-xl, .rounded, .rounded-sm)[class*="border-slate-"] {
   border-width: 0;
 }

@@ -17,7 +17,7 @@ export function InvestmentCompassSection({
   return (
       <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
+          <h2 className="flex items-center gap-1.5 font-mono text-[19px] font-semibold tracking-wider text-slate-200">
             <Target size={14} weight="duotone" className="shrink-0 text-cyan-400" />
             <span>KHẨU VỊ RỦI RO &amp; TÍN HIỆU THỊ TRƯỜNG</span>
           </h2>

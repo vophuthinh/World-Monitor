@@ -107,7 +107,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
             <span className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-xs font-bold text-cyan-200">
               HPT · UPCoM
             </span>
-            <h2 className="truncate text-base font-semibold text-slate-100">
+            <h2 className="truncate text-[19px] font-semibold text-slate-100">
               Tin về HPT
             </h2>
             <span className="hidden font-mono text-xs text-slate-500 sm:inline">

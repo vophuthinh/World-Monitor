@@ -381,7 +381,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     <div className="@container flex-1 space-y-3 overflow-y-auto p-3">
       <header className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-100">Tổng quan tình hình</h2>
+          <h2 className="text-[19px] font-semibold text-slate-100">Tổng quan tình hình</h2>
           <span className="text-xs text-slate-400">Bản tin, khu vực &amp; tín hiệu theo dõi</span>
         </div>
         <nav aria-label="Đi tới mục Live Intel" className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-medium">

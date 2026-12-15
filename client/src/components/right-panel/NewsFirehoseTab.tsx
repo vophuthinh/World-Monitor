@@ -164,7 +164,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
       <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
         <div>
-          <h2 className="text-base font-semibold text-slate-100">Tin tức mới nhất</h2>
+          <h2 className="text-[19px] font-semibold text-slate-100">Tin tức mới nhất</h2>
           <p className="mt-0.5 text-xs text-slate-400">Tin mới không đồng nghĩa cảnh báo khẩn cấp. Kiểm tra hướng dẫn từ cơ quan chức năng địa phương.</p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5">

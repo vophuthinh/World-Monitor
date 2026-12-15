@@ -11,7 +11,7 @@ export function PredictionOddsSection({ topMacroGeopoliticsPredictions, translat
   return (
     <section>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-[19px] font-semibold text-slate-100">
           <ChartBar size={14} weight="duotone" className="shrink-0 text-cyan-400" />
           <span>Kỳ vọng hàm ý thị trường</span>
         </h2>

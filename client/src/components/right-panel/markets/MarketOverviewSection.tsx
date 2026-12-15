@@ -28,7 +28,7 @@ export function MarketOverviewSection({ markets, priceFlashes, now }: {
     <section aria-labelledby="market-overview-heading" className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 id="market-overview-heading" className="text-base font-semibold text-slate-100">Toàn cảnh giá</h2>
+          <h2 id="market-overview-heading" className="text-[19px] font-semibold text-slate-100">Toàn cảnh giá</h2>
         </div>
         <span className="text-xs text-slate-400">Thời điểm theo từng nguồn</span>
       </div>

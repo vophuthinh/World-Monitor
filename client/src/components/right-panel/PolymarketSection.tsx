@@ -15,7 +15,7 @@ export function PolymarketSection({ top5HotPolymarket, predictionFlashes, stream
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-[19px] font-semibold text-slate-100">
           <Fire size={13} className="text-cyan-400" weight="fill" />
           <span>Polymarket sôi động 24h</span>
           <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">

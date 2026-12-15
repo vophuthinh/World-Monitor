@@ -14,7 +14,7 @@ export function WatchlistSection({ watchlistTerms, setWatchlistTerms, newWatchTe
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-[19px] font-semibold text-slate-100">
           <Broadcast size={13} className="text-cyan-400" weight="fill" />
           <span>Theo dõi từ khóa tự động</span>
         </h2>

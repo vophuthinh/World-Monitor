@@ -33,7 +33,7 @@ export function KeywordCloudSection({
   return (
     <section className="@container rounded-lg border border-slate-800 bg-[#0a1220] p-3" aria-labelledby="keyword-cloud-title">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <h2 id="keyword-cloud-title" className="flex items-center gap-1.5 text-base font-semibold text-slate-100">
+        <h2 id="keyword-cloud-title" className="flex items-center gap-1.5 text-[19px] font-semibold text-slate-100">
           <Hash size={13} weight="bold" aria-hidden="true" className="text-cyan-400" />
           <span>Chủ đề nóng hôm nay</span>
         </h2>

@@ -9,7 +9,7 @@ export function IndicesCommoditiesSection({ indexAndCommodityQuotes, priceFlashe
 }) {
   return (
     <section>
-      <h2 className="text-base font-semibold text-slate-100">
+      <h2 className="text-[19px] font-semibold text-slate-100">
         Chỉ số chứng khoán &amp; hàng hóa chiến lược
       </h2>
       <div className="mt-2 divide-y divide-slate-800/80 rounded-md border border-slate-800 bg-slate-900/65">

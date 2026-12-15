@@ -486,7 +486,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           <MarketOverviewSection markets={markets} priceFlashes={priceFlashes} now={calendarNow} />
           {renderInteractiveChart()}
           <div id="market-analysis" className="scroll-mt-12 pt-1">
-            <h2 className="text-base font-semibold text-slate-100">Phân tích thị trường</h2>
+            <h2 className="text-[19px] font-semibold text-slate-100">Phân tích thị trường</h2>
             <p className="mt-0.5 text-xs text-slate-400">Sức khỏe vĩ mô, khẩu vị rủi ro và dòng tiền khớp lệnh</p>
           </div>
           {!macroHealth.vn && expiredNotices.vn.length > 0 && (
@@ -542,7 +542,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           </div>
 
           <div id="market-details" className="scroll-mt-12 pt-1">
-            <h2 className="text-base font-semibold text-slate-100">Dữ liệu chi tiết</h2>
+            <h2 className="text-[19px] font-semibold text-slate-100">Dữ liệu chi tiết</h2>
             <p className="mt-0.5 text-xs text-slate-400">
               Mở từng nhóm bên dưới hoặc chọn nhanh phân khu ở thanh trên cùng
             </p>

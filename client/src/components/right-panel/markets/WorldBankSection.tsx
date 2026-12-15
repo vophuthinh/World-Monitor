@@ -10,7 +10,7 @@ export function WorldBankSection({ markets }: {
   return (
     <section>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-slate-100">
+        <h2 className="text-[19px] font-semibold text-slate-100">
           Vĩ mô 8 nền kinh tế <span className="font-normal text-xs text-slate-400">(World Bank)</span>
         </h2>
         <span className={`font-mono text-xs ${anyRetained ? 'text-amber-300' : 'text-slate-400'}`}>
