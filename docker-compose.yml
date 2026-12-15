@@ -47,6 +47,14 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+      # Keyed news APIs (free plans; each source stays off without its key). NEWSAPI_API_KEY is left out on purpose: its dev plan forbids production.
+      NEWSDATA_API_KEY: ${NEWSDATA_API_KEY:-}
+      GNEWS_API_KEY: ${GNEWS_API_KEY:-}
+      CURRENTS_API_KEY: ${CURRENTS_API_KEY:-}
+      GUARDIAN_API_KEY: ${GUARDIAN_API_KEY:-}
+      WORLDNEWS_API_KEY: ${WORLDNEWS_API_KEY:-}
+      OPENWEBNINJA_API_KEY: ${OPENWEBNINJA_API_KEY:-}
+      RAPIDAPI_KEY: ${RAPIDAPI_KEY:-}
       # HPT social-listening extensions (all optional).
       HPT_TELEGRAM_CHANNELS: ${HPT_TELEGRAM_CHANNELS:-}
       GOOGLE_CSE_API_KEY: ${GOOGLE_CSE_API_KEY:-}
