@@ -12,10 +12,10 @@ export function VnFuelSection({ markets }: { markets: MarketSnapshot }) {
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
           <GasPump size={14} weight="duotone" className="shrink-0 text-cyan-400" />
           <span>Petrolimex bán lẻ (đ/lít)</span>
-          {isRetained && <span className="font-mono text-[11px] font-normal text-amber-300">· dữ liệu lưu tạm</span>}
+          {isRetained && <span className="font-mono text-xs font-normal text-amber-300">· dữ liệu lưu tạm</span>}
         </h2>
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
           {wti && (
@@ -38,7 +38,7 @@ export function VnFuelSection({ markets }: { markets: MarketSnapshot }) {
 
       <div className="overflow-x-auto rounded-md border border-slate-800">
         <table className="w-full text-left font-mono text-xs">
-          <thead className="bg-slate-900/85 text-[11px] text-slate-400">
+          <thead className="bg-slate-900/85 text-xs text-slate-400">
             <tr>
               <th className="px-2 py-1.5 font-medium">Mặt hàng</th>
               <th className="px-2 py-1.5 text-right font-medium">Vùng 1</th>
@@ -75,7 +75,7 @@ export function VnFuelSection({ markets }: { markets: MarketSnapshot }) {
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] leading-snug text-slate-400">
+      <p className="text-xs leading-snug text-slate-400">
         Tham khảo từ bảng niêm yết công khai ({fuels[0]?.source}); mức tăng giá kỳ điều hành tô đỏ theo hướng áp lực chi phí đầu vào / CPI.
       </p>
     </section>

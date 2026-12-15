@@ -27,7 +27,7 @@ export function LiveAlertStack({ alerts, onDismiss, onMuteAll }: LiveAlertStackP
           >
             <div className="flex items-center justify-between gap-1.5">
               <span
-                className={`inline-flex items-center gap-1 font-mono text-[11px] font-bold tracking-wide ${
+                className={`inline-flex items-center gap-1 font-mono text-xs font-bold tracking-wide ${
                   isCritical ? 'text-rose-400' : 'text-amber-300'
                 }`}
               >
@@ -57,7 +57,7 @@ export function LiveAlertStack({ alerts, onDismiss, onMuteAll }: LiveAlertStackP
             <div className="mt-1 text-xs font-semibold leading-snug text-slate-100">
               {cleanOverlayText(alert.title)}
             </div>
-            <div className="mt-0.5 truncate text-[11px] text-slate-400">
+            <div className="mt-0.5 truncate text-xs text-slate-400">
               {cleanOverlayText(alert.subtitle)}
             </div>
           </div>

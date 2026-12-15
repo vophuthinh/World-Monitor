@@ -238,9 +238,39 @@ function isGoogleWrappedNewsUrl(url: string): boolean {
   return url.includes('news.google.com/rss/') || url.includes('news.google.com/articles/');
 }
 
+// Keyed APIs name the outlet by host ("vnexpress.net (currents)") or add a suffix; fold them into the
+// same root as the RSS feed, otherwise one outlet seen twice counts as two corroborating sources.
+const AGGREGATOR_SUFFIX_RE = /\s*\((?:newsdata\.io|gnews\.io|currents|worldnewsapi|newsapi\.org|Google News|API)\)$/i;
+const OUTLET_BY_HOST: Readonly<Record<string, string>> = {
+  'vnexpress.net': 'VnExpress',
+  'tuoitre.vn': 'Tuổi Trẻ',
+  'thanhnien.vn': 'Thanh Niên',
+  'dantri.com.vn': 'Dân Trí',
+  'vietnamnet.vn': 'VietNamNet',
+  'vietnamplus.vn': 'VietnamPlus',
+  'vtv.vn': 'VTV',
+  'cafef.vn': 'CafeF',
+  'vietstock.vn': 'Vietstock',
+  'vneconomy.vn': 'VnEconomy',
+  'vietnambiz.vn': 'VietnamBiz',
+  'nld.com.vn': 'Người Lao Động',
+  'tiasang.com.vn': 'Tia Sáng',
+  'aljazeera.com': 'Al Jazeera',
+  'bbc.co.uk': 'BBC',
+  'bbc.com': 'BBC',
+  'cnbc.com': 'CNBC',
+  'marketwatch.com': 'MarketWatch',
+  'theguardian.com': 'The Guardian',
+};
+
 export function extractOutletRootName(source: string): string {
-  const s = source.trim();
+  const stripped = source.trim().replace(AGGREGATOR_SUFFIX_RE, '');
+  const hostKey = stripped.toLowerCase().replace(/^www\./, '');
+  const s = Object.hasOwn(OUTLET_BY_HOST, hostKey) ? OUTLET_BY_HOST[hostKey] : stripped;
+  const noBao = s.replace(/^Báo\s+/i, ''); // only used to match a known outlet; unknown names keep "Báo".
   const prefixes = [
+    'The Guardian',
+    'Al Jazeera',
     'VnExpress',
     'VnEconomy',
     'VietnamBiz',
@@ -262,8 +292,10 @@ export function extractOutletRootName(source: string): string {
     'Reddit',
     'Wikimedia SSE',
   ];
-  for (const p of prefixes) {
-    if (s === p || s.startsWith(`${p} `) || s.startsWith(`${p} ·`)) return p;
+  for (const name of s === noBao ? [s] : [s, noBao]) {
+    for (const p of prefixes) {
+      if (name === p || name.startsWith(`${p} `) || name.startsWith(`${p} ·`)) return p;
+    }
   }
   return s;
 }
@@ -407,7 +439,11 @@ const PRESS_NOISE_RE = word(
 /** An award or contest headline that also carries a company result stays. */
 const PRESS_KEEP_RE = word('cổ phiếu|lợi nhuận|doanh thu|cổ tức|phát hành|tăng vốn|niêm yết|ipo|hợp đồng|dự án');
 
+/** Paid press-release wires: company promotion, not news; they filled the finance tab from the business queries. */
+const PRESS_WIRE_URL_RE = /^https?:\/\/(?:[\w-]+\.)*(?:prnewswire|businesswire|globenewswire|einpresswire|accesswire|newswire|prweb)\.(?:com|net)\//i;
+
 export function isRelevantNews(item: NewsItem): boolean {
+  if (PRESS_WIRE_URL_RE.test(item.url)) return false;
   // GDELT stays on the map only: its event labels and headlines misread too often for a news feed.
   if (item.id.startsWith('gdelt-')) return false;
   if (item.id.startsWith('snapi:')) return false; // space news is outside the chosen topics

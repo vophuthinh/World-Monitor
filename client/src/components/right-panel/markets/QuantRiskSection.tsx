@@ -14,7 +14,7 @@ export function QuantRiskSection({ report }: { report: QuantRiskReport }) {
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h3 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-200">
+        <h3 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
           <ShieldWarning size={13} className="shrink-0 text-cyan-400" weight="duotone" />
           <span>QUẢN TRỊ RỦI RO ĐỊNH LƯỢNG · DRAWDOWN &amp; TƯƠNG QUAN</span>
         </h3>
@@ -30,7 +30,7 @@ export function QuantRiskSection({ report }: { report: QuantRiskReport }) {
                 : 'border-slate-800 bg-slate-900/70 text-slate-300'
           }`}
         >
-          <div className="font-mono text-[11px] font-bold">{vnCorrelationRegime.badge}</div>
+          <div className="font-mono text-xs font-bold">{vnCorrelationRegime.badge}</div>
           <p className="mt-0.5 text-slate-300">{vnCorrelationRegime.summary}</p>
         </div>
       )}
@@ -38,7 +38,7 @@ export function QuantRiskSection({ report }: { report: QuantRiskReport }) {
       {/* Tear-sheet Risk Table */}
       <div className="mt-2 overflow-x-auto rounded-md border border-slate-800">
         <table className="w-full text-left font-mono text-xs">
-          <thead className="bg-slate-900/85 text-[11px] text-slate-400">
+          <thead className="bg-slate-900/85 text-xs text-slate-400">
             <tr>
               <th className="px-2 py-1.5 font-medium">Tài sản</th>
               <th className="px-1.5 py-1.5 text-right font-medium">Từ đỉnh</th>
@@ -52,13 +52,13 @@ export function QuantRiskSection({ report }: { report: QuantRiskReport }) {
               <tr key={a.symbol} className="hover:bg-slate-800/45">
                 <td className="px-2 py-1.5 font-sans text-xs font-medium text-slate-100">
                   <span>{a.symbol}</span>
-                  <span className="block text-[11px] text-slate-400">
+                  <span className="block text-xs text-slate-400">
                     Phiên {a.drawdownCurve.at(-1)?.time}{a.retained ? ' · lưu tạm' : ''}
                   </span>
                   {a.volatilitySqueeze && (
                     <span
                       title="Độ rộng dải Bollinger 20 phiên nằm trong nhóm 15% hẹp nhất 6 tháng - cảnh báo sắp bùng nổ biến động"
-                      className="ml-1.5 rounded border border-amber-500/45 bg-amber-500/18 px-1 py-0.5 font-mono text-[11px] font-bold text-amber-200"
+                      className="ml-1.5 rounded border border-amber-500/45 bg-amber-500/18 px-1 py-0.5 font-mono text-xs font-bold text-amber-200"
                     >
                       NÉN VOL
                     </span>
@@ -106,7 +106,7 @@ export function QuantRiskSection({ report }: { report: QuantRiskReport }) {
               <div
                 key={`${c.assetA}-${c.assetB}`}
                 title={`${c.overlapDays} phiên giao nhau gần nhất`}
-                className={`rounded-md border px-2 py-0.5 font-mono text-[11px] tabular-nums ${corrBadgeClass(c.correlation)}`}
+                className={`rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums ${corrBadgeClass(c.correlation)}`}
               >
                 <span>
                   {c.assetA} ↔ {c.assetB}:{' '}

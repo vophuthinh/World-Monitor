@@ -14,11 +14,11 @@ export function ChokepointImpactSection({
     <>
       {!embedded && (
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-200">
+          <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
             <Anchor size={13} weight="duotone" className="shrink-0 text-cyan-400" />
             <span>ĐIỂM NGHẼN EO BIỂN · HÀNG HÓA &amp; CỔ PHIẾU</span>
           </h2>
-          <span className="font-mono text-[11px] text-slate-400">AIS · GDELT · Polymarket</span>
+          <span className="font-mono text-xs text-slate-400">AIS · GDELT · Polymarket</span>
         </div>
       )}
 
@@ -42,13 +42,13 @@ export function ChokepointImpactSection({
                   </span>
                 </div>
                 <span
-                  className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${statusCls}`}
+                  className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums ${statusCls}`}
                 >
                   {cp.statusLabel} · {cp.disruptionScore}
                 </span>
               </div>
 
-              <div className="mt-1 flex flex-wrap items-center gap-2.5 font-mono text-[11px] text-slate-400 tabular-nums">
+              <div className="mt-1 flex flex-wrap items-center gap-2.5 font-mono text-xs text-slate-400 tabular-nums">
                 <span className="inline-flex items-center gap-1">
                   <Boat size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />
                   <span>Tàu AIS: {cp.seaCount}</span>
@@ -65,7 +65,7 @@ export function ChokepointImpactSection({
               <div className="mt-1 text-xs leading-snug text-slate-300">
                 • {cp.commodityImpact}
               </div>
-              <div className="mt-0.5 font-mono text-[11px] font-medium text-emerald-300">
+              <div className="mt-0.5 font-mono text-xs font-medium text-emerald-300">
                 → {cp.vnStockImpact}
               </div>
             </div>

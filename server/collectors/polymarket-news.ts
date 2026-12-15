@@ -22,6 +22,14 @@ import {
   type GeoKeywordRule,
   matchGeoLocation,
 } from './news/feeds';
+import { fetchCurrents } from './news/currents';
+import { fetchGnews } from './news/gnews';
+import { fetchGuardian } from './news/guardian';
+import { fetchRapidGnews } from './news/rapidapi-gnews';
+import { fetchOpenWebNinja } from './news/openwebninja';
+import { fetchWorldNews } from './news/worldnews';
+import { fetchNewsapi } from './news/newsapi';
+import { fetchNewsdata } from './news/newsdata';
 
 export {
   CURATED_RSS_FEEDS,
@@ -527,9 +535,11 @@ async function mapFeedsWithConcurrency<T, R>(
   return out;
 }
 
+const NEWS_WINDOW = 185;
+
 export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   const now = Date.now();
-  const [feedResults, usgsResult] = await Promise.all([
+  const [feedResults, usgsResult, apiResult] = await Promise.all([
     mapFeedsWithConcurrency(CURATED_RSS_FEEDS, 12, async (feed) => {
       const { text } = await fetchTextWithTimeout(feed.url, {
         timeoutMs: 8_000,
@@ -550,20 +560,27 @@ export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
           throw error;
         }),
     ]),
+    Promise.allSettled([fetchNewsdata(now), fetchGnews(now), fetchCurrents(now), fetchGuardian(now), fetchNewsapi(now), fetchWorldNews(now), fetchOpenWebNinja(now), fetchRapidGnews(now)]),
   ]);
 
-  const collected: NewsItem[] = [];
-  for (const res of [...feedResults, ...usgsResult]) {
-    if (res.status === 'fulfilled') {
-      collected.push(...res.value);
-    }
-  }
+  const rssItems: NewsItem[] = [];
+  let curatedFeedItems = 0; // USGS alone must not count as curated RSS
+  for (const res of feedResults) if (res.status === 'fulfilled') { rssItems.push(...res.value); curatedFeedItems += res.value.length; }
+  for (const res of usgsResult) if (res.status === 'fulfilled') rssItems.push(...res.value);
+  const apiRaw: NewsItem[] = [];
+  for (const res of apiResult) if (res.status === 'fulfilled') apiRaw.push(...res.value);
+  const apiItems = deduplicateNewsItems(apiRaw); // count distinct stories before reserving RSS slots
 
-  if (collected.length === 0) {
+  // Cached API headlines alone must not replace the last full snapshot.
+  if (curatedFeedItems === 0) {
     throw new Error('All curated RSS feeds failed or timed out');
   }
 
-  const deduped = deduplicateNewsItems(collected);
-  const sorted = deduped.sort((a, b) => b.publishedAt - a.publishedAt).slice(0, 185);
+  // The keyed APIs lag 12-24 h on free plans, so a plain newest-first cut would drop all of them.
+  // Cut the RSS window first, then merge the API items (already capped per source) into it.
+  const rssWindow = deduplicateNewsItems(rssItems)
+    .sort((a, b) => b.publishedAt - a.publishedAt)
+    .slice(0, NEWS_WINDOW - apiItems.length); // RSS + API together stay within the window
+  const sorted = deduplicateNewsItems([...rssWindow, ...apiItems]).sort((a, b) => b.publishedAt - a.publishedAt);
   return globalViTranslator.enrichNewsItems(sorted);
 }

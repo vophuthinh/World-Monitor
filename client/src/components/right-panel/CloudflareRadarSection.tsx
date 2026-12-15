@@ -49,22 +49,22 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
           <div className="min-w-0">
             <h2
               id="cf-radar-intel-heading"
-              className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-slate-100"
+              className="flex flex-wrap items-center gap-1.5 text-[17px] font-semibold text-slate-100"
             >
               <WifiSlash size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-400" />
               <span>Hạ tầng Internet, Cáp biển &amp; Định tuyến BGP (Cloudflare Radar)</span>
               {vnHijacks.length > 0 && (
-                <span className="rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-200">
+                <span className="rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-0.5 font-mono text-xs font-semibold text-rose-200">
                   {vnHijacks.length} BGP VN
                 </span>
               )}
               {vnOrAseanOutages.length > 0 && (
-                <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
+                <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 font-mono text-xs font-semibold text-amber-200">
                   {vnOrAseanOutages.length} sự cố khu vực
                 </span>
               )}
               {radar.retained && (
-                <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[11px] text-amber-300">
+                <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 font-mono text-xs text-amber-300">
                   dữ liệu lưu tạm
                 </span>
               )}
@@ -76,7 +76,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
               href="https://radar.cloudflare.com/vn"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-7 items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 font-mono text-[11px] text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
+              className="inline-flex min-h-7 items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 font-mono text-xs text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
             >
               <span>Radar VN</span>
               <ArrowSquareOut size={11} aria-hidden="true" />
@@ -87,7 +87,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                 disabled={isRefreshing}
                 onClick={() => onForceRefresh('cloudflare-radar')}
                 aria-label="Làm mới số liệu Cloudflare Radar"
-                className="inline-flex min-h-7 items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 font-mono text-[11px] text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 disabled:opacity-50"
+                className="inline-flex min-h-7 items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 font-mono text-xs text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 disabled:opacity-50"
               >
                 <ArrowsClockwise size={11} aria-hidden="true" className={isRefreshing ? 'animate-spin' : ''} />
                 <span>Làm mới</span>
@@ -104,7 +104,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                 <ShieldWarning size={13} weight="fill" aria-hidden="true" className="text-rose-400" />
                 <span>Chiếm quyền &amp; Rò rỉ Định tuyến BGP</span>
               </span>
-              <span className="font-mono text-[11px] font-normal text-slate-400">
+              <span className="font-mono text-xs font-normal text-slate-400">
                 {radar.bgpHijacks.length} hijack · {radar.bgpLeaks.length} rò rỉ
               </span>
             </div>
@@ -115,7 +115,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
               <ul className="mt-2 divide-y divide-slate-800/80">
                 {topHijacks.map((hj) => (
                   <li key={hj.id} className="py-1.5 first:pt-0 last:pb-0">
-                    <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
                       <div className="flex flex-wrap items-center gap-1">
                         {hj.isVietnamInvolved && (
                           <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.2 font-bold text-rose-200">
@@ -148,7 +148,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                       )}
                     </div>
                     {hj.prefixes.length > 0 && (
-                      <div className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
+                      <div className="mt-0.5 truncate font-mono text-xs text-slate-400">
                         Dải mạng: {hj.prefixes.join(', ')}
                       </div>
                     )}
@@ -165,7 +165,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                 <Globe size={13} weight="duotone" aria-hidden="true" className="text-cyan-400" />
                 <span>Sự cố Cáp / Mất Internet &amp; Bất thường Lưu lượng</span>
               </span>
-              <span className="font-mono text-[11px] font-normal text-slate-400">
+              <span className="font-mono text-xs font-normal text-slate-400">
                 {radar.outages.length} sự cố · {radar.anomalies.length} sụt giảm
               </span>
             </div>
@@ -183,7 +183,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                   const desc = translateVi ? out.descriptionVi || out.description : out.description;
                   return (
                     <li key={out.id} className="py-1.5 first:pt-0 last:pb-0">
-                      <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px]">
+                      <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.2 font-semibold text-cyan-200">
                             {locText}
@@ -210,7 +210,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                 })}
                 {topAnomalies.slice(0, 2).map((an) => (
                   <li key={an.uuid} className="py-1.5 last:pb-0">
-                    <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
                       <span className="text-amber-200">Sụt lưu lượng tự động: {an.targetLabel}</span>
                       <span className="text-slate-400">
                         {an.ongoing ? 'Đang theo dõi' : formatRelativeTime(an.startDate)}
@@ -238,23 +238,23 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
             <ShieldWarning size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-400" />
             <span className="font-semibold text-slate-100">Cloudflare Radar Việt Nam (7 ngày)</span>
             {vn && (
-              <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[11px] text-slate-300">
+              <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-xs text-slate-300">
                 Người thật {vn.humanPct}% · Bot {vn.botPct}%
               </span>
             )}
             {vn && (vn.l3ProtocolPct.tcp > 0 || vn.l3ProtocolPct.udp > 0) && (
-              <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[11px] text-slate-300">
+              <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-xs text-slate-300">
                 DDoS L3: TCP {vn.l3ProtocolPct.tcp}% · UDP {vn.l3ProtocolPct.udp}%
               </span>
             )}
             {vnHijacks.length > 0 && (
-              <span className="rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-200">
+              <span className="rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-0.5 font-mono text-xs font-semibold text-rose-200">
                 {vnHijacks.length} cảnh báo BGP VN
               </span>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-slate-400">
+          <div className="flex shrink-0 items-center gap-2 font-mono text-xs text-slate-400">
             <a
               href="https://radar.cloudflare.com/security-and-attacks/vn"
               target="_blank"
@@ -273,13 +273,13 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
           {/* Column 1: DDoS L7 Origins & Target Industries in Vietnam */}
           {vn && (
             <div className="rounded-md border border-slate-800 bg-[#0a1220] p-2.5">
-              <div className="text-[11px] font-semibold text-slate-200">
+              <div className="text-xs font-semibold text-slate-200">
                 Nguồn &amp; Ngành bị tấn công DDoS L7 tại VN
               </div>
               {vn.l7AttackOrigins.length > 0 && (
                 <div className="mt-1.5 space-y-1">
                   {vn.l7AttackOrigins.slice(0, 4).map((row) => (
-                    <div key={row.code ?? row.label} className="flex items-center justify-between gap-2 text-[11px]">
+                    <div key={row.code ?? row.label} className="flex items-center justify-between gap-2 text-xs">
                       <span className="truncate text-slate-300">
                         {row.labelVi ?? row.label} {row.code ? `(${row.code})` : ''}
                       </span>
@@ -290,9 +290,9 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
               )}
               {vn.l7TargetIndustries.length > 0 && (
                 <div className="mt-2 border-t border-slate-800/80 pt-1.5 space-y-1">
-                  <div className="text-[11px] font-medium text-slate-400">Ngành mục tiêu hàng đầu:</div>
+                  <div className="text-xs font-medium text-slate-400">Ngành mục tiêu hàng đầu:</div>
                   {vn.l7TargetIndustries.slice(0, 3).map((ind) => (
-                    <div key={ind.label} className="flex items-center justify-between gap-2 text-[11px]">
+                    <div key={ind.label} className="flex items-center justify-between gap-2 text-xs">
                       <span className="truncate text-slate-300">{ind.labelVi ?? ind.label}</span>
                       <span className="shrink-0 font-mono text-amber-300 tabular-nums">{ind.sharePct}%</span>
                     </div>
@@ -305,8 +305,8 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
           {/* Column 2: AI Bots & Search Crawlers in Vietnam */}
           {vn && vn.aiCrawlers.length > 0 && (
             <div className="rounded-md border border-slate-800 bg-[#0a1220] p-2.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
-                <Robot size={13} weight="duotone" aria-hidden="true" className="text-violet-400" />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                <Robot size={13} weight="duotone" aria-hidden="true" className="text-sky-400" />
                 <span>Thị phần Bot &amp; AI Crawler quét web VN</span>
               </div>
               <div className="mt-1.5 space-y-1">
@@ -315,11 +315,11 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                     bot.label,
                   );
                   return (
-                    <div key={bot.label} className="flex items-center justify-between gap-2 text-[11px]">
+                    <div key={bot.label} className="flex items-center justify-between gap-2 text-xs">
                       <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                         <span className="truncate font-mono text-slate-200">{bot.label}</span>
                         {isAiAgent && (
-                          <span className="shrink-0 rounded border border-violet-500/40 bg-violet-500/15 px-1 text-[11px] text-violet-200">
+                          <span className="shrink-0 rounded border border-sky-500/40 bg-sky-500/15 px-1 text-xs text-sky-200">
                             AI
                           </span>
                         )}
@@ -335,7 +335,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
           {/* Column 3: Top 10 DNS Domains in Vietnam */}
           {radar.vnTopDomains.length > 0 && (
             <div className="rounded-md border border-slate-800 bg-[#0a1220] p-2.5">
-              <div className="text-[11px] font-semibold text-slate-200">
+              <div className="text-xs font-semibold text-slate-200">
                 Top tên miền truy vấn DNS tại Việt Nam
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1">
@@ -343,7 +343,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                   <span
                     key={dom.domain}
                     title={dom.category ? `#${dom.rank} ${dom.domain} (${dom.category})` : `#${dom.rank} ${dom.domain}`}
-                    className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[11px] text-slate-200"
+                    className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900/80 px-1.5 py-0.5 font-mono text-xs text-slate-200"
                   >
                     <span className="text-slate-400">#{dom.rank}</span>
                     <span>{dom.domain}</span>

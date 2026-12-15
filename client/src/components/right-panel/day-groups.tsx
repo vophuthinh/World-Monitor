@@ -43,7 +43,7 @@ export function DayHeading({ dayKey }: { dayKey: string }) {
     else name = WEEKDAYS[new Date(`${dayKey}T12:00:00Z`).getUTCDay()];
   }
   return (
-    <h3 className="day-heading sticky top-0 z-10 flex items-center gap-3 bg-[#0a1220] px-3 py-2 text-[13px] font-semibold text-slate-100">
+    <h3 className="day-heading sticky top-0 z-10 flex items-center gap-3 bg-[#0a1220] px-3 py-2 text-sm font-semibold text-slate-100">
       <span>{name}</span>
       {dayKey && <span className="font-normal text-slate-400 tabular-nums">{viDate(dayKey)}</span>}
       <span aria-hidden="true" className="h-px flex-1 bg-slate-800" />

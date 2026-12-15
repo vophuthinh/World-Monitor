@@ -73,13 +73,13 @@ export function SpaceWeatherSection({
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
           <Sun size={13} className="text-amber-400" weight="fill" />
           <span>THỜI TIẾT KHÔNG GIAN &amp; BÃO TỪ (NOAA SWPC)</span>
         </h2>
         <div className="flex items-center gap-1.5">
           <span
-            className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-5 tabular-nums ${statusBadge.cls}`}
+            className={`rounded border px-1.5 py-0.5 text-xs font-semibold leading-5 tabular-nums ${statusBadge.cls}`}
           >
             {statusBadge.label}
           </span>
@@ -102,7 +102,7 @@ export function SpaceWeatherSection({
       {/* 4 Telemetry Tiles (2x2 inside right panel so tiles never cramp) */}
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div className="rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2">
-          <div className="text-[11px] text-slate-400">Chỉ số Kp</div>
+          <div className="text-xs text-slate-400">Chỉ số Kp</div>
           <div
             className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
               kpCurrent >= 5
@@ -114,24 +114,24 @@ export function SpaceWeatherSection({
           >
             {kpCurrent.toFixed(1)}
           </div>
-          <div className="font-mono text-[11px] text-slate-400 tabular-nums">
+          <div className="font-mono text-xs text-slate-400 tabular-nums">
             Đỉnh 24h: {kpMax24h.toFixed(1)}
           </div>
         </div>
 
         <div className="rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2">
-          <div className="text-[11px] text-slate-400">Thang bão hiện tại</div>
+          <div className="text-xs text-slate-400">Thang bão hiện tại</div>
           <div className="mt-0.5 font-mono text-sm font-bold text-slate-100 tabular-nums">
             G{gScale} · R{rScale} · S{sScale}
           </div>
-          <div className="font-mono text-[11px] text-slate-400 tabular-nums">
+          <div className="font-mono text-xs text-slate-400 tabular-nums">
             24h tới: G{forecastGScale24h ?? 0}
             {forecastRMinorProbPct !== undefined ? ` · R1+ ${forecastRMinorProbPct}%` : ''}
           </div>
         </div>
 
         <div className="rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2">
-          <div className="text-[11px] text-slate-400">Gió Mặt Trời (L1)</div>
+          <div className="text-xs text-slate-400">Gió Mặt Trời (L1)</div>
           <div
             className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
               (solarWindSpeedKms ?? 0) >= 600 ? 'text-amber-300' : 'text-cyan-300'
@@ -139,13 +139,13 @@ export function SpaceWeatherSection({
           >
             {solarWindSpeedKms !== undefined ? `${solarWindSpeedKms} km/s` : '-'}
           </div>
-          <div className="font-mono text-[11px] text-slate-400 tabular-nums">
+          <div className="font-mono text-xs text-slate-400 tabular-nums">
             F10.7: {solarFluxF107 !== undefined ? `${solarFluxF107} sfu` : '-'}
           </div>
         </div>
 
         <div className="rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2">
-          <div className="text-[11px] text-slate-400">Từ trường IMF Bz</div>
+          <div className="text-xs text-slate-400">Từ trường IMF Bz</div>
           <div
             className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
               imfBzNt !== undefined && imfBzNt <= -6
@@ -157,7 +157,7 @@ export function SpaceWeatherSection({
           >
             {imfBzNt !== undefined ? `${imfBzNt > 0 ? '+' : ''}${imfBzNt} nT` : '-'}
           </div>
-          <div className="font-mono text-[11px] text-slate-400 tabular-nums">
+          <div className="font-mono text-xs text-slate-400 tabular-nums">
             Bt: {imfBtNt !== undefined ? `${imfBtNt} nT` : '-'}
           </div>
         </div>
@@ -166,7 +166,7 @@ export function SpaceWeatherSection({
       {/* 8-bar 24h Planetary Kp Strip */}
       {kpHistory24h.length > 0 && (
         <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-2">
-          <div className="mb-1 flex items-center justify-between font-mono text-[11px] text-slate-400">
+          <div className="mb-1 flex items-center justify-between font-mono text-xs text-slate-400">
             <span>Diễn biến Kp 24 giờ qua (chu kỳ 3h/cột · ngưỡng bão từ Kp ≥ 5)</span>
             <span className="tabular-nums">Quan sát {formatRelativeTime(observedAt)}</span>
           </div>
@@ -184,7 +184,7 @@ export function SpaceWeatherSection({
                     className={`w-full rounded-t-xs transition-all ${getKpBarColorClass(bar.kp)}`}
                     style={{ height: `${heightPct}%` }}
                   />
-                  <span className="font-mono text-[11px] leading-none text-slate-500 tabular-nums">
+                  <span className="font-mono text-xs leading-none text-slate-500 tabular-nums">
                     {slotLabel.slice(0, 2)}h
                   </span>
                 </div>
@@ -222,7 +222,7 @@ export function SpaceWeatherSection({
               <span className="font-mono font-semibold">
                 G{gScale} · Kp {kpCurrent.toFixed(1)}
               </span>{' '}
-              có thể gây nhấp nháy tín hiệu GPS/GNSS hàng hải - hàng không, suy hao sóng ngắn HF và tăng lực cản khí quyển lên vệ tinh quỹ đạo thấp (<code className="text-[11px]">VNREDSat-1</code>, <code className="text-[11px]">ISS</code>).
+              có thể gây nhấp nháy tín hiệu GPS/GNSS hàng hải - hàng không, suy hao sóng ngắn HF và tăng lực cản khí quyển lên vệ tinh quỹ đạo thấp (<code className="text-xs">VNREDSat-1</code>, <code className="text-xs">ISS</code>).
             </>
           ) : gpsOutagesCount > 0 ? (
             <>

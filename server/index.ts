@@ -192,8 +192,8 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector({
     id: 'geopolitics-gdelt',
-    label: 'Địa chính trị (GDELT v2 · 10p)',
-    intervalMs: 600_000,
+    label: 'Địa chính trị (GDELT v2 · 15p)',
+    intervalMs: 900_000,
     retainMs: 12 * 3_600_000,
     countItems: (items) => items.length,
     fetcher: () => fetchGeopoliticsGdelt(),
@@ -248,8 +248,8 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector<GoogleTrendsSnapshot>({
     id: 'google-trends',
-    label: 'Google Trends Realtime (VN + Thế giới · 3p)',
-    intervalMs: 180_000,
+    label: 'Google Trends Realtime (VN + Thế giới · 10p)',
+    intervalMs: 600_000,
     retainMs: 6 * 3_600_000,
     countItems: (snap) => snap.vn.length + snap.global.length,
     fetcher: () => fetchGoogleTrendsRealtime(),

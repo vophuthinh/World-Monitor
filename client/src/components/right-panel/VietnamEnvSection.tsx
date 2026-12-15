@@ -54,7 +54,7 @@ function EnsembleLine({ ensemble }: { ensemble: VietnamEnvEnsemble }) {
   const style = AGREEMENT_STYLE[agreement];
   return (
     <div
-      className="mt-1.5 border-t border-slate-800/80 pt-1 text-[11px] leading-snug text-slate-400"
+      className="mt-1.5 border-t border-slate-800/80 pt-1 text-xs leading-snug text-slate-400"
       title={tooltip}
     >
       <span>{summary}</span> · <span className={style.cls}>{style.label}</span>
@@ -121,7 +121,7 @@ export function VietnamEnvSection({
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+        <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
           <CloudSun size={14} className="text-cyan-400" weight="fill" />
           <span>Thời tiết Việt Nam · ĐBSCL &amp; Biển Đông</span>
         </h2>
@@ -145,7 +145,7 @@ export function VietnamEnvSection({
 
       {/* Quick Weather Summary Strip */}
       {sortedLocations.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-[11px]">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-xs">
           <span className={`inline-flex items-center gap-1 ${wetCount > 0 ? 'font-semibold text-sky-300' : 'text-emerald-300'}`}>
             {wetCount > 0 ? (
               <>
@@ -182,7 +182,7 @@ export function VietnamEnvSection({
 
       {/* Region Filter Tabs when full 15-station network is active */}
       {sortedLocations.length > 6 && (
-        <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
+        <div className="mt-2 flex flex-wrap gap-1 text-xs">
           {(
             [
               ['featured', 'Trọng điểm (6)'],
@@ -232,19 +232,19 @@ export function VietnamEnvSection({
                     <span className="truncate text-xs font-semibold text-slate-100">{loc.name}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1">
-                    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-1 font-mono text-[11px] font-semibold ${conditionTone(loc)}`}>
+                    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-1 font-mono text-xs font-semibold ${conditionTone(loc)}`}>
                       {loc.stormWarning && (
                         <Warning size={11} weight="fill" aria-hidden="true" className="shrink-0 text-rose-300" />
                       )}
                       <span>{loc.stormWarning ? `BIỂN ĐỘNG · ${loc.weatherLabel}` : loc.weatherLabel}</span>
                     </span>
                     {!isSea && loc.usAqi !== undefined && aqiMeta && (
-                      <span className={`rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold ${aqiMeta.cls}`}>
+                      <span className={`rounded border px-1.5 py-0.5 font-mono text-xs font-bold ${aqiMeta.cls}`}>
                         AQI {loc.usAqi} · {aqiMeta.label}
                       </span>
                     )}
                     {isSea && loc.waveHeightM !== undefined && (
-                      <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 tabular-nums">
+                      <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-200 tabular-nums">
                         Sóng {loc.waveHeightM.toFixed(1)}m
                       </span>
                     )}
@@ -254,7 +254,7 @@ export function VietnamEnvSection({
                 <div className="shrink-0 text-right font-mono tabular-nums">
                   <div className="text-sm font-bold text-cyan-300">{loc.tempC}°C</div>
                   {loc.tempMinC !== undefined && loc.tempMaxC !== undefined && (
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-xs text-slate-400">
                       {loc.tempMinC}-{loc.tempMaxC}°
                     </div>
                   )}
@@ -262,7 +262,7 @@ export function VietnamEnvSection({
               </div>
 
               {/* Clean Metrics Block */}
-              <div className="mt-2 space-y-1 rounded border border-slate-800/75 bg-[#0a1220] px-2 py-1.5 font-mono text-[11px] tabular-nums">
+              <div className="mt-2 space-y-1 rounded border border-slate-800/75 bg-[#0a1220] px-2 py-1.5 font-mono text-xs tabular-nums">
                 {isSea ? (
                   <>
                     <div className="flex items-center justify-between text-sky-200">
@@ -275,7 +275,7 @@ export function VietnamEnvSection({
                     {(loc.seaSurfaceTempC !== undefined ||
                       loc.oceanCurrentKmh !== undefined ||
                       loc.swellHeightM !== undefined) && (
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-xs text-slate-400">
                         {loc.seaSurfaceTempC !== undefined && `Mặt biển ${loc.seaSurfaceTempC}°C · `}
                         {loc.oceanCurrentKmh !== undefined &&
                           `Dòng chảy ${loc.oceanCurrentKmh} km/h${
@@ -318,7 +318,7 @@ export function VietnamEnvSection({
               {/* 6-hour forecast compact pills */}
               {loc.hourlyForecast && loc.hourlyForecast.length > 0 && (
                 <div className="mt-1.5">
-                  <div className="grid grid-cols-3 gap-1 font-mono text-[11px] text-slate-300 tabular-nums">
+                  <div className="grid grid-cols-3 gap-1 font-mono text-xs text-slate-300 tabular-nums">
                     {loc.hourlyForecast.slice(0, 3).map((hour) => (
                       <div
                         key={hour.time}
@@ -328,12 +328,12 @@ export function VietnamEnvSection({
                             : 'border-slate-800/80 bg-[#0a1220] text-slate-400'
                         }`}
                       >
-                        <span className="block text-[11px] text-slate-500">{hour.time.slice(11)}{' '}</span>
-                        <span className="block truncate text-[11px] font-semibold">
+                        <span className="block text-xs text-slate-500">{hour.time.slice(11)}{' '}</span>
+                        <span className="block truncate text-xs font-semibold">
                           {hour.rainMm === null ? '-' : `${hour.rainMm}mm`}
                           <span className="sr-only">/</span>
                         </span>
-                        <span className="block truncate text-[11px] text-slate-400">
+                        <span className="block truncate text-xs text-slate-400">
                           {hour.windKmh === null ? '-' : `${Math.round(hour.windKmh)}km/h`}
                         </span>
                       </div>
@@ -348,7 +348,7 @@ export function VietnamEnvSection({
         })}
       </div>
 
-      <p className="mt-1.5 text-[11px] text-slate-400">
+      <p className="mt-1.5 text-xs text-slate-400">
         Open-Meteo · cập nhật {new Date(vietnamEnv.updatedAt).toLocaleString('vi-VN')} · dữ liệu mô hình tham khảo, không thay cảnh báo chính thức.
       </p>
 
@@ -360,13 +360,13 @@ export function VietnamEnvSection({
               <Waves size={13} className="text-cyan-400" />
               Lưu lượng sông mô phỏng 3 ngày (GloFAS)
             </span>
-            <span className="text-[11px] text-slate-400">Tham khảo ô lưới đô thị</span>
+            <span className="text-xs text-slate-400">Tham khảo ô lưới đô thị</span>
           </div>
           <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {vietnamEnv.riverDischarge.map((river) => (
               <div
                 key={river.city}
-                className="rounded border border-slate-800/80 bg-[#0a1220] px-2 py-1.5 font-mono text-[11px]"
+                className="rounded border border-slate-800/80 bg-[#0a1220] px-2 py-1.5 font-mono text-xs"
               >
                 <div className="font-semibold text-slate-100">{river.city}</div>
                 <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-slate-400 tabular-nums">
@@ -399,7 +399,7 @@ export function VietnamEnvSection({
               href="https://nchmf.gov.vn"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-0.5 font-mono text-[11px] text-slate-400 hover:text-cyan-300"
+              className="inline-flex items-center gap-0.5 font-mono text-xs text-slate-400 hover:text-cyan-300"
             >
               <span>nchmf.gov.vn</span>
               <ArrowSquareOut size={11} aria-hidden="true" className="shrink-0" />
@@ -416,7 +416,7 @@ export function VietnamEnvSection({
               >
                 <div className="min-w-0 flex-1">
                   <span
-                    className={`mr-1.5 inline-block rounded border px-1 py-0.5 font-mono text-[11px] font-bold ${
+                    className={`mr-1.5 inline-block rounded border px-1 py-0.5 font-mono text-xs font-bold ${
                       al.severity === 'critical'
                         ? 'border-rose-500/50 bg-rose-500/20 text-rose-200'
                         : al.severity === 'high'

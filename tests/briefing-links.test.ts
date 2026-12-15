@@ -14,8 +14,9 @@ describe('briefing source links', () => {
       hptIntel: { items: [{ badge: 'HPT', title: 'hpt', source: 'D', url: 'https://d.test/4' }] },
     } as unknown as BootstrapResponse;
     const md = buildExecutiveBriefingMarkdown(data);
-    for (const url of ['https://a.test/1', 'https://b.test/2', 'https://c.test/3', 'https://d.test/4']) {
-      expect(md).toContain(`(${url})`);
+    const lines = md.split('\n');
+    for (const [title, url] of [['news', 'https://a.test/1'], ['cve', 'https://b.test/2'], ['policy', 'https://c.test/3'], ['hpt', 'https://d.test/4']]) {
+      expect(lines.some((l) => l.includes(title) && l.includes(`(${url})`))).toBe(true);
     }
   });
 

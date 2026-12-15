@@ -231,7 +231,8 @@ export function App() {
         onForceRefresh={forceRefresh}
         quotes={data?.markets.quotes ?? EMPTY_QUOTES}
         crypto={data?.markets.crypto ?? EMPTY_CRYPTO}
-        fearGreed={data?.markets.fearGreed ?? null}
+        vnGold={data?.markets.vnGold}
+        vnFuel={data?.markets.vnFuel}
         streamConnected={streamConnected}
         liveTickCount={liveTickCount}
         priceFlashes={priceFlashes}

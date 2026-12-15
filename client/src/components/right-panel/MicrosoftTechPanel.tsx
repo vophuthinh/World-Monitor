@@ -113,7 +113,7 @@ export function MicrosoftTechPanel({
     {
       id: 'ai_copilot',
       label: `AI & Copilot (${counts.pillars.ai_copilot})`,
-      icon: <Brain size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-violet-300" />,
+      icon: <Brain size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
     },
     {
       id: 'azure_cloud',
@@ -189,7 +189,7 @@ export function MicrosoftTechPanel({
             type="button"
             aria-pressed={msOriginFilter === origin.id}
             onClick={() => setMsOriginFilter(origin.id)}
-            className={`inline-flex min-h-8 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition sm:min-h-0 ${
+            className={`inline-flex min-h-8 items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium transition sm:min-h-0 ${
               msOriginFilter === origin.id
                 ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
                 : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
@@ -227,7 +227,7 @@ export function MicrosoftTechPanel({
             type="button"
             aria-pressed={msPillarFilter === pillar.id}
             onClick={() => setMsPillarFilter(pillar.id)}
-            className={`inline-flex min-h-8 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition sm:min-h-0 ${
+            className={`inline-flex min-h-8 items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium transition sm:min-h-0 ${
               msPillarFilter === pillar.id
                 ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
                 : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'

@@ -14,12 +14,12 @@ function renderCard(st: Vn30StockQuote, onPickSymbol?: (symbol: string) => void)
       <div className="min-w-0">
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-[13px] font-bold text-slate-100">{st.symbol}</span>
-          <span className="truncate text-[11px] text-slate-400">{st.sector}</span>
+          <span className="truncate text-xs text-slate-400">{st.sector}</span>
         </div>
         <div className="mt-0.5">
           <MiniSparkline values={st.sparkline} positive={up} />
         </div>
-        <div className="mt-0.5 truncate text-[11px] text-slate-400">
+        <div className="mt-0.5 truncate text-xs text-slate-400">
           Phiên: {st.observedAt ? new Date(st.observedAt).toLocaleDateString('vi-VN', { timeZone: 'UTC' }) : 'không rõ'}
           {st.retained && <span className="text-amber-300"> · Giữ lại</span>}
         </div>
@@ -54,10 +54,10 @@ export function Vn30Section({
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="text-[13px] font-semibold text-slate-100">
+        <h2 className="text-[17px] font-semibold text-slate-100">
           Rổ cổ phiếu VN30 <span className="font-normal text-xs text-slate-400">(HOSE · nghìn ₫)</span>
         </h2>
-        <span className="font-mono text-[11px] text-slate-400">
+        <span className="font-mono text-xs text-slate-400">
           {liveAt > 0 ? `Trong phiên · ${new Date(liveAt).toLocaleTimeString('vi-VN')}` : 'Sparkline 10 phiên'}
         </span>
       </div>

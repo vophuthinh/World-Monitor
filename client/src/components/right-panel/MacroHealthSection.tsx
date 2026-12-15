@@ -58,7 +58,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
   return (
       <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-200">
+          <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
             <Gauge size={14} weight="duotone" className="shrink-0 text-cyan-400" />
             <span>SỨC KHỎE &amp; CHẾ ĐỘ VĨ MÔ</span>
           </h2>
@@ -156,7 +156,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                 {activeMacroReport.compositeScore}
                 <span className="text-xs font-normal text-slate-400">/100</span>
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-400">Điểm chế độ</div>
+              <div className="mt-0.5 text-xs text-slate-400">Điểm chế độ</div>
             </div>
           </div>
 
@@ -177,7 +177,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
           <p className="mt-2 text-xs leading-relaxed text-slate-200">
             {activeMacroReport.regimeSummary}
           </p>
-          <p className="mt-1 text-[11px] leading-snug text-slate-400">
+          <p className="mt-1 text-xs leading-snug text-slate-400">
             Điểm mô tả dữ liệu đã công bố, không phải dự báo GDP hay CPI.
           </p>
           {retainedCount > 0 && (
@@ -267,9 +267,9 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="truncate">{q.short}</span>
-                        {isCurrent && <span className="shrink-0 text-[11px]">Hiện tại</span>}
+                        {isCurrent && <span className="shrink-0 text-xs">Hiện tại</span>}
                       </div>
-                      <div className={`mt-0.5 text-[11px] ${isCurrent ? 'opacity-95' : 'text-slate-400'}`}>
+                      <div className={`mt-0.5 text-xs ${isCurrent ? 'opacity-95' : 'text-slate-400'}`}>
                         {q.desc}
                       </div>
                     </div>
@@ -337,7 +337,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                             {m.name}
                           </span>
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-[11px] text-slate-300">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-xs text-slate-300">
                           {m.sourceLabel && (
                             <span className="rounded border border-slate-800 bg-slate-900/80 px-1 py-0.5 text-slate-300">
                               {m.sourceLabel}
@@ -364,7 +364,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                             </span>
                           )}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-400">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-xs text-slate-400">
                           <span>
                             {m.benchmarkLabel}: {m.benchmarkValue.toLocaleString('en-US')}
                             {m.unit.startsWith('%') ? m.unit : m.unit === '₫' ? '₫' : ` ${m.unit}`}
@@ -384,7 +384,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                             : `${m.actual.toFixed(2)}${m.unit.startsWith('%') ? m.unit : ` ${m.unit}`}`}
                         </div>
                         <div
-                          className={`text-[11px] font-semibold ${
+                          className={`text-xs font-semibold ${
                             m.status === 'good'
                               ? 'text-emerald-400'
                               : m.status === 'watch'

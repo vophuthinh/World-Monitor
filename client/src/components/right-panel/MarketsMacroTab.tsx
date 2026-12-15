@@ -343,7 +343,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
                   setWorkspace(tab.id);
                   scrollContainerRef.current?.scrollTo?.({ top: 0 });
                 }}
-                className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition sm:min-h-7 ${
+                className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition sm:min-h-7 ${
                   isActive
                     ? 'border border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
                     : 'border border-slate-800/80 bg-slate-900/60 text-slate-400 hover:bg-slate-900 hover:text-slate-200'
@@ -486,7 +486,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           <MarketOverviewSection markets={markets} priceFlashes={priceFlashes} now={calendarNow} />
           {renderInteractiveChart()}
           <div id="market-analysis" className="scroll-mt-12 pt-1">
-            <h2 className="text-sm font-semibold text-slate-100">Phân tích thị trường</h2>
+            <h2 className="text-[17px] font-semibold text-slate-100">Phân tích thị trường</h2>
             <p className="mt-0.5 text-xs text-slate-400">Sức khỏe vĩ mô, khẩu vị rủi ro và dòng tiền khớp lệnh</p>
           </div>
           {!macroHealth.vn && expiredNotices.vn.length > 0 && (
@@ -542,7 +542,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           </div>
 
           <div id="market-details" className="scroll-mt-12 pt-1">
-            <h2 className="text-sm font-semibold text-slate-100">Dữ liệu chi tiết</h2>
+            <h2 className="text-[17px] font-semibold text-slate-100">Dữ liệu chi tiết</h2>
             <p className="mt-0.5 text-xs text-slate-400">
               Mở từng nhóm bên dưới hoặc chọn nhanh phân khu ở thanh trên cùng
             </p>

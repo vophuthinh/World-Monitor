@@ -15,11 +15,11 @@ export function CatalystCalendarSection({
     <>
       {!embedded && (
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-200">
+          <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
             <CalendarBlank size={13} weight="duotone" className="shrink-0 text-cyan-400" />
             <span>LỊCH SỰ KIỆN XÚC TÁC &amp; ĐÁO HẠN SẮP TỚI</span>
           </h2>
-          <span className="font-mono text-[11px] text-slate-400">Giờ VN</span>
+          <span className="font-mono text-xs text-slate-400">Giờ VN</span>
         </div>
       )}
       <div className="space-y-1.5">
@@ -42,17 +42,17 @@ export function CatalystCalendarSection({
                     {ev.title}
                   </span>
                 </div>
-                <div className="mt-0.5 text-[11px] leading-snug text-slate-400">
+                <div className="mt-0.5 text-xs leading-snug text-slate-400">
                   {ev.impactNote.replace(/\s*[—–]\s*/g, ' - ')}
                 </div>
               </div>
               <div className="shrink-0 text-right font-mono tabular-nums">
                 <span
-                  className={`inline-block rounded border px-1.5 py-0.5 text-[11px] font-bold ${badgeCls}`}
+                  className={`inline-block rounded border px-1.5 py-0.5 text-xs font-bold ${badgeCls}`}
                 >
                   {ev.daysUntil === 0 ? 'HÔM NAY' : `Còn ${ev.daysUntil} ngày`}
                 </span>
-                <div className="mt-0.5 text-[11px] text-slate-400">
+                <div className="mt-0.5 text-xs text-slate-400">
                   {ev.dateLabel}
                   {ev.estimated ? ' · Ước tính' : ' · Lịch tĩnh'}
                 </div>
@@ -61,7 +61,7 @@ export function CatalystCalendarSection({
           );
         })}
       </div>
-      <p className="mt-2 text-[11px] leading-snug text-slate-400">
+      <p className="mt-2 text-xs leading-snug text-slate-400">
         Ngày ước tính và lịch tĩnh có thể thay đổi; kiểm tra lịch chính thức trước khi giao dịch. Không hiển thị FOMC khi hết lịch tĩnh.
       </p>
     </>

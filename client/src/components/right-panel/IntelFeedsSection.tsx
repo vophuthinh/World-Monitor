@@ -16,7 +16,7 @@ import { safeHref } from '../../lib/safe-href';
 
 const INTEL_TOPIC_ICONS: Record<IntelTopicId | 'c2_ioc', ReactNode> = {
   cyber: <ShieldWarning size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-rose-300" />,
-  c2_ioc: <GlobeHemisphereEast size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-fuchsia-300" />,
+  c2_ioc: <GlobeHemisphereEast size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-300" />,
   maritime: <Anchor size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
   nuclear: <Radioactive size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-yellow-300" />,
   sanctions: <Prohibit size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-orange-300" />,
@@ -33,7 +33,7 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
 }) {
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
-      <h2 className="text-[13px] font-semibold text-slate-100">
+      <h2 className="text-[17px] font-semibold text-slate-100">
         Luồng tình báo &amp; chỉ báo C2/IOC
       </h2>
       <div className="mt-2 flex flex-wrap gap-1">

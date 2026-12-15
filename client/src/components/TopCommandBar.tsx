@@ -19,9 +19,10 @@ import {
 import type {
   CollectorId,
   CryptoQuote,
-  FearGreedSnapshot,
   MarketQuote,
   SourceHealth,
+  VnFuelQuote,
+  VnGoldQuote,
 } from '@shared/types';
 import type { FlashDirection, SearchHit } from '../hooks/useMonitorData';
 
@@ -37,7 +38,8 @@ interface TopCommandBarProps {
   onForceRefresh: (id: CollectorId | 'polymarket-news') => void;
   quotes: MarketQuote[];
   crypto: CryptoQuote[];
-  fearGreed: FearGreedSnapshot | null;
+  vnGold?: VnGoldQuote[];
+  vnFuel?: VnFuelQuote[];
   streamConnected: boolean;
   liveTickCount: number;
   priceFlashes: Record<string, FlashDirection>;
@@ -99,7 +101,7 @@ const LiveClockLine = memo(function LiveClockLine() {
   });
 
   return (
-    <div className="font-mono text-[11px] leading-none tracking-wide text-slate-400 tabular-nums">
+    <div className="font-mono text-xs leading-none tracking-wide text-slate-400 tabular-nums">
       VN {vnClock} · UTC {utcClock}
     </div>
   );
@@ -117,7 +119,8 @@ export const TopCommandBar = memo(function TopCommandBar({
   onForceRefresh,
   quotes,
   crypto,
-  fearGreed,
+  vnGold,
+  vnFuel,
   streamConnected,
   liveTickCount,
   priceFlashes,
@@ -195,20 +198,25 @@ export const TopCommandBar = memo(function TopCommandBar({
   const vnIdx = findQuote('VN-Index') ?? findQuote('VNM ETF');
   const sp500 = findQuote('S&P 500');
   const gold = findQuote('Gold');
-  const brent = findQuote('Brent Crude');
+  const e10 = vnFuel?.find((f) => f.code === 'E10_RON95_III');
+  const sjc = vnGold?.find((g) => g.code === 'SJC');
   const btc = crypto.find((c) => c.symbol === 'BTC');
   const eth = crypto.find((c) => c.symbol === 'ETH');
-  const sol = crypto.find((c) => c.symbol === 'SOL');
 
   const tickerItems = [
     usdVnd && { key: 'USD/VND', label: 'USD/VND', price: usdVnd.price.toLocaleString('en-US'), chg: usdVnd.changePercent24h, highlight: true },
     vnIdx && { key: vnIdx.symbol, label: vnIdx.symbol, price: vnIdx.price.toLocaleString('en-US'), chg: vnIdx.changePercent24h, highlight: true },
     btc && { key: 'BTC', label: 'BTC', price: `$${btc.priceUsd.toLocaleString('en-US', { maximumFractionDigits: 0 })}`, chg: btc.changePercent24h },
     eth && { key: 'ETH', label: 'ETH', price: `$${eth.priceUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, chg: eth.changePercent24h },
-    sol && { key: 'SOL', label: 'SOL', price: `$${sol.priceUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, chg: sol.changePercent24h },
+    sjc && { key: 'SJC', label: 'VÀNG SJC', price: `${sjc.sellPerLuongMillionVnd.toLocaleString('en-US', { maximumFractionDigits: 2 })} tr`, chg: sjc.changeSellPercent, highlight: true },
     gold && { key: 'Gold', label: 'GOLD', price: `$${gold.price.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, chg: gold.changePercent24h },
     sp500 && { key: 'S&P 500', label: 'S&P 500', price: sp500.price.toLocaleString('en-US'), chg: sp500.changePercent24h },
-    brent && { key: 'Brent Crude', label: 'BRENT', price: `$${brent.price.toFixed(2)}`, chg: brent.changePercent24h },
+  e10 && {
+      key: 'E10',
+      label: 'XĂNG E10',
+      price: `${e10.zone1Vnd.toLocaleString('en-US')} đ`,
+      chg: e10.changeVnd ? (e10.changeVnd / (e10.zone1Vnd - e10.changeVnd)) * 100 : null,
+    },
   ].filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   const dropdownOpen = searchFocused && searchQuery.trim().length > 0;
@@ -234,11 +242,11 @@ export const TopCommandBar = memo(function TopCommandBar({
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="font-mono text-[11px] font-bold leading-none tracking-wide text-slate-100">
-                TRẠM TIN
+              <span className="text-base font-semibold leading-none text-slate-100">
+                Trạm tin
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded border px-1.5 py-px font-sans text-[10px] font-semibold leading-4 tracking-wide ${
+                className={`inline-flex items-center gap-1 rounded border px-1.5 py-px font-sans text-[11px] font-semibold leading-5 tracking-wide ${
                   streamConnected
                     ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
                     : 'border-amber-500/40 bg-amber-500/12 text-amber-300'
@@ -386,12 +394,12 @@ export const TopCommandBar = memo(function TopCommandBar({
                         selected ? 'bg-cyan-500/15 text-cyan-100' : 'hover:bg-slate-800/75'
                       }`}
                     >
-                      <span className="mt-0.5 shrink-0 rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-300">
+                      <span className="mt-0.5 shrink-0 rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-300">
                         {hit.badge}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-xs font-medium text-slate-100">{hit.title}</div>
-                        <div className="truncate text-[11px] text-slate-400">{hit.subtitle}</div>
+                        <div className="truncate text-xs text-slate-400">{hit.subtitle}</div>
                       </div>
                     </button>
                   );
@@ -407,7 +415,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             onClick={onOpenCommandPalette}
             aria-label="Mở hộp lệnh nhanh (Cmd+K hoặc Ctrl+K)"
             title="Mở Hộp lệnh nhanh (⌘K / Ctrl+K) - Tìm nhanh mã CK, quét CVE, xuất báo cáo"
-            className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-0.5 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2 py-1 font-mono text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/20 sm:min-h-7 sm:min-w-0"
+            className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-0.5 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2 py-1 font-mono text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20 sm:min-h-7 sm:min-w-0"
           >
             <Command size={12} aria-hidden="true" />
             <span>K</span>
@@ -420,7 +428,7 @@ export const TopCommandBar = memo(function TopCommandBar({
           onClick={onToggleTheme}
           title={theme === 'light' ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
           aria-label={theme === 'light' ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
-          className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 sm:min-h-7 sm:min-w-0"
+          className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 text-xs font-medium text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 sm:min-h-7 sm:min-w-0"
         >
           {theme === 'light' ? (
             <Moon size={14} weight="duotone" aria-hidden="true" />
@@ -436,7 +444,7 @@ export const TopCommandBar = memo(function TopCommandBar({
           onClick={toggleFullscreen}
           title={isFullscreen ? 'Thoát Toàn màn hình (Esc)' : 'Mở Toàn màn hình (Phím F)'}
           aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-          className={`hidden min-h-7 shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition sm:inline-flex ${
+          className={`hidden min-h-7 shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition sm:inline-flex ${
             isFullscreen
               ? 'border-cyan-500/50 bg-cyan-500/18 text-cyan-200'
               : 'border-slate-800 bg-[#0a1220] text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200'
@@ -454,7 +462,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             }}
             aria-expanded={healthOpen}
             aria-label={`${okCount}/${health.length || 19} nguồn dữ liệu hoạt động tốt`}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 font-mono text-[11px] text-slate-200 transition hover:border-cyan-500/40 sm:min-h-7"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 font-mono text-xs text-slate-200 transition hover:border-cyan-500/40 sm:min-h-7"
           >
             <span
               className={`h-2 w-2 rounded-full ${
@@ -477,7 +485,7 @@ export const TopCommandBar = memo(function TopCommandBar({
                   <div className="text-xs font-semibold text-slate-100">
                     Trạng thái nguồn dữ liệu Upstream
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-xs text-slate-400">
                     SSE Push · Binance WS · Cache dự phòng 2 tầng
                   </div>
                 </div>
@@ -515,13 +523,13 @@ export const TopCommandBar = memo(function TopCommandBar({
                           )}
                           <span className="truncate text-xs font-medium text-slate-200">{src.label}</span>
                         </div>
-                        <div className="mt-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
+                        <div className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
                           {src.status.toUpperCase()} · {src.itemCount} <span className="font-sans">mục</span> ·{' '}
                           {Math.round(src.intervalMs / 1000)}s
                         </div>
                         {src.lastError && (
                           <div
-                            className="mt-0.5 truncate font-sans text-[11px] text-amber-400"
+                            className="mt-0.5 truncate font-sans text-xs text-amber-400"
                             title={src.lastError}
                           >
                             {formatUpstreamErrorVi(src.lastError)}
@@ -553,7 +561,7 @@ export const TopCommandBar = memo(function TopCommandBar({
 
       {/* Row 2: Live Market Ticker (hidden on <640px mobile so no empty bordered strip renders) */}
       <div className="hidden items-center justify-between gap-2 overflow-x-auto border-t border-slate-800/85 bg-slate-950/60 px-2.5 py-1 sm:flex sm:px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+        <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
           <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-cyan-400">
             <Lightning size={11} weight="fill" />
             <span>LIVE</span>
@@ -584,22 +592,6 @@ export const TopCommandBar = memo(function TopCommandBar({
               </div>
             );
           })}
-          {fearGreed && (
-            <div className="hidden items-center gap-1 border-l border-slate-800 pl-2 xl:flex">
-              <span className="text-slate-400">F&amp;G</span>
-              <span
-                className={`font-semibold ${
-                  fearGreed.value >= 60
-                    ? 'text-emerald-400'
-                    : fearGreed.value <= 40
-                      ? 'text-amber-400'
-                      : 'text-slate-200'
-                }`}
-              >
-                {fearGreed.value}
-              </span>
-            </div>
-          )}
         </div>
       </div>
     </header>

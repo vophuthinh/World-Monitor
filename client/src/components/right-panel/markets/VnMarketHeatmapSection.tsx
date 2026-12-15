@@ -183,7 +183,7 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
           <span>BẢN ĐỒ NHIỆT THỊ TRƯỜNG VN (TREEMAP)</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 font-mono text-[11px]">
+        <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
           {hasVn30 && (
             <button
               type="button"
@@ -230,7 +230,7 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
         </div>
       </div>
 
-      <p className="mt-1 text-[11px] text-slate-400">
+      <p className="mt-1 text-xs text-slate-400">
         Diện tích ô tỷ lệ với giá trị khớp lệnh ước tính;{' '}
         {activeScope === 'vn30' ? 'bấm vào ô mã cổ phiếu để mở ngay đồ thị nến & VPVR.' : 'hiển thị nhóm ngành dẫn dắt thanh khoản sàn HOSE.'}
       </p>
@@ -292,15 +292,15 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
                   <span
                     className={
                       isNarrowTile && isShortTicker
-                        ? `whitespace-nowrap text-[10px] font-bold leading-tight tracking-tighter ${tone.text}`
-                        : `max-w-full truncate text-[11px] font-bold leading-tight ${tone.text}`
+                        ? `whitespace-nowrap text-[11px] font-bold leading-tight tracking-tighter ${tone.text}`
+                        : `max-w-full truncate text-xs font-bold leading-tight ${tone.text}`
                     }
                   >
                     {d.label}
                   </span>
                 )}
                 {showLabel && !isTiny && (
-                  <span className={`max-w-full truncate text-[11px] leading-tight tabular-nums ${tone.sub}`}>
+                  <span className={`max-w-full truncate text-xs leading-tight tabular-nums ${tone.sub}`}>
                     {metricLabel}
                   </span>
                 )}
@@ -321,20 +321,20 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
                 <span
                   className={
                     isNarrowTile && isShortTicker
-                      ? `whitespace-nowrap text-[10px] font-semibold leading-tight tracking-tighter ${tone.text}`
-                      : `max-w-full truncate text-[11px] font-semibold leading-tight ${tone.text}`
+                      ? `whitespace-nowrap text-[11px] font-semibold leading-tight tracking-tighter ${tone.text}`
+                      : `max-w-full truncate text-xs font-semibold leading-tight ${tone.text}`
                   }
                 >
                   {d.label}
                 </span>
               )}
               {showLabel && !isTiny && (
-                <span className={`max-w-full truncate text-[11px] leading-tight tabular-nums ${tone.sub}`}>
+                <span className={`max-w-full truncate text-xs leading-tight tabular-nums ${tone.sub}`}>
                   {metricLabel}
                 </span>
               )}
               {showLabel && !isCompact && (
-                <span className={`max-w-full truncate text-[11px] tabular-nums ${tone.sub}`}>
+                <span className={`max-w-full truncate text-xs tabular-nums ${tone.sub}`}>
                   {d.sublabel}
                 </span>
               )}

@@ -303,7 +303,7 @@ export function CommandPaletteModal({
             aria-label="Tìm lệnh điều hành nhanh"
             className="min-h-9 min-w-0 flex-1 bg-transparent text-base text-slate-100 placeholder:text-slate-500 focus:outline-none sm:min-h-0 sm:text-sm"
           />
-          <kbd className="hidden rounded border border-slate-800 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[11px] text-slate-400 sm:inline-block">
+          <kbd className="hidden rounded border border-slate-800 bg-slate-900/80 px-1.5 py-0.5 font-mono text-xs text-slate-400 sm:inline-block">
             ESC
           </kbd>
           <button
@@ -345,12 +345,12 @@ export function CommandPaletteModal({
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="text-[11px] font-medium text-slate-400">
+                    <div className="text-xs font-medium text-slate-400">
                       {act.group}
                     </div>
                     <div className="truncate text-xs font-medium">{act.label}</div>
                   </div>
-                  <span className="shrink-0 rounded border border-slate-800 bg-slate-900/80 px-2 py-0.5 font-mono text-[11px] text-cyan-300">
+                  <span className="shrink-0 rounded border border-slate-800 bg-slate-900/80 px-2 py-0.5 font-mono text-xs text-cyan-300">
                     {act.hint}
                   </span>
                 </button>
@@ -359,7 +359,7 @@ export function CommandPaletteModal({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/70 px-3.5 py-1.5 font-sans text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/70 px-3.5 py-1.5 font-sans text-xs text-slate-400">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <Command size={11} aria-hidden="true" className="text-cyan-400" /> ↑↓ Di chuyển · Enter Thực thi

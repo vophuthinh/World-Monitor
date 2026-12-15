@@ -18,11 +18,11 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
       <div className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div>
-            <h2 className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
+            <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
               <ShieldWarning size={13} className="text-cyan-400" weight="fill" />
               <span>Quét IOC / IP / CVE trực tiếp</span>
             </h2>
-            <p className="mt-0.5 font-mono text-[11px] text-slate-400">Shodan · GreyNoise · NVD · EPSS</p>
+            <p className="mt-0.5 font-mono text-xs text-slate-400">Shodan · GreyNoise · NVD · EPSS</p>
           </div>
           <div className="flex items-center gap-1 font-mono text-xs">
             <button

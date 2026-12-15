@@ -37,7 +37,7 @@ export function sourceBadgeStyle(item: NewsItem): string {
     return 'border border-red-500/45 bg-red-600/20 text-red-200';
   }
   if (item.streamSource === 'wikimedia') {
-    return 'border border-purple-500/40 bg-purple-500/15 text-purple-300';
+    return 'border border-sky-500/40 bg-sky-500/15 text-sky-300';
   }
   if (item.streamSource === 'reddit') {
     return 'border border-orange-500/45 bg-orange-600/20 text-orange-200';
@@ -64,7 +64,7 @@ export function techBadgeStyle(item: TechCyberItem): string {
       : 'border border-amber-500/40 bg-amber-500/15 text-amber-300';
   }
   if (item.subCategory === 'ai') {
-    return 'border border-violet-500/40 bg-violet-500/15 text-violet-300';
+    return 'border border-teal-500/40 bg-teal-500/15 text-teal-300';
   }
   if (item.subCategory === 'microsoft') {
     if (item.msTopic === 'ms_learn') {
@@ -125,7 +125,7 @@ export const AQI_BADGE_STYLE: Record<AqiBand, { label: string; cls: string }> = 
   moderate: { label: 'TB', cls: 'border-yellow-500/45 bg-yellow-500/15 text-yellow-200' },
   sensitive: { label: 'Kém', cls: 'border-orange-500/50 bg-orange-500/20 text-orange-200' },
   unhealthy: { label: 'Xấu', cls: 'border-rose-500/50 bg-rose-500/20 text-rose-200' },
-  hazardous: { label: 'Nguy hại', cls: 'border-fuchsia-500/60 bg-fuchsia-500/25 text-fuchsia-100' },
+  hazardous: { label: 'Nguy hại', cls: 'border-red-500/60 bg-red-600/30 text-red-100' },
 };
 
 export const VN_ENV_DISPLAY_ORDER: Record<string, number> = {
@@ -223,7 +223,7 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
               : `Nhật ký điểm hàng ngày (${observedCount} ngày)`}
           </span>
           {reconstructedCount > 0 && (
-            <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1 py-0.5 text-[11px] font-bold text-amber-200">
+            <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1 py-0.5 text-xs font-bold text-amber-200">
               KHÔNG DÙNG BACKTEST
             </span>
           )}

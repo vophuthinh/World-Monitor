@@ -45,11 +45,11 @@ export function VnMicrostructureSection({
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h3 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-200">
+        <h3 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
           <Bank size={13} className="shrink-0 text-cyan-400" weight="duotone" />
           <span>DÒNG TIỀN KHỐI NGOẠI · THANH KHOẢN &amp; SÓNG NGÀNH HOSE</span>
         </h3>
-        <span className="font-mono text-[11px] text-slate-400">
+        <span className="font-mono text-xs text-slate-400">
           {hose.source}
           {hose.retained ? ' · dữ liệu lưu tạm' : ''}
         </span>
@@ -58,7 +58,7 @@ export function VnMicrostructureSection({
       {/* William O'Neil Market Health Strip (Distribution Days & FTD) */}
       {oneil && (
         <div
-          className={`mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 font-mono text-[11px] ${
+          className={`mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 font-mono text-xs ${
             oneil.status === 'uptrend'
               ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
               : oneil.status === 'pressure'
@@ -80,7 +80,7 @@ export function VnMicrostructureSection({
       {/* 4 Core Microstructure Tiles */}
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div className="min-w-0 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-2">
-          <div className="text-[11px] text-slate-400">Khối ngoại ròng (HOSE)</div>
+          <div className="text-xs text-slate-400">Khối ngoại ròng (HOSE)</div>
           <div
             className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
               isForeignNetBuy ? 'text-emerald-300' : 'text-rose-300'
@@ -88,14 +88,14 @@ export function VnMicrostructureSection({
           >
             {formatSignedBillion(hose.foreignNetBillionVnd, 1)} tỷ ₫
           </div>
-          <div className="mt-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
+          <div className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
             M {hose.foreignBuyBillionVnd.toFixed(0)} · B {hose.foreignSellBillionVnd.toFixed(0)} tỷ
             {hose.foreignParticipationPct !== undefined ? ` (${hose.foreignParticipationPct}%)` : ''}
           </div>
         </div>
 
         <div className="min-w-0 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-2">
-          <div className="text-[11px] text-slate-400">Khớp lệnh chủ động</div>
+          <div className="text-xs text-slate-400">Khớp lệnh chủ động</div>
           {activeBuy !== undefined ? (
             <>
               <div className="mt-0.5 flex items-baseline justify-between font-mono text-sm font-bold tabular-nums">
@@ -113,17 +113,17 @@ export function VnMicrostructureSection({
         </div>
 
         <div className="min-w-0 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-2">
-          <div className="text-[11px] text-slate-400">Khớp lệnh thực / Tổng GTGD</div>
+          <div className="text-xs text-slate-400">Khớp lệnh thực / Tổng GTGD</div>
           <div className="mt-0.5 font-mono text-sm font-bold text-cyan-300 tabular-nums">
             {(hose.matchedValueBillionVnd / 1000).toFixed(2)}k tỷ ₫
           </div>
-          <div className="mt-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
+          <div className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
             Thỏa thuận: {(hose.putThroughValueBillionVnd / 1000).toFixed(2)}k ({100 - matchedSharePct}%)
           </div>
         </div>
 
         <div className="min-w-0 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-2">
-          <div className="text-[11px] text-slate-400">Độ rộng toàn sàn HOSE</div>
+          <div className="text-xs text-slate-400">Độ rộng toàn sàn HOSE</div>
           <div className="mt-0.5 flex items-center gap-1.5 font-mono text-xs font-bold tabular-nums">
             <span className="text-emerald-300">+{hose.advances}</span>
             <span className="text-slate-500">/</span>
@@ -131,7 +131,7 @@ export function VnMicrostructureSection({
             <span className="text-slate-500">/</span>
             <span className="text-rose-300">-{hose.declines}</span>
           </div>
-          <div className="mt-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
+          <div className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
             Trần <span className="font-semibold text-fuchsia-300">{hose.ceiling}</span> · Sàn{' '}
             <span className="font-semibold text-sky-300">{hose.floor}</span>
           </div>
@@ -158,14 +158,14 @@ export function VnMicrostructureSection({
               ['Trên MA200', hose.breadth.aboveMa200Pct],
             ].map(([label, value]) => (
               <div key={String(label)} className="rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-2">
-                <div className="text-[11px] text-slate-400">{label}</div>
+                <div className="text-xs text-slate-400">{label}</div>
                 <div className="mt-0.5 font-mono text-sm font-bold text-slate-100 tabular-nums">
                   {typeof value === 'number' ? `${value.toFixed(1)}%` : '-'}
                 </div>
               </div>
             ))}
             <div className="rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-2">
-              <div className="text-[11px] text-slate-400">Đỉnh / đáy 52 tuần</div>
+              <div className="text-xs text-slate-400">Đỉnh / đáy 52 tuần</div>
               <div className="mt-0.5 font-mono text-sm font-bold tabular-nums">
                 <span className="text-emerald-300">{hose.breadth.newHigh52w}</span>
                 <span className="text-slate-500"> / </span>
@@ -173,7 +173,7 @@ export function VnMicrostructureSection({
               </div>
             </div>
           </div>
-          <p className="mt-1 text-[11px] text-slate-400">
+          <p className="mt-1 text-xs text-slate-400">
             Giá đóng cửa điều chỉnh {hose.breadth.symbols} mã HOSE, phiên{' '}
             {hose.breadth.asOf.split('-').reverse().join('/')} (VNDirect).
           </p>
@@ -184,7 +184,7 @@ export function VnMicrostructureSection({
       {(hose.topForeignNetBuy.length > 0 || hose.topForeignNetSell.length > 0) && (
         <div className="mt-2.5 grid grid-cols-2 gap-2">
           <div className="min-w-0 rounded-md border border-slate-800 bg-slate-900/65 p-2">
-            <div className="mb-1.5 flex items-center gap-1 font-mono text-[11px] font-semibold text-emerald-300">
+            <div className="mb-1.5 flex items-center gap-1 font-mono text-xs font-semibold text-emerald-300">
               <ArrowsLeftRight size={11} className="shrink-0" />
               <span className="truncate">Ngoại mua ròng (tỷ ₫)</span>
             </div>
@@ -201,7 +201,7 @@ export function VnMicrostructureSection({
                     </span>
                     {s.changePercent !== null && (
                       <span
-                        className={`ml-1 text-[11px] ${
+                        className={`ml-1 text-xs ${
                           s.changePercent >= 0 ? 'text-emerald-400' : 'text-rose-400'
                         }`}
                       >
@@ -216,13 +216,13 @@ export function VnMicrostructureSection({
                 </div>
               ))}
               {hose.topForeignNetBuy.length === 0 && (
-                <div className="text-[11px] text-slate-500">Chưa có mã đáng kể</div>
+                <div className="text-xs text-slate-500">Chưa có mã đáng kể</div>
               )}
             </div>
           </div>
 
           <div className="min-w-0 rounded-md border border-slate-800 bg-slate-900/65 p-2">
-            <div className="mb-1.5 flex items-center gap-1 font-mono text-[11px] font-semibold text-rose-300">
+            <div className="mb-1.5 flex items-center gap-1 font-mono text-xs font-semibold text-rose-300">
               <ArrowsLeftRight size={11} className="shrink-0" />
               <span className="truncate">Ngoại bán ròng (tỷ ₫)</span>
             </div>
@@ -239,7 +239,7 @@ export function VnMicrostructureSection({
                     </span>
                     {s.changePercent !== null && (
                       <span
-                        className={`ml-1 text-[11px] ${
+                        className={`ml-1 text-xs ${
                           s.changePercent >= 0 ? 'text-emerald-400' : 'text-rose-400'
                         }`}
                       >
@@ -254,7 +254,7 @@ export function VnMicrostructureSection({
                 </div>
               ))}
               {hose.topForeignNetSell.length === 0 && (
-                <div className="text-[11px] text-slate-500">Chưa có mã đáng kể</div>
+                <div className="text-xs text-slate-500">Chưa có mã đáng kể</div>
               )}
             </div>
           </div>
@@ -270,7 +270,7 @@ export function VnMicrostructureSection({
           </div>
           <div className="overflow-x-auto rounded-md border border-slate-800">
             <table className="w-full text-left font-mono text-xs">
-              <thead className="bg-slate-900/85 text-[11px] text-slate-400">
+              <thead className="bg-slate-900/85 text-xs text-slate-400">
                 <tr>
                   <th className="px-2 py-1.5 font-medium">Nhóm ngành</th>
                   <th className="px-1.5 py-1.5 text-right font-medium">Biến động</th>
@@ -284,7 +284,7 @@ export function VnMicrostructureSection({
                   <tr key={sec.id} className="hover:bg-slate-800/45">
                     <td className="px-2 py-1.5 font-sans text-xs font-medium text-slate-100">
                       <span>{sec.name}</span>{' '}
-                      <span className="font-mono text-[11px] text-slate-400">
+                      <span className="font-mono text-xs text-slate-400">
                         ({sec.advances}/{sec.declines})
                       </span>
                     </td>

@@ -443,7 +443,6 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
           onForceRefresh={vi.fn()}
           quotes={[{ symbol: 'VN-Index', name: 'VN-Index', group: 'index', price: 1280, changePercent24h: 0.5, updatedAt: FIXED_NOW, source: 'SSI' }]}
           crypto={[]}
-          fearGreed={null}
           streamConnected={true}
           liveTickCount={12}
           priceFlashes={{}}

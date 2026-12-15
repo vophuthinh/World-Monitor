@@ -1062,6 +1062,8 @@ export interface TechCyberItem {
   id: string;
   title: string;
   titleVi?: string;
+  /** Trích nội dung bài từ RSS/Atom, ngôn ngữ gốc. */
+  excerpt?: string;
   source: string;
   subCategory: TechSubCategory;
   msTopic?: MicrosoftTechTopic;
