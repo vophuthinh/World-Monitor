@@ -136,6 +136,10 @@
   --color-slate-800: #2a3550;
   --color-slate-900: #1b2438;
   --color-slate-950: #0b101a;
+  /* Calmer accents on the dark ground: the stock cyan, emerald and rose glare on navy. */
+  --color-cyan-200: #b4dfe8; --color-cyan-300: #8fcfdc; --color-cyan-400: #56b6cc; --color-cyan-500: #3a9db6;
+  --color-emerald-300: #7fd6b2; --color-emerald-400: #46c295;
+  --color-rose-300: #f0a6b2; --color-rose-400: #e77f92;
   scrollbar-color: #3b4966 transparent;
 }
 
@@ -517,6 +521,12 @@ dialog.command-palette-dialog::backdrop {
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="tech"] { --kw-accent: #0d9488; --kw-text: #115e59; }
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="policy"] { --kw-accent: #b45309; --kw-text: #92400e; }
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="trend"] { --kw-accent: #e11d48; --kw-text: #be123c; }
+
+/* Dark theme: soften the cloud so four saturated hues do not fight on the navy ground. */
+:root:not([data-theme="light"]) .kw-chip { --kw-text: #a9c7de; }
+:root:not([data-theme="light"]) .kw-chip[data-kind="tech"] { --kw-text: #9ccfc4; }
+:root:not([data-theme="light"]) .kw-chip[data-kind="policy"] { --kw-text: #dcc98f; }
+:root:not([data-theme="light"]) .kw-chip[data-kind="trend"] { --kw-text: #e0aab5; }
 
 .kw-chip {
   cursor: pointer;

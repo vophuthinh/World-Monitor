@@ -804,7 +804,7 @@ export function InteractiveChartSection({
                   title="Bật/tắt Volume Profile (VPVR) · Vùng tích lũy POC & Value Area 70%"
                   className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
                     showVolumeProfile
-                      ? 'border-fuchsia-400/55 bg-fuchsia-500/15 font-semibold text-fuchsia-200'
+                      ? 'border-amber-400/55 bg-amber-500/15 font-semibold text-amber-200'
                       : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
                   }`}
                 >
