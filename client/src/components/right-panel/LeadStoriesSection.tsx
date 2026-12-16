@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { NewsItem } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
-import { SectionSkeleton, formatRelativeTime } from './shared';
+import { SectionSkeleton, TAG, formatRelativeTime } from './shared';
 
 const WINDOW_MS = 12 * 3_600_000;
 const COUNT = 3;
@@ -22,27 +22,38 @@ export function LeadStoriesSection({ news, translateVi, loading = false }: { new
     return () => clearInterval(id);
   }, []);
   const lead = pickLeadStories(news, now);
-  if (lead.length === 0) return loading ? <SectionSkeleton minHeight={209} /> : null;
+  if (lead.length === 0) return loading ? <SectionSkeleton minHeight={255} /> : null;
   return (
     <section aria-labelledby="lead-stories-title" className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
-      <h2 id="lead-stories-title" className="text-[17px] font-semibold text-slate-100">
-        Tin được nhiều nguồn đưa
-      </h2>
-      <ol className="mt-2 divide-y divide-slate-800">
-        {lead.map((n) => (
-          <li key={n.id} className="py-2 first:pt-0 last:pb-0">
+      <div className="flex items-center gap-2">
+        <span aria-hidden className="h-4 w-1 rounded-full bg-cyan-400" />
+        <h2 id="lead-stories-title" className="text-[17px] font-semibold text-slate-100">
+          Tin được nhiều nguồn đưa
+        </h2>
+        <span className="ml-auto text-xs text-slate-400">12 giờ qua</span>
+      </div>
+      <ol className="mt-2 space-y-1">
+        {lead.map((n, i) => (
+          <li key={n.id}>
             <a
               href={safeHref(n.url)}
               target="_blank"
               rel="noopener noreferrer"
-              className="block text-[15px] leading-snug font-semibold text-slate-100 transition hover:text-cyan-300"
+              className="group flex gap-3 rounded-md px-2 py-2 transition hover:bg-cyan-500/10"
             >
-              {translateVi ? n.titleVi || n.title : n.title}
+              <span className="mt-0.5 w-5 shrink-0 text-center text-lg leading-none font-bold text-cyan-300 tabular-nums">{i + 1}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] leading-snug font-semibold text-slate-100 transition group-hover:text-cyan-300">
+                  {translateVi ? n.titleVi || n.title : n.title}
+                </span>
+                <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+                  <span className={`rounded px-1.5 py-0.5 font-semibold tabular-nums ${TAG.cyan}`}>{n.corroborationCount} nguồn</span>
+                  <span>{n.source}</span>
+                  <span aria-hidden>·</span>
+                  <span>{formatRelativeTime(n.publishedAt)}</span>
+                </span>
+              </span>
             </a>
-            <p className="mt-0.5 text-xs text-slate-400">
-              {n.source}
-              {(n.corroborationCount ?? 1) > 1 ? ` · ${n.corroborationCount} nguồn` : ''} · {formatRelativeTime(n.publishedAt)}
-            </p>
           </li>
         ))}
       </ol>
