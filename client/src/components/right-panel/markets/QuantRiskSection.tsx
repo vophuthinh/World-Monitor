@@ -1,11 +1,12 @@
 import { Pulse, ShieldWarning } from '@phosphor-icons/react';
 import type { QuantRiskReport } from '@shared/macro-health';
+import { TAG } from '../shared';
 
 function corrBadgeClass(r: number): string {
-  if (r >= 0.5) return 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200';
-  if (r >= 0.2) return 'border-cyan-500/40 bg-cyan-500/12 text-cyan-200';
-  if (r <= -0.3) return 'border-amber-500/45 bg-amber-500/15 text-amber-200';
-  return 'border-slate-700 bg-slate-900 text-slate-300';
+  if (r >= 0.5) return TAG.emerald;
+  if (r >= 0.2) return TAG.cyan;
+  if (r <= -0.3) return TAG.amber;
+  return TAG.sky; // weak link: still coloured, a grey pill is hard to read on the dark ground
 }
 
 export function QuantRiskSection({ report }: { report: QuantRiskReport }) {

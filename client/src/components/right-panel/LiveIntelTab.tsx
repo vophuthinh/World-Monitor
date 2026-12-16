@@ -23,7 +23,6 @@ import type {
   TechCyberSnapshot,
   VietnamEnvSnapshot,
 } from '@shared/types';
-import { ThreatSummaryBar } from './ThreatSummaryBar';
 import { AiSitrepCopilotSection } from './AiSitrepCopilotSection';
 import { TheaterPostureSection } from './TheaterPostureSection';
 import type { ResolvedCloudWord } from '@shared/keyword-cloud';
@@ -68,7 +67,6 @@ export interface LiveIntelTabProps {
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   streamConnected: boolean;
   translateVi: boolean;
-  onToggleTranslateVi: () => void;
   onJumpToTechCyber: (opts: { query?: string; scanIoc?: string }) => void;
   onJumpToNews: (query: string) => void;
   onJumpToPolicy?: (query: string) => void;
@@ -94,7 +92,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   onForceRefresh,
   streamConnected,
   translateVi,
-  onToggleTranslateVi,
   onJumpToTechCyber,
   onJumpToNews,
   onJumpToPolicy,
@@ -304,7 +301,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       </header>
       <LeadStoriesSection news={news} translateVi={translateVi} loading={news.length === 0} />
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}
-      <ThreatSummaryBar vessels={vessels} cyberThreats={cyberThreats} translateVi={translateVi} onToggleTranslateVi={onToggleTranslateVi} />
 
       {/* Stacked in the side column; two columns when the panel is wide (panel-only view mode). */}
       <div className="space-y-3 @5xl:grid @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @5xl:items-start @5xl:gap-3 @5xl:space-y-0">
