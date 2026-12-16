@@ -284,8 +284,8 @@ const TechCyberTab = memo(function TechCyberTab({
                 st.level === 'operational'
                   ? 'border border-slate-800 bg-[#0a1220] text-slate-300 hover:text-slate-50'
                   : st.level === 'degraded'
-                    ? 'border border-amber-500/40 bg-amber-500/15 text-amber-300'
-                    : 'border border-rose-500/45 bg-rose-500/20 text-rose-200';
+                    ? 'border border-amber-500/50 bg-amber-500/20 text-amber-200'
+                    : 'border border-rose-500/50 bg-rose-500/20 text-rose-200';
               return (
                 <a
                   key={st.name}
@@ -312,7 +312,7 @@ const TechCyberTab = memo(function TechCyberTab({
             onClick={onToggleTranslateVi}
             className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-semibold transition ${
               translateVi
-                ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
+                ? 'border-cyan-500/50 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/25'
                 : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -382,7 +382,7 @@ const TechCyberTab = memo(function TechCyberTab({
               }}
               className={`inline-flex min-h-9 items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition sm:min-h-0 ${
                 techFilter === cat.id
-                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                  ? 'border-cyan-500/50 bg-cyan-500/20 font-semibold text-cyan-200'
                   : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -393,7 +393,7 @@ const TechCyberTab = memo(function TechCyberTab({
         </div>
 
         {mitreFilter && (
-          <div className="flex items-center justify-between rounded-md border border-rose-500/45 bg-rose-500/15 px-2.5 py-1 font-mono text-xs text-rose-200">
+          <div className="flex items-center justify-between rounded-md border border-rose-500/50 bg-rose-500/20 px-2.5 py-1 font-mono text-xs text-rose-200">
             <span>
               Đang lọc theo kỹ thuật MITRE ATT&amp;CK: <strong>{mitreFilter}</strong>
             </span>
@@ -502,7 +502,7 @@ const TechCyberTab = memo(function TechCyberTab({
               <button
                 type="button"
                 onClick={() => setTechFilter('github_release')}
-                className="rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+                className="rounded border border-cyan-500/50 bg-cyan-500/20 px-2 py-0.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
               >
                 Xem tất cả {ghTrendingDaily.length} repo →
               </button>
@@ -514,7 +514,7 @@ const TechCyberTab = memo(function TechCyberTab({
                   href={safeHref(repo.url)}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center justify-between gap-2 rounded-md border border-slate-800/80 bg-[#0a1220] px-2.5 py-2 transition hover:border-cyan-500/45"
+                  className="flex items-center justify-between gap-2 rounded-md border border-slate-800/80 bg-[#0a1220] px-2.5 py-2 transition hover:border-cyan-500/50"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 font-mono text-xs">
@@ -538,7 +538,7 @@ const TechCyberTab = memo(function TechCyberTab({
                       </p>
                     )}
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 font-mono text-xs font-bold text-emerald-300 tabular-nums">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded border border-emerald-500/50 bg-emerald-500/20 px-1.5 py-0.5 font-mono text-xs font-bold text-emerald-200 tabular-nums">
                     <Star size={11} weight="fill" aria-hidden="true" className="text-amber-300" />
                     +{repo.periodStars.toLocaleString('en-US')}
                   </span>
@@ -584,11 +584,11 @@ const TechCyberTab = memo(function TechCyberTab({
                       </span>
                       {item.subCategory === 'microsoft' && item.msOrigin === 'community' && (
                         /\b(The Verge|Neowin|Microsoft tại Việt Nam)\b/i.test(item.source) ? (
-                          <span className="shrink-0 rounded border border-sky-500/40 bg-sky-500/15 px-1.5 py-0.5 text-xs font-bold text-sky-200">
+                          <span className="shrink-0 rounded border border-sky-500/50 bg-sky-500/20 px-1.5 py-0.5 text-xs font-bold text-sky-200">
                             BÁO CHÍ · MS
                           </span>
                         ) : (
-                          <span className="shrink-0 rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-xs font-bold text-amber-200">
+                          <span className="shrink-0 rounded border border-amber-500/50 bg-amber-500/20 px-1.5 py-0.5 text-xs font-bold text-amber-200">
                             MVP · ĐỘC LẬP
                           </span>
                         )
@@ -604,7 +604,7 @@ const TechCyberTab = memo(function TechCyberTab({
                             void runIocScan(item.cveId!);
                           }}
                           title="Bấm để tra cứu điểm CVSS, xác suất khai thác EPSS & chi tiết trên NIST NVD"
-                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-rose-500/45 bg-rose-500/20 px-1.5 py-0.5 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.5 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
                         >
                           <ShieldWarning size={10} weight="fill" />
                           {item.cveId}
@@ -615,13 +615,13 @@ const TechCyberTab = memo(function TechCyberTab({
                       {actorProfile && (
                         <span
                           title={`${actorProfile.primaryName} (${actorProfile.originLabelVi}): ${actorProfile.summaryVi}`}
-                          className="shrink-0 rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 text-xs font-bold text-amber-200"
+                          className="shrink-0 rounded border border-amber-500/50 bg-amber-500/20 px-1.5 py-0.5 text-xs font-bold text-amber-200"
                         >
                           MISP · {actorProfile.aliases[0]}
                         </span>
                       )}
                       {translateVi && isTranslated && (
-                        <span className="shrink-0 rounded bg-emerald-500/15 px-1 py-0.5 text-xs text-emerald-300">
+                        <span className="shrink-0 rounded bg-emerald-500/20 px-1 py-0.5 text-xs text-emerald-200">
                           VI
                         </span>
                       )}

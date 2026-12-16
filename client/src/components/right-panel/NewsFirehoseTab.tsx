@@ -184,7 +184,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             onClick={onToggleTranslateVi}
             className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-semibold transition ${
               translateVi
-                ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
+                ? 'border-cyan-500/50 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/25'
                 : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -369,20 +369,20 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                               ? `Cùng đưa tin: ${item.corroboratedSources.join(', ')}`
                               : `${item.corroborationCount} tòa soạn độc lập cùng đưa tin`
                           }
-                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-amber-400/50 bg-amber-500/18 px-1.5 py-0.5 text-xs font-semibold text-amber-200"
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-amber-400/50 bg-amber-500/20 px-1.5 py-0.5 text-xs font-semibold text-amber-200"
                         >
                           <Fire size={10} weight="fill" className="text-orange-400" />
                           {item.corroborationCount} nguồn
                         </span>
                       )}
                       {item.isLiveStream && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-cyan-500/15 px-1 py-0.5 text-xs font-semibold text-cyan-300">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-cyan-500/20 px-1 py-0.5 text-xs font-semibold text-cyan-200">
                           <Lightning size={9} weight="fill" />
                           LIVE
                         </span>
                       )}
                       {translateVi && isTranslated && (
-                        <span className="shrink-0 rounded bg-emerald-500/15 px-1 py-0.5 text-xs text-emerald-300">
+                        <span className="shrink-0 rounded bg-emerald-500/20 px-1 py-0.5 text-xs text-emerald-200">
                           VI
                         </span>
                       )}

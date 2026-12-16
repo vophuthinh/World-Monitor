@@ -104,7 +104,7 @@ export function InvestmentCompassSection({
                 {investmentCompass.factorPillars.map((fp) => {
                   const noData = fp.hasData === false;
                   const barColor =
-                    fp.score >= 65 ? '#10b981' : fp.score >= 46 ? '#f59e0b' : '#f43f5e';
+                    fp.score >= 65 ? '#22c55e' : fp.score >= 46 ? '#fbbf24' : '#ef4444';
                   return (
                     <div
                       key={fp.id}

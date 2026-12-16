@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { ArrowsClockwise, ArrowSquareOut, CaretDown, Newspaper, Sparkle } from '@phosphor-icons/react';
 import type { AiForecastItem, AiForecastsSnapshot, CollectorId } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
-import { formatCompactUsd, formatRelativeTime } from './shared';
+import { formatCompactUsd, formatRelativeTime, probabilityTone } from './shared';
 
 type Scope = 'all' | 'agi' | 'labs' | 'infra';
 
@@ -27,6 +27,7 @@ function sortFor(scope: Scope, items: AiForecastItem[]): AiForecastItem[] {
 
 function MarketRow({ m, translateVi }: { m: AiForecastItem; translateVi: boolean }) {
   const pct = Math.round(m.prob * 100);
+  const tone = probabilityTone(pct);
   return (
     <li>
       <a
@@ -36,9 +37,9 @@ function MarketRow({ m, translateVi }: { m: AiForecastItem; translateVi: boolean
         className="group flex items-center gap-3 rounded-md border border-slate-800 bg-slate-900/50 p-2 transition hover:border-cyan-500/50 hover:bg-slate-900/80"
       >
         <div className="w-14 shrink-0 text-center">
-          <div className="font-mono text-lg font-semibold tabular-nums text-cyan-200">{pct}%</div>
+          <div className={`font-mono text-lg font-semibold tabular-nums ${tone.text}`}>{pct}%</div>
           <div className="mt-1 h-1 overflow-hidden rounded bg-slate-800" aria-hidden="true">
-            <div className="h-full rounded bg-cyan-400" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded" style={{ width: `${pct}%`, backgroundColor: tone.bar }} />
           </div>
         </div>
         <div className="min-w-0 flex-1">

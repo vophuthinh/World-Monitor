@@ -2,7 +2,7 @@ import { ArrowSquareOut, CaretDown, CaretUp } from '@phosphor-icons/react';
 import type { PredictionItem } from '@shared/types';
 import type { FlashDirection } from '../../hooks/useMonitorData';
 import { safeHref } from '../../lib/safe-href';
-import { formatCompactUsd } from './shared';
+import { formatCompactUsd, probabilityTone } from './shared';
 
 /**
  * One Polymarket question, read top to bottom: the question, what the market currently
@@ -24,6 +24,7 @@ export function PredictionRow({
   const pct = Math.max(0, Math.min(100, item.yesPercent));
   const change = item.change24hPct;
   const up = (change ?? 0) >= 0;
+  const tone = probabilityTone(pct);
   const flashBg = flash === 'up' ? 'bg-emerald-500/12' : flash === 'down' ? 'bg-rose-500/12' : '';
 
   return (
@@ -53,7 +54,7 @@ export function PredictionRow({
           <span className="text-sm font-semibold text-slate-100">{item.outcomeLabel ?? 'Có'}</span>
         </p>
         <div className="shrink-0 text-right font-mono tabular-nums">
-          <div className={`text-xl font-bold leading-none transition-colors ${flash === 'down' ? 'text-rose-300' : 'text-cyan-300'}`}>
+          <div className={`text-xl font-bold leading-none ${tone.text}`}>
             {Math.round(pct)}%
           </div>
         </div>
@@ -64,7 +65,7 @@ export function PredictionRow({
         role="img"
         aria-label={`Xác suất ${Math.round(pct)}%`}
       >
-        <div className="h-full rounded-full bg-cyan-400 transition-all duration-500" style={{ width: `${Math.max(2, Math.min(98, pct))}%` }} />
+        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(2, Math.min(98, pct))}%`, backgroundColor: tone.bar }} />
       </div>
 
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 text-xs text-slate-400">

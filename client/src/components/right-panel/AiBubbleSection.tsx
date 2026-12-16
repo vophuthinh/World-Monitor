@@ -7,6 +7,9 @@ import { formatRelativeTime } from './shared';
 const SOURCE_URL = 'https://aistockbubbleindex.com/';
 const COLLAPSED_HEADLINES = 3;
 
+// Bars use fixed hex: the light theme remaps Tailwind's palette and turned bg-*-400 into dull tones.
+const BAND_HEX: Record<AiBubbleBand, string> = { low: '#22c55e', moderate: '#fbbf24', elevated: '#f97316', extreme: '#ef4444' };
+
 const BAND: Record<AiBubbleBand, { label: string; pill: string; bar: string }> = {
   low: { label: 'Thấp', pill: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200', bar: 'bg-emerald-400' },
   moderate: { label: 'Vừa', pill: 'border-amber-500/50 bg-amber-500/20 text-amber-200', bar: 'bg-amber-400' },
@@ -26,7 +29,7 @@ const DRIVER_VI: Record<string, string> = {
 const SCALE: readonly AiBubbleBand[] = ['low', 'moderate', 'elevated', 'extreme'];
 const SCALE_LABEL: Record<AiBubbleBand, string> = { low: 'Thấp', moderate: 'Vừa', elevated: 'Cao', extreme: 'Cực đoan' };
 
-const driverBar = (v: number) => BAND[v >= 75 ? 'extreme' : v >= 60 ? 'elevated' : v >= 40 ? 'moderate' : 'low'].bar;
+const driverBar = (v: number) => BAND_HEX[v >= 75 ? 'extreme' : v >= 60 ? 'elevated' : v >= 40 ? 'moderate' : 'low'];
 
 export const AiBubbleSection = memo(function AiBubbleSection({ aiBubble, translateVi }: { aiBubble?: AiBubbleSnapshot; translateVi: boolean }) {
   const [expanded, setExpanded] = useState(false);
@@ -55,7 +58,7 @@ export const AiBubbleSection = memo(function AiBubbleSection({ aiBubble, transla
             <div className="relative">
               <div className="flex h-2 gap-0.5 overflow-hidden rounded">
                 {SCALE.map((b) => (
-                  <span key={b} className={`flex-1 ${BAND[b].bar} ${b === aiBubble.band ? 'opacity-100' : 'opacity-30'}`} />
+                  <span key={b} className={`flex-1 ${b === aiBubble.band ? 'opacity-100' : 'opacity-45'}`} style={{ backgroundColor: BAND_HEX[b] }} />
                 ))}
               </div>
               <span
@@ -88,7 +91,7 @@ export const AiBubbleSection = memo(function AiBubbleSection({ aiBubble, transla
                     aria-valuemax={100}
                     className="h-1.5 flex-1 overflow-hidden rounded bg-slate-800"
                   >
-                    <span className={`block h-full rounded ${driverBar(d.value)}`} style={{ width: `${Math.min(100, d.value)}%` }} />
+                    <span className="block h-full rounded" style={{ width: `${Math.min(100, d.value)}%`, backgroundColor: driverBar(d.value) }} />
                   </span>
                   <span className="w-7 text-right font-mono tabular-nums text-slate-200">{d.value}</span>
                 </li>

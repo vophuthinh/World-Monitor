@@ -49,7 +49,7 @@ function EventRow({ e, now }: { e: TechEventItem; now: number }) {
           <span className="font-mono text-lg font-semibold tabular-nums text-cyan-200">
             {String(start.getUTCDate()).padStart(2, '0')}
           </span>
-          <span className="mt-1 text-[11px] font-medium text-cyan-300/80">T{start.getUTCMonth() + 1}</span>
+          <span className="mt-1 text-[11px] font-medium text-cyan-300">T{start.getUTCMonth() + 1}</span>
         </div>
 
         <div className="min-w-0 flex-1">

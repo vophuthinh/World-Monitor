@@ -356,6 +356,13 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       </div>
 
       <div className="min-w-0 space-y-3">
+      {/* 2. Sự kiện công nghệ (VN · Trung Quốc · Microsoft · Quốc tế) */}
+      <div className="perf-section-deferred">
+        <ReserveSpace minHeight={567} active={!techEvents}>
+          <TechEventsSection techEvents={techEvents} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
+        </ReserveSpace>
+      </div>
+
       {/* 2. Polymarket Top 5 Hottest Realtime */}
       <div className="perf-section-deferred">
         <ReserveSpace minHeight={600} active={top5HotPolymarket.length === 0}>
@@ -386,11 +393,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           onForceRefresh={onForceRefresh}
           refreshingIds={refreshingIds}
         />
-      </div>
-
-      {/* 3b. Sự kiện công nghệ (VN · Trung Quốc · Microsoft · Quốc tế) */}
-      <div className="perf-section-deferred">
-        <TechEventsSection techEvents={techEvents} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
       </div>
 
       {/* 5. Surging Keywords & CVE Spike Detector */}

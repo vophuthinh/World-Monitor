@@ -42,16 +42,16 @@ const hasValidityRecord = (docCode?: string) => Boolean(docCode) && !docCode!.en
 function relationChipStyle(kind: LegalRelationKind): string {
   switch (kind) {
     case 'repeals':
-      return 'border-rose-500/45 bg-rose-500/12 text-rose-200 hover:bg-rose-500/25';
+      return 'border-rose-500/50 bg-rose-500/20 text-rose-200 hover:bg-rose-500/25';
     case 'replaces':
-      return 'border-amber-500/45 bg-amber-500/12 text-amber-200 hover:bg-amber-500/25';
+      return 'border-amber-500/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/25';
     case 'guides':
-      return 'border-indigo-500/45 bg-indigo-500/12 text-indigo-200 hover:bg-indigo-500/25';
+      return 'border-indigo-500/50 bg-indigo-500/20 text-indigo-200 hover:bg-indigo-500/25';
     case 'consolidates':
-      return 'border-teal-500/45 bg-teal-500/12 text-teal-200 hover:bg-teal-500/25';
+      return 'border-teal-500/50 bg-teal-500/20 text-teal-200 hover:bg-teal-500/25';
     case 'amends':
     default:
-      return 'border-sky-500/45 bg-sky-500/12 text-sky-200 hover:bg-sky-500/25';
+      return 'border-sky-500/50 bg-sky-500/20 text-sky-200 hover:bg-sky-500/25';
   }
 }
 
@@ -283,8 +283,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                 title="Lọc các văn bản bạn đã bấm tóm tắt AI"
                 className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-semibold transition ${
                   legalFilter === 'ai_only'
-                    ? 'border-cyan-500/50 bg-cyan-500/18 text-cyan-200'
-                    : 'border-slate-800 bg-[#0a1220] text-cyan-300 hover:border-cyan-500/45'
+                    ? 'border-cyan-500/50 bg-cyan-500/20 text-cyan-200'
+                    : 'border-slate-800 bg-[#0a1220] text-cyan-300 hover:border-cyan-500/50'
                 }`}
               >
                 <Sparkle size={10} weight="fill" />
@@ -296,7 +296,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                 type="button"
                 onClick={() => onForceRefresh('policy-legal')}
                 title="Làm mới Chính sách & Văn bản Bộ KH&CN"
-                className="inline-flex items-center rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300 hover:border-cyan-500/45 hover:text-cyan-200"
+                className="inline-flex items-center rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300 hover:border-cyan-500/50 hover:text-cyan-200"
               >
                 <ArrowsClockwise
                   size={10}
@@ -357,7 +357,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
               }}
               className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition ${
                 legalFilter === cat.id
-                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                  ? 'border-cyan-500/50 bg-cyan-500/20 font-semibold text-cyan-200'
                   : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -411,8 +411,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
               }}
               className={`rounded border px-1.5 py-0.5 font-semibold transition ${
                 legalPillar === pil.id
-                  ? 'border-cyan-500/55 bg-cyan-500/15 text-cyan-200'
-                  : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-cyan-500/40 hover:text-cyan-200'
+                  ? 'border-cyan-500/50 bg-cyan-500/20 text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-cyan-500/50 hover:text-cyan-200'
               }`}
             >
               {pil.label}
@@ -429,7 +429,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
               }}
               className={`rounded border px-1.5 py-0.5 transition ${
                 legalQuery === kw
-                  ? 'border-cyan-500/55 bg-cyan-500/15 text-cyan-200'
+                  ? 'border-cyan-500/50 bg-cyan-500/20 text-cyan-200'
                   : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -507,7 +507,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                         {doc.typeBadge}
                       </span>
                       {doc.docCode && (
-                        <span className="shrink-0 rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-semibold text-cyan-200">
+                        <span className="shrink-0 rounded border border-cyan-500/50 bg-cyan-500/20 px-1.5 py-0.5 font-semibold text-cyan-200">
                           {doc.docCode}
                         </span>
                       )}
@@ -520,10 +520,10 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                           }
                           className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-semibold ${
                             doc.effectiveStatus === 'upcoming'
-                              ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
+                              ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
                               : doc.effectiveStatus === 'recent_active'
-                                ? 'border-teal-400/50 bg-teal-500/18 text-teal-200'
-                                : 'border-sky-500/45 bg-sky-500/15 text-sky-200'
+                                ? 'border-teal-400/50 bg-teal-500/20 text-teal-200'
+                                : 'border-sky-500/50 bg-sky-500/20 text-sky-200'
                           }`}
                         >
                           {doc.effectiveStatus === 'upcoming' ? (
@@ -539,7 +539,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                         </span>
                       )}
                       {doc.isMost && (
-                        <span className="shrink-0 rounded border border-sky-500/45 bg-sky-500/20 px-1.5 py-0.5 font-bold text-sky-200">
+                        <span className="shrink-0 rounded border border-sky-500/50 bg-sky-500/20 px-1.5 py-0.5 font-bold text-sky-200">
                           BỘ KH&amp;CN
                         </span>
                       )}
@@ -626,7 +626,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                           type="button"
                           disabled={isSummarizing}
                           onClick={() => void requestPolicyAiSummary(doc)}
-                          className="inline-flex items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded border border-cyan-500/50 bg-cyan-500/20 px-2 py-0.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
                         >
                           <Sparkle size={10} weight="fill" />
                           <span>{isSummarizing ? 'Đang tóm tắt...' : 'AI Tóm tắt 3 ý'}</span>
@@ -640,7 +640,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                           href={safeHref(doc.pdfUrl)}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded border border-rose-500/45 bg-rose-600/20 px-2 py-0.5 font-mono text-xs font-semibold text-rose-200 transition hover:bg-rose-600/35"
+                          className="inline-flex items-center gap-1 rounded border border-rose-500/50 bg-rose-600/20 px-2 py-0.5 font-mono text-xs font-semibold text-rose-200 transition hover:bg-rose-600/35"
                         >
                           <FilePdf size={12} weight="fill" />
                           PDF Dấu đỏ

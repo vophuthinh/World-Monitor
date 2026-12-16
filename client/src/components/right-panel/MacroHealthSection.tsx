@@ -28,7 +28,7 @@ export function ExpiredMacroNotices({ notices }: { notices: readonly ExpiredMacr
 
 const PILLAR_SHORT_NAME = { growth: 'Tăng trưởng', inflation: 'Lạm phát, tỷ giá, lãi suất', monetary: 'Tiền tệ và định giá' } as const;
 
-const scoreColor = (score: number) => (score >= 70 ? '#10b981' : score >= 52 ? '#f59e0b' : '#f43f5e');
+const scoreColor = (score: number) => (score >= 70 ? '#22c55e' : score >= 52 ? '#fbbf24' : '#ef4444');
 
 export const MacroHealthSection = memo(function MacroHealthSection({
   activeMacroReport,
