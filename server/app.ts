@@ -10,11 +10,14 @@ import { cors } from 'hono/cors';
 import { collectExpiredMacroNotices } from '@shared/macro-health';
 import { resolveFreshVessels } from '@shared/maritime-freshness';
 import type {
+  AiBubbleSnapshot,
+  AiForecastsSnapshot,
   AiSitrepSnapshot,
   BootstrapResponse,
   CloudflareRadarSnapshot,
   GeoPointFeature,
   GoogleTrendsSnapshot,
+  TechEventsSnapshot,
   WorldAttentionSnapshot,
   HptCompanyIntelSnapshot,
   LiveFastResponse,
@@ -638,6 +641,9 @@ export function createApp(
         return h?.status === 'stale' || h?.status === 'error' ? { ...snap, retained: true } : snap;
       })(),
       hptIntel: store.get<HptCompanyIntelSnapshot>('hpt-intel', now) ?? undefined,
+      techEvents: store.get<TechEventsSnapshot>('tech-events', now) ?? undefined,
+      aiBubble: store.get<AiBubbleSnapshot>('ai-bubble', now) ?? undefined,
+      aiForecasts: store.get<AiForecastsSnapshot>('ai-forecasts', now) ?? undefined,
       aiSitrep: store.get<AiSitrepSnapshot>('ai-sitrep', now) ?? undefined,
       regimeHistory: options.regimeLedger
         ? options.regimeLedger.getHistory()

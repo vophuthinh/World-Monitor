@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { NewsItem } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
-import { formatRelativeTime } from './shared';
+import { SectionSkeleton, formatRelativeTime } from './shared';
 
 const WINDOW_MS = 12 * 3_600_000;
 const COUNT = 3;
@@ -14,7 +14,7 @@ export function pickLeadStories(news: readonly NewsItem[], now = Date.now()): Ne
     .slice(0, COUNT);
 }
 
-export function LeadStoriesSection({ news, translateVi }: { news: readonly NewsItem[]; translateVi: boolean }) {
+export function LeadStoriesSection({ news, translateVi, loading = false }: { news: readonly NewsItem[]; translateVi: boolean; loading?: boolean }) {
   // Re-check the 12 h cutoff every minute so an unchanged feed does not keep an expired lead.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -22,7 +22,7 @@ export function LeadStoriesSection({ news, translateVi }: { news: readonly NewsI
     return () => clearInterval(id);
   }, []);
   const lead = pickLeadStories(news, now);
-  if (lead.length === 0) return null;
+  if (lead.length === 0) return loading ? <SectionSkeleton minHeight={209} /> : null;
   return (
     <section aria-labelledby="lead-stories-title" className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <h2 id="lead-stories-title" className="text-[17px] font-semibold text-slate-100">

@@ -1,4 +1,6 @@
 import { lookup as dnsLookup } from 'node:dns';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { Agent } from 'undici';
 import { setBounded } from './bounded-map';
 
@@ -228,10 +230,22 @@ function sleep(ms: number): Promise<void> {
 /**
  * Outbound politeness shared by every caller: collectors hitting one host take turns, a 429 (or a
  * 503 with Retry-After) pauses that host, and a 403 pauses that URL, so a refusal is not hammered.
- * shortcut: in memory only, a restart forgets the pauses; persist them if restarts re-trigger blocks.
+ * Pauses are saved to `host-pauses.json` (see loadHostPauses), so a restart does not hammer a host that just refused.
  */
 const DEFAULT_GAP_MS = 250;
-const HOST_GAP_MS: Record<string, number> = { 'news.google.com': 1_000, 'vnexpress.net': 1_000, 'www.reddit.com': 2_000 };
+const HOST_GAP_MS: Record<string, number> = {
+  'news.google.com': 1_000,
+  'vnexpress.net': 1_000,
+  'www.reddit.com': 2_000,
+  // Small sites whose HTML we read: one request every couple of seconds at most.
+  'aistockbubbleindex.com': 2_000,
+  'dev.events': 2_000,
+  'techmeme.com': 2_000,
+  'www.techmeme.com': 2_000,
+  'www.eventbrite.com': 2_000,
+  'www.investmentbrief.ai': 1_500,
+  'api.manifold.markets': 500,
+};
 const FIRST_PAUSE_MS = 60_000;
 const MAX_BACKOFF_MS = 3_600_000;
 const MAX_RETRY_AFTER_MS = 6 * 3_600_000;
@@ -240,6 +254,44 @@ const REFUSED_URL_PAUSE_MS = 3_600_000;
 const nextSlot = new Map<string, number>();
 const paused = new Map<string, { until: number; status: number }>(); // key: host or full URL
 const strikes = new Map<string, number>();
+let pauseFile: string | null = null;
+
+/** Reads saved pauses and keeps writing them to cacheDir; expired ones are dropped. */
+export function loadHostPauses(cacheDir: string): void {
+  pauseFile = join(cacheDir, 'host-pauses.json');
+  try {
+    const rows = JSON.parse(readFileSync(pauseFile, 'utf8')) as Array<[string, { until: number; status: number }]>;
+    const now = Date.now();
+    for (const [key, p] of rows) if (p && p.until > now && typeof key === 'string') paused.set(key, p);
+  } catch {
+    // first run or unreadable file: start with no pauses
+  }
+}
+
+function savePauses(): void {
+  if (!pauseFile) return;
+  try {
+    mkdirSync(dirname(pauseFile), { recursive: true });
+    const now = Date.now();
+    const live = [...paused].filter(([, p]) => p.until > now);
+    writeFileSync(pauseFile, JSON.stringify(live), 'utf8');
+  } catch {
+    // saving is best effort: a failed write only loses the restart memory
+  }
+}
+
+/**
+ * Conditional GET: a feed that sends an ETag or Last-Modified is asked "changed since?" next time, and
+ * a 304 costs the host almost nothing. Bodies are small and the map is bounded, so memory stays ~18 MB.
+ */
+const MAX_VALIDATED = 60;
+const MAX_VALIDATED_BYTES = 300_000;
+interface Validated {
+  etag?: string;
+  lastModified?: string;
+  result: { text: string; contentType: string; status: number };
+}
+const validated = new Map<string, Validated>();
 
 // Off under Vitest, like the scheduler's startup stagger: mocked fetches need no politeness.
 let spacing = process.env.VITEST !== 'true';
@@ -249,6 +301,8 @@ export function resetHostGuard(options: { spacing?: boolean } = {}): void {
   nextSlot.clear();
   paused.clear();
   strikes.clear();
+  validated.clear();
+  pauseFile = null;
 }
 
 function assertNotPaused(url: string, host: string): void {
@@ -296,8 +350,10 @@ function noteResponse(url: string, status: number, retryAfter: string | null | u
         ? Math.min(asked, MAX_RETRY_AFTER_MS)
         : Math.min(FIRST_PAUSE_MS * 2 ** Math.max(0, strike - 1), MAX_BACKOFF_MS);
     setBounded(paused, host, { until: Math.max(now + ms, paused.get(host)?.until ?? 0), status }, 1_000);
+    savePauses();
   } else if (status === 403) {
     setBounded(paused, url, { until: now + REFUSED_URL_PAUSE_MS, status }, 1_000);
+    savePauses();
   }
 }
 
@@ -326,6 +382,13 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
     }
   };
   const normalizedAllowedHosts = allowedHosts?.map((h) => h.trim().toLowerCase()).filter(Boolean);
+  const callerConditional = Object.keys(headers).some((k) => /^if-(?:none-match|modified-since)$/i.test(k));
+  const cacheable = method === 'GET' && body === undefined && !callerConditional;
+  const known = cacheable ? validated.get(url) : undefined;
+  const conditionalHeaders: Record<string, string> = {
+    ...(known?.etag ? { 'If-None-Match': known.etag } : {}),
+    ...(known?.lastModified ? { 'If-Modified-Since': known.lastModified } : {}),
+  };
 
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -369,10 +432,17 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
           ...(normalizedAllowedHosts?.length ? {} : { dispatcher: guardedAgent }),
           headers: {
             'User-Agent': userAgent,
+            ...conditionalHeaders,
             ...(crossOrigin ? stripCredentialHeaders(headers) : headers),
           },
           signal,
         });
+
+        if (hopResp.status === 304 && known) {
+          if (hopResp.body && typeof hopResp.body.cancel === 'function') await hopResp.body.cancel().catch(() => {});
+          noteResponse(currentUrl, 304, null);
+          return known.result;
+        }
 
         if (hopResp.status >= 300 && hopResp.status < 400) {
           const rawLocation = hopResp.headers?.get?.('location');
@@ -450,7 +520,15 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
       const contentType = response.headers?.get?.('content-type') ?? '';
       const bytes = await readResponseBytesWithLimit(response, maxBytes, hostLabel, () => byteAbort.abort());
       const text = new TextDecoder().decode(bytes);
-      return { text, contentType, status: response.status };
+      const result = { text, contentType, status: response.status };
+      const etag = response.headers?.get?.('etag') ?? undefined;
+      const lastModified = response.headers?.get?.('last-modified') ?? undefined;
+      if (cacheable && (etag || lastModified) && bytes.length <= MAX_VALIDATED_BYTES) {
+        setBounded(validated, url, { etag, lastModified, result }, MAX_VALIDATED);
+      } else if (known) {
+        validated.delete(url);
+      }
+      return result;
     } catch (error) {
       lastError = error;
       if ((error as { noRetry?: boolean })?.noRetry) {

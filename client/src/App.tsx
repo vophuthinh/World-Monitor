@@ -280,6 +280,9 @@ export function App() {
             worldAttention={data?.worldAttention}
             news={filteredData.news}
             techCyber={data?.techCyber}
+            techEvents={data?.techEvents}
+            aiBubble={data?.aiBubble}
+            aiForecasts={data?.aiForecasts}
             policyLegal={data?.policyLegal}
             vietnamEnv={data?.vietnamEnv}
             spaceWeather={data?.spaceWeather}
@@ -289,10 +292,8 @@ export function App() {
             aiSitrep={data?.aiSitrep}
             regimeHistory={data?.regimeHistory}
             vessels={filteredData.vessels}
-            earthquakes={filteredData.earthquakes}
             geopolitics={filteredData.geopolitics}
             cyberThreats={filteredData.cyberThreats}
-            threatLayers={data?.layers}
             gpsOutages={filteredData.gpsOutages}
             newsStreamStats={data?.newsStreamStats}
             freshNewsIds={freshNewsIds}

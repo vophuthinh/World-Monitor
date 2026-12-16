@@ -900,7 +900,6 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
           news={[]}
           aiSitrep={data?.aiSitrep}
           vessels={[]}
-          earthquakes={[]}
           geopolitics={[]}
           cyberThreats={[]}
           predictionFlashes={{}}

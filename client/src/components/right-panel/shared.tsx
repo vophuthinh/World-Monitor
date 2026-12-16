@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { CiiBand, IntelTopicId, PostureLevel } from '@shared/intelligence';
 import type {
   AqiBand,
@@ -11,6 +11,31 @@ import type {
 
 export type RightTabId = 'intel' | 'techCyber' | 'news' | 'policy' | 'markets' | 'hpt';
 export type NewsFilterId = 'all' | 'hot_multi' | 'bbc' | NewsCategory;
+
+/**
+ * Holds a section's place while the first data loads, so the sections below do not jump when it
+ * arrives (CLS). It gives up after a few seconds, so a source that stays empty leaves no blank card.
+ */
+export function SectionSkeleton({ minHeight }: { minHeight: number }) {
+  const [waiting, setWaiting] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setWaiting(false), 4_000);
+    return () => clearTimeout(id);
+  }, []);
+  return waiting ? (
+    <div aria-hidden="true" className="rounded-lg border border-slate-800 bg-[#0a1220]" style={{ minHeight }} />
+  ) : null;
+}
+
+/** Wraps a section that grows when its first data arrives, so what sits below it does not jump (CLS). */
+export function ReserveSpace({ minHeight, active, children }: { minHeight: number; active: boolean; children: ReactNode }) {
+  const [waiting, setWaiting] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setWaiting(false), 4_000);
+    return () => clearTimeout(id);
+  }, []);
+  return <div style={active && waiting ? { minHeight } : undefined}>{children}</div>;
+}
 
 export function formatCompactUsd(val: number | null): string {
   if (val === null || !Number.isFinite(val) || val <= 0) return '—';

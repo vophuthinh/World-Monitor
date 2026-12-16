@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Fire, Hash } from '@phosphor-icons/react';
 import type { CloudKind, ResolvedCloudWord } from '@shared/keyword-cloud';
+import { SectionSkeleton } from './shared';
 
 const KIND_LABEL: Record<CloudKind, string> = {
   news: 'Google Trends',
@@ -20,11 +21,13 @@ const cloudOrder = (rank: number) => (rank % 2 === 0 ? 1000 + rank : 1000 - rank
 export function KeywordCloudSection({
   words,
   onPick,
+  loading = false,
 }: {
   words: readonly ResolvedCloudWord[];
   onPick: (word: ResolvedCloudWord) => void;
+  loading?: boolean;
 }) {
-  if (words.length === 0) return null;
+  if (words.length === 0) return loading ? <SectionSkeleton minHeight={386} /> : null;
   const shown = words.slice(0, MAX_WORDS);
   const present = new Set(shown.map((w) => w.kind));
   const anySurging = shown.some((w) => w.surging);
@@ -49,7 +52,7 @@ export function KeywordCloudSection({
             w.docs > 0
               ? `${w.docs} bài · ${w.sources} nguồn độc lập trong 24 giờ${w.surging ? ' (đang tăng tốc 6h qua)' : ''}${w.leadHeadline ? `\n— ${w.leadHeadline}` : ''}`
               : `${KIND_LABEL[w.kind]}${w.note ? ` · ${w.note}` : ''}${w.leadHeadline ? `\n— ${w.leadHeadline}` : ''}`;
-          const ariaLabel = `${w.term}${w.context ? ` ${w.context}` : ''} — ${KIND_LABEL[w.kind]}${w.docs > 0 ? `, ${w.docs} bài trong 24 giờ` : ''}${w.surging ? ', đang tăng tốc' : ''}`;
+          const srExtra = `${KIND_LABEL[w.kind]}${w.docs > 0 ? `, ${w.docs} bài trong 24 giờ` : ''}${w.surging ? ', đang tăng tốc' : ''}`;
           return (
             <li key={`${w.kind}:${w.term}`} style={{ order: cloudOrder(rank) }}>
               <button
@@ -57,7 +60,6 @@ export function KeywordCloudSection({
                 data-kind={w.kind}
                 onClick={() => onPick(w)}
                 title={tooltip}
-                aria-label={ariaLabel}
                 style={{ '--kw-size': `${px}px` } as CSSProperties}
                 className="kw-chip inline-flex items-baseline gap-1 rounded px-1 py-0.5 font-semibold leading-tight tracking-tight transition sm:px-1.5"
               >
@@ -73,8 +75,10 @@ export function KeywordCloudSection({
                   />
                 )}
                 {w.docs > 0 && (
-                  <sup className="font-mono text-xs font-medium text-slate-400 tabular-nums">{w.docs}</sup>
+                  <sup aria-hidden="true" className="font-mono text-xs font-medium text-slate-400 tabular-nums">{w.docs}</sup>
                 )}
+                {/* Name starts with the visible text, so voice control and screen readers agree. */}
+                <span className="sr-only">{` — ${srExtra}`}</span>
               </button>
             </li>
           );

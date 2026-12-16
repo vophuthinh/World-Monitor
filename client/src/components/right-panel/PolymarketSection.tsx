@@ -1,8 +1,7 @@
 import { ArrowsClockwise, Fire } from '@phosphor-icons/react';
-import { formatCompactUsd } from './shared';
+import { PredictionRow } from './PredictionRow';
 import type { CollectorId, PredictionItem } from '@shared/types';
 import type { FlashDirection } from '../../hooks/useMonitorData';
-import { safeHref } from '../../lib/safe-href';
 
 export function PolymarketSection({ top5HotPolymarket, predictionFlashes, streamConnected, translateVi, onForceRefresh, refreshingIds }: {
   top5HotPolymarket: PredictionItem[];
@@ -25,8 +24,7 @@ export function PolymarketSection({ top5HotPolymarket, predictionFlashes, stream
         </h2>
 
         <div className="flex items-center gap-1.5 font-mono text-xs text-slate-400">
-          <span>24h Vol</span>
-          {onForceRefresh && (
+            {onForceRefresh && (
             <button
               type="button"
               onClick={() => onForceRefresh('polymarket')}
@@ -42,7 +40,7 @@ export function PolymarketSection({ top5HotPolymarket, predictionFlashes, stream
         </div>
       </div>
       <p className="mt-0.5 text-xs text-slate-400">
-        Kỳ vọng hàm ý từ dòng tiền giao dịch trên Polymarket, không phải dự báo của hệ thống.
+        Top 5 câu hỏi có nhiều tiền giao dịch nhất 24h qua. Phần trăm là xác suất thị trường đang định giá, không phải dự báo của hệ thống.
       </p>
 
       {top5HotPolymarket.length === 0 ? (
@@ -50,90 +48,10 @@ export function PolymarketSection({ top5HotPolymarket, predictionFlashes, stream
           Đang đồng bộ Top 5 Polymarket sôi động nhất 24h...
         </div>
       ) : (
-        <div className="mt-2 divide-y divide-slate-800/80 rounded-md border border-slate-800/80 bg-slate-900/70">
-          {top5HotPolymarket.map((item, idx) => {
-            const label = translateVi ? item.titleVi || item.title : item.title;
-            const flash = predictionFlashes[item.id];
-            const vol24 = item.volume24hUsd ?? item.volumeUsd;
-            return (
-              <a
-                key={item.id}
-                href={safeHref(item.url)}
-                target="_blank"
-                rel="noreferrer"
-                className={`block px-2.5 py-2 transition hover:bg-slate-900 ${
-                  flash === 'up'
-                    ? 'bg-emerald-500/12'
-                    : flash === 'down'
-                      ? 'bg-rose-500/12'
-                      : ''
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 font-mono text-xs font-bold ${
-                          idx === 0
-                            ? 'border-cyan-500/45 bg-cyan-500/15 text-cyan-200'
-                            : 'border-slate-800 bg-[#0a1220] text-slate-300'
-                        }`}
-                      >
-                        #{idx + 1}
-                      </span>
-                      {item.outcomeLabel && (
-                        <span className="truncate rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 font-mono text-xs font-medium text-slate-300">
-                          {item.outcomeLabel}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-1 text-[13px] font-medium leading-snug text-slate-100">
-                      {label}
-                    </div>
-                  </div>
-
-                  <div className="shrink-0 text-right font-mono tabular-nums">
-                    <div
-                      className={`text-sm font-bold transition-colors ${
-                        flash === 'up'
-                          ? 'text-emerald-300'
-                          : flash === 'down'
-                            ? 'text-rose-300'
-                            : 'text-cyan-300'
-                      }`}
-                    >
-                      {item.yesPercent}%
-                    </div>
-                    {item.change24hPct !== undefined && (
-                      <div
-                        className={`text-xs font-semibold ${
-                          item.change24hPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {item.change24hPct >= 0 ? '+' : ''}
-                        {item.change24hPct.toFixed(1)}% 24h
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="mt-1.5 flex items-center gap-2">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className="h-full rounded-full bg-cyan-400 transition-all duration-500"
-                      style={{ width: `${Math.max(3, Math.min(98, item.yesPercent))}%` }}
-                    />
-                  </div>
-                  <span className="shrink-0 font-mono text-xs font-semibold text-slate-200 tabular-nums">
-                    24h {formatCompactUsd(vol24)}
-                  </span>
-                  <span className="shrink-0 font-mono text-xs text-slate-500 tabular-nums">
-                    Tổng {formatCompactUsd(item.volumeUsd)}
-                  </span>
-                </div>
-              </a>
-            );
-          })}
+        <div className="mt-2 divide-y divide-slate-800/80 overflow-hidden rounded-md border border-slate-800/80 bg-slate-900/70">
+          {top5HotPolymarket.map((item, idx) => (
+            <PredictionRow key={item.id} item={item} rank={idx + 1} flash={predictionFlashes[item.id]} translateVi={translateVi} />
+          ))}
         </div>
       )}
     </section>

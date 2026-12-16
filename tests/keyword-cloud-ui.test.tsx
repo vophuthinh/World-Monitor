@@ -166,10 +166,8 @@ describe('KeywordCloudSection v2 & 3-tab policy jump routing', () => {
         <LiveIntelTab
           predictions={[]}
           news={[]}
-          policyLegal={policyLegal}
           googleTrends={{ vn: [trend('a', 'the rules', 2000), trend('b', 'eriksen', 200)], global: [], updatedAt: now }}
           vessels={[]}
-          earthquakes={[]}
           geopolitics={[]}
           cyberThreats={[]}
           predictionFlashes={{}}
@@ -183,7 +181,7 @@ describe('KeywordCloudSection v2 & 3-tab policy jump routing', () => {
     });
     // The cloud shows what people search for, so policy documents never become chips.
     const chips = [...container.querySelectorAll('#intel-cloud button')];
-    expect(chips.map((b) => b.textContent)).toEqual(['the rulesVN', 'eriksenVN']);
+    expect(chips.map((b) => b.textContent)).toEqual(['the rulesVN — Google Trends', 'eriksenVN — Google Trends']);
     await act(async () => {
       chips[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });

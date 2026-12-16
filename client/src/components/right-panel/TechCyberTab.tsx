@@ -3,6 +3,7 @@ import { createSearchMatcher } from '@shared/search';
 import { matchThreatActorProfile } from '@shared/registries/misp-galaxy-profiles';
 import {
   ArrowSquareOut,
+  Atom,
   Brain,
   Cpu,
   Fire,
@@ -15,6 +16,7 @@ import {
   Translate,
 } from '@phosphor-icons/react';
 import type {
+  AiBubbleSnapshot,
   CloudflareRadarSnapshot,
   CollectorId,
   GeoPointFeature,
@@ -26,6 +28,7 @@ import type {
 import { IocCyberPanel } from './IocCyberPanel';
 import { CloudflareRadarSection } from './CloudflareRadarSection';
 import { GithubTrendingPanel } from './GithubTrendingPanel';
+import { AiBubbleSection } from './AiBubbleSection';
 import {
   MicrosoftTechPanel,
   type MsOriginFilter,
@@ -45,6 +48,7 @@ export interface TechCyberJumpPayload {
 
 export interface TechCyberTabProps {
   techCyber?: TechCyberSnapshot;
+  aiBubble?: AiBubbleSnapshot;
   cyberThreats: GeoPointFeature[];
   cloudflareRadar?: CloudflareRadarSnapshot;
   refreshingIds?: ReadonlySet<string>;
@@ -57,6 +61,7 @@ export interface TechCyberTabProps {
 
 const TechCyberTab = memo(function TechCyberTab({
   techCyber,
+  aiBubble,
   cyberThreats,
   cloudflareRadar,
   refreshingIds,
@@ -169,6 +174,7 @@ const TechCyberTab = memo(function TechCyberTab({
       dev_oss: 0,
     };
     let vn_tech = 0;
+    let quantum = 0;
     for (const item of techItems) {
       if (item.subCategory === 'ai') ai += 1;
       else if (item.subCategory === 'github_release') github_release += 1;
@@ -182,6 +188,7 @@ const TechCyberTab = memo(function TechCyberTab({
         else msOfficial += 1;
         if (item.msPillar) msPillars[item.msPillar] += 1;
       } else if (item.subCategory === 'vn_tech') vn_tech += 1;
+      else if (item.subCategory === 'quantum') quantum += 1;
       else tech_infra += 1;
     }
     return {
@@ -197,6 +204,7 @@ const TechCyberTab = memo(function TechCyberTab({
       msCommunity,
       msPillars,
       vn_tech,
+      quantum,
     };
   }, [techItems]);
 
@@ -342,6 +350,11 @@ const TechCyberTab = memo(function TechCyberTab({
                 icon: <Cpu size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />,
               },
               {
+                id: 'quantum',
+                label: `Lượng tử (${techCounts.quantum})`,
+                icon: <Atom size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-300" />,
+              },
+              {
                 id: 'microsoft',
                 label: `Microsoft (${techCounts.microsoft})`,
                 icon: <MicrosoftLogoIcon size={12} />,
@@ -393,6 +406,8 @@ const TechCyberTab = memo(function TechCyberTab({
             </button>
           </div>
         )}
+
+        <AiBubbleSection aiBubble={aiBubble} translateVi={translateVi} />
 
         <div className="relative">
           <MagnifyingGlass

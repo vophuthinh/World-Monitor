@@ -1,0 +1,9 @@
+# Trạm tin
+
+> Bảng giám sát tin tức, thị trường tài chính, vĩ mô, an ninh mạng, công nghệ lượng tử và sự kiện công nghệ theo thời gian thực, tập trung vào Việt Nam, Biển Đông và ASEAN.
+
+Dữ liệu là bảng điều khiển động, tải bằng JavaScript. Không có API công khai cho bên thứ ba.
+
+## Trang chính
+
+- [Bảng điều khiển](/): Live Intel, AI & ML, tin nóng, chính sách, thị trường

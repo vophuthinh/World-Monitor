@@ -318,14 +318,12 @@ export function VietnamEnvSection({
               {/* 6-hour forecast compact pills */}
               {loc.hourlyForecast && loc.hourlyForecast.length > 0 && (
                 <div className="mt-1.5">
-                  <div className="grid grid-cols-3 gap-1 font-mono text-xs text-slate-300 tabular-nums">
+                  <div className="grid grid-cols-3 divide-x divide-slate-800/80 font-mono text-xs text-slate-300 tabular-nums">
                     {loc.hourlyForecast.slice(0, 3).map((hour) => (
                       <div
                         key={hour.time}
-                        className={`overflow-hidden rounded border px-1 py-1 text-center leading-tight ${
-                          (hour.rainMm ?? 0) > 0
-                            ? 'border-sky-500/35 bg-sky-500/10 text-sky-200'
-                            : 'border-slate-800/80 bg-[#0a1220] text-slate-400'
+                        className={`overflow-hidden px-1 py-1 text-center leading-tight ${
+                          (hour.rainMm ?? 0) > 0 ? 'bg-sky-500/10 text-sky-200' : 'text-slate-400'
                         }`}
                       >
                         <span className="block text-xs text-slate-500">{hour.time.slice(11)}{' '}</span>
