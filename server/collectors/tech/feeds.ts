@@ -134,6 +134,7 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   // 3. Semiconductors, Cloud, Developer & Global Tech Industry
   { name: 'BBC Technology', subCategory: 'tech_infra', url: 'https://feeds.bbci.co.uk/news/technology/rss.xml', maxItems: 4 },
   { name: 'BBC Science & AI', subCategory: 'ai', url: 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml', maxItems: 3 },
+  { name: 'Techmeme', subCategory: 'tech_infra', url: 'https://www.techmeme.com/feed.xml', maxItems: 4 },
   { name: 'Ars Technica', subCategory: 'tech_infra', url: 'https://feeds.arstechnica.com/arstechnica/index', maxItems: 4 },
   { name: 'The Verge', subCategory: 'tech_infra', url: 'https://www.theverge.com/rss/index.xml', maxItems: 3 },
   { name: 'MIT Tech Review', subCategory: 'tech_infra', url: 'https://www.technologyreview.com/feed/', maxItems: 3 },
@@ -154,11 +155,38 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'Tech in Asia', subCategory: 'tech_infra', url: 'https://www.techinasia.com/feed', maxItems: 3 },
   { name: 'Rest of World Tech', subCategory: 'tech_infra', url: 'https://restofworld.org/feed/latest/', maxItems: 3 },
 
+  // 3b. Quantum computing & quantum information (plain RSS, each checked 200 without keys)
+  { name: 'The Quantum Insider', subCategory: 'quantum', url: 'https://thequantuminsider.com/feed/', maxItems: 5 },
+  { name: 'Quantum Computing Report', subCategory: 'quantum', url: 'https://quantumcomputingreport.com/feed/', maxItems: 4 },
+  { name: 'Phys.org Quantum Physics', subCategory: 'quantum', url: 'https://phys.org/rss-feed/physics-news/quantum-physics/', maxItems: 4 },
+  { name: 'Nature Quantum Information', subCategory: 'quantum', url: 'https://www.nature.com/subjects/quantum-information.rss', maxItems: 4 },
+  { name: 'PostQuantum', subCategory: 'quantum', url: 'https://postquantum.com/feed/', maxItems: 3 },
+  {
+    name: 'arXiv quant-ph',
+    subCategory: 'quantum',
+    url: 'https://export.arxiv.org/api/query?search_query=cat:quant-ph&sortBy=submittedDate&sortOrder=descending&max_results=6',
+    maxItems: 3,
+  },
+  {
+    name: 'Mật mã hậu lượng tử · Google News VN',
+    subCategory: 'quantum',
+    url: 'https://news.google.com/rss/search?q=%22m%E1%BA%ADt+m%C3%A3+h%E1%BA%ADu+l%C6%B0%E1%BB%A3ng+t%E1%BB%AD%22+OR+%22ph%C3%A2n+ph%E1%BB%91i+kh%C3%B3a+l%C6%B0%E1%BB%A3ng+t%E1%BB%AD%22+OR+%22Quantum-Ready%22+when:60d&hl=vi&gl=VN&ceid=VN:vi',
+    maxItems: 3,
+  },
+  { name: 'Quanta Magazine · Quantum', subCategory: 'quantum', url: 'https://www.quantamagazine.org/tag/quantum-computing/feed/', maxItems: 2 },
+  {
+    name: 'Lượng tử · Google News VN',
+    subCategory: 'quantum',
+    url: 'https://news.google.com/rss/search?q=%22m%C3%A1y+t%C3%ADnh+l%C6%B0%E1%BB%A3ng+t%E1%BB%AD%22+OR+%22c%C3%B4ng+ngh%E1%BB%87+l%C6%B0%E1%BB%A3ng+t%E1%BB%AD%22+when:30d&hl=vi&gl=VN&ceid=VN:vi',
+    maxItems: 4,
+  },
+
   // 4. Bộ Khoa học & Công nghệ + Báo Công nghệ & Chuyển đổi số Việt Nam
   { name: 'Bộ KH&CN (mst.gov.vn)', subCategory: 'vn_tech', url: 'https://mst.gov.vn/rss/home.rss', maxItems: 6 },
   { name: 'Bộ KH&CN Chính sách', subCategory: 'vn_tech', url: 'https://mst.gov.vn/rss/tieu-diem-chinh-sach.rss', maxItems: 5 },
   { name: 'Tạp chí Tia Sáng (Bộ KH&CN)', subCategory: 'vn_tech', url: 'https://tiasang.com.vn/rss/khoa-hoc-cong-nghe.rss', maxItems: 5 },
   { name: 'VnExpress Số hóa', subCategory: 'vn_tech', url: 'https://vnexpress.net/rss/so-hoa.rss', maxItems: 5 },
+  { name: 'VnExpress AI', subCategory: 'vn_tech', url: 'https://vnexpress.net/rss/ai.rss', maxItems: 5 },
   { name: 'VnExpress KH-CN', subCategory: 'vn_tech', url: 'https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss', maxItems: 5 },
   { name: 'GenK', subCategory: 'vn_tech', url: 'https://genk.vn/rss/home.rss', maxItems: 5 },
   { name: 'VietnamPlus Công nghệ', subCategory: 'vn_tech', url: 'https://www.vietnamplus.vn/rss/congnghe-212.rss', maxItems: 5 },

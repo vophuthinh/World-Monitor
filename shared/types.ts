@@ -34,6 +34,9 @@ export type CollectorId =
   | 'tech-cyber'
   | 'policy-legal'
   | 'hpt-intel'
+  | 'tech-events'
+  | 'ai-bubble'
+  | 'ai-forecasts'
   | 'ai-sitrep';
 
 export interface GeoPointFeature {
@@ -976,6 +979,85 @@ export interface GoogleTrendItem {
   corroboratedSources?: string[];
 }
 
+export type AiForecastTheme = 'agi' | 'labs' | 'compute' | 'money' | 'other';
+
+/** One AI-related prediction market. `prob` is the leading outcome's price (0..1); multi-outcome events name it in `leader`. */
+export interface AiForecastItem {
+  id: string;
+  source: 'polymarket' | 'manifold';
+  title: string;
+  titleVi?: string;
+  theme: AiForecastTheme;
+  prob: number;
+  leader?: string;
+  volume24h?: number;
+  traders?: number;
+  closesAt?: number;
+  url: string;
+}
+
+export interface AiBriefPost {
+  id: string;
+  title: string;
+  titleVi?: string;
+  publishedAt: number;
+  url: string;
+}
+
+export interface AiForecastsSnapshot {
+  markets: AiForecastItem[];
+  /** Latest posts of "AI Investment Brief" (Exponential View, Substack RSS). */
+  briefs: AiBriefPost[];
+  updatedAt: number;
+}
+
+export type AiBubbleBand = 'low' | 'moderate' | 'elevated' | 'extreme';
+
+export interface AiBubbleHeadline {
+  id: string;
+  title: string;
+  titleVi?: string;
+  source: string;
+  topic: string;
+  company?: string;
+  publishedAt: number;
+  url: string;
+}
+
+/** Daily reading from aistockbubbleindex.com (terms allow non-commercial reuse with credit and a link). */
+export interface AiBubbleSnapshot {
+  score: number;
+  band: AiBubbleBand;
+  /** Change since the prior reading. */
+  delta: number;
+  /** Date of the reading, YYYY-MM-DD. */
+  asOf: string;
+  evidenceCount?: number;
+  drivers: { name: string; value: number }[];
+  headlines: AiBubbleHeadline[];
+  updatedAt: number;
+}
+
+export interface TechEventItem {
+  id: string;
+  title: string;
+  /** Unix ms, midnight UTC: the sources publish dates only. */
+  startsAt: number;
+  endsAt: number;
+  city?: string;
+  online: boolean;
+  isVietnam: boolean;
+  isChina: boolean;
+  isMicrosoft: boolean;
+  url: string;
+  source: 'dev.events' | 'eventbrite' | 'techmeme';
+}
+
+export interface TechEventsSnapshot {
+  items: TechEventItem[];
+  updatedAt: number;
+}
+
 export interface GoogleTrendsSnapshot {
   vn: GoogleTrendItem[];
   global: GoogleTrendItem[];
@@ -1040,6 +1122,7 @@ export type TechSubCategory =
   | 'cyber'
   | 'tech_infra'
   | 'microsoft'
+  | 'quantum'
   | 'vn_tech';
 
 export type MicrosoftTechTopic = 'product_news' | 'use_cases' | 'ms_learn';
@@ -1299,6 +1382,9 @@ export interface BootstrapResponse {
   spaceWeather?: SpaceWeatherSnapshot;
   cloudflareRadar?: CloudflareRadarSnapshot;
   hptIntel?: HptCompanyIntelSnapshot;
+  techEvents?: TechEventsSnapshot;
+  aiBubble?: AiBubbleSnapshot;
+  aiForecasts?: AiForecastsSnapshot;
   aiSitrep?: AiSitrepSnapshot;
   regimeHistory?: RegimeHistoryPoint[];
 }

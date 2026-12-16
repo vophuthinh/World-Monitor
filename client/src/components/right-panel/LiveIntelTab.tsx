@@ -1,10 +1,8 @@
 import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { createSearchMatcher } from '@shared/search';
 import {
   type IntelTopicId,
   classifyLiveIntelTopics,
   computeCountryInstabilityScores,
-  computeGlobalThreat24h,
   computeTheaterPostures,
   detectTrendingSpikes,
   selectTopHotPolymarket,
@@ -16,9 +14,10 @@ import type {
   GeoPointFeature,
   GoogleTrendGeo,
   GoogleTrendsSnapshot,
+  TechEventsSnapshot,
+  AiForecastsSnapshot,
   WorldAttentionSnapshot,
   NewsItem,
-  PolicyLegalSnapshot,
   PredictionItem,
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
@@ -27,15 +26,17 @@ import type {
 import { ThreatSummaryBar } from './ThreatSummaryBar';
 import { AiSitrepCopilotSection } from './AiSitrepCopilotSection';
 import { TheaterPostureSection } from './TheaterPostureSection';
-import { WatchlistSection } from './WatchlistSection';
 import type { ResolvedCloudWord } from '@shared/keyword-cloud';
 import { KeywordCloudSection } from './KeywordCloudSection';
 import { LeadStoriesSection } from './LeadStoriesSection';
 import { TrendingSpikesSection } from './TrendingSpikesSection';
 import { InstabilityIndexSection } from './InstabilityIndexSection';
 import { GoogleTrendsSection } from './GoogleTrendsSection';
+import { TechEventsSection } from './TechEventsSection';
+import { AiForecastsSection } from './AiForecastsSection';
 import { IntelFeedsSection } from './IntelFeedsSection';
 import { PolymarketSection } from './PolymarketSection';
+import { ReserveSpace } from './shared';
 import { VietnamEnvSection } from './VietnamEnvSection';
 import { safeHref } from '../../lib/safe-href';
 import { type FlashDirection, notifyAiSitrepUpdated } from '../../hooks/useMonitorData';
@@ -53,14 +54,12 @@ export interface LiveIntelTabProps {
   worldAttention?: WorldAttentionSnapshot;
   news: NewsItem[];
   techCyber?: TechCyberSnapshot;
-  policyLegal?: PolicyLegalSnapshot;
+  techEvents?: TechEventsSnapshot;
+  aiForecasts?: AiForecastsSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
   aiSitrep?: AiSitrepSnapshot;
   vessels: GeoPointFeature[];
-  earthquakes: GeoPointFeature[];
-  /** Unfiltered layers for the global score. */
-  threatLayers?: Parameters<typeof computeGlobalThreat24h>[0];
   geopolitics: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
   gpsOutages?: GeoPointFeature[];
@@ -81,13 +80,12 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   worldAttention,
   news,
   techCyber,
-  policyLegal,
+  techEvents,
+  aiForecasts,
   vietnamEnv,
   spaceWeather,
   aiSitrep,
   vessels,
-  earthquakes,
-  threatLayers,
   geopolitics,
   cyberThreats,
   gpsOutages,
@@ -191,39 +189,11 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     [askInput],
   );
 
-  const [watchlistTerms, setWatchlistTerms] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem('wm_watchlist_v1');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed.slice(0, 10);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-    return ['Biển Đông', 'Nghị quyết 57', 'Zero-Day', 'TSMC'];
-  });
-  const [newWatchTerm, setNewWatchTerm] = useState('');
-  const [selectedWatchTerm, setSelectedWatchTerm] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('wm_watchlist_v1', JSON.stringify(watchlistTerms));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [watchlistTerms]);
-
   const techItems = techCyber?.items ?? [];
 
   const theaterPostures = useMemo(
     () => computeTheaterPostures({ vessels, geopolitics, cyberThreats }),
     [vessels, geopolitics, cyberThreats],
-  );
-
-  const globalThreat = useMemo(
-    () => computeGlobalThreat24h(threatLayers ?? { vessels, geopolitics, cyberThreats, earthquakes }, Date.now()),
-    [threatLayers, vessels, geopolitics, cyberThreats, earthquakes],
   );
 
   const ciiScores = useMemo(
@@ -302,66 +272,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
   }, []);
 
-  const watchlistHitsMap = useMemo(() => {
-    const out = new Map<
-      string,
-      Array<{ id: string; title: string; source: string; url: string; publishedAt: number }>
-    >();
-    const newsPool = news.map((n) => ({
-      hay: `${n.title} ${n.titleVi ?? ''} ${n.matchedLocation ?? ''}`,
-      item: n,
-    }));
-    const techPool = techItems.map((t) => ({
-      hay: `${t.title} ${t.titleVi ?? ''} ${t.cveId ?? ''}`,
-      item: t,
-    }));
-    const policyPool = (policyLegal?.items ?? []).map((p) => ({
-      hay: `${p.title} ${p.docCode ?? ''} ${p.sector}`,
-      item: p,
-    }));
-
-    for (const term of watchlistTerms) {
-      if (!term.trim()) continue;
-      const matcher = createSearchMatcher(term);
-      const matches: Array<{ id: string; title: string; source: string; url: string; publishedAt: number }> = [];
-      for (const { hay, item: n } of newsPool) {
-        if (matcher(hay)) {
-          matches.push({
-            id: `wl-n:${n.id}`,
-            title: translateVi ? n.titleVi || n.title : n.title,
-            source: n.source,
-            url: n.url,
-            publishedAt: n.publishedAt,
-          });
-        }
-      }
-      for (const { hay, item: t } of techPool) {
-        if (matcher(hay)) {
-          matches.push({
-            id: `wl-t:${t.id}`,
-            title: translateVi ? t.titleVi || t.title : t.title,
-            source: t.source,
-            url: t.url,
-            publishedAt: t.publishedAt,
-          });
-        }
-      }
-      for (const { hay, item: p } of policyPool) {
-        if (matcher(hay)) {
-          matches.push({
-            id: `wl-p:${p.id}`,
-            title: p.title,
-            source: p.source,
-            url: p.pdfUrl ?? p.url,
-            publishedAt: p.publishedAt,
-          });
-        }
-      }
-      out.set(term, matches.sort((a, b) => b.publishedAt - a.publishedAt).slice(0, 8));
-    }
-    return out;
-  }, [watchlistTerms, news, techItems, policyLegal?.items, translateVi]);
-
   const top5HotPolymarket = useMemo(() => selectTopHotPolymarket(predictions, 5), [predictions]);
 
   const activeGoogleTrends = useMemo(
@@ -389,20 +299,19 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           <a onClick={(e) => handleSectionJump(e, 'intel-cloud')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-amber-300 hover:border-amber-500/45 hover:text-amber-200" href="#intel-cloud">Chủ đề nóng</a>
           <a onClick={(e) => handleSectionJump(e, 'intel-briefing')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-sky-300 hover:border-sky-500/45 hover:text-sky-200" href="#intel-briefing">Bản tin AI</a>
           <a onClick={(e) => handleSectionJump(e, 'intel-region')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-emerald-300 hover:border-emerald-500/45 hover:text-emerald-200" href="#intel-region">Khu vực &amp; thời tiết</a>
-          <a onClick={(e) => handleSectionJump(e, 'intel-watchlist')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-rose-300 hover:border-rose-500/45 hover:text-rose-200" href="#intel-watchlist">Theo dõi chủ đề</a>
           <a onClick={(e) => handleSectionJump(e, 'intel-feeds')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-teal-300 hover:border-teal-500/45 hover:text-teal-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
         </nav>
       </header>
-      <LeadStoriesSection news={news} translateVi={translateVi} />
+      <LeadStoriesSection news={news} translateVi={translateVi} loading={news.length === 0} />
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}
-      <ThreatSummaryBar globalThreat={globalThreat} vessels={vessels} cyberThreats={cyberThreats} translateVi={translateVi} onToggleTranslateVi={onToggleTranslateVi} />
+      <ThreatSummaryBar vessels={vessels} cyberThreats={cyberThreats} translateVi={translateVi} onToggleTranslateVi={onToggleTranslateVi} />
 
       {/* Stacked in the side column; two columns when the panel is wide (panel-only view mode). */}
       <div className="space-y-3 @5xl:grid @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @5xl:items-start @5xl:gap-3 @5xl:space-y-0">
       <div className="min-w-0 space-y-3">
       {/* 0a. What is hottest today: phrases several outlets repeated in the last 24h */}
       <div id="intel-cloud" className="scroll-mt-3">
-        <KeywordCloudSection words={keywordCloud} onPick={handlePickCloudWord} />
+        <KeywordCloudSection words={keywordCloud} onPick={handlePickCloudWord} loading={news.length === 0} />
       </div>
 
       {/* 0. Groq LPU AI Executive Sitrep & Interactive "Ask Monitor" Copilot */}
@@ -449,14 +358,21 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       <div className="min-w-0 space-y-3">
       {/* 2. Polymarket Top 5 Hottest Realtime */}
       <div className="perf-section-deferred">
-        <PolymarketSection
-          top5HotPolymarket={top5HotPolymarket}
-          predictionFlashes={predictionFlashes}
-          streamConnected={streamConnected}
-          translateVi={translateVi}
-          onForceRefresh={onForceRefresh}
-          refreshingIds={refreshingIds}
-        />
+        <ReserveSpace minHeight={600} active={top5HotPolymarket.length === 0}>
+          <PolymarketSection
+            top5HotPolymarket={top5HotPolymarket}
+            predictionFlashes={predictionFlashes}
+            streamConnected={streamConnected}
+            translateVi={translateVi}
+            onForceRefresh={onForceRefresh}
+            refreshingIds={refreshingIds}
+          />
+        </ReserveSpace>
+      </div>
+
+      {/* 2b. Dự báo AI & AGI: prediction markets + analysis, next to Polymarket's general board */}
+      <div className="perf-section-deferred">
+        <AiForecastsSection aiForecasts={aiForecasts} translateVi={translateVi} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
       </div>
 
       {/* 3. Google Trends Realtime */}
@@ -472,9 +388,9 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         />
       </div>
 
-      {/* 4. Custom Watchlist Keyword Alerts */}
-      <div id="intel-watchlist" className="perf-section-deferred scroll-mt-3">
-        <WatchlistSection watchlistTerms={watchlistTerms} setWatchlistTerms={setWatchlistTerms} newWatchTerm={newWatchTerm} setNewWatchTerm={setNewWatchTerm} selectedWatchTerm={selectedWatchTerm} setSelectedWatchTerm={setSelectedWatchTerm} watchlistHitsMap={watchlistHitsMap} />
+      {/* 3b. Sự kiện công nghệ (VN · Trung Quốc · Microsoft · Quốc tế) */}
+      <div className="perf-section-deferred">
+        <TechEventsSection techEvents={techEvents} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
       </div>
 
       {/* 5. Surging Keywords & CVE Spike Detector */}

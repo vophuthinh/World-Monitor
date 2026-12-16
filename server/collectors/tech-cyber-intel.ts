@@ -462,6 +462,7 @@ export function mergeBalancedTechItems(
     ...out.filter((x) => x.msPillar === 'security_it').slice(0, 8),
     ...out.filter((x) => x.msPillar === 'data_bizapps').slice(0, 8),
     ...out.filter((x) => x.msPillar === 'dev_oss').slice(0, 8),
+    ...out.filter((x) => x.subCategory === 'quantum').slice(0, 20),
   ];
   const seenExtraIds = new Set<string>();
   const protectedExtras = candidateExtras.filter((x) => {
@@ -541,6 +542,7 @@ const needsRelevanceJudging = (item: {
   msOrigin?: TechFeedDefinition['msOrigin'];
 }): boolean =>
   canClusterTechStory(item) &&
+  item.subCategory !== 'quantum' && // Chuyên đề lượng tử: nguồn đã chọn đúng chủ đề.
   item.subCategory !== 'vn_tech' && // Nguồn Việt: chỉ lọc quảng cáo, theo yêu cầu người dùng.
   item.source !== NCA_VIETNAM_SOURCE_NAME &&
   !item.source.startsWith('Tạp chí An ninh mạng') &&

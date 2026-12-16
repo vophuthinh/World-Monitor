@@ -132,7 +132,8 @@ export class CollectorScheduler {
       const tick = () => {
         if (!this.running) return;
         void this.refreshCollector(cid);
-        schedule(collector.intervalMs);
+        // ±10 % so periods never lock into a fixed beat that looks like a bot to the hosts being read.
+        schedule(enableStartupStagger ? collector.intervalMs * (0.9 + Math.random() * 0.2) : collector.intervalMs);
       };
       const schedule = (delayMs: number) => {
         const timer = setTimeout(tick, delayMs);

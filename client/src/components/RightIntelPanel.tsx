@@ -26,8 +26,10 @@ import type {
   RegimeHistoryPoint,
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
+  TechEventsSnapshot,
+  AiBubbleSnapshot,
+  AiForecastsSnapshot,
   VietnamEnvSnapshot,
-  BootstrapResponse,
 } from '@shared/types';
 import type { FlashDirection } from '../hooks/useMonitorData';
 import { LiveIntelTab } from './right-panel/LiveIntelTab';
@@ -80,6 +82,9 @@ export interface RightIntelPanelProps {
   worldAttention?: WorldAttentionSnapshot;
   news: NewsItem[];
   techCyber?: TechCyberSnapshot;
+  techEvents?: TechEventsSnapshot;
+  aiBubble?: AiBubbleSnapshot;
+  aiForecasts?: AiForecastsSnapshot;
   policyLegal?: PolicyLegalSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
@@ -89,8 +94,6 @@ export interface RightIntelPanelProps {
   aiSitrep?: AiSitrepSnapshot;
   regimeHistory?: RegimeHistoryPoint[];
   vessels: GeoPointFeature[];
-  earthquakes?: GeoPointFeature[];
-  threatLayers?: BootstrapResponse['layers'];
   geopolitics: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
   gpsOutages?: GeoPointFeature[];
@@ -129,6 +132,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   worldAttention,
   news,
   techCyber,
+  techEvents,
+  aiBubble,
+  aiForecasts,
   policyLegal,
   vietnamEnv,
   spaceWeather,
@@ -138,8 +144,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   aiSitrep,
   regimeHistory = [],
   vessels,
-  earthquakes = [],
-  threatLayers,
   geopolitics,
   cyberThreats,
   gpsOutages = [],
@@ -334,18 +338,16 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const intelAttention = useFrozenWhenInactive(worldAttention, intelActive);
   const intelNews = useFrozenWhenInactive(news, intelActive);
   const intelTech = useFrozenWhenInactive(techCyber, intelActive);
-  const intelPolicy = useFrozenWhenInactive(policyLegal, intelActive);
   const intelVnEnv = useFrozenWhenInactive(vietnamEnv, intelActive);
   const intelSpaceWx = useFrozenWhenInactive(spaceWeather, intelActive);
   const intelSitrep = useFrozenWhenInactive(aiSitrep, intelActive);
   const intelVessels = useFrozenWhenInactive(vessels, intelActive);
-  const intelEarthquakes = useFrozenWhenInactive(earthquakes, intelActive);
-  const intelThreatLayers = useFrozenWhenInactive(threatLayers, intelActive);
   const intelGeopolitics = useFrozenWhenInactive(geopolitics, intelActive);
   const intelCyber = useFrozenWhenInactive(cyberThreats, intelActive);
   const intelGps = useFrozenWhenInactive(gpsOutages, intelActive);
 
   const techSnapshot = useFrozenWhenInactive(techCyber, techActive);
+  const techAiBubble = useFrozenWhenInactive(aiBubble, techActive);
   const techCyberPts = useFrozenWhenInactive(cyberThreats, techActive);
   const techCfRadar = useFrozenWhenInactive(cloudflareRadar, techActive);
 
@@ -527,13 +529,12 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               worldAttention={intelAttention}
               news={intelNews}
               techCyber={intelTech}
-              policyLegal={intelPolicy}
+              techEvents={techEvents}
+              aiForecasts={aiForecasts}
               vietnamEnv={intelVnEnv}
               spaceWeather={intelSpaceWx}
               aiSitrep={intelSitrep}
               vessels={intelVessels}
-              earthquakes={intelEarthquakes}
-              threatLayers={intelThreatLayers}
               geopolitics={intelGeopolitics}
               cyberThreats={intelCyber}
               gpsOutages={intelGps}
@@ -559,6 +560,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
             <Suspense fallback={<TabLoadingFallback />}>
               <TechCyberTab
                 techCyber={techSnapshot}
+                aiBubble={techAiBubble}
                 cyberThreats={techCyberPts}
                 cloudflareRadar={techCfRadar}
                 refreshingIds={refreshingIds}

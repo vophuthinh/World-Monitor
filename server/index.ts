@@ -9,6 +9,9 @@ import type {
   CloudflareRadarSnapshot,
   GeoPointFeature,
   GoogleTrendsSnapshot,
+  TechEventsSnapshot,
+  AiBubbleSnapshot,
+  AiForecastsSnapshot,
   WorldAttentionSnapshot,
   HptCompanyIntelSnapshot,
   MacroCountryIndicator,
@@ -28,6 +31,9 @@ import { fetchCloudflareRadar } from './collectors/cloudflare-radar';
 import { fetchEarthquakes } from './collectors/earthquakes';
 import { fetchGeopoliticsGdelt } from './collectors/geopolitics-gdelt';
 import { fetchGoogleTrendsRealtime } from './collectors/google-trends';
+import { fetchTechEvents } from './collectors/tech-events';
+import { fetchAiBubble } from './collectors/ai-bubble';
+import { fetchAiForecasts } from './collectors/ai-forecasts';
 import { fetchWorldAttention } from './collectors/world-attention';
 import { fetchHptCompanyIntelligence } from './collectors/hpt-company-intel';
 import { fetchWorldBankMacro } from './collectors/macro-worldbank';
@@ -43,6 +49,7 @@ import { fetchSpaceWeather } from './collectors/space-weather';
 import { generateAiSitrep } from './lib/groq-intel';
 import { loadVerdicts } from './lib/news-verdicts';
 import { loadGroqUsage } from './lib/groq-budget';
+import { loadHostPauses } from './lib/http';
 import { loadPoliteFetch } from './collectors/tech/polite-fetch';
 import { RegimeHistoryLedger } from './lib/regime-ledger';
 import { TelegramAlertEngine } from './lib/telegram-alerter';
@@ -72,6 +79,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
   loadVerdicts(cacheDir);
   loadGroqUsage(cacheDir);
   loadPoliteFetch(cacheDir);
+  loadHostPauses(cacheDir);
   const hub = new RealtimeHub();
   const regimeLedger = new RegimeHistoryLedger(cacheDir);
   const telegramAlerter = new TelegramAlertEngine(cacheDir);
@@ -299,6 +307,33 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     retainMs: 12 * 3_600_000,
     countItems: (snap) => snap.items.length + (snap.stock ? 1 : 0),
     fetcher: (prev, getLatest) => fetchHptCompanyIntelligence(prev, getLatest),
+  });
+
+  scheduler.registerCollector<TechEventsSnapshot>({
+    id: 'tech-events',
+    label: 'Sự kiện công nghệ (dev.events · Eventbrite VN · 6h)',
+    intervalMs: 6 * 3_600_000,
+    retainMs: 48 * 3_600_000,
+    countItems: (snap) => snap.items.length,
+    fetcher: () => fetchTechEvents(),
+  });
+
+  scheduler.registerCollector<AiBubbleSnapshot>({
+    id: 'ai-bubble',
+    label: 'AI Bubble Index (aistockbubbleindex.com · 30p)',
+    intervalMs: 1_800_000,
+    retainMs: 48 * 3_600_000,
+    countItems: (snap) => snap.headlines.length + 1,
+    fetcher: () => fetchAiBubble(),
+  });
+
+  scheduler.registerCollector<AiForecastsSnapshot>({
+    id: 'ai-forecasts',
+    label: 'Dự báo AI (Polymarket · Manifold · AI Investment Brief · 15p)',
+    intervalMs: 900_000,
+    retainMs: 12 * 3_600_000,
+    countItems: (snap) => snap.markets.length + snap.briefs.length,
+    fetcher: () => fetchAiForecasts(),
   });
 
   scheduler.registerCollector<AiSitrepSnapshot>({

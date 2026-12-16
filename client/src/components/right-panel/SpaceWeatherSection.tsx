@@ -215,7 +215,7 @@ export function SpaceWeatherSection({
                 : 'text-emerald-300'
           }`}
         />
-        <p>
+        <p className="text-pretty">
           {isStormActive ? (
             <>
               <strong>Cảnh báo tầng điện ly dị thường xích đạo (Biển Đông):</strong> hoạt động bão từ{' '}

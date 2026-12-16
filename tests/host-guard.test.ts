@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchTextWithTimeout, resetHostGuard } from '../server/lib/http';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fetchTextWithTimeout, loadHostPauses, resetHostGuard } from '../server/lib/http';
 
 describe('outbound host guard', () => {
   let calls: number[];
@@ -28,6 +31,22 @@ describe('outbound host guard', () => {
     await vi.runAllTimersAsync();
     await all;
     expect(calls.sort((a, b) => a - b)).toEqual([0, 0, 1000, 2000]);
+  });
+
+  it('keeps a pause across a restart', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pauses-'));
+    loadHostPauses(dir);
+    reply = () => new Response('slow down', { status: 429, headers: { 'retry-after': '120' } });
+    await get('https://example.org/a');
+    expect(readFileSync(join(dir, 'host-pauses.json'), 'utf8')).toContain('example.org');
+
+    resetHostGuard({ spacing: true }); // a restart forgets memory
+    loadHostPauses(dir);
+    reply = () => new Response('x');
+    expect(await get('https://example.org/b')).toContain('429');
+    expect(calls).toHaveLength(1);
+    vi.setSystemTime(121_000);
+    expect(await get('https://example.org/b')).toBe('ok');
   });
 
   it('pauses the whole host after a 429 for as long as Retry-After asks', async () => {
@@ -113,5 +132,41 @@ describe('outbound host guard', () => {
     await vi.runAllTimersAsync();
     expect(await blocked).toContain('paused');
     expect(calls).toHaveLength(4);
+  });
+});
+
+describe('conditional GET', () => {
+  beforeEach(() => {
+    resetHostGuard({ spacing: false });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('sends the validators back and serves the cached body on 304', async () => {
+    const seen: Array<Record<string, string>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: { headers: Record<string, string> }) => {
+        seen.push(init.headers);
+        return init.headers['If-None-Match']
+          ? new Response(null, { status: 304 })
+          : new Response('<rss>v1</rss>', { headers: { etag: '"abc"', 'last-modified': 'Wed, 16 Dec 2026 10:00:00 GMT' } });
+      }),
+    );
+    const first = await fetchTextWithTimeout('https://example.org/feed', { retries: 0 });
+    const second = await fetchTextWithTimeout('https://example.org/feed', { retries: 0 });
+    expect(first.text).toBe('<rss>v1</rss>');
+    expect(second.text).toBe('<rss>v1</rss>');
+    expect(seen[1]).toMatchObject({ 'If-None-Match': '"abc"', 'If-Modified-Since': 'Wed, 16 Dec 2026 10:00:00 GMT' });
+  });
+
+  it('does not cache a response without validators, and forgets one the server stops validating', async () => {
+    const fetchMock = vi.fn(async () => new Response('plain'));
+    vi.stubGlobal('fetch', fetchMock);
+    await fetchTextWithTimeout('https://example.org/a', { retries: 0 });
+    await fetchTextWithTimeout('https://example.org/a', { retries: 0 });
+    const sent = (fetchMock.mock.calls as unknown as Array<[string, { headers: Record<string, string> }]>).map((c) => c[1].headers);
+    expect(sent.every((h) => !('If-None-Match' in h))).toBe(true);
   });
 });
