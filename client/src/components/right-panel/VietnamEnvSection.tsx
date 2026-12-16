@@ -67,12 +67,12 @@ function conditionTone(loc: VietnamEnvLocation): string {
     return 'border-rose-500/45 bg-rose-500/15 text-rose-200';
   }
   if (loc.weatherCode >= 51 || (loc.precipMm ?? 0) >= 0.4) {
-    return 'border-sky-500/50 bg-sky-500/20 text-sky-200';
+    return 'border-sky-500/45 bg-sky-500/15 text-sky-200';
   }
   if (loc.weatherCode === 3) {
     return 'border-indigo-500/50 bg-indigo-500/20 text-indigo-200';
   }
-  return 'border-emerald-500/50 bg-emerald-500/20 text-emerald-200';
+  return 'border-emerald-500/35 bg-emerald-500/12 text-emerald-200';
 }
 
 export function VietnamEnvSection({
@@ -221,7 +221,7 @@ export function VietnamEnvSection({
               className={`rounded-md border p-2.5 text-left ${
                 loc.stormWarning
                   ? 'border-rose-500/50 bg-rose-950/25'
-                  : 'border-sky-500/25 bg-sky-500/[0.07]'
+                  : 'border-slate-800/80 bg-slate-900/70'
               }`}
             >
               {/* Header: Icon + Place Name + Large Temperature */}
@@ -262,7 +262,7 @@ export function VietnamEnvSection({
               </div>
 
               {/* Clean Metrics Block */}
-              <div className="mt-2 space-y-1 rounded border border-sky-500/25 bg-sky-500/10 px-2 py-1.5 font-mono text-xs tabular-nums">
+              <div className="mt-2 space-y-1 rounded border border-slate-800/75 bg-[#0a1220] px-2 py-1.5 font-mono text-xs tabular-nums">
                 {isSea ? (
                   <>
                     <div className="flex items-center justify-between text-sky-200">
@@ -364,7 +364,7 @@ export function VietnamEnvSection({
             {vietnamEnv.riverDischarge.map((river) => (
               <div
                 key={river.city}
-                className="rounded border border-sky-500/25 bg-sky-500/10 px-2 py-1.5 font-mono text-xs"
+                className="rounded border border-slate-800/80 bg-[#0a1220] px-2 py-1.5 font-mono text-xs"
               >
                 <div className="font-semibold text-slate-100">{river.city}</div>
                 <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-slate-400 tabular-nums">
