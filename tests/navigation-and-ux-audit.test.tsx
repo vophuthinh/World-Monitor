@@ -905,7 +905,6 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
           predictionFlashes={{}}
           streamConnected={false}
           translateVi={true}
-          onToggleTranslateVi={vi.fn()}
           onJumpToTechCyber={vi.fn()}
           onJumpToNews={vi.fn()}
         />

@@ -5,7 +5,7 @@ import {
   GlobeHemisphereWest,
   MagnifyingGlass,
 } from '@phosphor-icons/react';
-import { formatRelativeTime } from './shared';
+import { TAG, formatRelativeTime } from './shared';
 import type { CollectorId, GoogleTrendGeo, GoogleTrendsSnapshot } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
 import { VietnamFlagIcon } from '../ui/TacticalIcons';
@@ -131,7 +131,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
                     className="mt-1 block text-xs leading-snug text-slate-300 hover:text-slate-100"
                   >
                     {tr.topNewsSource && (
-                      <span className="mr-1.5 rounded bg-slate-800 px-1 py-0.5 font-mono text-xs text-slate-400">
+                      <span className={`mr-1.5 rounded px-1 py-0.5 font-mono text-xs font-semibold ${TAG.sky}`}>
                         {tr.topNewsSource}
                       </span>
                     )}

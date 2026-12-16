@@ -173,7 +173,6 @@ describe('KeywordCloudSection v2 & 3-tab policy jump routing', () => {
           predictionFlashes={{}}
           streamConnected={false}
           translateVi={true}
-          onToggleTranslateVi={vi.fn()}
           onJumpToTechCyber={vi.fn()}
           onJumpToNews={vi.fn()}
         />,

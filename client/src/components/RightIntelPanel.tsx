@@ -543,7 +543,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               onForceRefresh={onForceRefresh}
               streamConnected={streamConnected}
               translateVi={translateVi}
-              onToggleTranslateVi={toggleTranslateVi}
               onJumpToTechCyber={handleJumpToTechCyber}
               onJumpToNews={handleJumpToNews}
               onJumpToPolicy={handleJumpToPolicy}
