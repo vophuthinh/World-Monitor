@@ -103,8 +103,8 @@ export function VnMicrostructureSection({
                 <span className="text-xs text-rose-300">Bán {(100 - activeBuy).toFixed(1)}%</span>
               </div>
               <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                <div style={{ width: `${activeBuy}%` }} className="bg-emerald-400" />
-                <div style={{ width: `${Math.max(0, 100 - activeBuy)}%` }} className="bg-rose-400" />
+                <div style={{ width: `${activeBuy}%`, backgroundColor: '#22c55e' }} />
+                <div style={{ width: `${Math.max(0, 100 - activeBuy)}%`, backgroundColor: '#ef4444' }} />
               </div>
             </>
           ) : (
@@ -141,11 +141,11 @@ export function VnMicrostructureSection({
       {/* 5-Band Market Breadth Bar (Ceiling / Up / Flat / Down / Floor) */}
       <div className="mt-2 overflow-hidden rounded-full bg-slate-800">
         <div className="flex h-2 w-full">
-          {ceilPct > 0 && <div style={{ width: `${ceilPct}%` }} className="bg-fuchsia-400" title={`Trần: ${hose.ceiling}`} />}
-          {upOnlyPct > 0 && <div style={{ width: `${upOnlyPct}%` }} className="bg-emerald-400" title={`Tăng: ${hose.advances}`} />}
-          {flatPct > 0 && <div style={{ width: `${flatPct}%` }} className="bg-amber-400/80" title={`Tham chiếu: ${hose.unchanged}`} />}
-          {downOnlyPct > 0 && <div style={{ width: `${downOnlyPct}%` }} className="bg-rose-400" title={`Giảm: ${hose.declines}`} />}
-          {floorPct > 0 && <div style={{ width: `${floorPct}%` }} className="bg-sky-400" title={`Sàn: ${hose.floor}`} />}
+          {ceilPct > 0 && <div style={{ width: `${ceilPct}%`, backgroundColor: '#d946ef' }} title={`Trần: ${hose.ceiling}`} />}
+          {upOnlyPct > 0 && <div style={{ width: `${upOnlyPct}%`, backgroundColor: '#22c55e' }} title={`Tăng: ${hose.advances}`} />}
+          {flatPct > 0 && <div style={{ width: `${flatPct}%`, backgroundColor: '#fbbf24' }} title={`Tham chiếu: ${hose.unchanged}`} />}
+          {downOnlyPct > 0 && <div style={{ width: `${downOnlyPct}%`, backgroundColor: '#ef4444' }} title={`Giảm: ${hose.declines}`} />}
+          {floorPct > 0 && <div style={{ width: `${floorPct}%`, backgroundColor: '#38bdf8' }} title={`Sàn: ${hose.floor}`} />}
         </div>
       </div>
 

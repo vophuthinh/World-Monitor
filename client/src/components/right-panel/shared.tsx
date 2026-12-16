@@ -57,53 +57,41 @@ export function formatRelativeTime(ts: number): string {
   return `${Math.round(diffHr / 24)}d trước`;
 }
 
+/** One recipe for every news/tech/policy tag, so equal-weight tags look equally bright in every tab. */
+export const TAG = {
+  emerald: 'border border-emerald-500/50 bg-emerald-500/20 text-emerald-200',
+  sky: 'border border-sky-500/50 bg-sky-500/20 text-sky-200',
+  orange: 'border border-orange-500/50 bg-orange-500/20 text-orange-200',
+  amber: 'border border-amber-500/50 bg-amber-500/20 text-amber-200',
+  rose: 'border border-rose-500/50 bg-rose-500/20 text-rose-200',
+  red: 'border border-red-500/50 bg-red-500/20 text-red-200',
+  teal: 'border border-teal-500/50 bg-teal-500/20 text-teal-200',
+  indigo: 'border border-indigo-500/50 bg-indigo-500/20 text-indigo-200',
+  yellow: 'border border-yellow-500/50 bg-yellow-500/20 text-yellow-200',
+  cyan: 'border border-cyan-500/50 bg-cyan-500/20 text-cyan-200',
+} as const;
+
 export function sourceBadgeStyle(item: NewsItem): string {
-  if (item.source.startsWith('BBC ')) {
-    return 'border border-red-500/45 bg-red-600/20 text-red-200';
-  }
-  if (item.streamSource === 'wikimedia') {
-    return 'border border-sky-500/40 bg-sky-500/15 text-sky-300';
-  }
-  if (item.streamSource === 'reddit') {
-    return 'border border-orange-500/45 bg-orange-600/20 text-orange-200';
-  }
-  if (item.streamSource === 'hackernews') {
-    return 'border border-orange-500/40 bg-orange-500/15 text-orange-300';
-  }
-  if (item.category === 'vietnam') {
-    return 'bg-emerald-500/15 text-emerald-300';
-  }
-  if (item.category === 'finance') {
-    return 'bg-amber-500/15 text-amber-300';
-  }
-  return 'border border-sky-500/45 bg-sky-500/18 text-sky-200';
+  if (item.source.startsWith('BBC ')) return TAG.red;
+  if (item.streamSource === 'wikimedia') return TAG.sky;
+  if (item.streamSource === 'reddit' || item.streamSource === 'hackernews') return TAG.orange;
+  if (item.category === 'vietnam') return TAG.emerald;
+  if (item.category === 'finance') return TAG.amber;
+  return TAG.sky;
 }
 
 export function techBadgeStyle(item: TechCyberItem): string {
-  if (item.subCategory === 'github_release') {
-    return 'border border-emerald-500/45 bg-emerald-500/18 text-emerald-200';
-  }
-  if (item.subCategory === 'cyber') {
-    return item.severity === 'critical'
-      ? 'border border-rose-500/50 bg-rose-500/20 text-rose-200'
-      : 'border border-amber-500/40 bg-amber-500/15 text-amber-300';
-  }
-  if (item.subCategory === 'ai') {
-    return 'border border-teal-500/40 bg-teal-500/15 text-teal-300';
-  }
+  if (item.subCategory === 'github_release') return TAG.emerald;
+  if (item.subCategory === 'cyber') return item.severity === 'critical' ? TAG.rose : TAG.amber;
+  if (item.subCategory === 'ai') return TAG.teal;
+  if (item.subCategory === 'quantum') return TAG.amber;
   if (item.subCategory === 'microsoft') {
-    if (item.msTopic === 'ms_learn') {
-      return 'border border-indigo-400/45 bg-indigo-500/18 text-indigo-200';
-    }
-    if (item.msTopic === 'use_cases') {
-      return 'border border-amber-400/45 bg-amber-500/15 text-amber-200';
-    }
-    return 'border border-sky-400/45 bg-sky-500/18 text-sky-200';
+    if (item.msTopic === 'ms_learn') return TAG.indigo;
+    if (item.msTopic === 'use_cases') return TAG.amber;
+    return TAG.sky;
   }
-  if (item.subCategory === 'vn_tech') {
-    return 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300';
-  }
-  return 'border border-cyan-500/35 bg-cyan-500/12 text-cyan-300';
+  if (item.subCategory === 'vn_tech') return TAG.emerald;
+  return TAG.cyan;
 }
 
 export const POSTURE_BADGE: Record<PostureLevel, string> = {
@@ -113,12 +101,22 @@ export const POSTURE_BADGE: Record<PostureLevel, string> = {
 };
 
 export const CII_BAND_STYLE: Record<CiiBand, { badge: string; bar: string }> = {
-  CRITICAL: { badge: 'text-rose-300 bg-rose-500/20 border-rose-500/45', bar: '#f43f5e' },
+  CRITICAL: { badge: 'text-rose-300 bg-rose-500/20 border-rose-500/45', bar: '#ef4444' },
   HIGH: { badge: 'text-orange-300 bg-orange-500/20 border-orange-500/45', bar: '#f97316' },
-  ELEVATED: { badge: 'text-amber-300 bg-amber-500/20 border-amber-500/45', bar: '#f59e0b' },
+  ELEVATED: { badge: 'text-amber-300 bg-amber-500/20 border-amber-500/45', bar: '#fbbf24' },
   MODERATE: { badge: 'text-sky-300 bg-sky-500/15 border-sky-500/35', bar: '#38bdf8' },
-  LOW: { badge: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40', bar: '#10b981' },
+  LOW: { badge: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40', bar: '#22c55e' },
 };
+
+/** Heat scale for a 0-100 probability, same palette as the CII bands: cold blue when unlikely, red when near certain. */
+export function probabilityTone(pct: number): { bar: string; text: string } {
+  if (pct >= 80) return { bar: '#ef4444', text: 'text-rose-300' };
+  if (pct >= 60) return { bar: '#f97316', text: 'text-orange-300' };
+  if (pct >= 40) return { bar: '#fbbf24', text: 'text-amber-300' };
+  if (pct >= 20) return { bar: '#38bdf8', text: 'text-sky-300' };
+  return { bar: '#22c55e', text: 'text-emerald-300' };
+}
+
 
 export const INTEL_TOPIC_TABS: ReadonlyArray<{ id: IntelTopicId | 'c2_ioc'; label: string }> = [
   { id: 'cyber', label: 'Cyber Threats' },
@@ -130,19 +128,11 @@ export const INTEL_TOPIC_TABS: ReadonlyArray<{ id: IntelTopicId | 'c2_ioc'; labe
 ];
 
 export function legalBadgeStyle(item: PolicyLegalItem): string {
-  if (item.docType === 'nq_tw_cp') {
-    return 'border border-amber-400/50 bg-red-600/10 text-amber-200';
-  }
-  if (item.docType === 'nghi_dinh') {
-    return 'border border-emerald-500/45 bg-emerald-500/18 text-emerald-200';
-  }
-  if (item.docType === 'luat_qh') {
-    return 'border border-yellow-500/45 bg-yellow-500/18 text-yellow-200';
-  }
-  if (item.docType === 'quyet_dinh_tt') {
-    return 'border border-sky-500/40 bg-sky-500/15 text-sky-200';
-  }
-  return 'border border-teal-500/45 bg-teal-500/18 text-teal-200';
+  if (item.docType === 'nq_tw_cp') return TAG.rose;
+  if (item.docType === 'nghi_dinh') return TAG.emerald;
+  if (item.docType === 'luat_qh') return TAG.yellow;
+  if (item.docType === 'quyet_dinh_tt') return TAG.sky;
+  return TAG.teal;
 }
 
 export const AQI_BADGE_STYLE: Record<AqiBand, { label: string; cls: string }> = {

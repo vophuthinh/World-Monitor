@@ -105,14 +105,14 @@
   color-scheme: light dark;
   scrollbar-width: thin;
   scrollbar-color: rgba(71, 85, 105, 0.55) transparent;
-  --bg-canvas: #0b101a;
-  --bg-panel: #121927;
-  --bg-elevated: #182134;
-  --bg-hover: #222e47;
-  --border-hairline: #2a3550;
-  --text-primary: #f1f5f9;
-  --text-secondary: #b6c2d4;
-  --text-muted: #94a3b8;
+  --bg-canvas: #070b14;
+  --bg-panel: #0c1322;
+  --bg-elevated: #121b30;
+  --bg-hover: #1a2640;
+  --border-hairline: #25324f;
+  --text-primary: #f5f8fc;
+  --text-secondary: #bfcadc;
+  --text-muted: #9aa9bf;
   --hm-up-fill: rgba(5, 150, 105, 0.56);
   --hm-down-fill: rgba(225, 29, 72, 0.56);
   --hm-ceil-fill: rgba(147, 51, 234, 0.48);
@@ -136,14 +136,25 @@
   --color-slate-500: #a3b1c6;
   --color-slate-600: #8494ad;
   --color-slate-700: #3b4966;
-  --color-slate-800: #2a3550;
-  --color-slate-900: #1b2438;
-  --color-slate-950: #0b101a;
+  --color-slate-800: #25324f;
+  --color-slate-900: #16203a;
+  --color-slate-950: #070b14;
   /* Clear accents on the dark ground: bright enough to read, a notch below the stock neon. */
-  --color-cyan-200: #a5f3fc; --color-cyan-300: #67e0f5; --color-cyan-400: #22cbe9; --color-cyan-500: #06b6d4;
+  --color-cyan-200: #a5f3fc; --color-cyan-300: #5eead4; --color-cyan-400: #22d3ee; --color-cyan-500: #06b6d4;
   --color-emerald-300: #6ee7b7; --color-emerald-400: #34d399;
   --color-rose-300: #fda4af; --color-rose-400: #fb7185;
+  --color-amber-300: #fcd34d; --color-amber-400: #fbbf24;
+  --color-orange-300: #fdba74; --color-orange-400: #fb923c;
+  --color-sky-300: #7dd3fc; --color-sky-400: #38bdf8;
+  --color-teal-300: #5eead4; --color-teal-400: #2dd4bf;
   scrollbar-color: #3b4966 transparent;
+}
+
+/* Dark cards: a faint top light and a soft drop shadow lift each card off the canvas. */
+:root:not([data-theme="light"]) :is(.rounded-lg, .rounded-md).border:is([class^="bg-[#"], [class*=" bg-[#"]) {
+  background-image: linear-gradient(180deg, rgba(148, 197, 255, 0.045), rgba(148, 197, 255, 0) 38%);
+  box-shadow: inset 0 1px 0 rgba(186, 214, 255, 0.07), 0 8px 22px -14px rgba(0, 0, 0, 0.75);
+  border-color: rgba(86, 110, 160, 0.32);
 }
 
 /* Arbitrary dark hex surfaces bypass the palette; map them onto the theme tokens. */
@@ -440,17 +451,17 @@ dialog.command-palette-dialog::backdrop {
   --color-slate-800: #c2cdd9;
   --color-slate-900: #e8edf3;
   --color-slate-950: #dfe5ec;
-  --color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0d7480; --color-cyan-400: #0d7480; --color-cyan-950: #cffafe;
-  --color-emerald-100: #065f46; --color-emerald-200: #065f46; --color-emerald-300: #065f46; --color-emerald-400: #065f46; --color-emerald-950: #d1fae5;
-  --color-sky-100: #075985; --color-sky-200: #075985; --color-sky-300: #075985; --color-sky-400: #075985; --color-sky-950: #e0f2fe;
+  --color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0c6e87; --color-cyan-400: #0c6e87; --color-cyan-950: #cffafe;
+  --color-emerald-100: #065f46; --color-emerald-200: #065f46; --color-emerald-300: #046b4d; --color-emerald-400: #046b4d; --color-emerald-950: #d1fae5;
+  --color-sky-100: #075985; --color-sky-200: #075985; --color-sky-300: #0369a1; --color-sky-400: #0369a1; --color-sky-950: #e0f2fe;
   --color-violet-100: #5b21b6; --color-violet-200: #5b21b6; --color-violet-300: #6d28d9; --color-violet-400: #6d28d9; --color-violet-950: #ede9fe;
   --color-purple-100: #6b21a8; --color-purple-200: #6b21a8; --color-purple-300: #7e22ce; --color-purple-400: #7e22ce; --color-purple-950: #f3e8ff;
   --color-indigo-100: #3730a3; --color-indigo-200: #3730a3; --color-indigo-300: #4338ca; --color-indigo-400: #4338ca; --color-indigo-950: #e0e7ff;
   --color-fuchsia-100: #86198f; --color-fuchsia-200: #86198f; --color-fuchsia-300: #a21caf; --color-fuchsia-400: #a21caf; --color-fuchsia-950: #fae8ff;
-  --color-amber-100: #92400e; --color-amber-200: #92400e; --color-amber-300: #92400e; --color-amber-400: #92400e; --color-amber-950: #fef3c7;
-  --color-yellow-100: #854d0e; --color-yellow-200: #854d0e; --color-yellow-300: #854d0e; --color-yellow-400: #854d0e; --color-yellow-950: #fef9c3;
-  --color-orange-100: #9a3412; --color-orange-200: #9a3412; --color-orange-300: #9a3412; --color-orange-400: #9a3412; --color-orange-950: #ffedd5;
-  --color-rose-100: #9f1239; --color-rose-200: #9f1239; --color-rose-300: #9f1239; --color-rose-400: #9f1239; --color-rose-950: #ffe4e6;
+  --color-amber-100: #92400e; --color-amber-200: #92400e; --color-amber-300: #a8480a; --color-amber-400: #a8480a; --color-amber-950: #fef3c7;
+  --color-yellow-100: #854d0e; --color-yellow-200: #854d0e; --color-yellow-300: #946107; --color-yellow-400: #946107; --color-yellow-950: #fef9c3;
+  --color-orange-100: #9a3412; --color-orange-200: #9a3412; --color-orange-300: #c2410c; --color-orange-400: #c2410c; --color-orange-950: #ffedd5;
+  --color-rose-100: #9f1239; --color-rose-200: #9f1239; --color-rose-300: #b11239; --color-rose-400: #b11239; --color-rose-950: #ffe4e6;
   --color-teal-100: #115e59; --color-teal-200: #115e59; --color-teal-300: #0f766e; --color-teal-400: #0f766e; --color-teal-950: #ccfbf1;
   --color-red-100: #991b1b; --color-red-200: #991b1b; --color-red-300: #b91c1c; --color-red-400: #b91c1c; --color-red-950: #fee2e2;
 }
@@ -711,8 +722,17 @@ dialog.command-palette-dialog::backdrop {
 .nbc-tab .nbc-track { height: 4px; }
 .nbc-tab .nbc-track > span,
 .nbc-tab[aria-selected="true"] .nbc-track > span {
-  background-color: var(--nbc-hue);
+  background-color: var(--nbc-bar, var(--nbc-hue));
 }
+/* Bars keep the bright hues in the light theme too; only the count text needs the darker ones. */
+:root[data-theme="light"] .nbc-tab { --nbc-bar: #38bdf8; }
+:root[data-theme="light"] .nbc-tab[data-hue="1"] { --nbc-bar: #34d399; }
+:root[data-theme="light"] .nbc-tab[data-hue="2"] { --nbc-bar: #fbbf24; }
+:root[data-theme="light"] .nbc-tab[data-hue="3"] { --nbc-bar: #fb7185; }
+:root[data-theme="light"] .nbc-tab[data-hue="4"] { --nbc-bar: #2dd4bf; }
+:root[data-theme="light"] .nbc-tab[data-hue="5"] { --nbc-bar: #fb923c; }
+:root[data-theme="light"] .nbc-tab[data-hue="6"] { --nbc-bar: #a3e635; }
+:root[data-theme="light"] .nbc-tab[data-hue="7"] { --nbc-bar: #22d3ee; }
 .nbc-tab .nbc-tab-count,
 .nbc-tab[aria-selected="true"] .nbc-tab-count {
   color: var(--nbc-hue);

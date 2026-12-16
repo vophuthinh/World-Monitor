@@ -174,8 +174,8 @@ describe('Task 2: index.html, index.css & KeywordCloudSection', () => {
     const css = readFileSync(resolve(ROOT_DIR, 'client/src/index.css'), 'utf8');
     expect(css).toMatch(/button:not\(:disabled\)[\s\S]*?cursor:\s*pointer/);
     expect(css).toContain('grid-template-columns: 5.5rem minmax(0, 72rem);');
-    expect(css).toContain('--color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0d7480; --color-cyan-400: #0d7480;');
-    expect(css).toContain('--color-yellow-300: #854d0e; --color-yellow-400: #854d0e;');
+    expect(css).toContain('--color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0c6e87; --color-cyan-400: #0c6e87;');
+    expect(css).toContain('--color-yellow-300: #946107; --color-yellow-400: #946107;');
     expect(css).toContain('rgba(245, 158, 11, 0.16)');
     expect(css).toMatch(/\.kw-chip\[data-kind="policy"\][\s\S]*?--kw-text: #fcd34d;/);
   });

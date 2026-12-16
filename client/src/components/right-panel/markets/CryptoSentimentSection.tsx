@@ -37,10 +37,10 @@ export function CryptoSentimentSection({ markets, priceFlashes, volatileCrypto }
                 width: `${markets.fearGreed.value}%`,
                 backgroundColor:
                   markets.fearGreed.value >= 60
-                    ? '#10b981'
+                    ? '#22c55e'
                     : markets.fearGreed.value <= 35
-                      ? '#f43f5e'
-                      : '#f59e0b',
+                      ? '#ef4444'
+                      : '#fbbf24',
               }}
             />
           </div>
