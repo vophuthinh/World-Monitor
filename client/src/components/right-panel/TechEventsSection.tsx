@@ -11,13 +11,12 @@ import type { CollectorId, TechEventItem, TechEventsSnapshot } from '@shared/typ
 import { safeHref } from '../../lib/safe-href';
 import { formatRelativeTime } from './shared';
 
-type Scope = 'vn' | 'cn' | 'ms' | 'world';
+type Scope = 'vn' | 'ms' | 'world';
 
 const SCOPES: Record<Scope, { label: string; match: (e: TechEventItem) => boolean }> = {
   vn: { label: 'Việt Nam', match: (e) => e.isVietnam },
-  cn: { label: 'Trung Quốc', match: (e) => e.isChina && !e.isVietnam },
   ms: { label: 'Microsoft', match: (e) => e.isMicrosoft },
-  world: { label: 'Quốc tế', match: (e) => !e.isVietnam && !e.isChina },
+  world: { label: 'Quốc tế', match: (e) => !e.isVietnam },
 };
 
 const DAY_MS = 86_400_000;
@@ -111,7 +110,7 @@ export const TechEventsSection = memo(function TechEventsSection({
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
+        <h2 className="sec-title flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
           <CalendarBlank size={13} className="text-cyan-400" weight="bold" />
           <span>Sự kiện công nghệ</span>
         </h2>

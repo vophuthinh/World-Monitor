@@ -39,6 +39,8 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'The Verge AI', subCategory: 'ai', url: 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml', maxItems: 4 },
   { name: 'TechCrunch AI', subCategory: 'ai', url: 'https://techcrunch.com/category/artificial-intelligence/feed/', maxItems: 4 },
   { name: 'NVIDIA Technical Blog', subCategory: 'ai', url: 'https://developer.nvidia.com/blog/feed/', maxItems: 3 },
+  { name: 'NVIDIA Blog', subCategory: 'ai', url: 'https://blogs.nvidia.com/feed/', maxItems: 3 },
+  { name: 'NVIDIA Newsroom', subCategory: 'ai', url: 'https://nvidianews.nvidia.com/rss.xml', maxItems: 3 },
   { name: 'Simon Willison AI', subCategory: 'ai', url: 'https://simonwillison.net/atom/everything/', maxItems: 3 },
   { name: 'MarkTechPost AI', subCategory: 'ai', url: 'https://www.marktechpost.com/feed/', maxItems: 3 },
   {

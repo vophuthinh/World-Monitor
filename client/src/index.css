@@ -868,3 +868,14 @@ dialog.command-palette-dialog::backdrop {
   font-variant-numeric: tabular-nums;
   letter-spacing: normal;
 }
+
+/* Section title: short accent rail so every Live Intel card header reads the same. */
+.sec-title::before {
+  content: '';
+  flex: none;
+  width: 4px;
+  height: 1rem;
+  margin-right: 0.125rem;
+  border-radius: 9999px;
+  background: var(--color-cyan-400);
+}

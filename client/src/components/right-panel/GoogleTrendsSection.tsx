@@ -22,7 +22,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
+        <h2 className="sec-title flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
           <MagnifyingGlass size={13} className="text-cyan-400" weight="bold" />
           <span>Xu hướng tìm kiếm Google</span>
           <span className="inline-flex items-center gap-1 rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-200">
