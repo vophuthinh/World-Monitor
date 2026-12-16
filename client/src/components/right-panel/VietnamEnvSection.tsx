@@ -70,7 +70,7 @@ function conditionTone(loc: VietnamEnvLocation): string {
     return 'border-sky-500/50 bg-sky-500/20 text-sky-200';
   }
   if (loc.weatherCode === 3) {
-    return 'border-cyan-500/50 bg-cyan-500/20 text-cyan-200';
+    return 'border-indigo-500/50 bg-indigo-500/20 text-indigo-200';
   }
   return 'border-emerald-500/50 bg-emerald-500/20 text-emerald-200';
 }

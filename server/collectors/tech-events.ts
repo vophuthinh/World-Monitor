@@ -113,7 +113,13 @@ export function parseTechmemeEvents(html: string, now: number): TechEventItem[] 
   const out: TechEventItem[] = [];
   for (const m of html.matchAll(TM_ROW_RE)) {
     const date = TM_DATE_RE.exec(m[2].trim());
-    const title = m[3].replace(/<span[\s\S]*?<\/span>/gi, '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    const title = m[3]
+      .replace(/<span[\s\S]*?<\/span>/gi, '')
+      .replace(/<[^>]*>/g, '')
+      .replace(/^HYBRID:\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (/^Earnings:/i.test(title)) continue; // stock reports, not events
     const url = sanitizeHttpUrl(`https://techmeme.com${m[1]}`);
     const startMonth = date ? MONTHS.indexOf(date[1].toLowerCase()) : -1;
     if (!date || startMonth < 0 || !title || !url) continue;
@@ -156,9 +162,10 @@ export function mergeTechEvents(all: readonly TechEventItem[]): TechEventItem[] 
     (e: TechEventItem) => e.isChina && !e.isVietnam,
     (e: TechEventItem) => !e.isVietnam && !e.isChina,
     (e: TechEventItem) => e.isMicrosoft,
-    (e: TechEventItem) => e.source === 'techmeme', // short curated list of the biggest conferences
   ];
   const keep = new Set(buckets.flatMap((inBucket) => sorted.filter(inBucket).slice(0, MAX_PER_BUCKET)));
+  // Techmeme's list is short and curated (CES, GTC, Google Cloud Next...), so it is never trimmed by date.
+  for (const e of sorted) if (e.source === 'techmeme') keep.add(e);
   return sorted.filter((e) => keep.has(e));
 }
 
