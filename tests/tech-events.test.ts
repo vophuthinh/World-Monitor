@@ -89,13 +89,23 @@ describe('tech events', () => {
       row('/r2/qcon_-b.htm', 'Dec 15-16', 'QCon <span>REGISTER NOW</span>', 'New York'),
       row('/r2/ces_-c.htm', 'Jan 6-9', 'CES', 'Las Vegas'),
       row('/r2/x_-d.htm', 'Jan 31-Feb 3', 'Span', 'Hanoi'),
+      row('/r2/gtc_-f.htm', 'Mar 15-18', 'HYBRID: Nvidia GTC', 'San Jose'),
+      row('/r2/earn_-g.htm', 'Jan 21', 'Earnings: NFLX', ''),
       row('/r2/bad_-e.htm', 'Soon', 'Bad date', 'Nowhere'),
     ].join('');
     const out = parseTechmemeEvents(html, NOW);
-    expect(out.map((e) => e.title)).toEqual(['QCon', 'CES', 'Span']);
+    expect(out.map((e) => e.title)).toEqual(['QCon', 'CES', 'Span', 'Nvidia GTC']);
     expect(new Date(out[1].startsAt).toISOString().slice(0, 10)).toBe('2027-01-06');
     expect(new Date(out[2].endsAt).toISOString().slice(0, 10)).toBe('2027-02-03');
     expect(out[1]).toMatchObject({ city: 'Las Vegas', source: 'techmeme', url: 'https://techmeme.com/r2/ces_-c.htm' });
     expect(out[2].isVietnam).toBe(true);
+  });
+
+  it('never trims the curated Techmeme list by date', () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({
+      id: `tm:${i}`, title: `TM ${i}`, startsAt: NOW + (i + 1) * 86_400_000, endsAt: NOW + (i + 1) * 86_400_000,
+      online: false, isVietnam: false, isChina: false, isMicrosoft: false, url: `https://techmeme.com/r2/${i}`, source: 'techmeme' as const,
+    }));
+    expect(mergeTechEvents(many)).toHaveLength(40);
   });
 });
