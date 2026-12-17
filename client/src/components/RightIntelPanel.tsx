@@ -30,7 +30,9 @@ import type {
   TechEventsSnapshot,
   AiBubbleSnapshot,
   AiForecastsSnapshot,
+  ForecastVerificationSummary,
   VietnamEnvSnapshot,
+  WorkstationSignalSnapshot,
 } from '@shared/types';
 import type { FlashDirection } from '../hooks/useMonitorData';
 import { LiveIntelTab } from './right-panel/LiveIntelTab';
@@ -95,6 +97,8 @@ export interface RightIntelPanelProps {
   hptSourceStale?: boolean;
   aiSitrep?: AiSitrepSnapshot;
   regimeHistory?: RegimeHistoryPoint[];
+  signalIntel?: WorkstationSignalSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
   vessels: GeoPointFeature[];
   geopolitics: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
@@ -148,6 +152,8 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   hptSourceStale,
   aiSitrep,
   regimeHistory = [],
+  signalIntel,
+  forecastVerification,
   vessels,
   geopolitics,
   cyberThreats,
@@ -372,6 +378,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const mktPredictions = useFrozenWhenInactive(predictions, marketsActive);
   const mktRegimeHistory = useFrozenWhenInactive(regimeHistory, marketsActive);
   const mktPortWatch = useFrozenWhenInactive(portWatch, marketsActive);
+  const mktVnEnv = useFrozenWhenInactive(vietnamEnv, marketsActive);
+  const mktNews = useFrozenWhenInactive(news, marketsActive);
+  const mktSignalIntel = useFrozenWhenInactive(signalIntel, marketsActive);
+  const mktForecastVerification = useFrozenWhenInactive(forecastVerification, marketsActive);
   const mktVessels = useFrozenWhenInactive(vessels, marketsActive);
   const mktGeopolitics = useFrozenWhenInactive(geopolitics, marketsActive);
 
@@ -638,6 +648,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 predictions={mktPredictions}
                 regimeHistory={mktRegimeHistory}
                 portWatch={mktPortWatch}
+                vietnamEnv={mktVnEnv}
+                news={mktNews}
+                signalIntel={mktSignalIntel}
+                forecastVerification={mktForecastVerification}
                 vessels={mktVessels}
                 geopolitics={mktGeopolitics}
                 priceFlashes={marketsActive ? priceFlashes : EMPTY_FLASHES}

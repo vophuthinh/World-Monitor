@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { collectExpiredMacroNotices } from '@shared/macro-health';
+import { buildVietnamMacroBridgeForecard } from '@shared/macro/vietnam-bridge-nowcast';
 import { resolveFreshVessels } from '@shared/maritime-freshness';
 import type {
   AiBubbleSnapshot,
@@ -39,7 +40,7 @@ import type { CollectorScheduler } from './cache/scheduler';
 import { sanitizeSourceError } from './cache/snapshot-store';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
 import { fetchVnStockChartSeries, isValidVnStockSymbol } from './collectors/markets/vn-stock-chart';
-import { fetchVietnamForecasts } from './collectors/vietnam-forecast';
+import { fetchVietnamForecasts, syncVietnamBridgeWithLedger } from './collectors/vietnam-forecast';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
 import {
@@ -322,6 +323,47 @@ export function createApp(
   const vietnamForecastBuckets = new Map<string, number[]>();
   let vietnamForecastFailedAt = 0;
   const VIETNAM_FORECAST_FAIL_COOLDOWN_MS = 10_000;
+
+  const buildVietnamForecastPayload = (
+    base: Awaited<ReturnType<typeof fetchVietnamForecasts>>,
+    now: number,
+  ) => {
+    const rawMarkets = getRetainedMarketSnapshot(store, now);
+    const portWatchSnap = (() => {
+      const snap = store.get<PortWatchSnapshot>('imf-portwatch', now);
+      if (!snap) return undefined;
+      const h = store.getHealth('imf-portwatch', now);
+      return h?.status === 'stale' || h?.status === 'error' ? { ...snap, retained: true } : snap;
+    })();
+    const vietnamEnv = store.get<VietnamEnvSnapshot>('vietnam-env', now) ?? undefined;
+    const liveUnifiedNews = options.getUnifiedNews?.();
+    const resolvedNews =
+      liveUnifiedNews && liveUnifiedNews.length > 0
+        ? liveUnifiedNews
+        : (store.get<NewsItem[]>('rss-news', now) ?? []);
+    const signalIntel = options.getSignalIntel?.() ?? options.signalLedger?.getLatestSnapshot();
+    const verification =
+      options.getForecastVerification?.() ?? options.forecastLedger?.getSummary(now);
+    const predictions = store.get<PredictionItem[]>('polymarket', now) ?? [];
+
+    const rawForecard = buildVietnamMacroBridgeForecard({
+      now,
+      baseForecasts: base.forecasts,
+      markets: rawMarkets,
+      portWatch: portWatchSnap,
+      vietnamEnv,
+      news: resolvedNews,
+      signalIntel,
+      verification,
+      predictions,
+    });
+    const bridgeForecard = syncVietnamBridgeWithLedger(rawForecard, options.forecastLedger, now);
+    return {
+      ...base,
+      bridgeForecard,
+    };
+  };
+
   app.get('/api/vietnam-forecast', async (c) => {
     const now = Date.now();
     const clientIp = clientIpOf(c);
@@ -341,7 +383,7 @@ export function createApp(
       currentMonth === cachedMonth;
 
     if (isFresh && vietnamForecastCache) {
-      return c.json(vietnamForecastCache);
+      return c.json(buildVietnamForecastPayload(vietnamForecastCache, now));
     }
 
     if (
@@ -349,7 +391,7 @@ export function createApp(
       now - vietnamForecastFailedAt < VIETNAM_FORECAST_FAIL_COOLDOWN_MS
     ) {
       if (vietnamForecastCache) {
-        return c.json(vietnamForecastCache);
+        return c.json(buildVietnamForecastPayload(vietnamForecastCache, now));
       }
       return c.json({ error: 'Không thể tải dữ liệu dự báo Việt Nam từ World Bank' }, 503);
     }
@@ -362,12 +404,12 @@ export function createApp(
       } finally {
         vietnamForecastRequest = undefined;
       }
-      return c.json(vietnamForecastCache);
+      return c.json(buildVietnamForecastPayload(vietnamForecastCache, now));
     } catch (error) {
       vietnamForecastFailedAt = Date.now();
       console.error('[vietnam-forecast]', sanitizeSourceError(error));
       if (vietnamForecastCache) {
-        return c.json(vietnamForecastCache);
+        return c.json(buildVietnamForecastPayload(vietnamForecastCache, now));
       }
       return c.json({ error: 'Không thể tải dữ liệu dự báo Việt Nam từ World Bank' }, 503);
     }

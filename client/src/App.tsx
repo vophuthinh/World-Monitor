@@ -292,6 +292,8 @@ export function App() {
             hptSourceStale={data?.health.some((source) => source.id === 'hpt-intel' && (source.status === 'stale' || source.status === 'error'))}
             aiSitrep={data?.aiSitrep}
             regimeHistory={data?.regimeHistory}
+            signalIntel={data?.signalIntel}
+            forecastVerification={data?.forecastVerification}
             vessels={filteredData.vessels}
             geopolitics={filteredData.geopolitics}
             cyberThreats={filteredData.cyberThreats}

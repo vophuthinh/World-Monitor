@@ -1254,6 +1254,36 @@ export type NewsStreamSource =
   | 'bluesky'
   | 'reddit';
 
+export type VnSectorId =
+  | 'banking'
+  | 'securities'
+  | 'real_estate'
+  | 'industrial_parks'
+  | 'steel_materials'
+  | 'oil_gas'
+  | 'power_utilities'
+  | 'ports_logistics'
+  | 'tech_telecom'
+  | 'retail_consumer'
+  | 'export_agri';
+
+export type MacroImpactTag =
+  | 'rates'
+  | 'fx'
+  | 'cpi_fuel'
+  | 'trade_tariff'
+  | 'cyber_breach'
+  | 'policy_reg'
+  | 'semi_ai'
+  | 'geopolitics';
+
+export type StoryLifecyclePhase =
+  | 'emerging'
+  | 'accelerating'
+  | 'peaking'
+  | 'resurgent'
+  | 'steady';
+
 export interface NewsItem {
   id: string;
   title: string;
@@ -1269,6 +1299,14 @@ export interface NewsItem {
   matchedLocation?: string;
   corroborationCount?: number;
   corroboratedSources?: string[];
+  tickers?: string[];
+  sectors?: VnSectorId[];
+  sentimentScore?: number;
+  impactTags?: MacroImpactTag[];
+  firstSeenAt?: number;
+  lastCorroboratedAt?: number;
+  velocityPerHour?: number;
+  lifecycle?: StoryLifecyclePhase;
 }
 
 export interface NewsStreamStats {
@@ -1737,6 +1775,104 @@ export interface ForecastVerificationSummary {
   totalRecorded: number;
   totalEvaluated: number;
   byDomain: Partial<Record<ForecastVerificationDomain, ForecastDomainAccuracy>>;
+}
+
+export type VietnamExportNowcastRegime =
+  | 'MỞ RỘNG XUẤT KHẨU'
+  | 'ỔN ĐỊNH'
+  | 'GIẢM TỐC ĐƠN HÀNG'
+  | 'GIÁN ĐOẠN HÀNG HẢI';
+
+export interface VietnamExportNowcastPort {
+  portId: string;
+  nameVi: string;
+  exportTons7d: number;
+  volumeDeltaPct?: number;
+}
+
+export interface VietnamExportNowcast {
+  momentumPct: number;
+  bandMinPct: number;
+  bandMaxPct: number;
+  regimeLabel: VietnamExportNowcastRegime;
+  topPorts: VietnamExportNowcastPort[];
+  asOfDate?: string;
+}
+
+export interface VietnamBridgeDriver {
+  id: string;
+  target: 'cpi' | 'gdp' | 'exports';
+  label: string;
+  impactPp: number;
+  direction: 'up' | 'down' | 'neutral';
+  source: string;
+}
+
+export interface VietnamCpiEnsemble {
+  indicator: 'cpi';
+  latestPeriod: string;
+  targetPeriod: string;
+  latestValue: number;
+  bridgedFromLiveMacro: boolean;
+  bridgeSource?: string;
+  suppressedReason?: string;
+  model1_persistence?: number;
+  model2_physical_news_bridge?: number;
+  model3_financial_rates?: number;
+  mean?: number;
+  min?: number;
+  max?: number;
+  probAboveTargetPct?: number;
+  targetCeilingPct: number;
+  holdoutMae?: number;
+  baselineMae?: number;
+  evaluationCount?: number;
+  beatsBaseline: boolean;
+  components: {
+    fuelImpulsePp: number;
+    fxPassThroughPp: number;
+    newsSupplyShockPp: number;
+    financialRatesPp: number;
+  };
+  ledgerAccuracy?: ForecastDomainAccuracy;
+}
+
+export interface VietnamGdpEnsemble {
+  indicator: 'gdp';
+  latestPeriod: string;
+  targetPeriod: string;
+  latestValue: number;
+  bridgedFromLiveMacro: boolean;
+  bridgeSource?: string;
+  suppressedReason?: string;
+  model1_persistence?: number;
+  model2_physical_trade_bridge?: number;
+  model3_financial_conditions?: number;
+  mean?: number;
+  min?: number;
+  max?: number;
+  probAbove65Pct?: number;
+  holdoutMae?: number;
+  baselineMae?: number;
+  evaluationCount?: number;
+  beatsBaseline: boolean;
+  components: {
+    portTradePp: number;
+    industryFdiPp: number;
+    hydropowerPp: number;
+    tariffNewsPp: number;
+    financialConditionsPp: number;
+  };
+  ledgerAccuracy?: ForecastDomainAccuracy;
+}
+
+export interface VietnamMacroBridgeForecard {
+  generatedAt: number;
+  cpiEnsemble: VietnamCpiEnsemble;
+  gdpEnsemble: VietnamGdpEnsemble;
+  exportNowcast: VietnamExportNowcast | null;
+  drivers: VietnamBridgeDriver[];
+  evidenceNews: NewsItem[];
 }
 
 export interface LiveDynamicLayers {

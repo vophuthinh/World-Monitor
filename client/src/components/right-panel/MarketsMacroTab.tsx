@@ -16,11 +16,15 @@ import {
 import { isFreshQuantRiskSeries } from '@shared/macro/quant-risk';
 import type {
   CollectorId,
+  ForecastVerificationSummary,
   GeoPointFeature,
   MarketSnapshot,
+  NewsItem,
   PortWatchSnapshot,
   PredictionItem,
   RegimeHistoryPoint,
+  VietnamEnvSnapshot,
+  WorkstationSignalSnapshot,
 } from '@shared/types';
 import {
   Bank,
@@ -66,6 +70,10 @@ export interface MarketsMacroTabProps {
   predictions: PredictionItem[];
   regimeHistory: RegimeHistoryPoint[];
   portWatch?: PortWatchSnapshot;
+  vietnamEnv?: VietnamEnvSnapshot;
+  news?: NewsItem[];
+  signalIntel?: WorkstationSignalSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
   vessels: GeoPointFeature[];
   geopolitics: GeoPointFeature[];
   priceFlashes: Record<string, FlashDirection>;
@@ -100,6 +108,10 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   predictions,
   regimeHistory,
   portWatch,
+  vietnamEnv,
+  news,
+  signalIntel,
+  forecastVerification,
   vessels,
   geopolitics,
   priceFlashes,
@@ -430,7 +442,17 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {/* WORKSPACE 4: Macro Regimes, Quant Risk, Catalysts & Maritime Chokepoints */}
       {workspace === 'macro_risk' && (
         <div className="space-y-3 @5xl:columns-2 @5xl:gap-3 @5xl:*:break-inside-avoid">
-          <VietnamForecastSection now={calendarNow} />
+          <VietnamForecastSection
+            now={calendarNow}
+            markets={markets}
+            portWatch={portWatch}
+            vietnamEnv={vietnamEnv}
+            news={news}
+            signalIntel={signalIntel}
+            forecastVerification={forecastVerification}
+            predictions={predictions}
+            translateVi={translateVi}
+          />
           {activeMacroReport && (
             <MacroHealthSection
               activeMacroReport={activeMacroReport}
@@ -510,6 +532,22 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {workspace === 'overview' && (
         <>
           <MarketOverviewSection markets={markets} priceFlashes={priceFlashes} now={calendarNow} />
+          <VietnamForecastSection
+            compact
+            now={calendarNow}
+            markets={markets}
+            portWatch={portWatch}
+            vietnamEnv={vietnamEnv}
+            news={news}
+            signalIntel={signalIntel}
+            forecastVerification={forecastVerification}
+            predictions={predictions}
+            translateVi={translateVi}
+            onOpenFullForecard={() => {
+              setWorkspace('macro_risk');
+              scrollContainerRef.current?.scrollTo?.({ top: 0 });
+            }}
+          />
           {renderInteractiveChart()}
           <div id="market-analysis" className="scroll-mt-12 pt-1">
             <h2 className="text-[17px] font-semibold text-slate-100">Phân tích thị trường</h2>
