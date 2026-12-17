@@ -53,7 +53,9 @@ import { loadVerdicts } from './lib/news-verdicts';
 import { loadGroqUsage } from './lib/groq-budget';
 import { loadHostPauses } from './lib/http';
 import { loadPoliteFetch } from './collectors/tech/polite-fetch';
+import { ForecastVerificationLedger } from './lib/forecast-ledger';
 import { RegimeHistoryLedger } from './lib/regime-ledger';
+import { SignalHistoryLedger } from './lib/signal-ledger';
 import { TelegramAlertEngine } from './lib/telegram-alerter';
 import { BinanceRealtimeStream } from './realtime/binance-stream';
 import { VnLiveStream } from './realtime/vn-live-stream';
@@ -84,6 +86,8 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
   loadHostPauses(cacheDir);
   const hub = new RealtimeHub();
   const regimeLedger = new RegimeHistoryLedger(cacheDir);
+  const signalLedger = new SignalHistoryLedger(cacheDir);
+  const forecastLedger = new ForecastVerificationLedger(cacheDir);
   const telegramAlerter = new TelegramAlertEngine(cacheDir);
   const vesselManager = new MaritimeVesselStreamManager(hub, process.env.AISSTREAM_API_KEY);
   const newsStream = new UnifiedNewsStreamService(hub, store);
@@ -126,6 +130,22 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
         store.get<MacroCountryIndicator[]>('macro-worldbank', now) ?? rawMarkets?.macro ?? [];
       const preds = store.get<PredictionItem[]>('polymarket', now) ?? [];
       regimeLedger.recordSnapshot(rawMarkets, macro, preds, now);
+    }
+
+    if (
+      id === 'rss-news' ||
+      id === 'markets-crypto' ||
+      id === 'polymarket' ||
+      id === 'ai-forecasts' ||
+      id === 'tech-cyber' ||
+      id === 'vietnam-env' ||
+      id === 'imf-portwatch'
+    ) {
+      const unified = newsStream.getUnifiedNews();
+      const resolvedNews =
+        unified.length > 0 ? unified : (store.get<NewsItem[]>('rss-news', now) ?? []);
+      signalLedger.ingestStoreSnapshot(store, resolvedNews, regimeLedger, now);
+      forecastLedger.evaluateStoreOutcomes(store, now);
     }
 
     void telegramAlerter.evaluateCollectorUpdate(id, store);
@@ -373,6 +393,8 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     vesselManager,
     newsStream,
     regimeLedger,
+    signalLedger,
+    forecastLedger,
     telegramAlerter,
   };
 }
@@ -388,8 +410,16 @@ async function main(): Promise<void> {
     vesselManager,
     newsStream,
     regimeLedger,
+    signalLedger,
+    forecastLedger,
   } = buildProductionRuntime();
   await store.hydrateFromDisk();
+  signalLedger.ingestStoreSnapshot(
+    store,
+    store.get<NewsItem[]>('rss-news') ?? [],
+    regimeLedger,
+  );
+  forecastLedger.evaluateStoreOutcomes(store);
   scheduler.startAll({ runImmediately: true });
   // Dead-man switch (e.g. healthchecks.io): the outside service alerts when these pings stop.
   const heartbeatUrl = process.env.HEARTBEAT_URL?.trim();
@@ -421,6 +451,10 @@ async function main(): Promise<void> {
     getUnifiedNews: () => newsStream.getUnifiedNews(),
     getNewsStreamStats: () => newsStream.getStats(),
     regimeLedger,
+    signalLedger,
+    forecastLedger,
+    getSignalIntel: () => signalLedger.getLatestSnapshot(),
+    getForecastVerification: () => forecastLedger.getSummary(),
   });
 
   const clientDistDir = resolve(process.cwd(), 'dist/client');
@@ -466,6 +500,8 @@ async function main(): Promise<void> {
     vesselManager.stop();
     newsStream.stop();
     scheduler.stopAll();
+    signalLedger.flush();
+    forecastLedger.flush();
     server.close(() => process.exit(0));
   };
   process.on('SIGINT', shutdown);

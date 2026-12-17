@@ -60,9 +60,9 @@ export function formatMonitorFetchError(
   if (!err) return fallback;
   const name =
     typeof err === 'object' &&
-    err !== null &&
-    'name' in err &&
-    typeof (err as { name?: unknown }).name === 'string'
+      err !== null &&
+      'name' in err &&
+      typeof (err as { name?: unknown }).name === 'string'
       ? (err as { name: string }).name
       : '';
   const rawMsg =
@@ -71,9 +71,9 @@ export function formatMonitorFetchError(
       : err instanceof Error
         ? err.message
         : typeof err === 'object' &&
-            err !== null &&
-            'message' in err &&
-            typeof (err as { message?: unknown }).message === 'string'
+          err !== null &&
+          'message' in err &&
+          typeof (err as { message?: unknown }).message === 'string'
           ? (err as { message: string }).message
           : '';
   const combined = `${name} ${rawMsg}`.toLowerCase();
@@ -116,8 +116,12 @@ function updatePaxgQuote(quotes: BootstrapResponse['markets']['quotes'], tick: L
 function applyVnTickToData(data: BootstrapResponse, tick: VnLiveTick): BootstrapResponse {
   const stock = data.hptIntel?.stock;
   const hptIntel = data.hptIntel && stock && tick.hpt
-    ? { ...data.hptIntel, stock: { ...stock, priceThousandVnd: tick.hpt.priceThousandVnd, changePercent: tick.hpt.changePercent,
-        volume: tick.hpt.volume ?? stock.volume, priceKind: 'trade' as const, updatedAt: tick.ts } }
+    ? {
+      ...data.hptIntel, stock: {
+        ...stock, priceThousandVnd: tick.hpt.priceThousandVnd, changePercent: tick.hpt.changePercent,
+        volume: tick.hpt.volume ?? stock.volume, priceKind: 'trade' as const, updatedAt: tick.ts
+      }
+    }
     : data.hptIntel;
   return { ...data, markets: applyVnTick(data.markets, tick), hptIntel };
 }
@@ -157,13 +161,13 @@ function replayRealtimeEvents(data: BootstrapResponse, events: readonly Realtime
           const tick = ticks.get(coin.symbol);
           return tick
             ? {
-                ...coin,
-                marketDataFetchedAt: coin.marketDataFetchedAt ?? coin.updatedAt,
-                priceUsd: tick.price,
-                changePercent24h: tick.changePercent24h,
-                updatedAt: event.ts,
-                retained: false,
-              }
+              ...coin,
+              marketDataFetchedAt: coin.marketDataFetchedAt ?? coin.updatedAt,
+              priceUsd: tick.price,
+              changePercent24h: tick.changePercent24h,
+              updatedAt: event.ts,
+              retained: false,
+            }
             : coin;
         });
         const quotes = updatePaxgQuote(current.markets.quotes, ticks.get('PAXG'), event.ts);
@@ -260,24 +264,37 @@ export function useMonitorData() {
         preloadedResp && preloadedResp.ok
           ? preloadedResp
           : await fetch('/api/bootstrap', {
-              signal: AbortSignal.timeout(20_000),
-              ...(silent ? { priority: 'low' as RequestPriority } : {}),
-            });
+            signal: AbortSignal.timeout(20_000),
+            ...(silent ? { priority: 'low' as RequestPriority } : {}),
+          });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const json = (await resp.json()) as BootstrapResponse;
       if (!mountedRef.current) return json;
       setData((prev) => {
         const preservedSitrep =
           prev?.aiSitrep?.format === 'daily-v2' &&
-          prev.aiSitrep.generatedAt > (json.aiSitrep?.generatedAt ?? 0)
+            prev.aiSitrep.generatedAt > (json.aiSitrep?.generatedAt ?? 0)
             ? prev.aiSitrep
             : json.aiSitrep;
         const preservedPortWatch = json.portWatch ?? prev?.portWatch;
+        const preservedSignalIntel =
+          prev?.signalIntel && prev.signalIntel.updatedAt > (json.signalIntel?.updatedAt ?? 0)
+            ? prev.signalIntel
+            : (json.signalIntel ?? prev?.signalIntel);
+        const preservedForecastVerification =
+          prev?.forecastVerification &&
+          prev.forecastVerification.updatedAt > (json.forecastVerification?.updatedAt ?? 0)
+            ? prev.forecastVerification
+            : (json.forecastVerification ?? prev?.forecastVerification);
         if (prev && prev.serverTime > json.serverTime) {
           return replayRealtimeEvents({
             ...json,
             aiSitrep: preservedSitrep,
             portWatch: preservedPortWatch,
+            ...(preservedSignalIntel ? { signalIntel: preservedSignalIntel } : {}),
+            ...(preservedForecastVerification
+              ? { forecastVerification: preservedForecastVerification }
+              : {}),
             serverTime: prev.serverTime,
             layers: { ...json.layers, vessels: prev.layers.vessels, earthquakes: prev.layers.earthquakes },
             markets: { ...json.markets, ...prev.markets, macro: json.markets.macro },
@@ -286,7 +303,15 @@ export function useMonitorData() {
             health: prev.health,
           }, events, json.serverTime);
         }
-        return replayRealtimeEvents({ ...json, aiSitrep: preservedSitrep, portWatch: preservedPortWatch }, events);
+        return replayRealtimeEvents({
+          ...json,
+          aiSitrep: preservedSitrep,
+          portWatch: preservedPortWatch,
+          ...(preservedSignalIntel ? { signalIntel: preservedSignalIntel } : {}),
+          ...(preservedForecastVerification
+            ? { forecastVerification: preservedForecastVerification }
+            : {}),
+        }, events);
       });
       setError(null);
       return json;
@@ -420,6 +445,12 @@ export function useMonitorData() {
           predictions: fast.predictions ?? prev.predictions,
           googleTrends: fast.googleTrends === null ? undefined : fast.googleTrends ?? prev.googleTrends,
           health: fast.health,
+          ...(fast.signalIntel || prev.signalIntel
+            ? { signalIntel: fast.signalIntel ?? prev.signalIntel }
+            : {}),
+          ...(fast.forecastVerification || prev.forecastVerification
+            ? { forecastVerification: fast.forecastVerification ?? prev.forecastVerification }
+            : {}),
         }, events);
       });
     } catch (err) {
@@ -532,9 +563,9 @@ export function useMonitorData() {
             setData((prev) =>
               prev
                 ? {
-                    ...prev,
-                    layers: { ...prev.layers, vessels: ev.vessels },
-                  }
+                  ...prev,
+                  layers: { ...prev.layers, vessels: ev.vessels },
+                }
                 : prev,
             );
           } else if (ev.type === 'polymarket_update') {
@@ -901,6 +932,8 @@ export function useMonitorData() {
 
   return {
     data,
+    signalIntel: data?.signalIntel,
+    forecastVerification: data?.forecastVerification,
     filteredData,
     loading,
     error,

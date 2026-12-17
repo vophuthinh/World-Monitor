@@ -653,12 +653,12 @@ export interface LeadingCompassSignal {
   id: string;
   label: string;
   category:
-    | 'liquidity'
-    | 'credit_rates'
-    | 'cycle_tech'
-    | 'recession_watch'
-    | 'market_trend'
-    | 'valuation_breadth';
+  | 'liquidity'
+  | 'credit_rates'
+  | 'cycle_tech'
+  | 'recession_watch'
+  | 'market_trend'
+  | 'valuation_breadth';
   valueDisplay: string;
   subtext: string;
   signalBadge: string;
@@ -1254,36 +1254,6 @@ export type NewsStreamSource =
   | 'bluesky'
   | 'reddit';
 
-export type VnSectorId =
-  | 'banking'
-  | 'securities'
-  | 'real_estate'
-  | 'industrial_parks'
-  | 'steel_materials'
-  | 'oil_gas'
-  | 'power_utilities'
-  | 'ports_logistics'
-  | 'tech_telecom'
-  | 'retail_consumer'
-  | 'export_agri';
-
-export type MacroImpactTag =
-  | 'rates'
-  | 'fx'
-  | 'cpi_fuel'
-  | 'trade_tariff'
-  | 'cyber_breach'
-  | 'policy_reg'
-  | 'semi_ai'
-  | 'geopolitics';
-
-export type StoryLifecyclePhase =
-  | 'emerging'
-  | 'accelerating'
-  | 'peaking'
-  | 'resurgent'
-  | 'steady';
-
 export interface NewsItem {
   id: string;
   title: string;
@@ -1299,14 +1269,6 @@ export interface NewsItem {
   matchedLocation?: string;
   corroborationCount?: number;
   corroboratedSources?: string[];
-  tickers?: string[];
-  sectors?: VnSectorId[];
-  sentimentScore?: number;
-  impactTags?: MacroImpactTag[];
-  firstSeenAt?: number;
-  lastCorroboratedAt?: number;
-  velocityPerHour?: number;
-  lifecycle?: StoryLifecyclePhase;
 }
 
 export interface NewsStreamStats {
@@ -1703,6 +1665,80 @@ export interface ChokepointMarketImpact {
   vnStockImpact: string;
 }
 
+export type ForecastVerificationDomain =
+  | 'vn_gdp'
+  | 'vn_cpi'
+  | 'vn_exports'
+  | 'vn_market_5d'
+  | 'corridor_72h'
+  | 'cyber_7d'
+  | 'prediction_polymarket'
+  | 'prediction_kalshi'
+  | 'prediction_manifold'
+  | 'prediction_metaculus';
+
+export interface SectorSignalPulse {
+  sector: VnSectorId;
+  mentionCount24h: number;
+  mentionZScore: number;
+  netSentiment: number;
+  topTickers: string[];
+  emergingStories: number;
+}
+
+export interface PredictionShiftItem {
+  id: string;
+  source: 'polymarket' | 'kalshi' | 'manifold' | 'metaculus';
+  title: string;
+  titleVi?: string;
+  currentProbPct: number;
+  delta6hPct?: number;
+  delta24hPct?: number;
+  url?: string;
+}
+
+export interface WorkstationDelta24h {
+  vnIndexChangePct?: number;
+  usdVndChangePct?: number;
+  compassScoreDelta?: number;
+  vnMacroScoreDelta?: number;
+  portWatchTradeDeltaPct?: number;
+  spillingDamCount: number;
+  newlySpillingDams: string[];
+  activeKevCount: number;
+  emergingStoryCount: number;
+}
+
+export interface WorkstationSignalSnapshot {
+  updatedAt: number;
+  bucketCount: number;
+  sectorPulses: SectorSignalPulse[];
+  impactTagZScores: Partial<Record<MacroImpactTag, number>>;
+  predictionShifts: PredictionShiftItem[];
+  delta24h: WorkstationDelta24h;
+}
+
+export interface ForecastDomainAccuracy {
+  domain: ForecastVerificationDomain;
+  kind: 'continuous' | 'probability';
+  evaluatedCount: number;
+  pendingCount: number;
+  modelMae?: number;
+  baselineMae?: number;
+  beatsBaseline?: boolean;
+  brierScore?: number;
+  baselineBrier?: number;
+  hitRatePct?: number;
+  lastEvaluatedAt?: number;
+}
+
+export interface ForecastVerificationSummary {
+  updatedAt: number;
+  totalRecorded: number;
+  totalEvaluated: number;
+  byDomain: Partial<Record<ForecastVerificationDomain, ForecastDomainAccuracy>>;
+}
+
 export interface LiveDynamicLayers {
   vessels: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
@@ -1735,6 +1771,8 @@ export interface BootstrapResponse {
   portWatch?: PortWatchSnapshot;
   aiSitrep?: AiSitrepSnapshot;
   regimeHistory?: RegimeHistoryPoint[];
+  signalIntel?: WorkstationSignalSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
 }
 
 export interface LiveFastResponse {
@@ -1760,6 +1798,8 @@ export interface LiveFastResponse {
   spaceWeather?: SpaceWeatherSnapshot;
   cloudflareRadar?: CloudflareRadarSnapshot;
   health: SourceHealth[];
+  signalIntel?: WorkstationSignalSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
 }
 
 export interface VnLiveStockTick {
@@ -1798,49 +1838,49 @@ export interface BreakingAlertItem {
 
 export type RealtimeServerEvent =
   | {
-      type: 'connected';
-      serverTime: number;
-      aisStreamConfigured: boolean;
-    }
+    type: 'connected';
+    serverTime: number;
+    aisStreamConfigured: boolean;
+  }
   | {
-      type: 'vn_tick';
-      tick: VnLiveTick;
-      ts: number;
-    }
+    type: 'vn_tick';
+    tick: VnLiveTick;
+    ts: number;
+  }
   | {
-      type: 'price_tick';
-      ticks: LivePriceTick[];
-      ts: number;
-    }
+    type: 'price_tick';
+    ticks: LivePriceTick[];
+    ts: number;
+  }
   | {
-      type: 'vessels_update';
-      vessels: GeoPointFeature[];
-      ts: number;
-    }
+    type: 'vessels_update';
+    vessels: GeoPointFeature[];
+    ts: number;
+  }
   | {
-      type: 'collector_sync';
-      collectorId: CollectorId;
-      health: SourceHealth[];
-      ts: number;
-    }
+    type: 'collector_sync';
+    collectorId: CollectorId;
+    health: SourceHealth[];
+    ts: number;
+  }
   | {
-      type: 'breaking_alert';
-      alert: BreakingAlertItem;
-    }
+    type: 'breaking_alert';
+    alert: BreakingAlertItem;
+  }
   | {
-      type: 'news_prepend';
-      items: NewsItem[];
-      stats: NewsStreamStats;
-      ts: number;
-    }
+    type: 'news_prepend';
+    items: NewsItem[];
+    stats: NewsStreamStats;
+    ts: number;
+  }
   | {
-      type: 'polymarket_update';
-      predictions: PredictionItem[];
-      flashedIds?: Record<string, 'up' | 'down'>;
-      ts: number;
-    }
+    type: 'polymarket_update';
+    predictions: PredictionItem[];
+    flashedIds?: Record<string, 'up' | 'down'>;
+    ts: number;
+  }
   | {
-      type: 'google_trends_update';
-      googleTrends: GoogleTrendsSnapshot;
-      ts: number;
-    };
+    type: 'google_trends_update';
+    googleTrends: GoogleTrendsSnapshot;
+    ts: number;
+  };

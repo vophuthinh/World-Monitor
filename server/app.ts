@@ -15,6 +15,7 @@ import type {
   AiSitrepSnapshot,
   BootstrapResponse,
   CloudflareRadarSnapshot,
+  ForecastVerificationSummary,
   GeoPointFeature,
   GoogleTrendsSnapshot,
   TechEventsSnapshot,
@@ -32,6 +33,7 @@ import type {
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
   VietnamEnvSnapshot,
+  WorkstationSignalSnapshot,
 } from '@shared/types';
 import type { CollectorScheduler } from './cache/scheduler';
 import { sanitizeSourceError } from './cache/snapshot-store';
@@ -48,7 +50,9 @@ import {
 import { lookupLiveIocOrCve } from './lib/ioc-scanner';
 import { buildMarketingBrief } from './lib/marketing-brief';
 import { setBounded } from './lib/bounded-map';
+import type { ForecastVerificationLedger } from './lib/forecast-ledger';
 import type { RegimeHistoryLedger } from './lib/regime-ledger';
+import type { SignalHistoryLedger } from './lib/signal-ledger';
 import { RealtimeHub, encodeSseEventFrame } from './realtime/hub';
 
 /** Cap on simultaneous live (SSE) connections; the API has no login, so anyone on the network can open one. */
@@ -153,6 +157,10 @@ export function createApp(
     getUnifiedNews?: () => NewsItem[];
     getNewsStreamStats?: () => NewsStreamStats;
     regimeLedger?: RegimeHistoryLedger;
+    signalLedger?: SignalHistoryLedger;
+    forecastLedger?: ForecastVerificationLedger;
+    getSignalIntel?: () => WorkstationSignalSnapshot | undefined;
+    getForecastVerification?: () => ForecastVerificationSummary | undefined;
   } = {},
 ): Hono {
   const app = new Hono();
@@ -662,6 +670,15 @@ export function createApp(
       regimeHistory: options.regimeLedger
         ? options.regimeLedger.getHistory()
         : undefined,
+      ...(() => {
+        const signalIntel = options.getSignalIntel?.() ?? options.signalLedger?.getLatestSnapshot();
+        const forecastVerification =
+          options.getForecastVerification?.() ?? options.forecastLedger?.getSummary(now);
+        return {
+          ...(signalIntel ? { signalIntel } : {}),
+          ...(forecastVerification ? { forecastVerification } : {}),
+        };
+      })(),
     };
 
     return c.json(payload);
@@ -711,6 +728,15 @@ export function createApp(
         return h?.status === 'stale' || h?.status === 'error' ? { ...snap, retained: true } : snap;
       })(),
       health: store.getAllHealth(now),
+      ...(() => {
+        const signalIntel = options.getSignalIntel?.() ?? options.signalLedger?.getLatestSnapshot();
+        const forecastVerification =
+          options.getForecastVerification?.() ?? options.forecastLedger?.getSummary(now);
+        return {
+          ...(signalIntel ? { signalIntel } : {}),
+          ...(forecastVerification ? { forecastVerification } : {}),
+        };
+      })(),
     };
 
     return c.json(payload);
