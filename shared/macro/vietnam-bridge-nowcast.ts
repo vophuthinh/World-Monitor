@@ -293,6 +293,29 @@ const INFLATIONARY_CUE_RE =
 const DISINFLATIONARY_CUE_RE =
   /hạ nhiệt|giảm sâu|giảm mạnh|hạ giá|giảm giá|dư cung|cool|cools|cooling|ease|eases|drop|drops|fall|falls|lower/iu;
 
+/**
+ * Pass-through weights for the CPI bridge, in percentage points of YoY CPI.
+ * shortcut: hand-set, not fitted to history; refit against NSO monthly CPI once enough bridged months are in the forecast ledger.
+ */
+const CPI_BRIDGE_COEFFS = {
+  fuelPassThroughPerPct: 0.052,
+  crudeChangeWeight: 0.45,
+  fxPassThroughPerPct: 4.5,
+  interbankGapWeight: 0.06,
+  depositGapWeight: 0.08,
+  newsZWeight: 0.065,
+  newsDirectWeight: 0.11,
+} as const;
+
+/**
+ * The three CPI paths all start from the same latest value, so their spread understates the error.
+ * Sigma follows the holdout error of the World Bank model (MAE x 1.25 ~ sigma for a normal error) and
+ * only widens when the paths disagree more than that.
+ */
+function cpiSigma(min: number, max: number, holdoutMae: number): number {
+  return Math.max(0.25, 1.25 * holdoutMae, 0.5 * (max - min));
+}
+
 function computeCpiNewsAndEnvImpulse(
   enrichedNews: readonly EnrichedBridgeNews[],
   signalIntel: WorkstationSignalSnapshot | null | undefined,
@@ -325,11 +348,11 @@ function computeCpiNewsAndEnvImpulse(
   let newsTerm = 0;
   if (typeof cpiZ === 'number' && Number.isFinite(cpiZ) && Math.abs(cpiZ) > 0.05) {
     const dir = netInflationDirection !== 0 ? netInflationDirection : cpiZ > 0 ? 0.5 : 0;
-    newsTerm = Math.max(0, cpiZ) * dir * 0.065;
+    newsTerm = Math.max(0, cpiZ) * dir * CPI_BRIDGE_COEFFS.newsZWeight;
   }
   if (cpiItems.length > 0) {
-    const directClusterTerm = netInflationDirection * Math.min(1, weightSum / 5) * 0.11;
-    newsTerm = Math.abs(directClusterTerm) > Math.abs(newsTerm) ? (newsTerm * 0.4 + directClusterTerm * 0.75) : (newsTerm + directClusterTerm * 0.35);
+    const directClusterTerm = netInflationDirection * Math.min(1, weightSum / 5) * CPI_BRIDGE_COEFFS.newsDirectWeight;
+    newsTerm = 0.4 * newsTerm + 0.6 * directClusterTerm;
   }
 
   // EVN hydropower useful storage & active flood/typhoon disruption
@@ -388,7 +411,7 @@ function computeTradeTariffNewsImpulse(
     zTerm = tradeZ * netSentiment * 0.14;
   }
   const directTerm = weightSum > 0 ? netSentiment * Math.min(1, weightSum / 5) * 0.12 : 0;
-  const combined = zTerm !== 0 ? zTerm * 0.75 + directTerm * 0.35 : directTerm;
+  const combined = zTerm !== 0 ? zTerm * 0.6 + directTerm * 0.4 : directTerm;
   return clamp(combined, -0.25, 0.25);
 }
 
@@ -397,11 +420,11 @@ function computeGlobalPredictionGrowthImpulse(
   predictions: readonly PredictionItem[] | undefined,
 ): number {
   let impulse = 0;
-  const candidates: Array<{ title: string; probPct: number }> = [];
+  const candidates: Array<{ title: string; probPct: number; volume: number }> = [];
 
   for (const shift of signalIntel?.predictionShifts ?? []) {
     if (Number.isFinite(shift.currentProbPct)) {
-      candidates.push({ title: shift.title, probPct: shift.currentProbPct });
+      candidates.push({ title: shift.title, probPct: shift.currentProbPct, volume: 0 });
     }
   }
   for (const pred of predictions ?? []) {
@@ -409,9 +432,12 @@ function computeGlobalPredictionGrowthImpulse(
       candidates.push({
         title: `${pred.title} ${pred.outcomeLabel ?? ''}`,
         probPct: pred.yesPercent,
+        volume: Number.isFinite(pred.volumeUsd) ? pred.volumeUsd : 0,
       });
     }
   }
+  // The first title match is not the best one: prefer the most liquid contract.
+  candidates.sort((a, b) => b.volume - a.volume);
 
   for (const item of candidates) {
     const lower = item.title.toLowerCase();
@@ -622,15 +648,13 @@ export function buildVietnamMacroBridgeForecard(inputs: VietnamBridgeInputs): Vi
   let fuelImpulseRaw = 0;
   if (ron95) {
     if (typeof ron95.changeVnd === 'number' && Number.isFinite(ron95.changeVnd) && ron95.changeVnd !== 0) {
-      fuelImpulseRaw += ((ron95.changeVnd / Math.max(10_000, ron95.zone1Vnd)) * 100) * 0.052;
-    } else {
-      fuelImpulseRaw += (((ron95.zone1Vnd - 20_800) / 20_800) * 100) * 0.015;
+      fuelImpulseRaw += ((ron95.changeVnd / Math.max(10_000, ron95.zone1Vnd)) * 100) * CPI_BRIDGE_COEFFS.fuelPassThroughPerPct;
     }
+    // No level term when there is no price change: year-on-year CPI already contains today's price level.
   }
   if (brent) {
-    const crudeLevelTerm = ((brent.price - 75) / 75) * 0.14;
-    const crudeChangeTerm = ((brent.changePercent24h ?? 0) / 100) * 0.45;
-    fuelImpulseRaw += clamp(crudeLevelTerm + crudeChangeTerm, -0.12, 0.16);
+    const crudeChangeTerm = ((brent.changePercent24h ?? 0) / 100) * CPI_BRIDGE_COEFFS.crudeChangeWeight;
+    fuelImpulseRaw += clamp(crudeChangeTerm, -0.12, 0.16);
   }
   const fuelImpulsePp = round2(clamp(fuelImpulseRaw, -0.35, 0.45));
 
@@ -641,7 +665,7 @@ export function buildVietnamMacroBridgeForecard(inputs: VietnamBridgeInputs): Vi
     usdVnd !== undefined
       ? round2(
           clamp(
-            ((usdVnd - VN_MACRO_CALIBRATION.usdVndCenter) / VN_MACRO_CALIBRATION.usdVndCenter) * 4.5,
+            ((usdVnd - VN_MACRO_CALIBRATION.usdVndCenter) / VN_MACRO_CALIBRATION.usdVndCenter) * CPI_BRIDGE_COEFFS.fxPassThroughPerPct,
             -0.20,
             0.35,
           ),
@@ -657,7 +681,7 @@ export function buildVietnamMacroBridgeForecard(inputs: VietnamBridgeInputs): Vi
   const deposit12mRate = getUsableMacroNumber(pulse, 'depositRate12mPct', now);
   const ibGap = interbankRate !== undefined ? interbankRate - VN_MACRO_CALIBRATION.interbankCenterPct : 0;
   const depGap = deposit12mRate !== undefined ? deposit12mRate - VN_MACRO_CALIBRATION.depositRate12mCenterPct : 0;
-  const financialRatesPp = round2(clamp(-(ibGap * 0.06 + depGap * 0.08), -0.20, 0.25));
+  const financialRatesPp = round2(clamp(-(ibGap * CPI_BRIDGE_COEFFS.interbankGapWeight + depGap * CPI_BRIDGE_COEFFS.depositGapWeight), -0.20, 0.25));
 
   let cpiEnsemble: VietnamCpiEnsemble;
   if (!wbCpiBeatsBaseline && wbCpi) {
@@ -698,7 +722,7 @@ export function buildVietnamMacroBridgeForecard(inputs: VietnamBridgeInputs): Vi
       const max = round2(Math.max(m1, m2, m3));
       const mean = clamp(round2(0.4 * m1 + 0.4 * m2 + 0.2 * m3), min, max);
       const maeForSigma = wbCpi && wbCpi.modelMae > 0 ? wbCpi.modelMae : 0.3;
-      const sigma = Math.max(0.18, 0.5 * (max - min) + 0.8 * maeForSigma);
+      const sigma = cpiSigma(min, max, maeForSigma);
       const probAboveTargetPct = Math.round(
         clamp(normalCdf((mean - VN_CPI_TARGET_PCT) / sigma) * 100, 0, 99),
       );
@@ -743,7 +767,7 @@ export function buildVietnamMacroBridgeForecard(inputs: VietnamBridgeInputs): Vi
       const max = round2(Math.max(m1, m2, m3));
       const mean = clamp(round2(0.4 * m1 + 0.4 * m2 + 0.2 * m3), min, max);
       const maeForSigma = wbCpi.modelMae > 0 ? wbCpi.modelMae : 0.3;
-      const sigma = Math.max(0.18, 0.5 * (max - min) + 0.8 * maeForSigma);
+      const sigma = cpiSigma(min, max, maeForSigma);
       const probAboveTargetPct = Math.round(
         clamp(normalCdf((mean - VN_CPI_TARGET_PCT) / sigma) * 100, 0, 99),
       );

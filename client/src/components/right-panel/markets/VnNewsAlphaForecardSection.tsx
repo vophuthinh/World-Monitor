@@ -316,6 +316,11 @@ export function VnNewsAlphaForecardSection({
         </div>
       </div>
 
+      <p className="mt-1.5 text-[11px] leading-snug text-slate-400">
+        Mô tả trạng thái tin tức và dòng tiền hiện tại, không phải tín hiệu mua/bán: backtest HOSE 12/2024–12/2026 cho thấy
+        điểm dòng tiền không có giá trị dự báo lợi suất.
+      </p>
+
       {/* Market Outlook & Derivatives Confirmation Strip */}
       <div className="mt-2.5 rounded-md border border-slate-800 bg-slate-900/65 p-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">

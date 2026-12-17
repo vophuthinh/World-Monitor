@@ -101,13 +101,14 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
                       </span>
                       {typeof outlook.confidencePct === 'number' && Number.isFinite(outlook.confidencePct) && (
                         <span
+                          title="Chỉ số tổng hợp 0–100 từ Forecard, không phải xác suất đã hiệu chỉnh"
                           className={`rounded border px-1.5 py-0.5 font-semibold tabular-nums ${
                             outlook.confidencePct >= 70
                               ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
                               : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-200'
                           }`}
                         >
-                          {Math.round(outlook.confidencePct)}%
+                          {Math.round(outlook.confidencePct)}/100
                         </span>
                       )}
                     </div>

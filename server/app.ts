@@ -324,7 +324,25 @@ export function createApp(
   let vietnamForecastFailedAt = 0;
   const VIETNAM_FORECAST_FAIL_COOLDOWN_MS = 10_000;
 
+  // The bridge is the same for a minute; recomputing it per request also rewrote the ledger on every hit.
+  const VIETNAM_BRIDGE_TTL_MS = 60_000;
+  let vietnamBridgeMemo:
+    | { base: Awaited<ReturnType<typeof fetchVietnamForecasts>>; at: number; payload: unknown }
+    | undefined;
+
   const buildVietnamForecastPayload = (
+    base: Awaited<ReturnType<typeof fetchVietnamForecasts>>,
+    now: number,
+  ) => {
+    if (vietnamBridgeMemo && vietnamBridgeMemo.base === base && now - vietnamBridgeMemo.at < VIETNAM_BRIDGE_TTL_MS) {
+      return vietnamBridgeMemo.payload as ReturnType<typeof computeVietnamForecastPayload>;
+    }
+    const payload = computeVietnamForecastPayload(base, now);
+    vietnamBridgeMemo = { base, at: now, payload };
+    return payload;
+  };
+
+  const computeVietnamForecastPayload = (
     base: Awaited<ReturnType<typeof fetchVietnamForecasts>>,
     now: number,
   ) => {
@@ -404,7 +422,7 @@ export function createApp(
       } finally {
         vietnamForecastRequest = undefined;
       }
-      return c.json(buildVietnamForecastPayload(vietnamForecastCache, now));
+      return c.json(buildVietnamForecastPayload(vietnamForecastCache, Date.now()));
     } catch (error) {
       vietnamForecastFailedAt = Date.now();
       console.error('[vietnam-forecast]', sanitizeSourceError(error));

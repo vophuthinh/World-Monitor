@@ -148,6 +148,12 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
         unified.length > 0 ? unified : (store.get<NewsItem[]>('rss-news', now) ?? []);
       signalLedger.ingestStoreSnapshot(store, resolvedNews, regimeLedger, now);
       forecastLedger.evaluateStoreOutcomes(store, now);
+      try {
+        forecastLedger.evaluateStoreCorridors(store, resolvedNews, now);
+        forecastLedger.evaluateStoreCyber(store, now);
+      } catch (error) {
+        console.warn('[forecast-ledger] corridor', error instanceof Error ? error.message : String(error));
+      }
     }
 
     void telegramAlerter.evaluateCollectorUpdate(id, store);

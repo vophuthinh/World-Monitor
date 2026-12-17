@@ -149,7 +149,10 @@ export function parsePolicyEffectiveDateMs(effectiveDate?: string): number | nul
     const month = Number(exactMatch[2]);
     const year = Number(exactMatch[3]);
     if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-    return Date.UTC(year, month - 1, day) - VN_TZ_OFFSET_MS;
+    const utc = Date.UTC(year, month - 1, day);
+    // 31/02 would roll over into March: reject dates the calendar does not have
+    if (new Date(utc).getUTCDate() !== day) return null;
+    return utc - VN_TZ_OFFSET_MS;
   }
   const monthMatch = /^Tháng\s+(\d{1,2})[/-](20\d{2})$/i.exec(trimmed);
   if (monthMatch) {

@@ -84,24 +84,26 @@ afterEach(() => {
 });
 
 describe('Task 2A · computeRollingZScore & SignalHistoryLedger (90-Day Time-Series & Delta Engine)', () => {
-  it('computes safe Welford rolling Z-scores with <4 guard, std=0 guard, and [-4, 4] clamping', () => {
+  it('computes safe Welford rolling Z-scores with <7 guard, std=0 guard, and [-4, 4] clamping', () => {
     expect(computeRollingZScore(10, [])).toBe(0);
-    expect(computeRollingZScore(10, [2, 3, 4])).toBe(0);
+    expect(computeRollingZScore(10, [2, 3, 4, 5, 6, 7])).toBe(0);
     expect(computeRollingZScore(Number.NaN, [1, 2, 3, 4, 5])).toBe(0);
 
     // Zero variance (including floating-point repeat values)
-    expect(computeRollingZScore(5, [5, 5, 5, 5, 5])).toBe(0);
-    expect(computeRollingZScore(0.3, [0.3, 0.3, 0.3, 0.3])).toBe(0);
-    expect(computeRollingZScore(3, [5, 5, 5, 5])).toBe(0);
-    expect(computeRollingZScore(8, [5, 5, 5, 5])).toBe(2);
+    expect(computeRollingZScore(5, [5, 5, 5, 5, 5, 5, 5])).toBe(0);
+    expect(computeRollingZScore(0.3, [0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3])).toBe(0);
+    expect(computeRollingZScore(3, [5, 5, 5, 5, 5, 5, 5])).toBe(0);
+    // A flat history (sparse counts) must not turn the first non-zero value into a signal
+    expect(computeRollingZScore(1, [0, 0, 0, 0, 0, 0, 0])).toBe(0);
+    expect(computeRollingZScore(8, [5, 5, 5, 5, 5, 5, 5])).toBe(0);
 
     // Normal series & extreme spike clamping
-    const zNormal = computeRollingZScore(16, [8, 10, 12, 9, 11, 10]);
+    const zNormal = computeRollingZScore(16, [8, 10, 12, 9, 11, 10, 10]);
     expect(zNormal).toBeGreaterThan(2.5);
     expect(zNormal).toBeLessThanOrEqual(4);
 
-    expect(computeRollingZScore(1000, [10, 11, 9, 10, 10.5, 9.5])).toBe(4);
-    expect(computeRollingZScore(-1000, [10, 11, 9, 10, 10.5, 9.5])).toBe(-4);
+    expect(computeRollingZScore(1000, [10, 11, 9, 10, 10.5, 9.5, 10])).toBe(4);
+    expect(computeRollingZScore(-1000, [10, 11, 9, 10, 10.5, 9.5, 10])).toBe(-4);
   });
 
   it('compacts hourly buckets older than 168h into ICT daily buckets capped at 83 days (90d total) and persists atomically', () => {
@@ -141,13 +143,14 @@ describe('Task 2A · computeRollingZScore & SignalHistoryLedger (90-Day Time-Ser
                 lifecycle: i < 2 ? 'emerging' : 'accelerating',
               }),
             )
-          : [
+          : // Every third hour carries 2 stories: a perfectly flat history has no spread, so it yields no Z-score
+            Array.from({ length: h % 3 === 0 ? 2 : 1 }, (_, i) =>
               makeNewsItem({
-                id: `bank-h-${h}`,
-                title: 'Ngân hàng thương mại giữ ổn định thanh khoản liên ngân hàng',
-                publishedAt: ts - 60_000,
+                id: `bank-h-${h}-${i}`,
+                title: `Ngân hàng thương mại giữ ổn định thanh khoản liên ngân hàng ${i}`,
+                publishedAt: ts - 60_000 - i,
               }),
-            ];
+            );
       ledger.ingestStoreSnapshot(store, newsBatch, undefined, ts);
     }
 
@@ -676,6 +679,9 @@ describe('Task 2B · ForecastVerificationLedger (MAE vs Naive Baseline & Brier S
     expect(forecastLedger.resolveByTarget('prediction_kalshi', 'kxfed-dec', 1, t0 + 12 * HOUR_MS, false)).toBe(1);
     expect(forecastLedger.resolveByTarget('prediction_kalshi', 'kxai-q4', 0, t0 + 12 * HOUR_MS, false)).toBe(1);
 
+    // Writes are debounced; flush before reading the file back
+    forecastLedger.flush();
+
     // Reload from disk and verify exact MAE & Brier calculations
     const reloaded = new ForecastVerificationLedger(cacheDir);
     const summary = reloaded.getSummary(horizonDay10 + 2 * HOUR_MS);
@@ -858,12 +864,57 @@ describe('Task 2B · ForecastVerificationLedger (MAE vs Naive Baseline & Brier S
     );
 
     const sum5d = forecastLedger.evaluateStoreOutcomes(store, t5d);
-    expect(sum5d.byDomain.prediction_polymarket?.evaluatedCount).toBe(1);
-    expect(sum5d.byDomain.prediction_polymarket?.brierScore).toBeCloseTo(0.0625, 4); // (0.75 - 1)^2
-    expect(sum5d.byDomain.prediction_polymarket?.beatsBaseline).toBe(true);
+    // A price at 99% / 1% before the contract's end date is not a settlement: nothing is scored yet
+    expect(sum5d.byDomain.prediction_polymarket?.evaluatedCount).toBe(0);
+    expect(sum5d.byDomain.prediction_manifold?.evaluatedCount).toBe(0);
 
-    expect(sum5d.byDomain.prediction_manifold?.evaluatedCount).toBe(1);
-    expect(sum5d.byDomain.prediction_manifold?.brierScore).toBeCloseTo(0.0625, 4); // (0.25 - 0)^2
+    // After the end dates (polymarket 2026-12-25, manifold fallback t0 + 30d) the extreme price settles them
+    const tEnd = t0 + 31 * DAY_MS;
+    store.set<PredictionItem[]>(
+      'polymarket',
+      [
+        {
+          id: 'pm-open-1',
+          title: 'Will tariff pause pass?',
+          category: 'geopolitics',
+          yesPercent: 99,
+          volumeUsd: 2_000_000,
+          liquidityUsd: 400_000,
+          endDate: '2026-12-25T00:00:00Z',
+          url: 'https://polymarket.com/event/pm-open-1',
+          updatedAt: tEnd,
+        },
+      ],
+      12 * HOUR_MS,
+      1,
+      tEnd,
+    );
+    store.set<AiForecastsSnapshot>(
+      'ai-forecasts',
+      {
+        markets: [
+          {
+            id: 'manifold:ai-open-1',
+            source: 'manifold',
+            title: 'Open weight model tops Arena?',
+            theme: 'labs',
+            prob: 0.01,
+            url: 'https://manifold.markets/ai-open-1',
+          },
+        ],
+        briefs: [],
+        updatedAt: tEnd,
+      },
+      12 * HOUR_MS,
+      1,
+      tEnd,
+    );
+    const sumEnd = forecastLedger.evaluateStoreOutcomes(store, tEnd);
+    expect(sumEnd.byDomain.prediction_polymarket?.evaluatedCount).toBe(1);
+    expect(sumEnd.byDomain.prediction_polymarket?.brierScore).toBeCloseTo(0.0625, 4); // (0.75 - 1)^2
+    expect(sumEnd.byDomain.prediction_polymarket?.beatsBaseline).toBe(true);
+    expect(sumEnd.byDomain.prediction_manifold?.evaluatedCount).toBe(1);
+    expect(sumEnd.byDomain.prediction_manifold?.brierScore).toBeCloseTo(0.0625, 4); // (0.25 - 0)^2
 
     expect(sum5d.byDomain.vn_market_5d?.evaluatedCount).toBe(1);
     expect(sum5d.byDomain.vn_market_5d?.pendingCount).toBe(1); // new daily forecast recorded at t5d

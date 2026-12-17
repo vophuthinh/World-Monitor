@@ -518,7 +518,10 @@ export function extractVnTickers(title: string): string[] {
   }
   for (const m of title.matchAll(CODE_RE)) {
     const code = m[1];
-    if (!NOT_TICKERS.has(code)) {
+    // A bare bracket also wraps foreign tickers ("Apple (AAP)"): it needs a code from the VN map.
+    // An exchange prefix ("(HOSE: XYZ)"), "cổ phiếu" or "mã" already says the code is Vietnamese.
+    const bareBracket = m[0].startsWith('(') && !/^\(\s*(?:HOSE|HNX|UPCOM):/i.test(m[0]);
+    if (!NOT_TICKERS.has(code) && (!bareBracket || Object.hasOwn(VN_TICKER_SECTOR_MAP, code))) {
       matches.push({ index: m.index ?? 0, ticker: code });
     }
   }

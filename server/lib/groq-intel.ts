@@ -1,12 +1,14 @@
-import { buildVietnamCyberForecard } from '@shared/cyber-ai-forecard';
-import { buildHptExecutiveForecard } from '@shared/hpt-forecard';
-import { buildCorridorEscalationForecard } from '@shared/intel-forecard';
+import {
+  buildCorridorForecardMemo,
+  buildHptExecutiveForecardMemo,
+  buildVietnamCyberForecardMemo,
+  buildVietnamPolicyForecardMemo,
+  buildVnNewsAlphaForecardMemo,
+} from './forecard-memo';
 import { selectTopHotPolymarket } from '@shared/intelligence';
 import { evaluateInvestmentCompass, evaluateMacroHealth } from '@shared/macro-health';
 import { isUsableFredObservation } from '@shared/macro/observation-freshness';
-import { buildVietnamPolicyForecard } from '@shared/policy-forecard';
 import { sanitizeSeaSovereigntyText } from '@shared/registries/vietnam-sovereignty';
-import { buildVnNewsAlphaForecard } from '@shared/vn-news-alpha-forecard';
 import type {
   AiAskResponse,
   AiBubbleSnapshot,
@@ -83,6 +85,13 @@ function cleanModelOutput(raw: string): string {
  */
 const AI_BANNED_TERMS_RE =
   /AIRCRAFT_SENTINEL|VESSEL_SENTINEL|Máy\s*bay\s*QS|Tàu\s*AIS|DEFCON|máy\s*bay|sân\s*bay|AIRCRAFT\w*|VESSEL\w*/gi;
+
+const AI_BANNED_TEST_RE = new RegExp(AI_BANNED_TERMS_RE.source, 'i');
+
+/** News titles are dropped whole: stripping single words ("oil vessels attacked" -> "oil attacked") changes the meaning. */
+function dropBannedItems<T>(items: readonly T[], textOf: (item: T) => string): T[] {
+  return items.filter((item) => !AI_BANNED_TEST_RE.test(textOf(item)));
+}
 
 function scrubAiBannedTerms(raw: string): string {
   return raw.replace(AI_BANNED_TERMS_RE, '').replace(/\s{2,}/g, ' ').trim();
@@ -564,7 +573,7 @@ export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now()):
   if (geopolitics.length > 0) {
     lines.push(
       `[ĐỊA CHÍNH TRỊ GDELT] ${scrubAiBannedTerms(
-        geopolitics
+        dropBannedItems(geopolitics, (g) => g.title)
           .slice(0, 3)
           .map((g) => g.title)
           .join(' | '),
@@ -672,7 +681,7 @@ export function buildMonitorLiveContext(store: SnapshotStore, now = Date.now()):
   if (news.length > 0) {
     lines.push(
       `[TIN NÓNG OSINT] ${scrubAiBannedTerms(
-        news
+        dropBannedItems(news, (n) => `${n.title} ${n.titleVi ?? ''}`)
           .slice(0, 6)
           .map((n) => `[${n.source}] ${n.titleVi || n.title}`)
           .join(' | '),
@@ -707,7 +716,7 @@ function buildQuantitativeForecardContextLine(store: SnapshotStore, now: number)
 
   if (markets || news.length > 0 || (hptIntel?.items?.length ?? 0) > 0) {
     try {
-      const alpha = buildVnNewsAlphaForecard({
+      const alpha = buildVnNewsAlphaForecardMemo({
         now,
         news,
         hptItems: hptIntel?.items,
@@ -726,8 +735,8 @@ function buildQuantitativeForecardContextLine(store: SnapshotStore, now: number)
           topSectors ? `, ngành: ${topSectors}` : ''
         }${topStocks ? `, mã nổi bật: ${topStocks}` : ''}`,
       );
-    } catch {
-      // Partial mock store fixture guard
+    } catch (error) {
+      warnOutlookFailure('context-line', error);
     }
   }
 
@@ -740,7 +749,7 @@ function buildQuantitativeForecardContextLine(store: SnapshotStore, now: number)
     (vnEnv?.reservoirs?.length ?? 0) > 0
   ) {
     try {
-      const corridorFc = buildCorridorEscalationForecard({
+      const corridorFc = buildCorridorForecardMemo({
         now,
         news,
         portWatch,
@@ -749,7 +758,7 @@ function buildQuantitativeForecardContextLine(store: SnapshotStore, now: number)
         earthquakes,
         natural,
         gpsOutages,
-        vietnamEnv: vnEnv ? { ...vnEnv, airports: undefined } : null,
+        vietnamEnv: vnEnv ?? null,
         cloudflareRadar: cfRadar,
       });
       const topCorridors = [...corridorFc.corridors]
@@ -758,20 +767,20 @@ function buildQuantitativeForecardContextLine(store: SnapshotStore, now: number)
         .map((c) => {
           const safeName =
             c.id === 'vn-hydro-air' ? 'Thủy văn Hồ chứa EVN VN' : c.nameVi;
-          return `${safeName}: XS gián đoạn ${c.disruptionProb72hPct}% (${c.trajectoryLabelVi})`;
+          return `${safeName}: chỉ số rủi ro gián đoạn ${c.disruptionProb72hPct}/100 (${c.trajectoryLabelVi})`;
         })
         .join('; ');
       if (topCorridors) {
         parts.push(`Hành lang 72h: ${topCorridors}`);
       }
-    } catch {
-      // Partial mock store fixture guard
+    } catch (error) {
+      warnOutlookFailure('context-line', error);
     }
   }
 
   if (techCyber || cfRadar) {
     try {
-      const cyberFc = buildVietnamCyberForecard({
+      const cyberFc = buildVietnamCyberForecardMemo({
         now,
         techCyber,
         cloudflareRadar: cfRadar,
@@ -791,14 +800,14 @@ function buildQuantitativeForecardContextLine(store: SnapshotStore, now: number)
           leadCves ? `, CVE trọng điểm: ${leadCves}` : ''
         }${topWeather ? `, ngành ${topWeather.labelVi}: ${topWeather.statusLabelVi} (${topWeather.score}/100)` : ''}`,
       );
-    } catch {
-      // Partial mock store fixture guard
+    } catch (error) {
+      warnOutlookFailure('context-line', error);
     }
   }
 
   if (policy && Array.isArray(policy.items) && policy.items.length > 0) {
     try {
-      const policyFc = buildVietnamPolicyForecard(policy, now);
+      const policyFc = buildVietnamPolicyForecardMemo(policy, now);
       const topDom = [...policyFc.domains].sort((a, b) => b.score - a.score)[0];
       parts.push(
         `Chính sách 30–90N: ${policyFc.pipeline.openDraftsCount} dự thảo mở, ${policyFc.pipeline.upcomingEffectiveCount} văn bản sắp hiệu lực${
@@ -807,14 +816,14 @@ function buildQuantitativeForecardContextLine(store: SnapshotStore, now: number)
             : ''
         }`,
       );
-    } catch {
-      // Partial mock store fixture guard
+    } catch (error) {
+      warnOutlookFailure('context-line', error);
     }
   }
 
   if (hptIntel && (hptIntel.stock || (Array.isArray(hptIntel.items) && hptIntel.items.length > 0) || hptIntel.brandRadar)) {
     try {
-      const hptFc = buildHptExecutiveForecard({
+      const hptFc = buildHptExecutiveForecardMemo({
         now,
         hptIntel,
         policyLegal: policy,
@@ -828,8 +837,8 @@ function buildQuantitativeForecardContextLine(store: SnapshotStore, now: number)
       parts.push(
         `Cầu CNTT HPT 30–90N: ${hptFc.demandScore}/100 (${hptFc.outlookLabel}) [${pillarText}], Thương hiệu: ${hptFc.brandPosture.statusLabelVi}`,
       );
-    } catch {
-      // Partial mock store fixture guard
+    } catch (error) {
+      warnOutlookFailure('context-line', error);
     }
   }
 
@@ -875,23 +884,19 @@ function parseOutlookLine(rawBody: string): AiSitrepForecastOutlook | null {
         ...(trigger ? { triggerToWatch: trigger } : {}),
       };
     }
-    const pctInPred = extractPct(parts[2]);
     const trigger = parts[3].replace(/^(?:mốc\s+theo\s+dõi|theo\s+dõi)\s*:\s*/i, '').trim();
     return {
       horizon: parts[0],
       domain: parts[1],
-      ...(pctInPred !== undefined ? { confidencePct: pctInPred } : {}),
       prediction: parts[2],
       ...(trigger ? { triggerToWatch: trigger } : {}),
     };
   }
 
   if (parts.length === 3) {
-    const pct = extractPct(parts[2]);
     return {
       horizon: parts[0],
       domain: parts[1],
-      ...(pct !== undefined ? { confidencePct: pct } : {}),
       prediction: parts[2],
     };
   }
@@ -906,11 +911,9 @@ function parseOutlookLine(rawBody: string): AiSitrepForecastOutlook | null {
           : /\b30[–-]90\s*ngày\b/i.test(cleaned)
             ? '30–90 ngày'
             : '24h–7 ngày';
-  const pct = extractPct(cleaned);
   return {
     horizon: inferredHorizon,
     domain: 'Đa nguồn',
-    ...(pct !== undefined ? { confidencePct: pct } : {}),
     prediction: cleaned,
   };
 }
@@ -1097,6 +1100,11 @@ function buildTechText(store: SnapshotStore, now: number): string {
     : 'Chưa có tin công nghệ trong dữ liệu hiện tại.';
 }
 
+/** A failed forecard yields no outlook: a hard-coded "all calm" line would be a claim with no data behind it. */
+function warnOutlookFailure(name: string, error: unknown): void {
+  console.warn('[sitrep-outlook]', name, error instanceof Error ? error.message : String(error));
+}
+
 export function buildDeterministicForecastOutlooks(
   store: SnapshotStore,
   now = Date.now(),
@@ -1119,7 +1127,7 @@ export function buildDeterministicForecastOutlooks(
 
   // 1. 72h Corridor & Hydrological / Maritime Hazard Outlook
   try {
-    const corridorFc = buildCorridorEscalationForecard({
+    const corridorFc = buildCorridorForecardMemo({
       now,
       news,
       portWatch,
@@ -1128,7 +1136,7 @@ export function buildDeterministicForecastOutlooks(
       earthquakes,
       natural,
       gpsOutages,
-      vietnamEnv: vnEnv ? { ...vnEnv, airports: undefined } : null,
+      vietnamEnv: vnEnv ?? null,
       cloudflareRadar: cfRadar,
     });
     const sorted = [...corridorFc.corridors].sort(
@@ -1143,7 +1151,7 @@ export function buildDeterministicForecastOutlooks(
         : '';
       const pwNote =
         portWatch?.vnTradeNowcast?.tradeDeltaPct !== undefined
-          ? `; thông qua 10 cảng VN ${portWatch.vnTradeNowcast.tradeDeltaPct >= 0 ? '+' : ''}${portWatch.vnTradeNowcast.tradeDeltaPct.toFixed(1)}%`
+          ? `; thông qua ${portWatch.vnTradeNowcast.portCount} cảng VN ${portWatch.vnTradeNowcast.tradeDeltaPct >= 0 ? '+' : ''}${portWatch.vnTradeNowcast.tradeDeltaPct.toFixed(1)}%`
           : '';
       const impactText =
         lead.id === 'vn-hydro-air'
@@ -1154,26 +1162,20 @@ export function buildDeterministicForecastOutlooks(
         domain: 'Hàng hải & Thiên tai',
         confidencePct: lead.disruptionProb72hPct,
         prediction: scrubAiBannedTerms(
-          `${displayName} ở trạng thái ${lead.trajectoryLabelVi} với xác suất gián đoạn ${lead.disruptionProb72hPct}%${driverNote}${pwNote}. ${impactText}`,
+          `${displayName} ở trạng thái ${lead.trajectoryLabelVi} với chỉ số rủi ro gián đoạn ${lead.disruptionProb72hPct}/100${driverNote}${pwNote}. ${impactText}`,
         ),
         triggerToWatch: scrubAiBannedTerms(
           `Lưu lượng qua eo biển PortWatch, bão WPAC & vận hành xả tràn hồ EVN (${lead.affectedTickers.slice(0, 3).join(', ')})`,
         ),
       });
     }
-  } catch {
-    outlooks.push({
-      horizon: '72h',
-      domain: 'Hàng hải & Thiên tai',
-      confidencePct: 12,
-      prediction: 'Các hành lang hàng hải Biển Đông và eo biển chiến lược duy trì nhịp vận tải ổn định.',
-      triggerToWatch: 'Biến động lưu lượng IMF PortWatch & cảnh báo bão Tây Bắc Thái Bình Dương',
-    });
+  } catch (error) {
+    warnOutlookFailure('corridor', error);
   }
 
   // 2. 5-Session (T+5) Vietnam Market News × Microstructure Alpha Outlook
   try {
-    const alpha = buildVnNewsAlphaForecard({
+    const alpha = buildVnNewsAlphaForecardMemo({
       now,
       news,
       hptItems: hptIntel?.items,
@@ -1197,26 +1199,20 @@ export function buildDeterministicForecastOutlooks(
       confidencePct: alpha.marketOutlook.pressureScore,
       prediction: scrubAiBannedTerms(
         `Trạng thái ${alpha.marketOutlook.stanceLabel} (điểm áp lực ${alpha.marketOutlook.pressureScore}/100 · ${alpha.marketOutlook.derivativesNote}).${sectorClause}${
-          leadStocks ? ` Tín hiệu cổ phiếu: ${leadStocks}.` : ''
-        }`,
+          leadStocks ? ` Mã đang có dòng tiền/tin: ${leadStocks}.` : ''
+        } Mô tả hiện trạng, không phải tín hiệu mua/bán.`,
       ),
       triggerToWatch: scrubAiBannedTerms(
         'Độ lệch basis VN30F1M, tỷ lệ mua chủ động HOSE & mốc tỷ giá USD/VND',
       ),
     });
-  } catch {
-    outlooks.push({
-      horizon: '5 phiên',
-      domain: 'Chứng khoán & Vĩ mô',
-      confidencePct: 50,
-      prediction: 'Dòng tiền thị trường chứng khoán Việt Nam ở trạng thái trung tính, chờ xác nhận thanh khoản.',
-      triggerToWatch: 'Khối ngoại HOSE, VN30F1M basis & tỷ giá USD/VND',
-    });
+  } catch (error) {
+    warnOutlookFailure('alpha', error);
   }
 
   // 3. 7-Day Vietnam Enterprise Cyber Exploit Outlook
   try {
-    const cyberFc = buildVietnamCyberForecard({
+    const cyberFc = buildVietnamCyberForecardMemo({
       now,
       techCyber,
       cloudflareRadar: cfRadar,
@@ -1237,20 +1233,14 @@ export function buildDeterministicForecastOutlooks(
         'Danh mục CISA KEV / VNCERT mới, tên miền lừa đảo PhishStats .vn & sóng DDoS L7',
       ),
     });
-  } catch {
-    outlooks.push({
-      horizon: '7 ngày',
-      domain: 'An ninh mạng VN',
-      confidencePct: 20,
-      prediction: 'Giám sát thường trực các lỗ hổng hạ tầng doanh nghiệp Việt Nam và chiến dịch giả mạo .vn.',
-      triggerToWatch: 'Cảnh báo VNCERT, CISA KEV & Cloudflare Radar VN',
-    });
+  } catch (error) {
+    warnOutlookFailure('cyber', error);
   }
 
   // 4. 30–90d Regulatory Pipeline & HPT Enterprise IT Demand Outlook
   try {
-    const policyFc = buildVietnamPolicyForecard(policy, now);
-    const hptFc = buildHptExecutiveForecard({
+    const policyFc = buildVietnamPolicyForecardMemo(policy, now);
+    const hptFc = buildHptExecutiveForecardMemo({
       now,
       hptIntel,
       policyLegal: policy,
@@ -1275,8 +1265,8 @@ export function buildDeterministicForecastOutlooks(
           : 'Tiến độ văn bản NQ 57-NQ/TW, gói thầu CNTT Ngân hàng/WB & radar tên miền hpt.vn',
       ),
     });
-  } catch {
-    // Keep 3 outlooks if 4th fails unexpectedly
+  } catch (error) {
+    warnOutlookFailure('policy-hpt', error);
   }
 
   return outlooks.slice(0, 4);
@@ -1375,15 +1365,14 @@ export async function generateAiSitrep(
     const parsed = parseSitrepResponseText(llm.text);
     if (DEFAULT_TAGS.every((tag) => parsed.bullets.some((bullet) => bullet.tag === tag))) {
       const detOutlooks = buildDeterministicForecastOutlooks(store, now);
-      const forecastOutlooks =
-        parsed.forecastOutlooks.length >= 2
-          ? parsed.forecastOutlooks.slice(0, 4)
-          : [
-              ...parsed.forecastOutlooks,
-              ...detOutlooks.filter(
-                (d) => !parsed.forecastOutlooks.some((p) => p.horizon === d.horizon),
-              ),
-            ].slice(0, 4);
+      // Forecard numbers are authoritative; model-written lines only fill horizons they do not cover,
+      // and carry no score because the model's number is not checked against any data.
+      const forecastOutlooks = [
+        ...detOutlooks,
+        ...parsed.forecastOutlooks
+          .filter((p) => !detOutlooks.some((d) => d.horizon === p.horizon))
+          .map(({ confidencePct: _unverified, ...rest }) => rest),
+      ].slice(0, 4);
       const snap: AiSitrepSnapshot = {
         format: 'daily-v2',
         headline: buildHeadlineText(getRetainedMarketSnapshot(store, now)),

@@ -152,7 +152,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
       </div>
 
       <p className="mt-1 text-xs text-slate-400">
-        Xác suất gián đoạn 72h hợp nhất IMF PortWatch, bão Tây TBD, hồ chứa EVN/METAR, GDELT, sàn dự báo và gia tốc tin đa nguồn.
+        Chỉ số rủi ro gián đoạn 72h (0–100, điểm heuristic chưa hiệu chỉnh, không phải xác suất) hợp nhất IMF PortWatch, bão Tây TBD, hồ chứa EVN/METAR, GDELT, sàn dự báo và gia tốc tin đa nguồn.
       </p>
 
       <div className="mt-2.5 grid gap-2 @3xl:grid-cols-2">
@@ -180,14 +180,14 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
                         <span>{corridor.trajectoryLabelVi}</span>
                       </span>
                       <span className="text-slate-400 tabular-nums">
-                        Dải [{corridor.bandLowPct}%..{corridor.bandHighPct}%]
+                        Dải [{corridor.bandLowPct}..{corridor.bandHighPct}]
                       </span>
                     </div>
                   </div>
 
                   <div className="w-16 shrink-0 text-right">
                     <div className={`font-mono text-lg font-bold tabular-nums ${tone.text}`}>
-                      {corridor.disruptionProb72hPct}%
+                      {corridor.disruptionProb72hPct}/100
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded bg-slate-800" aria-hidden="true">
                       <div

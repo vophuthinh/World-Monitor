@@ -6,19 +6,40 @@ import type {
   ForecastVerificationDomain,
   ForecastVerificationSummary,
   MarketQuote,
+  GeoPointFeature,
   MarketSnapshot,
+  NewsItem,
+  PortWatchSnapshot,
   PredictionItem,
+  TechCyberSnapshot,
+  VietnamEnvSnapshot,
+  CloudflareRadarSnapshot,
 } from '@shared/types';
 import type { SnapshotStore } from '../cache/snapshot-store';
 import { getRetainedMarketSnapshot } from '../collectors/markets-crypto';
+import { buildCorridorForecardMemo, buildVietnamCyberForecardMemo } from './forecard-memo';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const MAX_EVALUATED_RECORDS = 1_000;
 const MAX_PENDING_RECORDS = 500;
 const MIN_PREDICTION_HOLD_BEFORE_SETTLE_MS = 6 * HOUR_MS;
+const CORRIDOR_HORIZON_MS = 72 * HOUR_MS;
+/** The corridor outcome is read from the PortWatch transit count, so it is only scored within a day of the horizon. */
+const CORRIDOR_RESOLVE_WINDOW_MS = 24 * HOUR_MS;
+/** A transit count this far under its 30-day baseline counts as a realised disruption. */
+const CORRIDOR_DISRUPTION_TRANSIT_DELTA_PCT = -15;
+/** Naive baseline for "corridor disrupted in 72h": most days most corridors are fine. */
+const CORRIDOR_BASE_RATE = 0.2;
+const CYBER_HORIZON_MS = 7 * DAY_MS;
+/** Of the CVEs the feed ranks as imminent, about one in ten reaches the CISA KEV catalogue within a week. */
+const CYBER_BASE_RATE = 0.1;
 
 let forecastLedgerTmpSeq = 0;
+
+function clampUnit(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
 
 function round4(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -57,6 +78,8 @@ interface PersistedForecastLedgerPayload {
   version: 1;
   records: ForecastLedgerRecord[];
 }
+
+const PERSIST_DEBOUNCE_MS = 2_000;
 
 function buildDedupId(domain: ForecastVerificationDomain, targetKey: string, horizonAt: number): string {
   const horizonDay = Math.floor(horizonAt / DAY_MS);
@@ -177,6 +200,18 @@ export class ForecastVerificationLedger {
     ];
   }
 
+  private persistTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Coalesces bursts of writes (one per record/resolve) into a single file rewrite; flush() writes at once. */
+  private schedulePersist(): void {
+    if (this.persistTimer) return;
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = undefined;
+      this.persistToDisk();
+    }, PERSIST_DEBOUNCE_MS);
+    this.persistTimer.unref?.();
+  }
+
   persistToDisk(): void {
     try {
       mkdirSync(dirname(this.filePath), { recursive: true });
@@ -193,6 +228,10 @@ export class ForecastVerificationLedger {
   }
 
   flush(): void {
+    if (this.persistTimer) {
+      clearTimeout(this.persistTimer);
+      this.persistTimer = undefined;
+    }
     if (this.records.length > 0 || existsSync(this.filePath)) {
       this.persistToDisk();
     }
@@ -234,7 +273,7 @@ export class ForecastVerificationLedger {
       };
       this.lastUpdatedAt = Math.max(this.lastUpdatedAt, entry.issuedAt);
       this.enforceBounds();
-      if (persist) this.persistToDisk();
+      if (persist) this.schedulePersist();
       return true;
     }
 
@@ -246,7 +285,7 @@ export class ForecastVerificationLedger {
     });
     this.lastUpdatedAt = Math.max(this.lastUpdatedAt, entry.issuedAt);
     this.enforceBounds();
-    if (persist) this.persistToDisk();
+    if (persist) this.schedulePersist();
     return true;
   }
 
@@ -274,7 +313,7 @@ export class ForecastVerificationLedger {
     if (resolvedCount > 0) {
       this.lastUpdatedAt = nowMs;
       this.enforceBounds();
-      if (persist) this.persistToDisk();
+      if (persist) this.schedulePersist();
     }
     return resolvedCount;
   }
@@ -302,6 +341,128 @@ export class ForecastVerificationLedger {
     return this.records.some(
       (r) => r.domain === domain && (r.targetKey === targetKey || normalizeContractSlug(r.targetKey) === slug),
     );
+  }
+
+  /**
+   * Records the corridor scores as 72h forecasts and scores the earlier ones against the PortWatch transit
+   * count read at the horizon. Only corridors with a PortWatch reading are tracked, since the outcome needs it.
+   * shortcut: the score already uses the transit drop, so this is a partial check; upgrade with an outcome source the score does not read.
+   */
+  evaluateCorridorForecasts(
+    corridors: ReadonlyArray<{ id: string; disruptionProb72hPct: number; transitDeltaPct?: number }>,
+    nowMs: number,
+  ): void {
+    let mutated = false;
+    for (const corridor of corridors) {
+      if (typeof corridor.transitDeltaPct !== 'number' || !Number.isFinite(corridor.transitDeltaPct)) continue;
+      const realised = corridor.transitDeltaPct <= CORRIDOR_DISRUPTION_TRANSIT_DELTA_PCT ? 1 : 0;
+      const resolved = this.resolveMatching(
+        (r) =>
+          r.domain === 'corridor_72h' &&
+          r.targetKey.startsWith(`${corridor.id}:`) &&
+          nowMs >= r.horizonAt &&
+          nowMs - r.horizonAt <= CORRIDOR_RESOLVE_WINDOW_MS,
+        realised,
+        nowMs,
+        false,
+      );
+      if (resolved > 0) mutated = true;
+      const day = new Date(nowMs).toISOString().slice(0, 10);
+      if (
+        this.upsertRecord(
+          {
+            domain: 'corridor_72h',
+            targetKey: `${corridor.id}:${day}`,
+            label: `Gián đoạn ${corridor.id} 72h (${day})`,
+            kind: 'probability',
+            issuedAt: nowMs,
+            horizonAt: nowMs + CORRIDOR_HORIZON_MS,
+            predicted: round4(corridor.disruptionProb72hPct / 100),
+            naiveBaseline: CORRIDOR_BASE_RATE,
+          },
+          false,
+        )
+      ) {
+        mutated = true;
+      }
+    }
+    if (mutated) this.schedulePersist();
+  }
+
+  /**
+   * Scores the "imminent CVE" ranking: a CVE not yet in CISA KEV is recorded with its score as the predicted
+   * chance of being added within 7 days; it resolves 1 when it shows up in KEV, 0 when the week ends and it is
+   * still in the feed but not in KEV. The score is a heuristic, so a poor Brier here is the finding, not a bug.
+   */
+  evaluateCyberForecasts(
+    cves: ReadonlyArray<{ cveId: string; imminenceScore: number; inCisaKev: boolean }>,
+    nowMs: number,
+  ): void {
+    let mutated = false;
+    for (const cve of cves) {
+      if (cve.inCisaKev) {
+        if (this.resolveMatching((r) => r.domain === 'cyber_7d' && r.targetKey === cve.cveId, 1, nowMs, false) > 0) {
+          mutated = true;
+        }
+        continue;
+      }
+      if (
+        this.resolveMatching(
+          (r) => r.domain === 'cyber_7d' && r.targetKey === cve.cveId && nowMs >= r.horizonAt,
+          0,
+          nowMs,
+          false,
+        ) > 0
+      ) {
+        mutated = true;
+      }
+      if (this.records.some((r) => r.domain === 'cyber_7d' && r.targetKey === cve.cveId)) continue;
+      if (
+        this.upsertRecord(
+          {
+            domain: 'cyber_7d',
+            targetKey: cve.cveId,
+            label: `${cve.cveId} vào CISA KEV trong 7 ngày`,
+            kind: 'probability',
+            issuedAt: nowMs,
+            horizonAt: nowMs + CYBER_HORIZON_MS,
+            predicted: round4(clampUnit(cve.imminenceScore / 100)),
+            naiveBaseline: CYBER_BASE_RATE,
+          },
+          false,
+        )
+      ) {
+        mutated = true;
+      }
+    }
+    if (mutated) this.schedulePersist();
+  }
+
+  evaluateStoreCyber(store: SnapshotStore, nowMs = Date.now()): void {
+    const techCyber = store.get<TechCyberSnapshot>('tech-cyber', nowMs);
+    if (!techCyber) return;
+    const forecast = buildVietnamCyberForecardMemo({
+      now: nowMs,
+      techCyber,
+      cloudflareRadar: store.get<CloudflareRadarSnapshot>('cloudflare-radar', nowMs),
+    });
+    this.evaluateCyberForecasts(forecast.imminentCves, nowMs);
+  }
+
+  evaluateStoreCorridors(store: SnapshotStore, news: NewsItem[], nowMs = Date.now()): void {
+    const forecard = buildCorridorForecardMemo({
+      now: nowMs,
+      news,
+      portWatch: store.get<PortWatchSnapshot>('imf-portwatch', nowMs),
+      predictions: store.get<PredictionItem[]>('polymarket', nowMs) ?? [],
+      geopolitics: store.get<GeoPointFeature[]>('geopolitics-gdelt', nowMs) ?? [],
+      earthquakes: store.get<GeoPointFeature[]>('earthquakes', nowMs) ?? [],
+      natural: store.get<GeoPointFeature[]>('natural-events', nowMs) ?? [],
+      gpsOutages: store.get<GeoPointFeature[]>('gps-outages', nowMs) ?? [],
+      vietnamEnv: store.get<VietnamEnvSnapshot>('vietnam-env', nowMs) ?? null,
+      cloudflareRadar: store.get<CloudflareRadarSnapshot>('cloudflare-radar', nowMs),
+    });
+    this.evaluateCorridorForecasts(forecard.corridors, nowMs);
   }
 
   evaluateStoreOutcomes(store: SnapshotStore, nowMs = Date.now()): ForecastVerificationSummary {
@@ -369,7 +530,9 @@ export class ForecastVerificationLedger {
           (r) =>
             r.domain === contract.domain &&
             (r.targetKey === contract.targetKey || normalizeContractSlug(r.targetKey) === slug) &&
-            r.issuedAt <= nowMs - MIN_PREDICTION_HOLD_BEFORE_SETTLE_MS,
+            r.issuedAt <= nowMs - MIN_PREDICTION_HOLD_BEFORE_SETTLE_MS &&
+            // A price near 0/1 is not a settlement: wait for the contract's end date, or the market scores itself.
+            nowMs >= r.horizonAt,
           settledOutcome,
           nowMs,
           false,
@@ -444,7 +607,7 @@ export class ForecastVerificationLedger {
 
     if (mutated) {
       this.lastUpdatedAt = nowMs;
-      this.persistToDisk();
+      this.schedulePersist();
     }
 
     return this.getSummary(nowMs);

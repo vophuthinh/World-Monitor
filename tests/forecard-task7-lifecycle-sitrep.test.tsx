@@ -844,6 +844,12 @@ describe('Task 7 — Tin nóng Narrative Lifecycle UI, AI Sitrep 24h-7d Forecard
     ].join('\n');
 
     const parsed = parseSitrepResponseText(rawLlm);
+
+    // A percent inside the prose is not a confidence score
+    const prose = parseSitrepResponseText(
+      '- [TRIỂN VỌNG 24H-7D] 72h | Dầu khí | Giá dầu có thể tăng 5% nếu eo biển đóng cửa kéo dài.',
+    );
+    expect(prose.forecastOutlooks[0]?.confidencePct).toBeUndefined();
     expect(parsed.bullets).toHaveLength(6);
     expect(parsed.forecastOutlooks).toHaveLength(3);
     expect(parsed.forecastOutlooks[0]).toMatchObject({
@@ -884,7 +890,8 @@ describe('Task 7 — Tin nóng Narrative Lifecycle UI, AI Sitrep 24h-7d Forecard
     expect(sitrepWithLlmOutlooks.bullets[4]?.text).not.toContain('HPT');
     expect(sitrepWithLlmOutlooks.forecastOutlooks).toBeDefined();
     expect(sitrepWithLlmOutlooks.forecastOutlooks!.length).toBeGreaterThanOrEqual(3);
-    expect(sitrepWithLlmOutlooks.forecastOutlooks![0]?.prediction).toContain('Pabuk');
+    // Forecard numbers lead; the model's unverified score is never passed through
+    expect(sitrepWithLlmOutlooks.forecastOutlooks!.some((o) => o.prediction.includes('Pabuk') && o.confidencePct !== undefined)).toBe(false);
 
     // Backfill path when LLM omits [TRIỂN VỌNG 24H-7D]
     const sitrepBackfilled = await generateAiSitrep(store, true);
@@ -1003,7 +1010,7 @@ describe('Task 7 — Tin nóng Narrative Lifecycle UI, AI Sitrep 24h-7d Forecard
     expect(text).toContain('7 ngày');
     expect(text).toContain('30–90 ngày');
     expect(text).toContain('Hàng hải & Thiên tai');
-    expect(text).toContain('52%');
+    expect(text).toContain('52/100');
     expect(text).toContain('CVE-2026-9999');
     expect(text).toContain('Quỹ đạo bão JMA & hồ Hòa Bình xả tràn');
 

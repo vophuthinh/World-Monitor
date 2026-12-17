@@ -115,10 +115,12 @@ interface ReferencePointState {
 
 /**
  * Numerically stable Welford rolling Z-score.
- * - Returns `0` when `< 4` finite history samples exist or `current` is non-finite.
- * - Guards zero/near-zero variance (`std < 1e-6`): returns `2.0` if `current > mean`, else `0`.
+ * - Returns `0` when `< 7` finite history samples exist or `current` is non-finite.
+ * - Zero/near-zero variance (`std < 1e-6`) returns `0`: a flat history (e.g. all zeros in a sparse count) says nothing about a first non-zero value.
  * - Clamps normal Z-scores to `[-4, 4]` rounded to 2 decimals. Never returns `NaN` or `Infinity`.
  */
+const MIN_ZSCORE_SAMPLES = 7;
+
 export function computeRollingZScore(current: number, history: readonly number[]): number {
   if (!Number.isFinite(current)) return 0;
 
@@ -134,13 +136,11 @@ export function computeRollingZScore(current: number, history: readonly number[]
     m2 += delta * delta2;
   }
 
-  if (count < 4) return 0;
+  if (count < MIN_ZSCORE_SAMPLES) return 0;
 
   const variance = m2 / (count - 1);
   const std = variance > 0 ? Math.sqrt(variance) : 0;
-  if (!Number.isFinite(std) || std < 1e-6) {
-    return current - mean > 1e-9 ? 2.0 : 0;
-  }
+  if (!Number.isFinite(std) || std < 1e-6) return 0;
 
   const rawZ = (current - mean) / std;
   if (!Number.isFinite(rawZ)) return 0;

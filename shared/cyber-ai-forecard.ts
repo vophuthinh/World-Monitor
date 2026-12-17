@@ -773,6 +773,8 @@ function computeVenueWeight(
   return base;
 }
 
+const MIN_BRIER_SAMPLES_FOR_WEIGHT = 20;
+
 function medianOf(values: readonly number[]): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
@@ -794,7 +796,8 @@ export function buildCrossVenueAiConsensus(
     const domain = VENUE_DOMAIN_MAP[source];
     const acc = verification?.byDomain?.[domain];
     if (acc && acc.evaluatedCount > 0 && typeof acc.brierScore === 'number') {
-      brierByVenue.set(source, acc.brierScore);
+      // Too few settled contracts is noise: show the badge but do not let it move the weights.
+      if (acc.evaluatedCount >= MIN_BRIER_SAMPLES_FOR_WEIGHT) brierByVenue.set(source, acc.brierScore);
       venueAccuracy.push({
         source,
         domain,
