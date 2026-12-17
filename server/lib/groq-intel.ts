@@ -1358,7 +1358,7 @@ export async function generateAiSitrep(
         content: `Dữ liệu Live RAM hiện tại:\n${context}`,
       },
     ],
-    { maxTokens: 820, temperature: 0.2, timeoutMs: 8_500 },
+    { maxTokens: 650, temperature: 0.2, timeoutMs: 8_500 },
   );
 
   if (llm) {
