@@ -663,6 +663,9 @@ export function VietnamEnvSection({
                   <span className="text-xs leading-snug text-slate-200 hover:text-sky-200">
                     {al.title}
                   </span>
+                  {al.summary && (
+                    <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-slate-400">{al.summary}</p>
+                  )}
                 </div>
                 <span className="shrink-0 font-mono text-xs text-slate-500 tabular-nums">
                   {formatRelativeTime(al.publishedAt)}
