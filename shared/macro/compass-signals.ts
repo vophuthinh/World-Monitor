@@ -147,6 +147,7 @@ export function collectCompassFactorSignals(
     isFreshVnPulseField('depositRate12mPct') ||
     isFreshVnPulseField('systemDepositGrowthPct') ||
     isFreshVnPulseField('interbankRatePct');
+  const nyFedCompass = resolveNyFedSpreadAndProb(fredById);
 
   if (
     !m2 &&
@@ -158,7 +159,9 @@ export function collectCompassFactorSignals(
     !walcl &&
     !vni &&
     !markets.hoseMicrostructure &&
-    !hasVnDomesticLiquidity
+    !hasVnDomesticLiquidity &&
+    nyFedCompass.prob12m === undefined &&
+    !curve
   ) {
     return null;
   }
@@ -384,7 +387,6 @@ export function collectCompassFactorSignals(
   }
 
   // 7. NY Fed 12-Month Recession Probability
-  const nyFedCompass = resolveNyFedSpreadAndProb(fredById);
   const recessionProb12m = nyFedCompass.prob12m;
   const nyFedSpreadUsed = nyFedCompass.spreadPct;
   if (recessionProb12m !== undefined && nyFedSpreadUsed !== undefined) {

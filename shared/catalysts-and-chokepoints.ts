@@ -105,12 +105,21 @@ function nextFomcMeetingUtc(todayStartMs: number): number | undefined {
   return undefined;
 }
 
+function parseConfirmedUtcMs(iso: string | undefined, todayStartMs: number): number | undefined {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return undefined;
+  const [y, m, day] = iso.split('-').map(Number);
+  const ms = toUtcDateStartMs(y, m - 1, day);
+  if (!Number.isFinite(ms) || formatIsoDate(ms) !== iso || ms < todayStartMs) return undefined;
+  return ms;
+}
+
 /**
  * Builds upcoming Macro & Market Catalyst countdown schedule sorted chronologically
  */
 export function buildMarketCatalystCalendar(
   nowMs = Date.now(),
   polymarketFedSummary?: string,
+  confirmedReleaseDates?: Readonly<Record<string, string>>,
 ): MarketCatalystEvent[] {
   // Align today to Vietnam local calendar date (UTC+7)
   const vnNow = new Date(nowMs + 7 * 3_600_000);
@@ -147,21 +156,30 @@ export function buildMarketCatalystCalendar(
       estimated: false,
     };
 
-  // Approximate dates, not official release calendars.
+  // Approximate dates, not official release calendars (unless confirmed by FRED /fred/releases/dates).
   const gsoMs = nextMonthlyDayUtc(todayStartMs, 6);
   const gsoDays = daysTo(gsoMs);
 
-  // US BLS CPI release ~12th of each month
-  const usCpiMs = nextMonthlyDayUtc(todayStartMs, 12);
+  const confirmedCpiMs = parseConfirmedUtcMs(confirmedReleaseDates?.['us-cpi'], todayStartMs);
+  const usCpiMs = confirmedCpiMs ?? nextMonthlyDayUtc(todayStartMs, 12);
   const usCpiDays = daysTo(usCpiMs);
 
-  // US BEA Core PCE release ~28th of each month
-  const usPceMs = nextMonthlyDayUtc(todayStartMs, 28);
+  const confirmedPceMs = parseConfirmedUtcMs(confirmedReleaseDates?.['us-pce'], todayStartMs);
+  const usPceMs = confirmedPceMs ?? nextMonthlyDayUtc(todayStartMs, 28);
   const usPceDays = daysTo(usPceMs);
+
+  const confirmedNfpMs = parseConfirmedUtcMs(confirmedReleaseDates?.['us-nfp'], todayStartMs);
+  const confirmedGdpMs = parseConfirmedUtcMs(confirmedReleaseDates?.['us-gdp'], todayStartMs);
 
   // FTSE / VNM ETF quarterly rebalance on HOSE (3rd Friday of Mar/Jun/Sep/Dec)
   const etfMs = nextQuarterlyEtfRebalanceUtc(todayStartMs);
   const etfDays = daysTo(etfMs);
+
+  const hasConfirmed =
+    confirmedCpiMs !== undefined ||
+    confirmedPceMs !== undefined ||
+    confirmedNfpMs !== undefined ||
+    confirmedGdpMs !== undefined;
 
   const events: MarketCatalystEvent[] = [
     {
@@ -199,7 +217,8 @@ export function buildMarketCatalystCalendar(
       daysUntil: usCpiDays,
       impactNote: 'Dữ liệu lạm phát tiêu dùng Mỹ dẫn dắt lợi suất TP 10Y & chứng khoán toàn cầu',
       urgency: urgencyOf(usCpiDays),
-      estimated: true,
+      estimated: confirmedCpiMs === undefined,
+      ...(confirmedCpiMs !== undefined ? { scheduleSource: 'Lịch FRED/BLS' } : {}),
     },
     {
       id: 'us-pce',
@@ -211,8 +230,43 @@ export function buildMarketCatalystCalendar(
       daysUntil: usPceDays,
       impactNote: 'Chỉ số lạm phát lõi mục tiêu 2.0% quan trọng nhất của FOMC',
       urgency: urgencyOf(usPceDays),
-      estimated: true,
+      estimated: confirmedPceMs === undefined,
+      ...(confirmedPceMs !== undefined ? { scheduleSource: 'Lịch FRED/BLS' } : {}),
     },
+    ...(confirmedNfpMs !== undefined
+      ? [
+          {
+            id: 'us-nfp',
+            title: 'Bảng lương Phi nông nghiệp Mỹ (NFP · BLS)',
+            region: 'US' as const,
+            category: 'inflation_gdp' as const,
+            dateIso: formatIsoDate(confirmedNfpMs),
+            dateLabel: formatDayMonth(confirmedNfpMs),
+            daysUntil: daysTo(confirmedNfpMs),
+            impactNote: 'Số việc làm mới & tỷ lệ thất nghiệp Mỹ quyết định kỳ vọng lãi suất FOMC',
+            urgency: urgencyOf(daysTo(confirmedNfpMs)),
+            estimated: false,
+            scheduleSource: 'Lịch FRED/BLS',
+          },
+        ]
+      : []),
+    ...(confirmedGdpMs !== undefined
+      ? [
+          {
+            id: 'us-gdp',
+            title: 'Công bố Tăng trưởng GDP Mỹ (BEA)',
+            region: 'US' as const,
+            category: 'inflation_gdp' as const,
+            dateIso: formatIsoDate(confirmedGdpMs),
+            dateLabel: formatDayMonth(confirmedGdpMs),
+            daysUntil: daysTo(confirmedGdpMs),
+            impactNote: 'Tốc độ tăng trưởng GDP thực quý (SAAR) định hình triển vọng hạ cánh mềm Mỹ',
+            urgency: urgencyOf(daysTo(confirmedGdpMs)),
+            estimated: false,
+            scheduleSource: 'Lịch FRED/BLS',
+          },
+        ]
+      : []),
     {
       id: 'vn-etf-rebal',
       title: 'Cơ cấu Danh mục Quỹ ETF Ngoại',
@@ -227,8 +281,10 @@ export function buildMarketCatalystCalendar(
     },
   ];
 
-  return events.sort((a, b) => a.daysUntil - b.daysUntil).slice(0, 5);
+  return events.sort((a, b) => a.daysUntil - b.daysUntil).slice(0, hasConfirmed ? 7 : 5);
 }
+
+export const buildUpcomingCatalysts = buildMarketCatalystCalendar;
 
 interface ChokepointCorridorSpec {
   id: string;

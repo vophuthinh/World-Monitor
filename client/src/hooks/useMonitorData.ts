@@ -404,6 +404,8 @@ export function useMonitorData() {
             crypto: fast.crypto,
             fearGreed: fast.fearGreed,
             fred: fast.fred,
+            centralBankRates: fast.centralBankRates ?? prev.markets.centralBankRates,
+            confirmedReleaseDates: fast.confirmedReleaseDates ?? prev.markets.confirmedReleaseDates,
             vnMacroPulse: fast.vnMacroPulse,
             crossChecks: fast.crossChecks,
             expiredMacroNotices: fast.expiredMacroNotices,

@@ -3,7 +3,7 @@ import type { FredMacroMetric, MacroCountryIndicator, MarketSnapshot, VietnamMac
 const DAY = 86_400_000;
 /** GSO/NSO publish month M around the 6th of M+1; one day of slack for a late release. */
 export const VN_RELEASE_DAY = 7;
-const FRED_DAILY = new Set(['DGS10', 'DGS2', 'T10Y2Y', 'VIXCLS', 'DTWEXBGS', 'T5YIFR', 'T10YIE', 'RRPONTSYD', 'BAMLH0A0HYM2', 'DFII10']);
+const FRED_DAILY = new Set(['SOFR', 'DGS10', 'DGS2', 'T10Y2Y', 'VIXCLS', 'DTWEXBGS', 'T5YIFR', 'T10YIE', 'RRPONTSYD', 'BAMLH0A0HYM2', 'DFII10']);
 const FRED_WEEKLY = new Set(['WALCL', 'WTREGEN', 'NFCI', 'STLFSI4', 'ICSA']);
 const FRED_QUARTERLY = new Set(['A191RL1Q225SBEA', 'DRTSCILM']);
 const FRED_MONTHLY = new Set(['FEDFUNDS', 'RSAFS', 'INDPRO', 'NEWORDER', 'PCEPILFE', 'CPIAUCSL', 'PPIFIS', 'UNRATE', 'M2SL', 'T10Y3M', 'GS10', 'TB3MS', 'SAHMREALTIME', 'PERMIT']);

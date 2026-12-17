@@ -619,6 +619,10 @@ export function createApp(
         ...(rawMarkets?.cryptoDerivatives ? { cryptoDerivatives: rawMarkets.cryptoDerivatives } : {}),
         ...(rawMarkets?.chartSeries ? { chartSeries: rawMarkets.chartSeries } : {}),
         fred: rawMarkets?.fred ?? [],
+        ...(rawMarkets?.centralBankRates ? { centralBankRates: rawMarkets.centralBankRates } : {}),
+        ...(rawMarkets?.confirmedReleaseDates
+          ? { confirmedReleaseDates: rawMarkets.confirmedReleaseDates }
+          : {}),
         ...(rawMarkets?.vnMacroPulse ? { vnMacroPulse: rawMarkets.vnMacroPulse } : {}),
         ...(rawMarkets?.crossChecks ? { crossChecks: rawMarkets.crossChecks } : {}),
         ...(expiredMacroNotices ? { expiredMacroNotices } : {}),
@@ -687,6 +691,10 @@ export function createApp(
       ...(rawMarkets?.hoseMicrostructure ? { hoseMicrostructure: rawMarkets.hoseMicrostructure } : {}),
       ...(rawMarkets?.cryptoDerivatives ? { cryptoDerivatives: rawMarkets.cryptoDerivatives } : {}),
       fred: rawMarkets?.fred ?? [],
+      ...(rawMarkets?.centralBankRates ? { centralBankRates: rawMarkets.centralBankRates } : {}),
+      ...(rawMarkets?.confirmedReleaseDates
+        ? { confirmedReleaseDates: rawMarkets.confirmedReleaseDates }
+        : {}),
       ...(rawMarkets?.vnMacroPulse ? { vnMacroPulse: rawMarkets.vnMacroPulse } : {}),
       ...(rawMarkets?.crossChecks ? { crossChecks: rawMarkets.crossChecks } : {}),
       ...(expiredMacroNotices ? { expiredMacroNotices } : {}),

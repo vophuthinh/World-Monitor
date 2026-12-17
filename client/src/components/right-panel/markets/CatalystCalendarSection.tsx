@@ -4,9 +4,11 @@ import { UsFlagIcon, VietnamFlagIcon } from '../../ui/TacticalIcons';
 
 export function CatalystCalendarSection({
   catalystCalendar,
+  confirmedReleaseDates,
   embedded = false,
 }: {
   catalystCalendar: ReturnType<typeof buildMarketCatalystCalendar>;
+  confirmedReleaseDates?: Readonly<Record<string, string>>;
   embedded?: boolean;
 }) {
   if (!(catalystCalendar.length > 0)) return null;
@@ -23,7 +25,11 @@ export function CatalystCalendarSection({
         </div>
       )}
       <div className="space-y-1.5">
-        {catalystCalendar.slice(0, 5).map((ev) => {
+        {catalystCalendar.slice(0, 7).map((ev) => {
+          const directConfirmed = Boolean(confirmedReleaseDates?.[ev.id]);
+          const isEstimated = directConfirmed ? false : Boolean(ev.estimated);
+          const scheduleSource =
+            ev.scheduleSource ?? (directConfirmed ? 'Lịch FRED/BLS' : 'Lịch tĩnh');
           const badgeCls =
             ev.urgency === 'imminent'
               ? 'border-rose-500/50 bg-rose-500/20 text-rose-200'
@@ -54,7 +60,7 @@ export function CatalystCalendarSection({
                 </span>
                 <div className="mt-0.5 text-xs text-slate-400">
                   {ev.dateLabel}
-                  {ev.estimated ? ' · Ước tính' : ' · Lịch tĩnh'}
+                  {isEstimated ? ' · Ước tính' : ` · ${scheduleSource}`}
                 </div>
               </div>
             </div>

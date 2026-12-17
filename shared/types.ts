@@ -243,6 +243,23 @@ export interface Vn30StockQuote {
   retained?: boolean;
 }
 
+export type FredMacroSource = 'FRED' | 'NY Fed' | 'US Treasury' | 'BIS';
+
+export type CentralBankCode = 'US' | 'XM' | 'CN' | 'JP' | 'GB';
+
+export interface CentralBankPolicyRate {
+  code: CentralBankCode;
+  bank: string;
+  countryVi: string;
+  ratePct: number;
+  prevRatePct?: number;
+  changeBps?: number;
+  date: string;
+  source: 'BIS';
+  updatedAt: number;
+  retained?: boolean;
+}
+
 export interface FredMacroMetric {
   id: string;
   label: string;
@@ -261,7 +278,7 @@ export interface FredMacroMetric {
   avg12Observations?: number;
   trendSlope?: number;
   alertBadge?: string;
-  source?: string;
+  source?: FredMacroSource;
   fetchedAt?: number;
   retained?: boolean;
   sparkline: number[];
@@ -770,6 +787,8 @@ export interface MarketSnapshot {
   cryptoDerivatives?: CryptoDerivativesSnapshot;
   chartSeries?: MarketChartSeries[];
   fred?: FredMacroMetric[];
+  centralBankRates?: CentralBankPolicyRate[];
+  confirmedReleaseDates?: Record<string, string>;
   vnMacroPulse?: VietnamLiveMacroPulse;
   expiredMacroNotices?: { vn: ExpiredMacroMetricNotice[]; us: ExpiredMacroMetricNotice[] };
   updatedAt: number;
@@ -1442,6 +1461,7 @@ export interface MarketCatalystEvent {
   impactNote: string;
   urgency: 'imminent' | 'soon' | 'scheduled';
   estimated?: boolean;
+  scheduleSource?: string;
 }
 
 export type StrategicCorridorId = 'hormuz' | 'east-sea' | 'red-sea' | 'taiwan' | 'malacca';
@@ -1579,6 +1599,8 @@ export interface LiveFastResponse {
   hoseMicrostructure?: HoseMicrostructureSnapshot;
   cryptoDerivatives?: CryptoDerivativesSnapshot;
   fred: FredMacroMetric[];
+  centralBankRates?: CentralBankPolicyRate[];
+  confirmedReleaseDates?: Record<string, string>;
   crossChecks?: DataCrossCheck[];
   vnMacroPulse?: VietnamLiveMacroPulse;
   expiredMacroNotices?: { vn: ExpiredMacroMetricNotice[]; us: ExpiredMacroMetricNotice[] };

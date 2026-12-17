@@ -241,15 +241,20 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
         markets.fred?.some(
           (fm) =>
             isUsableFredObservation(fm, calendarNow) &&
-            (fm.pillar === 'market' || fm.id === 'FEDFUNDS' || fm.id === 'T10Y2Y'),
+            (fm.pillar === 'market' || fm.id === 'FEDFUNDS' || fm.id === 'T10Y2Y' || fm.id === 'SOFR'),
         ),
       ),
     [markets.fred, calendarNow],
   );
 
   const catalystCalendar = useMemo(
-    () => buildMarketCatalystCalendar(calendarNow, investmentCompass?.polymarketFedSummary),
-    [calendarNow, investmentCompass?.polymarketFedSummary],
+    () =>
+      buildMarketCatalystCalendar(
+        calendarNow,
+        investmentCompass?.polymarketFedSummary,
+        markets.confirmedReleaseDates,
+      ),
+    [calendarNow, investmentCompass?.polymarketFedSummary, markets.confirmedReleaseDates],
   );
 
   const chokepointImpacts = useMemo(
@@ -431,6 +436,9 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               activeMacroReport={activeMacroReport}
               macroHealth={macroHealth}
               setMacroRegion={setMacroRegion}
+              centralBankRates={markets.centralBankRates}
+              fred={markets.fred}
+              vnMacroPulse={markets.vnMacroPulse}
               onForceRefresh={onForceRefresh}
               refreshingIds={refreshingIds}
             />
@@ -441,7 +449,10 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           {excludedRiskSeries > 0 && <p className="text-xs text-amber-300">Rủi ro định lượng: đã loại {excludedRiskSeries} chuỗi giá cũ hoặc không rõ thời điểm.</p>}
           {quantRiskReport && <QuantRiskSection report={quantRiskReport} />}
           {catalystCalendar.length > 0 && (
-            <CatalystCalendarSection catalystCalendar={catalystCalendar} />
+            <CatalystCalendarSection
+              catalystCalendar={catalystCalendar}
+              confirmedReleaseDates={markets.confirmedReleaseDates}
+            />
           )}
           {portWatch?.vnTradeNowcast && (
             <VnPortTradeNowcastSection
@@ -528,6 +539,9 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               activeMacroReport={activeMacroReport}
               macroHealth={macroHealth}
               setMacroRegion={setMacroRegion}
+              centralBankRates={markets.centralBankRates}
+              fred={markets.fred}
+              vnMacroPulse={markets.vnMacroPulse}
               onForceRefresh={onForceRefresh}
               refreshingIds={refreshingIds}
             />
@@ -564,7 +578,11 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           </div>
           {catalystCalendar.length > 0 && (
             <FoldedSection title="Lịch sự kiện sắp tới">
-              <CatalystCalendarSection catalystCalendar={catalystCalendar} embedded />
+              <CatalystCalendarSection
+                catalystCalendar={catalystCalendar}
+                confirmedReleaseDates={markets.confirmedReleaseDates}
+                embedded
+              />
             </FoldedSection>
           )}
 

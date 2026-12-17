@@ -1,6 +1,13 @@
 import { memo } from 'react';
 import { ArrowsClockwise, Gauge, Warning, WarningOctagon } from '@phosphor-icons/react';
-import type { CollectorId, EconomyHealthReport, ExpiredMacroMetricNotice } from '@shared/types';
+import type {
+  CentralBankPolicyRate,
+  CollectorId,
+  EconomyHealthReport,
+  ExpiredMacroMetricNotice,
+  FredMacroMetric,
+  VietnamLiveMacroPulse,
+} from '@shared/types';
 import { UsFlagIcon, VietnamFlagIcon } from '../ui/TacticalIcons';
 
 export function ExpiredMacroNotices({ notices }: { notices: readonly ExpiredMacroMetricNotice[] }) {
@@ -43,12 +50,18 @@ export const MacroHealthSection = memo(function MacroHealthSection({
   activeMacroReport,
   macroHealth,
   setMacroRegion,
+  centralBankRates,
+  fred,
+  vnMacroPulse,
   onForceRefresh,
   refreshingIds,
 }: {
   activeMacroReport: EconomyHealthReport;
   macroHealth: { vn: EconomyHealthReport | null; us: EconomyHealthReport | null };
   setMacroRegion: (region: 'VN' | 'US') => void;
+  centralBankRates?: readonly CentralBankPolicyRate[];
+  fred?: readonly FredMacroMetric[];
+  vnMacroPulse?: VietnamLiveMacroPulse;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   refreshingIds?: ReadonlySet<string>;
 }) {
@@ -72,6 +85,8 @@ export const MacroHealthSection = memo(function MacroHealthSection({
           return metric ? [{ ...spec, metric }] : [];
         })
       : [];
+  const sofrMetric = fred?.find((m) => m.id === 'SOFR');
+  const anyCbRetained = Boolean(centralBankRates?.some((r) => r.retained));
 
   return (
       <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
@@ -351,6 +366,82 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {centralBankRates && centralBankRates.length > 0 && (
+          <div
+            aria-label="Lãi suất điều hành ngân hàng trung ương lớn"
+            className="mt-2 rounded-md border border-slate-800 bg-slate-900/65 p-2 font-mono"
+          >
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-xs">
+              <span className="font-semibold text-slate-200">
+                Lãi suất Điều hành NHTW Lớn (BIS · NY Fed · NHNN)
+              </span>
+              <span className={anyCbRetained ? 'text-amber-300' : 'text-slate-400'}>
+                {sofrMetric ? `SOFR ${sofrMetric.value.toFixed(2)}% · ` : ''}
+                {anyCbRetained ? 'BIS SDMX (Giữ lại)' : 'BIS SDMX'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              {centralBankRates.map((cb) => {
+                const delta = cb.changeBps ?? 0;
+                return (
+                  <div
+                    key={cb.code}
+                    className={`min-w-0 rounded border px-2 py-1 ${
+                      cb.retained
+                        ? 'border-amber-500/35 bg-[#0a1220]'
+                        : 'border-slate-800 bg-[#0a1220]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1 text-[11px]">
+                      <span className="truncate font-semibold text-slate-300">
+                        {cb.code} · {cb.bank}
+                      </span>
+                      {delta !== 0 && (
+                        <span
+                          className={`shrink-0 tabular-nums ${
+                            delta > 0 ? 'text-amber-300' : 'text-emerald-300'
+                          }`}
+                        >
+                          {delta > 0 ? '+' : ''}
+                          {delta}bp
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-xs font-bold tabular-nums text-cyan-200">
+                      {cb.ratePct.toFixed(2)}%
+                    </div>
+                    <div className="truncate text-[11px] text-slate-400">
+                      {cb.code === 'US' && sofrMetric
+                        ? `SOFR ${sofrMetric.value.toFixed(2)}%`
+                        : `${cb.countryVi} · ${cb.date}`}
+                    </div>
+                  </div>
+                );
+              })}
+              {(vnMacroPulse?.sbvPolicyRatePct !== undefined ||
+                vnMacroPulse?.interbankRatePct !== undefined) && (
+                <div className="min-w-0 rounded border border-cyan-500/30 bg-cyan-950/20 px-2 py-1">
+                  <div className="flex items-center justify-between gap-1 text-[11px]">
+                    <span className="truncate font-semibold text-cyan-200">VN · NHNN</span>
+                    <span className="shrink-0 text-slate-400">VND</span>
+                  </div>
+                  <div className="mt-0.5 text-xs font-bold tabular-nums text-cyan-200">
+                    {(vnMacroPulse.sbvPolicyRatePct ?? vnMacroPulse.interbankRatePct)!.toFixed(2)}%
+                  </div>
+                  <div className="truncate text-[11px] text-slate-400">
+                    {vnMacroPulse.sbvPolicyRatePct !== undefined &&
+                    vnMacroPulse.interbankRatePct !== undefined
+                      ? `LNH O/N ${vnMacroPulse.interbankRatePct.toFixed(2)}%`
+                      : vnMacroPulse.sbvPolicyRatePct !== undefined
+                        ? 'Tái cấp vốn NHNN'
+                        : 'Liên ngân hàng O/N'}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
