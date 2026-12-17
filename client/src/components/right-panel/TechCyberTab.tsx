@@ -19,12 +19,14 @@ import type {
   AiBubbleSnapshot,
   CloudflareRadarSnapshot,
   CollectorId,
+  ForecastVerificationSummary,
   GeoPointFeature,
   IocLookupResult,
   MicrosoftTechPillar,
   TechCyberSnapshot,
   TechSubCategory,
 } from '@shared/types';
+import { CyberExploitForecardSection } from './CyberExploitForecardSection';
 import { IocCyberPanel } from './IocCyberPanel';
 import { CloudflareRadarSection } from './CloudflareRadarSection';
 import { GithubTrendingPanel } from './GithubTrendingPanel';
@@ -52,6 +54,7 @@ export interface TechCyberTabProps {
   aiBubble?: AiBubbleSnapshot;
   cyberThreats: GeoPointFeature[];
   cloudflareRadar?: CloudflareRadarSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   translateVi: boolean;
@@ -65,6 +68,7 @@ const TechCyberTab = memo(function TechCyberTab({
   aiBubble,
   cyberThreats,
   cloudflareRadar,
+  forecastVerification,
   refreshingIds,
   onForceRefresh,
   translateVi,
@@ -87,6 +91,7 @@ const TechCyberTab = memo(function TechCyberTab({
   const [iocResult, setIocResult] = useState<IocLookupResult | null>(null);
 
   const iocAbortRef = useRef<AbortController | null>(null);
+  const iocPanelAnchorRef = useRef<HTMLDivElement | null>(null);
   const lastJumpSeqRef = useRef<number>(0);
   const deferredTechQuery = useDeferredValue(techQuery);
 
@@ -132,6 +137,20 @@ const TechCyberTab = memo(function TechCyberTab({
       }
     },
     [iocQuery],
+  );
+
+  const handleForecardScanIoc = useCallback(
+    (cveId: string) => {
+      setTechFilter('cyber');
+      setMsTopicFilter('all');
+      setMsPillarFilter('all');
+      setMsOriginFilter('all');
+      void runIocScan(cveId);
+      setTimeout(() => {
+        iocPanelAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      }, 0);
+    },
+    [runIocScan],
   );
 
   useEffect(() => {
@@ -458,6 +477,16 @@ const TechCyberTab = memo(function TechCyberTab({
       </div>
 
       <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
+        {(techFilter === 'all' || techFilter === 'cyber') && (
+          <CyberExploitForecardSection
+            techCyber={techCyber}
+            cloudflareRadar={cloudflareRadar}
+            forecastVerification={forecastVerification}
+            translateVi={translateVi}
+            onScanIoc={handleForecardScanIoc}
+          />
+        )}
+
         {(cloudflareRadar?.configured || cloudflareRadar?.iodaVn) &&
           !mitreFilter &&
           !techQuery.trim() &&
@@ -484,18 +513,20 @@ const TechCyberTab = memo(function TechCyberTab({
           )}
 
         {techFilter === 'cyber' && (
-          <IocCyberPanel
-            cyberThreats={cyberThreats}
-            vnPhishingAlerts={techCyber?.vnPhishingAlerts}
-            iocQuery={iocQuery}
-            setIocQuery={setIocQuery}
-            iocLoading={iocLoading}
-            iocError={iocError}
-            iocResult={iocResult}
-            setIocResult={setIocResult}
-            runIocScan={runIocScan}
-            translateVi={translateVi}
-          />
+          <div ref={iocPanelAnchorRef}>
+            <IocCyberPanel
+              cyberThreats={cyberThreats}
+              vnPhishingAlerts={techCyber?.vnPhishingAlerts}
+              iocQuery={iocQuery}
+              setIocQuery={setIocQuery}
+              iocLoading={iocLoading}
+              iocError={iocError}
+              iocResult={iocResult}
+              setIocResult={setIocResult}
+              runIocScan={runIocScan}
+              translateVi={translateVi}
+            />
+          </div>
         )}
 
         {techFilter === 'microsoft' && (

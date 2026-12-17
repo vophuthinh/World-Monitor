@@ -360,6 +360,19 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const intelGeopolitics = useFrozenWhenInactive(geopolitics, intelActive);
   const intelCyber = useFrozenWhenInactive(cyberThreats, intelActive);
   const intelGps = useFrozenWhenInactive(gpsOutages, intelActive);
+  const rawVnIndexPrice = markets.quotes.find((q) => q.symbol === 'VN-INDEX')?.price;
+  const rawUsdVndPrice =
+    markets.vnMacroPulse?.vcbSellUsdVnd ??
+    markets.quotes.find((q) => q.symbol === 'USD/VND')?.price;
+  const latestRegimePoint =
+    regimeHistory.length > 0 ? regimeHistory[regimeHistory.length - 1] : undefined;
+
+  const intelVnIndexPrice = useFrozenWhenInactive(rawVnIndexPrice, intelActive);
+  const intelUsdVndPrice = useFrozenWhenInactive(rawUsdVndPrice, intelActive);
+  const intelCompassScore = useFrozenWhenInactive(latestRegimePoint?.compassScore, intelActive);
+  const intelVnMacroScore = useFrozenWhenInactive(latestRegimePoint?.vnMacroScore, intelActive);
+  const intelSignalIntel = useFrozenWhenInactive(signalIntel, intelActive);
+  const intelForecastVerification = useFrozenWhenInactive(forecastVerification, intelActive);
   const intelQuakes = useFrozenWhenInactive(earthquakes, intelActive);
   const intelNatural = useFrozenWhenInactive(natural, intelActive);
 
@@ -367,6 +380,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const techAiBubble = useFrozenWhenInactive(aiBubble, techActive);
   const techCyberPts = useFrozenWhenInactive(cyberThreats, techActive);
   const techCfRadar = useFrozenWhenInactive(cloudflareRadar, techActive);
+  const techForecastVerification = useFrozenWhenInactive(forecastVerification, techActive);
 
   const firehoseNews = useFrozenWhenInactive(news, newsActive);
   const firehoseStats = useFrozenWhenInactive(newsStreamStats, newsActive);
@@ -559,6 +573,12 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               spaceWeather={intelSpaceWx}
               cloudflareRadar={intelCfRadar}
               aiSitrep={intelSitrep}
+              vnIndexPrice={intelVnIndexPrice}
+              usdVndPrice={intelUsdVndPrice}
+              compassScore={intelCompassScore}
+              vnMacroScore={intelVnMacroScore}
+              signalIntel={intelSignalIntel}
+              forecastVerification={intelForecastVerification}
               vessels={intelVessels}
               geopolitics={intelGeopolitics}
               cyberThreats={intelCyber}
@@ -573,6 +593,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               onJumpToTechCyber={handleJumpToTechCyber}
               onJumpToNews={handleJumpToNews}
               onJumpToPolicy={handleJumpToPolicy}
+              onOpenStockChart={handleJumpToMarketsStock}
             />
           </div>
         )}
@@ -589,6 +610,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 aiBubble={techAiBubble}
                 cyberThreats={techCyberPts}
                 cloudflareRadar={techCfRadar}
+                forecastVerification={techForecastVerification}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
                 translateVi={translateVi}

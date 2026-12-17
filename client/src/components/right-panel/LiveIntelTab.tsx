@@ -17,6 +17,8 @@ import type {
   GoogleTrendsSnapshot,
   TechEventsSnapshot,
   AiForecastsSnapshot,
+  ForecastVerificationSummary,
+  MarketSnapshot,
   WorldAttentionSnapshot,
   NewsItem,
   PortWatchSnapshot,
@@ -24,8 +26,11 @@ import type {
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
   VietnamEnvSnapshot,
+  WorkstationSignalSnapshot,
 } from '@shared/types';
 import { AiSitrepCopilotSection } from './AiSitrepCopilotSection';
+import { CorridorEscalationForecardSection } from './CorridorEscalationForecardSection';
+import { DeltaBriefingSection } from './DeltaBriefingSection';
 import { TheaterPostureSection } from './TheaterPostureSection';
 import type { ResolvedCloudWord } from '@shared/keyword-cloud';
 import { KeywordCloudSection } from './KeywordCloudSection';
@@ -81,6 +86,13 @@ export interface LiveIntelTabProps {
   spaceWeather?: SpaceWeatherSnapshot;
   cloudflareRadar?: CloudflareRadarSnapshot;
   aiSitrep?: AiSitrepSnapshot;
+  vnIndexPrice?: number;
+  usdVndPrice?: number;
+  compassScore?: number;
+  vnMacroScore?: number;
+  markets?: MarketSnapshot;
+  signalIntel?: WorkstationSignalSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
   vessels: GeoPointFeature[];
   geopolitics: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
@@ -95,6 +107,7 @@ export interface LiveIntelTabProps {
   onJumpToTechCyber: (opts: { query?: string; scanIoc?: string }) => void;
   onJumpToNews: (query: string) => void;
   onJumpToPolicy?: (query: string) => void;
+  onOpenStockChart?: (symbol: string) => void;
 }
 
 export const LiveIntelTab = memo(function LiveIntelTab({
@@ -110,6 +123,13 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   spaceWeather,
   cloudflareRadar,
   aiSitrep,
+  vnIndexPrice,
+  usdVndPrice,
+  compassScore,
+  vnMacroScore,
+  markets,
+  signalIntel,
+  forecastVerification,
   vessels,
   geopolitics,
   cyberThreats,
@@ -123,7 +143,8 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   translateVi,
   onJumpToTechCyber,
   onJumpToNews,
-  onJumpToPolicy,
+  onJumpToPolicy: _onJumpToPolicy,
+  onOpenStockChart,
 }: LiveIntelTabProps) {
   const [intelTopic, setIntelTopic] = useState<IntelTopicId | 'c2_ioc'>('cyber');
   const [trendGeo, setTrendGeo] = useState<GoogleTrendGeo>('VN');
@@ -330,6 +351,21 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           <a onClick={(e) => handleSectionJump(e, 'intel-feeds')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-teal-300 hover:border-teal-500/45 hover:text-teal-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
         </nav>
       </header>
+      <DeltaBriefingSection
+        vnIndex={vnIndexPrice}
+        usdVnd={usdVndPrice}
+        compassScore={compassScore}
+        vnMacroScore={vnMacroScore}
+        markets={markets}
+        vietnamEnv={vietnamEnv}
+        techCyber={techCyber}
+        portWatch={portWatch}
+        signalIntel={signalIntel}
+        predictions={predictions}
+        news={news}
+        translateVi={translateVi}
+        onJumpToTechCyber={onJumpToTechCyber}
+      />
       <LeadStoriesSection news={news} translateVi={translateVi} loading={news.length === 0} />
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}
 
@@ -346,8 +382,23 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         <AiSitrepCopilotSection effectiveSitrep={effectiveSitrep} sitrepRefreshing={sitrepRefreshing} sitrepError={sitrepError} refreshAiSitrep={refreshAiSitrep} askInput={askInput} setAskInput={setAskInput} askLoading={askLoading} askError={askError} askReply={askReply} setAskReply={setAskReply} submitAiQuestion={submitAiQuestion} />
       </div>
 
-      {/* 1. AI Strategic Theater Posture (6 Operational Theaters) */}
-      <div id="intel-region" className="scroll-mt-3">
+      {/* 1. 72h Corridor & Hazard Escalation Forecard + AI Strategic Theater Posture */}
+      <div id="intel-region" className="space-y-3 scroll-mt-3">
+        <CorridorEscalationForecardSection
+          news={news}
+          portWatch={portWatch}
+          predictions={predictions}
+          signalIntel={signalIntel}
+          geopolitics={geopolitics}
+          earthquakes={earthquakes}
+          natural={natural}
+          gpsOutages={gpsOutages}
+          vietnamEnv={vietnamEnv}
+          cloudflareRadar={cloudflareRadar}
+          forecastVerification={forecastVerification}
+          translateVi={translateVi}
+          onOpenStockChart={onOpenStockChart}
+        />
         <TheaterPostureSection
           theaterPostures={theaterPostures}
           portWatch={portWatch}
@@ -430,7 +481,14 @@ export const LiveIntelTab = memo(function LiveIntelTab({
 
       {/* 2b. Dự báo AI & AGI: prediction markets + analysis, next to Polymarket's general board */}
       <div className="perf-section-deferred">
-        <AiForecastsSection aiForecasts={aiForecasts} translateVi={translateVi} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
+        <AiForecastsSection
+          aiForecasts={aiForecasts}
+          forecastVerification={forecastVerification}
+          frontierModels={techCyber?.frontierModels}
+          translateVi={translateVi}
+          onForceRefresh={onForceRefresh}
+          refreshingIds={refreshingIds}
+        />
       </div>
 
       {/* 3. Google Trends Realtime */}

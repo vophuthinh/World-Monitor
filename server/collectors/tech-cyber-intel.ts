@@ -329,8 +329,8 @@ export function parseTechFeedXml(
 
     const resolvedMsPillar =
       feed.msOrigin === 'community' &&
-      feed.msPillar === 'data_bizapps' &&
-      /\b(copilot studio|m365 agents|declarative agents?|agent 365|agent hooks|ai agents?)\b/i.test(displayTitle)
+        feed.msPillar === 'data_bizapps' &&
+        /\b(copilot studio|m365 agents|declarative agents?|agent 365|agent hooks|ai agents?)\b/i.test(displayTitle)
         ? 'ai_copilot'
         : feed.msPillar;
 
@@ -430,6 +430,52 @@ const STRUCTURED_CVE_SOURCES = new Set([
   'GitHub Security Advisories',
   'MSRC Security Updates',
 ]);
+
+export function buildCisaKevLookupMap(
+  payload: CisaKevPayload | null | undefined,
+): Map<string, boolean> {
+  const map = new Map<string, boolean>();
+  const list = payload?.vulnerabilities;
+  if (!Array.isArray(list)) return map;
+  for (const entry of list) {
+    const cveId = String(entry?.cveID ?? '').trim().toUpperCase();
+    if (!cveId.startsWith('CVE-')) continue;
+    const isRansomware =
+      String(entry?.knownRansomwareCampaignUse ?? '').trim().toLowerCase() === 'known';
+    map.set(cveId, isRansomware);
+  }
+  return map;
+}
+
+export function annotateItemsWithCisaKev(
+  items: TechCyberItem[],
+  kevMap: ReadonlyMap<string, boolean>,
+): void {
+  if (kevMap.size === 0) return;
+  for (const item of items) {
+    const candidates = new Set<string>();
+    if (item.cveId) candidates.add(item.cveId.trim().toUpperCase());
+    for (const m of item.title.matchAll(/\b(CVE-\d{4}-\d{4,7})\b/gi)) {
+      if (m[1]) candidates.add(m[1].toUpperCase());
+    }
+    let matchedCve: string | undefined;
+    let isRansomware = false;
+    for (const cve of candidates) {
+      if (kevMap.has(cve)) {
+        matchedCve ??= cve;
+        if (kevMap.get(cve)) isRansomware = true;
+      }
+    }
+    if (matchedCve) {
+      if (!item.cveId) item.cveId = matchedCve;
+      item.inCisaKev = true;
+      item.kevRansomwareUse = isRansomware;
+      if (isRansomware || item.subCategory === 'cyber') {
+        item.severity = 'critical';
+      }
+    }
+  }
+}
 
 export function mergeBalancedTechItems(
   items: readonly TechCyberItem[],
@@ -554,9 +600,9 @@ const GENERAL_PRESS_RE =
   /^(GenK|Dân Trí|Tuổi Trẻ|Thanh Niên|VietnamPlus|VnExpress|Tạp chí Tia Sáng|BBC |Nature |Wired$|The Verge$|The Verge · Microsoft$|Neowin · Microsoft$|Microsoft tại Việt Nam$|Ars Technica)/;
 const TECH_KEYWORD_RE = new RegExp(
   '(?<![\\p{L}\\p{N}])(trí tuệ nhân tạo|machine learning|chatbot|llm|gpt[\\w.-]*|openai|anthropic|claude|gemini|google|microsoft|nvidia|apple|meta|samsung|tsmc|' +
-    'robots?|chips?|bán dẫn|semiconductors?|phần mềm|software|mã nguồn|open source|lập trình|developers?|api|thuật toán|algorithms?|mô hình ngôn ngữ|' +
-    'an ninh mạng|bảo mật|mã độc|hacker|hacked|hack|cyber\\w*|security|privacy|lừa đảo|malware|ransomware|encryption|mã hóa|' +
-    'dữ liệu|data|cloud|đám mây|internet|5g|6g|smartphones?|điện thoại|iphone|android|windows|linux|ứng dụng|apps?|chuyển đổi số|công nghệ|technology|tech|lượng tử|quantum)(?![\\p{L}\\p{N}])',
+  'robots?|chips?|bán dẫn|semiconductors?|phần mềm|software|mã nguồn|open source|lập trình|developers?|api|thuật toán|algorithms?|mô hình ngôn ngữ|' +
+  'an ninh mạng|bảo mật|mã độc|hacker|hacked|hack|cyber\\w*|security|privacy|lừa đảo|malware|ransomware|encryption|mã hóa|' +
+  'dữ liệu|data|cloud|đám mây|internet|5g|6g|smartphones?|điện thoại|iphone|android|windows|linux|ứng dụng|apps?|chuyển đổi số|công nghệ|technology|tech|lượng tử|quantum)(?![\\p{L}\\p{N}])',
   'iu',
 );
 
@@ -890,6 +936,16 @@ export async function fetchTechCyberIntelligence(
     4,
     480,
   );
+
+  const kevMap = buildCisaKevLookupMap(kevResult);
+  if (kevMap.size === 0 && previous?.items?.length) {
+    for (const prevItem of previous.items) {
+      if (prevItem.inCisaKev && prevItem.cveId) {
+        kevMap.set(prevItem.cveId.trim().toUpperCase(), Boolean(prevItem.kevRansomwareUse));
+      }
+    }
+  }
+  annotateItemsWithCisaKev(balanced, kevMap);
 
   // Batch-enrich all visible CVEs with FIRST.org EPSS 30-day exploitation probability in 1 single call
   const cveIds = balanced.map((i) => i.cveId).filter((id): id is string => Boolean(id));

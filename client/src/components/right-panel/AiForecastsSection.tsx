@@ -1,6 +1,21 @@
-import { memo, useState } from 'react';
-import { ArrowsClockwise, ArrowSquareOut, CaretDown, Newspaper, Sparkle } from '@phosphor-icons/react';
-import type { AiForecastItem, AiForecastsSnapshot, CollectorId } from '@shared/types';
+import { memo, useMemo, useState } from 'react';
+import {
+  ArrowsClockwise,
+  ArrowSquareOut,
+  CaretDown,
+  CheckCircle,
+  Newspaper,
+  Scales,
+  Sparkle,
+} from '@phosphor-icons/react';
+import { buildCrossVenueAiConsensus } from '@shared/cyber-ai-forecard';
+import type {
+  AiForecastItem,
+  AiForecastsSnapshot,
+  CollectorId,
+  ForecastVerificationSummary,
+  OpenRouterModelItem,
+} from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
 import { TAG, formatCompactUsd, formatRelativeTime, probabilityTone } from './shared';
 
@@ -95,11 +110,15 @@ function MarketRow({ m, translateVi }: { m: AiForecastItem; translateVi: boolean
 
 export const AiForecastsSection = memo(function AiForecastsSection({
   aiForecasts,
+  forecastVerification,
+  frontierModels,
   translateVi,
   onForceRefresh,
   refreshingIds,
 }: {
   aiForecasts?: AiForecastsSnapshot;
+  forecastVerification?: ForecastVerificationSummary | null;
+  frontierModels?: readonly OpenRouterModelItem[];
   translateVi: boolean;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   refreshingIds?: ReadonlySet<string>;
@@ -108,6 +127,17 @@ export const AiForecastsSection = memo(function AiForecastsSection({
   const [venue, setVenue] = useState<VenueFilter>('all');
   const [expanded, setExpanded] = useState(false);
   const markets = aiForecasts?.markets ?? [];
+
+  const consensus = useMemo(
+    () =>
+      buildCrossVenueAiConsensus({
+        markets,
+        forecastVerification,
+        frontierModels,
+      }),
+    [markets, forecastVerification, frontierModels],
+  );
+
   const scopeMarkets = markets.filter(SCOPES[scope].match);
   const venueMarkets = venue === 'all' ? markets : markets.filter((m) => m.source === venue);
   const items = sortFor(
@@ -136,6 +166,94 @@ export const AiForecastsSection = memo(function AiForecastsSection({
         )}
       </div>
       <p className="mt-1 text-xs text-slate-400">Xác suất do thị trường dự báo định giá, không phải dự báo của hệ thống.</p>
+
+      {(consensus.clusters.length > 0 || consensus.venueAccuracy.length > 0) && (
+        <div
+          aria-label="Đồng thuận và chênh giá dự báo AI đa sàn"
+          className="mt-2 rounded-md border border-cyan-500/30 bg-slate-900/65 p-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-cyan-300">
+              <Scales size={12} weight="duotone" aria-hidden="true" className="shrink-0" />
+              <span>Đồng thuận &amp; Chênh giá Đa Sàn (Polymarket × Kalshi × Manifold × Metaculus)</span>
+            </div>
+            {consensus.tokenPricing && (
+              <span className="rounded border border-slate-700/90 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
+                OpenRouter trung vị: ${consensus.tokenPricing.medianPromptUsdPer1M} / $
+                {consensus.tokenPricing.medianCompletionUsdPer1M} · 1M tok
+              </span>
+            )}
+          </div>
+
+          {consensus.venueAccuracy.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1 font-mono text-[10px]">
+              {consensus.venueAccuracy.map((acc) => (
+                <span
+                  key={acc.source}
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 tabular-nums ${
+                    acc.beatsBaseline
+                      ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
+                      : 'border-amber-500/40 bg-amber-500/12 text-amber-200'
+                  }`}
+                >
+                  <CheckCircle size={10} weight="duotone" aria-hidden="true" />
+                  <span>
+                    {SOURCE_LABEL[acc.source]} Brier {acc.brierScore.toFixed(3)} ({acc.evaluatedCount})
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {consensus.clusters.length > 0 && (
+            <ul className="mt-2 space-y-1.5">
+              {consensus.clusters.slice(0, 3).map((cluster) => {
+                const tone = probabilityTone(cluster.consensusPct);
+                return (
+                  <li
+                    key={cluster.id}
+                    className="rounded border border-slate-800/95 bg-[#0a1220]/90 px-2 py-1.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-semibold text-slate-100">{cluster.canonicalLabelVi}</span>
+                      <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                        <span className={`font-bold ${tone.text}`}>
+                          Đồng thuận {cluster.consensusPct}%
+                        </span>
+                        <span
+                          className={`rounded border px-1.5 py-px text-[10px] font-semibold ${
+                            cluster.highDivergence
+                              ? 'border-amber-500/50 bg-amber-500/18 text-amber-200'
+                              : 'border-slate-700 bg-slate-800/80 text-slate-300'
+                          }`}
+                        >
+                          Chênh giá {cluster.spreadPct}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      {cluster.venues.map((q) => (
+                        <a
+                          key={`${cluster.id}:${q.source}`}
+                          href={safeHref(q.url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`inline-flex items-center gap-1 rounded px-1.5 py-px font-mono text-[10px] font-medium transition hover:opacity-90 ${
+                            SOURCE_BADGE_STYLE[q.source]
+                          }`}
+                        >
+                          <span>{SOURCE_LABEL[q.source]}</span>
+                          <span className="font-bold tabular-nums">{q.probPct}%</span>
+                        </a>
+                      ))}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Lọc dự báo AI">
         {(Object.keys(SCOPES) as Scope[]).map((s) => (

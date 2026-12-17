@@ -1358,6 +1358,8 @@ export interface TechCyberItem {
   cveId?: string;
   cvssScore?: number;
   epssPercent?: number;
+  inCisaKev?: boolean;
+  kevRansomwareUse?: boolean;
   mitreTtps?: MitreTechniqueTag[];
   publishedAt: number;
   url: string;

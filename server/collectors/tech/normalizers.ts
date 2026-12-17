@@ -55,6 +55,8 @@ export function normalizeCisaKevCatalog(
       subCategory: 'cyber',
       severity: isRansomware ? 'critical' : 'high',
       cveId,
+      inCisaKev: true,
+      kevRansomwareUse: isRansomware,
       ...(mitreTtps.length > 0 ? { mitreTtps } : {}),
       publishedAt,
       url: `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(cveId)}`,
