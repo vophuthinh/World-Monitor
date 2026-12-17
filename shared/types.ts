@@ -890,6 +890,8 @@ export interface VietnamWeatherAlert {
   source: string;
   publishedAt: number;
   url: string;
+  /** First lines of the bulletin body, when fetched from nchmf.gov.vn. */
+  summary?: string;
 }
 
 export interface VietnamHydropowerReservoir {

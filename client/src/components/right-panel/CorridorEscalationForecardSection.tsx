@@ -237,34 +237,34 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
                     {corridor.evidenceNews.map((ev) => {
                       const href = safeHref(ev.url);
                       return (
-                        <li
-                          key={ev.id}
-                          className="flex items-start gap-1.5 text-xs leading-snug text-slate-300"
-                        >
-                          <Newspaper
-                            size={12}
-                            weight="duotone"
-                            aria-hidden="true"
-                            className="mt-0.5 shrink-0 text-cyan-300"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <span className="mr-1 rounded border border-slate-700/90 bg-slate-900 px-1 py-px font-mono text-[11px] text-slate-300 tabular-nums">
-                              {ev.corroborationCount} nguồn
-                            </span>
-                            {href ? (
-                              <a
-                                href={href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-0.5 text-slate-200 underline decoration-slate-600 underline-offset-2 transition hover:text-cyan-200"
-                              >
-                                <span className="line-clamp-1">{ev.title}</span>
-                                <ArrowSquareOut size={10} aria-hidden="true" className="shrink-0" />
-                              </a>
-                            ) : (
-                              <span className="line-clamp-1">{ev.title}</span>
-                            )}
-                          </div>
+                        <li key={ev.id}>
+                          {href ? (
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group flex items-center gap-2 rounded-lg border border-slate-700/70 bg-slate-900/50 px-2.5 py-2 text-xs leading-snug text-slate-200 transition hover:border-cyan-400/50 hover:bg-cyan-500/10 hover:text-cyan-100"
+                            >
+                              <Newspaper size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />
+                              <span className="shrink-0 rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-slate-300 tabular-nums">
+                                {ev.corroborationCount} nguồn
+                              </span>
+                              <span className="line-clamp-1 min-w-0 flex-1">{ev.title}</span>
+                              <ArrowSquareOut
+                                size={14}
+                                aria-hidden="true"
+                                className="shrink-0 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-cyan-300"
+                              />
+                            </a>
+                          ) : (
+                            <div className="flex items-center gap-2 rounded-lg border border-slate-700/70 bg-slate-900/50 px-2.5 py-2 text-xs leading-snug text-slate-300">
+                              <Newspaper size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />
+                              <span className="shrink-0 rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] tabular-nums">
+                                {ev.corroborationCount} nguồn
+                              </span>
+                              <span className="line-clamp-1 min-w-0 flex-1">{ev.title}</span>
+                            </div>
+                          )}
                         </li>
                       );
                     })}

@@ -379,6 +379,87 @@ function readEnvXmlLink(rawLink: unknown, baseOrigin?: string): string | undefin
   return undefined;
 }
 
+function classifyNchmfTitle(title: string): { badge: string; severity: VietnamWeatherAlert['severity'] } {
+  if (/\b(bão|siêu bão|áp thấp nhiệt đới|atnđ)\b/i.test(title)) return { badge: 'BÃO / ATNĐ', severity: 'critical' };
+  if (/\b(lũ quét|sạt lở|ngập lụt|mưa rất to|mưa lớn|triều cường)\b/i.test(title)) {
+    return { badge: 'LŨ · MƯA LỚN', severity: 'high' };
+  }
+  if (/\b(không khí lạnh|gió mùa|biển động|gió mạnh|sóng lớn|nắng nóng)\b/i.test(title)) {
+    return { badge: 'GIÓ MÙA · BIỂN', severity: 'high' };
+  }
+  return { badge: 'DỰ BÁO KTTV', severity: 'medium' };
+}
+
+const NCHMF_INDEX_URL = 'https://nchmf.gov.vn/Kttv/vi-VN/1/index.html';
+const NCHMF_SUMMARY_MAX = 320;
+// Hourly river/tide/wave bulletins are noise for a national weather alert box.
+const NCHMF_SKIP_RE = /thủy văn|thuỷ văn|thủy triều|dự báo dòng chảy|dự báo sóng|liên hồ chứa/i;
+
+/** Direct NCHMF homepage bulletins (title + date), newest first. Empty on any layout change. */
+export function parseNchmfIndexHtml(html: string, fallbackNow = Date.now()): VietnamWeatherAlert[] {
+  if (!html) return [];
+  const out: VietnamWeatherAlert[] = [];
+  const seen = new Set<string>();
+  const re = /<a[^>]+href="(https:\/\/www\.nchmf\.gov\.vn\/kttv\/vi-VN\/1\/[^"]*post\d+\.html)"[^>]*>([\s\S]*?)<\/a>/gi;
+  for (const m of html.matchAll(re)) {
+    const url = m[1];
+    if (seen.has(url)) continue;
+    let text = decodeHtmlEntities(m[2].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+    if (!/^(tin|bản tin)\b/i.test(text) || NCHMF_SKIP_RE.test(text)) continue;
+    seen.add(url);
+    let publishedAt = fallbackNow;
+    const d = text.match(/\((\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?[^)]*\)\s*$/);
+    if (d) {
+      const ts = Date.parse(`${d[3]}-${d[2]}-${d[1]}T${d[4] ?? '00'}:${d[5] ?? '00'}:00+07:00`);
+      if (Number.isFinite(ts)) publishedAt = ts;
+      text = text.slice(0, d.index).trim();
+    }
+    const title = text.charAt(0) + text.slice(1).toLowerCase();
+    out.push({ id: `nchmf:${url}`, title, ...classifyNchmfTitle(text), source: 'NCHMF', publishedAt, url });
+  }
+  return out.sort((a, b) => b.publishedAt - a.publishedAt).slice(0, 5);
+}
+
+/** First readable lines of a bulletin page (`.text-content-news`), cut at a word boundary. */
+export function extractNchmfSummary(html: string): string | undefined {
+  const i = html.indexOf('text-content-news');
+  if (i < 0) return undefined;
+  const text = decodeHtmlEntities(
+    html
+      .slice(i, i + 12_000)
+      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ' ')
+    .replace(/^[^"]*?">/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (text.length < 20) return undefined;
+  if (text.length <= NCHMF_SUMMARY_MAX) return text;
+  return `${text.slice(0, NCHMF_SUMMARY_MAX).replace(/\s+\S*$/, '')}…`;
+}
+
+async function fetchNchmfDirectAlerts(now: number): Promise<VietnamWeatherAlert[]> {
+  try {
+    const index = await fetchTextWithTimeout(NCHMF_INDEX_URL, { timeoutMs: 7_500, retries: 0, userAgent: DEFAULT_BROWSER_UA });
+    const alerts = parseNchmfIndexHtml(index.text, now);
+    return await Promise.all(
+      alerts.map(async (al, i) => {
+        if (i >= 3) return al;
+        try {
+          const page = await fetchTextWithTimeout(al.url, { timeoutMs: 6_000, retries: 0, userAgent: DEFAULT_BROWSER_UA });
+          const summary = extractNchmfSummary(page.text);
+          return summary ? { ...al, summary } : al;
+        } catch {
+          return al;
+        }
+      }),
+    );
+  } catch {
+    return [];
+  }
+}
+
 export function parseNchmfWeatherRss(xml: string, fallbackNow = Date.now()): VietnamWeatherAlert[] {
   if (!xml) return [];
   try {
@@ -406,18 +487,7 @@ export function parseNchmfWeatherRss(xml: string, fallbackNow = Date.now()): Vie
       if (seenTitles.has(normKey)) continue;
       seenTitles.add(normKey);
 
-      let badge = 'DỰ BÁO KTTV';
-      let severity: VietnamWeatherAlert['severity'] = 'medium';
-      if (/\b(bão|siêu bão|áp thấp nhiệt đới|atnđ)\b/i.test(title)) {
-        badge = 'BÃO / ATNĐ';
-        severity = 'critical';
-      } else if (/\b(lũ quét|sạt lở|ngập lụt|mưa rất to|mưa lớn|triều cường)\b/i.test(title)) {
-        badge = 'LŨ · MƯA LỚN';
-        severity = 'high';
-      } else if (/\b(không khí lạnh|gió mùa|biển động|gió mạnh|sóng lớn|nắng nóng)\b/i.test(title)) {
-        badge = 'GIÓ MÙA · BIỂN';
-        severity = 'high';
-      }
+      const { badge, severity } = classifyNchmfTitle(title);
 
       const rawPub = String(entry?.pubDate ?? '');
       const parsedTs = rawPub ? parseFeedDate(rawPub, { preferDayFirst: true }) : Number.NaN;
@@ -533,7 +603,8 @@ export async function fetchVietnamEnvironment(
     throw new Error('Open-Meteo Vietnam environment feed returned no stations');
   }
 
-  const alerts = parseNchmfWeatherRss(nchmfRssText, now);
+  const directAlerts = await fetchNchmfDirectAlerts(now);
+  const alerts = directAlerts.length > 0 ? directAlerts : parseNchmfWeatherRss(nchmfRssText, now);
 
   const maxSeaGustKmh = locations
     .filter((l) => l.region === 'maritime')
