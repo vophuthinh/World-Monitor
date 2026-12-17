@@ -1061,6 +1061,8 @@ export interface HptCtDomainEntry {
   reasons: string[];
   issuer?: string;
   loggedAt?: string;
+  dnsActive?: boolean;
+  resolvedIp?: string;
 }
 
 export interface HptBrandRadarSummary {
@@ -1315,11 +1317,27 @@ export interface TechCyberItem {
   corroboratedSources?: string[];
 }
 
+export interface IocPhishStatsMatch {
+  url: string;
+  defangedUrl: string;
+  ip?: string;
+  score?: number;
+  date?: string;
+  title?: string;
+}
+
+export interface IocPackageAdvisory {
+  id: string;
+  cveId?: string;
+  summary: string;
+  severity?: string;
+}
+
 export interface IocLookupResult {
-  kind: 'ip' | 'cve';
+  kind: 'ip' | 'cve' | 'domain' | 'package';
   query: string;
   riskLevel: SeverityLevel;
-  // IP fields (Shodan InternetDB + Geo/ASN + GreyNoise Community)
+  // IP / Domain fields (Shodan InternetDB + Geo/ASN + GreyNoise Community + DNS + PhishStats + URLhaus)
   ports?: number[];
   vulns?: string[];
   cpes?: string[];
@@ -1334,7 +1352,12 @@ export interface IocLookupResult {
   greynoiseActorName?: string;
   greynoiseLastSeen?: string;
   greynoiseUrl?: string;
-  // CVE fields (NIST NVD 2.0 + FIRST.org EPSS)
+  resolvedIps?: string[];
+  phishStatsCount?: number;
+  phishStatsMatches?: IocPhishStatsMatch[];
+  urlhausStatus?: string;
+  urlhausUrlCount?: number;
+  // CVE fields (NIST NVD 2.0 + FIRST.org EPSS + CISA KEV)
   cvssScore?: number;
   cvssSeverity?: string;
   epssPercent?: number;
@@ -1343,6 +1366,15 @@ export interface IocLookupResult {
   description?: string;
   descriptionVi?: string;
   publishedAt?: string;
+  inCisaKev?: boolean;
+  kevDateAdded?: string;
+  kevRansomwareUse?: string;
+  // OSS Package fields (Google OSV.dev + deps.dev)
+  packageEcosystem?: string;
+  packageName?: string;
+  latestVersion?: string;
+  vulnCount?: number;
+  packageAdvisories?: IocPackageAdvisory[];
   referenceUrl: string;
 }
 
@@ -1397,6 +1429,18 @@ export interface HfTrendingModelItem {
   url: string;
 }
 
+export interface VnPhishingAlertItem {
+  id: string;
+  hostname: string;
+  defangedUrl: string;
+  ip?: string;
+  countryCode?: string;
+  isp?: string;
+  score?: number;
+  title?: string;
+  detectedAt: number;
+}
+
 export interface TechCyberSnapshot {
   items: TechCyberItem[];
   infraStatus: TechInfraStatus[];
@@ -1406,6 +1450,7 @@ export interface TechCyberSnapshot {
   };
   frontierModels?: OpenRouterModelItem[];
   hfTrendingModels?: HfTrendingModelItem[];
+  vnPhishingAlerts?: VnPhishingAlertItem[];
   activeSourceCount: number;
   updatedAt: number;
 }
@@ -1415,6 +1460,7 @@ export type LegalDocType =
   | 'nghi_dinh'
   | 'luat_qh'
   | 'quyet_dinh_tt'
+  | 'du_thao'
   | 'phan_tich';
 
 export type LegalRelationKind = 'amends' | 'replaces' | 'repeals' | 'guides' | 'consolidates';
@@ -1451,6 +1497,9 @@ export interface PolicyLegalItem {
   effectiveDate?: string;
   effectiveStatus?: LegalEffectiveStatus;
   isEffectiveWatch?: boolean;
+  commentDeadline?: number;
+  commentDeadlineLabel?: string;
+  summary?: string;
   legalRelations?: PolicyLegalRelation[];
   publishedAt: number;
   url: string;

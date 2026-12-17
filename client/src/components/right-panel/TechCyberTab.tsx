@@ -484,7 +484,18 @@ const TechCyberTab = memo(function TechCyberTab({
           )}
 
         {techFilter === 'cyber' && (
-          <IocCyberPanel cyberThreats={cyberThreats} iocQuery={iocQuery} setIocQuery={setIocQuery} iocLoading={iocLoading} iocError={iocError} iocResult={iocResult} setIocResult={setIocResult} runIocScan={runIocScan} translateVi={translateVi} />
+          <IocCyberPanel
+            cyberThreats={cyberThreats}
+            vnPhishingAlerts={techCyber?.vnPhishingAlerts}
+            iocQuery={iocQuery}
+            setIocQuery={setIocQuery}
+            iocLoading={iocLoading}
+            iocError={iocError}
+            iocResult={iocResult}
+            setIocResult={setIocResult}
+            runIocScan={runIocScan}
+            translateVi={translateVi}
+          />
         )}
 
         {techFilter === 'microsoft' && (

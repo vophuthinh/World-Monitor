@@ -7,6 +7,7 @@ import type {
   OpenRouterModelItem,
   TechCyberItem,
   TechInfraStatus,
+  VnPhishingAlertItem,
 } from '@shared/types';
 import { decodeHttpBytes, sanitizeHttpUrl } from '../../lib/http';
 import { decodeHtmlEntities } from '../news/dedup';
@@ -778,4 +779,93 @@ export function normalizeHfTrendingModels(
   }
 
   return candidates.toSorted((a, b) => b.trendingScore - a.trendingScore).slice(0, maxModels);
+}
+
+export const PHISHSTATS_VN_URL =
+  'https://phishstats.info:2096/api/phishing?_where=(url,like,~.vn~)&_sort=-id&_size=12';
+
+export const ARXIV_CRYPTO_SEC_URL =
+  'http://export.arxiv.org/api/query?search_query=cat:cs.CR&sortBy=submittedDate&sortOrder=descending&max_results=6';
+
+export interface RawPhishStatsEntry {
+  id?: number | string;
+  url?: string | null;
+  ip?: string | null;
+  countrycode?: string | null;
+  isp?: string | null;
+  score?: number | string | null;
+  date?: string | null;
+  title?: string | null;
+}
+
+export function defangPhishingUrl(rawUrl: string): string {
+  return rawUrl
+    .trim()
+    .replace(/^https:\/\//i, 'hxxps://')
+    .replace(/^http:\/\//i, 'hxxp://')
+    .replace(/\./g, '[.]');
+}
+
+export function normalizePhishStatsVnAlerts(
+  payload: unknown,
+  fallbackNow = Date.now(),
+  maxItems = 12,
+): VnPhishingAlertItem[] {
+  if (!Array.isArray(payload)) return [];
+
+  const seenDefanged = new Set<string>();
+  const out: VnPhishingAlertItem[] = [];
+
+  for (const raw of payload) {
+    if (!raw || typeof raw !== 'object') continue;
+    const row = raw as RawPhishStatsEntry;
+    const cleanUrl = sanitizeHttpUrl(row.url);
+    if (!cleanUrl) continue;
+
+    let hostname = '';
+    try {
+      hostname = new URL(cleanUrl).hostname.toLowerCase().replace(/\.$/, '');
+    } catch {
+      continue;
+    }
+    if (!hostname) continue;
+
+    const defangedUrl = defangPhishingUrl(cleanUrl);
+    if (seenDefanged.has(defangedUrl)) continue;
+    seenDefanged.add(defangedUrl);
+
+    const rawScore = Number(row.score);
+    const score =
+      row.score !== null && row.score !== undefined && row.score !== '' && Number.isFinite(rawScore)
+        ? Number(rawScore.toFixed(1))
+        : undefined;
+    const parsedTs = typeof row.date === 'string' && row.date ? Date.parse(row.date) : Number.NaN;
+    const detectedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
+    const ip = typeof row.ip === 'string' && row.ip.trim() ? row.ip.trim() : undefined;
+    const countryCode =
+      typeof row.countrycode === 'string' && row.countrycode.trim()
+        ? row.countrycode.trim().toUpperCase()
+        : undefined;
+    const isp = typeof row.isp === 'string' && row.isp.trim() ? row.isp.trim() : undefined;
+    const title =
+      typeof row.title === 'string' && row.title.trim()
+        ? decodeHtmlEntities(row.title.trim()).slice(0, 140)
+        : undefined;
+
+    out.push({
+      id: `phishstats:${row.id ?? hostname}:${out.length}`,
+      hostname,
+      defangedUrl,
+      ...(ip ? { ip } : {}),
+      ...(countryCode ? { countryCode } : {}),
+      ...(isp ? { isp } : {}),
+      ...(score !== undefined ? { score } : {}),
+      ...(title ? { title } : {}),
+      detectedAt,
+    });
+
+    if (out.length >= maxItems) break;
+  }
+
+  return out;
 }

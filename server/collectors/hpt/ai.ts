@@ -39,7 +39,13 @@ export async function maybeEnrichHptWithGroqSentiment(items: HptCompanyItem[]): 
     return { items, aiEnabled: false };
   }
 
-  const uncached = items.filter((i) => !aiHptCache.has(i.id)).slice(0, 8);
+  const uncached = items
+    .filter(
+      (i) =>
+        !aiHptCache.has(i.id) &&
+        (i.source !== 'World Bank Procurement VN' || /\bhpt\b/i.test(i.title)),
+    )
+    .slice(0, 8);
   if (uncached.length > 0) {
     const numbered = uncached.map((it, idx) => `${idx} | [${it.source}] ${it.title}`).join('\n');
     const llm = await callGroqChatCompletion(
@@ -75,7 +81,11 @@ export async function maybeEnrichHptWithGroqSentiment(items: HptCompanyItem[]): 
       filtered.push(item);
       continue;
     }
-    if (!cached.isHpt && item.source !== 'HNX / UBCKNN (qua CafeF)') {
+    if (
+      !cached.isHpt &&
+      item.source !== 'HNX / UBCKNN (qua CafeF)' &&
+      item.source !== 'World Bank Procurement VN'
+    ) {
       continue;
     }
     filtered.push({

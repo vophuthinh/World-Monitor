@@ -132,6 +132,7 @@ export function legalBadgeStyle(item: PolicyLegalItem): string {
   if (item.docType === 'nghi_dinh') return TAG.emerald;
   if (item.docType === 'luat_qh') return TAG.yellow;
   if (item.docType === 'quyet_dinh_tt') return TAG.sky;
+  if (item.docType === 'du_thao') return TAG.amber;
   return TAG.teal;
 }
 

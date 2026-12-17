@@ -1,4 +1,5 @@
 export const VANBAN_CHINHPHU_LIST_URL = 'https://vanban.chinhphu.vn/he-thong-van-ban?classid=1&mode=1';
+export const CHINHPHU_DRAFTS_URL = 'https://chinhphu.vn/du-thao-vbqppl';
 export const MST_VANBAN_LIST_URL = 'https://mst.gov.vn/van-ban-phap-luat.htm';
 export const NCA_VN_POLICY_JSON_URL =
   'https://www.nca.org.vn/statics/hoat-dong/du-thao-luat/vi/index.json';

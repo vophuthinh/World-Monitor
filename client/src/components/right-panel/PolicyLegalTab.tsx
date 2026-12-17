@@ -179,6 +179,11 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
     [policyItems],
   );
 
+  const draftPolicyCount = useMemo(
+    () => policyItems.filter((d) => d.docType === 'du_thao').length,
+    [policyItems],
+  );
+
   const pillarCounts = useMemo(() => {
     const counts = { '57': 0, '59': 0, '66': 0, '68': 0 };
     for (const d of policyItems) {
@@ -209,7 +214,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         const relationsText = doc.legalRelations
           ? doc.legalRelations.map((r) => `${r.label} ${r.targetCode} ${r.clauseRef ?? ''}`).join(' ')
           : '';
-        const haystack = `${doc.title} ${doc.typeBadge} ${doc.docCode ?? ''} ${doc.effectiveDate ?? ''} ${doc.issuingBody ?? ''} ${doc.signer ?? ''} ${relationsText} ${doc.sector} ${doc.source}`;
+        const haystack = `${doc.title} ${doc.typeBadge} ${doc.docCode ?? ''} ${doc.effectiveDate ?? ''} ${doc.commentDeadlineLabel ?? ''} ${doc.summary ?? ''} ${doc.issuingBody ?? ''} ${doc.signer ?? ''} ${relationsText} ${doc.sector} ${doc.source}`;
         if (!matcher(haystack)) return false;
       }
       return true;
@@ -344,6 +349,11 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                 id: 'quyet_dinh_tt',
                 label: 'QĐ / Thông tư',
                 icon: <ClipboardText size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-sky-300" />,
+              },
+              {
+                id: 'du_thao',
+                label: draftPolicyCount > 0 ? `Dự thảo (${draftPolicyCount})` : 'Dự thảo',
+                icon: <ClipboardText size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-amber-300" />,
               },
             ] as const
           ).map((cat) => (
@@ -543,6 +553,19 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                           BỘ KH&amp;CN
                         </span>
                       )}
+                      {doc.commentDeadlineLabel && (
+                        <span
+                          className={`shrink-0 rounded border px-1.5 py-0.5 font-semibold ${
+                            doc.commentDeadline && doc.commentDeadline < Date.now()
+                              ? 'border-slate-700 bg-slate-800/80 text-slate-400'
+                              : 'border-amber-500/50 bg-amber-500/20 text-amber-200'
+                          }`}
+                        >
+                          {doc.commentDeadline && doc.commentDeadline < Date.now()
+                            ? `Hết hạn góp ý: ${doc.commentDeadlineLabel}`
+                            : `Lấy ý kiến đến: ${doc.commentDeadlineLabel}`}
+                        </span>
+                      )}
                       <span className="truncate text-xs text-slate-400">{doc.source}</span>
                     </div>
                     <span className="shrink-0 font-medium text-slate-300 tabular-nums">
@@ -572,6 +595,10 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                       {doc.issuingBody && doc.signer ? ' · ' : ''}
                       {doc.signer ? `Người ký: ${doc.signer}` : ''}
                     </p>
+                  )}
+
+                  {doc.summary && (
+                    <p className="mt-0.5 text-xs text-amber-200/90">{doc.summary}</p>
                   )}
 
                   {doc.legalRelations && doc.legalRelations.length > 0 && (

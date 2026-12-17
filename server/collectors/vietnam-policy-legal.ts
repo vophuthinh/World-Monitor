@@ -24,6 +24,7 @@ import {
   summarizeSinglePolicyItemWithAi,
 } from './legal/ai-summary';
 import {
+  CHINHPHU_DRAFTS_URL,
   type LegalRssFeedDef,
   MST_VANBAN_LIST_URL,
   NCA_VN_POLICY_JSON_URL,
@@ -44,6 +45,7 @@ import {
 } from './legal/vn-legal-graph';
 
 export {
+  CHINHPHU_DRAFTS_URL,
   type LegalRssFeedDef,
   NCA_VN_POLICY_JSON_URL,
   VIETNAM_LEGAL_FEEDS,
@@ -671,6 +673,118 @@ export function parseNcaPolicyLegalJson(
   return out;
 }
 
+const CHINHPHU_DRAFT_UTILITY_LINK_RE =
+  /^(?:xem\s+toàn\s+văn|xem\s+các\s+góp\s+ý|gửi\s+góp\s+ý|danh\s+sách(?:\s+dự\s+thảo)?|chi\s+tiết|tải\s+về|đính\s+kèm)$/iu;
+
+function parseVnEndOfDayTimestamp(ddmmyyyy?: string): number | undefined {
+  if (!ddmmyyyy) return undefined;
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(ddmmyyyy.trim());
+  if (!m) return undefined;
+  // End of day in Vietnam (23:59:59.999 UTC+7 = 16:59:59.999 UTC)
+  const ts = Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 16, 59, 59, 999);
+  return Number.isFinite(ts) ? ts : undefined;
+}
+
+export function parseChinhPhuDraftsHtml(html: string, fallbackNow = Date.now()): PolicyLegalItem[] {
+  if (!html) return [];
+  const rowMatches = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
+  const seenUrls = new Set<string>();
+  const out: PolicyLegalItem[] = [];
+  const sourceName = 'Cổng Dự thảo Chính phủ';
+
+  for (const m of rowMatches) {
+    const rowHtml = m[1];
+    const anchorMatches = [...rowHtml.matchAll(/<a\b[^>]*href=['"]([^'"]+)['"][^>]*>([\s\S]*?)<\/a>/gi)];
+    let selectedUrl = '';
+    let selectedTitle = '';
+
+    for (const a of anchorMatches) {
+      const rawHref = decodeHtmlEntities(a[1]).trim();
+      const rawText = normalizeVietnameseLegalText(
+        decodeHtmlEntities(a[2].replace(/<[^>]*>/g, ' ')),
+      );
+      if (!rawHref || !rawText || rawText.length < 10) continue;
+      if (CHINHPHU_DRAFT_UTILITY_LINK_RE.test(rawText)) continue;
+
+      const resolved = sanitizeHttpUrl(rawHref.replace(/^\/+/, ''), 'https://chinhphu.vn/');
+      if (!resolved) continue;
+      try {
+        const parsedUrl = new URL(resolved);
+        const host = parsedUrl.hostname.toLowerCase();
+        if (host !== 'chinhphu.vn' && !host.endsWith('.chinhphu.vn')) continue;
+        const cleanPath = parsedUrl.pathname.replace(/\/+$/, '');
+        if (!/^\/du-thao-vbqppl\/[^/]+$/i.test(cleanPath)) continue;
+      } catch {
+        continue;
+      }
+
+      selectedUrl = resolved;
+      selectedTitle = cleanLegalNodeSubtitle(rawText) || rawText;
+      break;
+    }
+
+    if (!selectedUrl || !selectedTitle || seenUrls.has(selectedUrl)) continue;
+    seenUrls.add(selectedUrl);
+
+    const rowText = normalizeVietnameseLegalText(
+      decodeHtmlEntities(rowHtml.replace(/<[^>]*>/g, ' ')),
+    );
+    const startMatch = /Ngày\s+bắt\s+đầu\s*:\s*(\d{1,2})\/(\d{1,2})\/(20\d{2})/i.exec(rowText);
+    const endMatch = /Ngày\s+kết\s+thúc\s*:\s*(\d{1,2})\/(\d{1,2})\/(20\d{2})/i.exec(rowText);
+
+    const startLabel = startMatch
+      ? `${startMatch[1].padStart(2, '0')}/${startMatch[2].padStart(2, '0')}/${startMatch[3]}`
+      : undefined;
+    const endLabel = endMatch
+      ? `${endMatch[1].padStart(2, '0')}/${endMatch[2].padStart(2, '0')}/${endMatch[3]}`
+      : undefined;
+
+    const publishedAt = parseVnDate(startLabel, fallbackNow);
+    const commentDeadline = parseVnEndOfDayTimestamp(endLabel);
+    const summary =
+      endLabel && commentDeadline !== undefined
+        ? commentDeadline >= fallbackNow
+          ? `Đang lấy ý kiến nhân dân đến ${endLabel}`
+          : `Đã hết hạn góp ý ${endLabel}`
+        : 'Đang lấy ý kiến nhân dân trên Cổng Thông tin điện tử Chính phủ';
+
+    const classified = classifyVietnameseLegalDoc(selectedTitle, undefined, sourceName);
+    const legalRelations = extractVietnameseLegalRelations(selectedTitle, classified.docCode);
+    const typeBadge = 'DỰ THẢO';
+
+    out.push({
+      id: `cp-duthao:${selectedUrl}`,
+      title: selectedTitle,
+      ...(classified.docCode ? { docCode: classified.docCode } : {}),
+      docType: 'du_thao',
+      typeBadge,
+      sector: classified.sector,
+      source: sourceName,
+      ...(commentDeadline !== undefined ? { commentDeadline } : {}),
+      ...(endLabel ? { commentDeadlineLabel: endLabel } : {}),
+      summary,
+      ...(legalRelations.length > 0 ? { legalRelations } : {}),
+      publishedAt,
+      url: selectedUrl,
+      isMost: classified.isMost,
+      ...(classified.pillarResolution ? { pillarResolution: classified.pillarResolution } : {}),
+      highlights: buildStructuredHighlights({
+        title: selectedTitle,
+        description: summary,
+        docCode: classified.docCode,
+        typeBadge,
+        sector: classified.sector,
+        isMost: classified.isMost,
+        pillarResolution: classified.pillarResolution,
+      }),
+    });
+
+    if (out.length >= 20) break;
+  }
+
+  return out;
+}
+
 const POLICY_SUBSOURCE_RETAIN_MS = 12 * 3_600_000;
 const lastGoodPolicyBySubSource = new Map<
   string,
@@ -684,8 +798,13 @@ export function resetPolicySubSourceCacheForTest(): void {
 export async function fetchVietnamPolicyLegal(): Promise<PolicyLegalSnapshot> {
   const now = Date.now();
 
-  const [vbHtmlRes, mstHtmlRes, ncaPolicyRes, ...rssResults] = await Promise.allSettled([
+  const [vbHtmlRes, cpDraftsRes, mstHtmlRes, ncaPolicyRes, ...rssResults] = await Promise.allSettled([
     fetchTextWithTimeout(VANBAN_CHINHPHU_LIST_URL, {
+      timeoutMs: 8_500,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    }),
+    fetchTextWithTimeout(CHINHPHU_DRAFTS_URL, {
       timeoutMs: 8_500,
       retries: 0,
       userAgent: DEFAULT_BROWSER_UA,
@@ -732,6 +851,11 @@ export async function fetchVietnamPolicyLegal(): Promise<PolicyLegalSnapshot> {
   collectOrRetain(
     'portal:vanban.chinhphu.vn',
     vbHtmlRes.status === 'fulfilled' ? parseVanBanChinhPhuHtml(vbHtmlRes.value.text, now) : null,
+  );
+
+  collectOrRetain(
+    'portal:chinhphu.vn/du-thao-vbqppl',
+    cpDraftsRes.status === 'fulfilled' ? parseChinhPhuDraftsHtml(cpDraftsRes.value.text, now) : null,
   );
 
   collectOrRetain(

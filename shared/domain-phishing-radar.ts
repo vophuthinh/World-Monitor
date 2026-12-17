@@ -30,6 +30,18 @@ const PHISHING_LURE_KEYWORDS = [
 
 const GENERIC_SECOND_LEVEL = new Set(['com', 'net', 'org', 'edu', 'gov', 'co', 'ac']);
 
+const KNOWN_BENIGN_VN_SLDS = new Set([
+  'fpt',
+  'hat',
+  'hot',
+  'hit',
+  'hpc',
+  'hpg',
+  'htv',
+  'vpt',
+  'spt',
+]);
+
 const SUSPICIOUS_TLDS = new Set([
   'xyz',
   'top',
@@ -240,6 +252,20 @@ function levenshteinDistance(a: string, b: string): number {
   return prev[b.length];
 }
 
+function isAdjacentTransposition(a: string, b: string): boolean {
+  if (a.length !== b.length || a.length < 2) return false;
+  let diffIdx = -1;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) {
+      if (diffIdx !== -1) return false;
+      if (i + 1 >= a.length || a[i] !== b[i + 1] || a[i + 1] !== b[i]) return false;
+      diffIdx = i;
+      i += 1;
+    }
+  }
+  return diffIdx !== -1;
+}
+
 function normalizeCandidateDomain(raw: string): string | null {
   const cleaned = raw
     .trim()
@@ -309,12 +335,14 @@ export function scoreBrandDomainCandidate(
   } else if (
     sldLabel !== brandToken &&
     !sldLabel.startsWith('xn--') &&
+    !KNOWN_BENIGN_VN_SLDS.has(sldLabel) &&
     sldLabel.length >= 3 &&
     sldLabel.length <= 7 &&
-    levenshteinDistance(sldLabel.replace(/1/g, 'l').replace(/0/g, 'o'), brandToken) === 1 &&
+    (levenshteinDistance(sldLabel.replace(/1/g, 'l').replace(/0/g, 'o'), brandToken) === 1 ||
+      isAdjacentTransposition(sldLabel, brandToken)) &&
     domain.endsWith('.vn')
   ) {
-    score += 42;
+    score += 48;
     reasons.push(`Tên miền .vn sai khác 1 ký tự (Typosquatting: ${sldLabel})`);
   } else if (sldLabel === brandToken && !domain.endsWith(`.${root}`)) {
     // Exact `hpt.<suspicious-tld>` combined with phishing lure or risky TLD
@@ -402,7 +430,20 @@ export function analyzeCtCertificateEntries(
 
   const suspiciousLookalikes = [...suspiciousMap.values()]
     .toSorted((a, b) => b.riskScore - a.riskScore || (b.loggedAt ?? '').localeCompare(a.loggedAt ?? ''))
-    .slice(0, 10);
+    .slice(0, 12);
 
   return { verifiedAssets, suspiciousLookalikes };
+}
+
+export function analyzePhishingDomains(
+  domains: readonly string[],
+  officialRoot = 'hpt.vn',
+): {
+  verifiedAssets: HptCtDomainEntry[];
+  suspiciousLookalikes: HptCtDomainEntry[];
+} {
+  return analyzeCtCertificateEntries(
+    domains.map((name_value) => ({ name_value })),
+    officialRoot,
+  );
 }

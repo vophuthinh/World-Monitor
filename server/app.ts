@@ -386,6 +386,9 @@ export function createApp(
     if (!q) {
       return c.json({ error: 'Thiếu tham số q (IP hoặc mã CVE)' }, 400);
     }
+    if (q.length > 512) {
+      return c.json({ error: 'Tham số truy vấn IOC quá dài (tối đa 512 ký tự)' }, 400);
+    }
     const now = Date.now();
     const clientIp = clientIpOf(c);
     const recent = (iocLookupBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);

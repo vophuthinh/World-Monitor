@@ -304,7 +304,22 @@ const HptCorporateTab = memo(function HptCorporateTab({
                         : hptIntel.brandRadar.suspiciousLookalikes.slice(0, 5)
                       ).map((entry) => (
                         <div key={entry.domain} className="flex flex-wrap items-center justify-between gap-1 text-slate-200">
-                          <span className="font-semibold text-amber-300">{entry.domain}</span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-amber-300">{entry.domain}</span>
+                            {entry.dnsActive !== undefined && (
+                              <span
+                                className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
+                                  entry.dnsActive
+                                    ? 'border-rose-500/55 bg-rose-500/20 text-rose-200'
+                                    : 'border-slate-700 bg-slate-800/80 text-slate-400'
+                                }`}
+                              >
+                                {entry.dnsActive
+                                  ? `DNS Hoạt động${entry.resolvedIp ? ` · ${entry.resolvedIp}` : ''}`
+                                  : 'Chưa trỏ IP'}
+                              </span>
+                            )}
+                          </div>
                           <span className="text-xs text-amber-200/90">
                             Rủi ro {entry.riskScore}/100 · {entry.reasons[0]}
                           </span>

@@ -1,9 +1,21 @@
 import { ArrowSquareOut, ShieldWarning } from '@phosphor-icons/react';
 import { safeHref } from '../../lib/safe-href';
-import type { GeoPointFeature, IocLookupResult } from '@shared/types';
+import type { GeoPointFeature, IocLookupResult, VnPhishingAlertItem } from '@shared/types';
 
-export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading, iocError, iocResult, setIocResult, runIocScan, translateVi }: {
+export function IocCyberPanel({
+  cyberThreats,
+  vnPhishingAlerts,
+  iocQuery,
+  setIocQuery,
+  iocLoading,
+  iocError,
+  iocResult,
+  setIocResult,
+  runIocScan,
+  translateVi,
+}: {
   cyberThreats: GeoPointFeature[];
+  vnPhishingAlerts?: VnPhishingAlertItem[];
   iocQuery: string;
   setIocQuery: (value: string) => void;
   iocLoading: boolean;
@@ -14,17 +26,19 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
   translateVi: boolean;
 }) {
   return (
-    <div className="bg-slate-900/55 p-3">
+    <div className="space-y-2 bg-slate-900/55 p-3">
       <div className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div>
             <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
               <ShieldWarning size={13} className="text-cyan-400" weight="fill" />
-              <span>Quét IOC / IP / CVE trực tiếp</span>
+              <span>Quét IOC / IP / CVE / Tên miền / Gói OSS</span>
             </h2>
-            <p className="mt-0.5 font-mono text-xs text-slate-400">Shodan · GreyNoise · NVD · EPSS</p>
+            <p className="mt-0.5 font-mono text-xs text-slate-400">
+              Shodan · GreyNoise · NVD · CISA KEV · EPSS · PhishStats · OSV.dev
+            </p>
           </div>
-          <div className="flex items-center gap-1 font-mono text-xs">
+          <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
             <button
               type="button"
               onClick={() => {
@@ -45,6 +59,13 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
             >
               Thử CVE
             </button>
+            <button
+              type="button"
+              onClick={() => void runIocScan('npm:lodash')}
+              className="rounded border border-slate-800 bg-slate-900/80 px-2 py-0.5 text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
+            >
+              Thử Gói OSS
+            </button>
           </div>
         </div>
 
@@ -58,11 +79,11 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
           <input
             id="ioc-live-scan-input"
             name="iocQuery"
-            aria-label="Nhập địa chỉ IP hoặc mã CVE để quét trực tiếp"
+            aria-label="Nhập địa chỉ IP, mã CVE, tên miền hoặc gói OSS để quét trực tiếp"
             type="text"
             value={iocQuery}
             onChange={(e) => setIocQuery(e.target.value)}
-            placeholder="Nhập IP (45.148.10.240) hoặc CVE-2024-38477..."
+            placeholder="IP (45.148.10.240), CVE-2024-38477, domain.vn, npm:lodash..."
             className="min-h-9 min-w-0 flex-1 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 font-mono text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-0 sm:text-xs"
           />
           <button
@@ -82,9 +103,9 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
 
         {iocResult && (
           <div className="mt-2 space-y-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 p-2.5 font-mono text-xs">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-bold text-slate-100">{iocResult.query}</span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span
                   className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${
                     iocResult.riskLevel === 'critical'
@@ -98,6 +119,14 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                     ? `CVSS ${iocResult.cvssScore} · ${iocResult.cvssSeverity}`
                     : `RISK: ${iocResult.riskLevel}`}
                 </span>
+                {iocResult.kind === 'cve' && iocResult.inCisaKev && (
+                  <span
+                    title={`Lỗ hổng đang bị khai thác thực tế theo CISA KEV${iocResult.kevDateAdded ? ` · ngày thêm ${iocResult.kevDateAdded}` : ''}`}
+                    className="rounded border border-rose-400/60 bg-rose-600/30 px-1.5 py-0.5 text-xs font-bold text-rose-100"
+                  >
+                    CISA KEV{iocResult.kevRansomwareUse === 'Known' ? ' · RANSOMWARE' : ''}
+                  </span>
+                )}
                 {iocResult.kind === 'cve' && iocResult.epssPercent !== undefined && (
                   <span
                     title={`Xác suất bị khai thác thực tế trong 30 ngày tới (FIRST.org EPSS)${iocResult.epssPercentile !== undefined ? ` · phân vị ${iocResult.epssPercentile}%` : ''}`}
@@ -123,7 +152,7 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
               </div>
             </div>
 
-            {iocResult.kind === 'ip' ? (
+            {iocResult.kind === 'ip' && (
               <>
                 {(iocResult.country || iocResult.org) && (
                   <div className="font-sans text-xs text-slate-300">
@@ -132,7 +161,8 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                       .join(' · ')}
                   </div>
                 )}
-                {(iocResult.greynoiseScannerNoise !== undefined || iocResult.greynoiseRiot !== undefined) && (
+                {(iocResult.greynoiseScannerNoise !== undefined ||
+                  iocResult.greynoiseRiot !== undefined) && (
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     <span className="text-slate-500">GreyNoise:</span>
                     {iocResult.greynoiseClassification === 'malicious' ? (
@@ -141,17 +171,21 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                       </span>
                     ) : iocResult.greynoiseRiot ? (
                       <span className="rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.5 font-semibold text-emerald-200">
-                        RIOT · HẠ TẦNG HỢP PHÁP{iocResult.greynoiseActorName ? ` (${iocResult.greynoiseActorName})` : ''}
+                        RIOT · HẠ TẦNG HỢP PHÁP
+                        {iocResult.greynoiseActorName ? ` (${iocResult.greynoiseActorName})` : ''}
                       </span>
                     ) : iocResult.greynoiseScannerNoise ? (
                       <span className="rounded border border-amber-500/45 bg-amber-500/18 px-1.5 py-0.5 font-semibold text-amber-200">
-                        INTERNET SCANNER{iocResult.greynoiseActorName ? ` · ${iocResult.greynoiseActorName}` : ''}
+                        INTERNET SCANNER
+                        {iocResult.greynoiseActorName ? ` · ${iocResult.greynoiseActorName}` : ''}
                       </span>
                     ) : (
                       <span className="text-slate-400">Chưa ghi nhận quét diện rộng</span>
                     )}
                     {iocResult.greynoiseLastSeen && (
-                      <span className="text-slate-400">· thấy lần cuối {iocResult.greynoiseLastSeen}</span>
+                      <span className="text-slate-400">
+                        · thấy lần cuối {iocResult.greynoiseLastSeen}
+                      </span>
                     )}
                   </div>
                 )}
@@ -182,7 +216,9 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                   </div>
                 )}
               </>
-            ) : (
+            )}
+
+            {iocResult.kind === 'cve' && (
               <>
                 <div className="font-sans text-xs leading-snug text-slate-200">
                   {translateVi
@@ -190,8 +226,130 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
                     : iocResult.description}
                 </div>
                 {iocResult.vectorString && (
-                  <div className="truncate text-xs text-slate-400">
-                    {iocResult.vectorString}
+                  <div className="truncate text-xs text-slate-400">{iocResult.vectorString}</div>
+                )}
+              </>
+            )}
+
+            {iocResult.kind === 'domain' && (
+              <>
+                <div className="flex flex-wrap items-center gap-1.5 text-slate-300">
+                  <span className="text-slate-500">DNS IPv4:</span>
+                  {iocResult.resolvedIps && iocResult.resolvedIps.length > 0 ? (
+                    iocResult.resolvedIps.slice(0, 4).map((ip) => (
+                      <button
+                        key={ip}
+                        type="button"
+                        onClick={() => void runIocScan(ip)}
+                        className="rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-cyan-200 hover:border-cyan-500/45"
+                      >
+                        {ip}
+                      </button>
+                    ))
+                  ) : (
+                    <span className="text-slate-400">Chưa phân giải được IP công cộng</span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-slate-500">PhishStats:</span>
+                  {(iocResult.phishStatsCount ?? 0) > 0 ? (
+                    <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.5 font-bold text-rose-200">
+                      {iocResult.phishStatsCount} cảnh báo Phishing
+                    </span>
+                  ) : (
+                    <span className="text-emerald-300">0 ghi nhận</span>
+                  )}
+                  {iocResult.urlhausUrlCount !== undefined && iocResult.urlhausUrlCount > 0 && (
+                    <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.5 font-bold text-rose-200">
+                      URLhaus: {iocResult.urlhausUrlCount} URL mã độc
+                    </span>
+                  )}
+                </div>
+
+                {iocResult.phishStatsMatches && iocResult.phishStatsMatches.length > 0 && (
+                  <div className="space-y-1 rounded border border-rose-500/35 bg-rose-950/25 p-1.5 text-[11px] text-rose-100">
+                    {iocResult.phishStatsMatches.slice(0, 3).map((m, idx) => (
+                      <div key={idx} className="truncate">
+                        {m.score !== undefined ? `[Điểm ${m.score}] ` : ''}
+                        {m.defangedUrl}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {iocResult.ports && iocResult.ports.length > 0 && (
+                  <div className="text-slate-300">
+                    <span className="text-slate-500">Shodan Ports: </span>
+                    {iocResult.ports.join(', ')}
+                  </div>
+                )}
+
+                {iocResult.vulns && iocResult.vulns.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-rose-300">CVE máy chủ ({iocResult.vulns.length}):</span>
+                    {iocResult.vulns.slice(0, 5).map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => void runIocScan(v)}
+                        className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0.5 text-xs text-rose-200 hover:bg-rose-500/30"
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {iocResult.kind === 'package' && (
+              <>
+                <div className="flex flex-wrap items-center gap-2 text-slate-300">
+                  <span>
+                    <span className="text-slate-500">Hệ sinh thái: </span>
+                    {iocResult.packageEcosystem}
+                  </span>
+                  {iocResult.latestVersion && (
+                    <span>
+                      <span className="text-slate-500">Bản mới nhất (deps.dev): </span>
+                      <strong className="text-cyan-200">{iocResult.latestVersion}</strong>
+                    </span>
+                  )}
+                  <span>
+                    <span className="text-slate-500">OSV.dev: </span>
+                    <strong
+                      className={
+                        (iocResult.vulnCount ?? 0) > 0 ? 'text-amber-300' : 'text-emerald-300'
+                      }
+                    >
+                      {iocResult.vulnCount ?? 0} lỗ hổng đã công bố
+                    </strong>
+                  </span>
+                </div>
+
+                {iocResult.packageAdvisories && iocResult.packageAdvisories.length > 0 && (
+                  <div className="space-y-1 pt-0.5">
+                    {iocResult.packageAdvisories.slice(0, 5).map((adv) => (
+                      <div
+                        key={adv.id}
+                        className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-slate-800 bg-[#0a1220] px-2 py-1 text-[11px]"
+                      >
+                        <div className="min-w-0 flex-1 truncate text-slate-200">
+                          <strong className="text-amber-200">{adv.id}</strong>
+                          {adv.severity ? ` [${adv.severity}]` : ''} · {adv.summary}
+                        </div>
+                        {adv.cveId && (
+                          <button
+                            type="button"
+                            onClick={() => void runIocScan(adv.cveId)}
+                            className="shrink-0 rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0.5 text-[11px] text-rose-200 hover:bg-rose-500/30"
+                          >
+                            {adv.cveId}
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
               </>
@@ -216,6 +374,55 @@ export function IocCyberPanel({ cyberThreats, iocQuery, setIocQuery, iocLoading,
               >
                 Mở hồ sơ gốc <ArrowSquareOut size={10} />
               </a>
+            </div>
+          </div>
+        )}
+
+        {vnPhishingAlerts && vnPhishingAlerts.length > 0 && (
+          <div className="mt-2.5 rounded-md border border-amber-500/35 bg-amber-950/20 p-2 font-mono text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-amber-200">
+                Cảnh báo URL Phishing .vn Mới (PhishStats)
+              </span>
+              <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[11px] text-amber-200">
+                {vnPhishingAlerts.length} mẫu
+              </span>
+            </div>
+            <div className="mt-1.5 space-y-1">
+              {vnPhishingAlerts.slice(0, 5).map((alert) => (
+                <div
+                  key={alert.id}
+                  className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-slate-800/80 bg-[#0a1220]/85 px-2 py-1 text-[11px]"
+                >
+                  <div className="min-w-0 flex-1 truncate">
+                    <button
+                      type="button"
+                      title={`Quét tên miền ${alert.hostname} (đã vô hiệu hóa liên kết trực tiếp để tránh mở trang lừa đảo)`}
+                      onClick={() => void runIocScan(alert.hostname)}
+                      className="font-semibold text-amber-300 hover:text-cyan-200 hover:underline"
+                    >
+                      {alert.hostname}
+                    </button>
+                    <span className="ml-1.5 text-slate-400">{alert.defangedUrl}</span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {alert.ip && (
+                      <button
+                        type="button"
+                        onClick={() => void runIocScan(alert.ip)}
+                        className="rounded border border-slate-700 bg-slate-800/80 px-1 py-0.5 text-cyan-200 hover:border-cyan-500/45"
+                      >
+                        {alert.ip}
+                      </button>
+                    )}
+                    {alert.score !== undefined && (
+                      <span className="rounded border border-rose-500/45 bg-rose-500/18 px-1 py-0.5 font-semibold text-rose-200">
+                        {alert.score}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
