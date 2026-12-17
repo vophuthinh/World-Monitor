@@ -18,6 +18,7 @@ import type {
   MarketSnapshot,
   NewsItem,
   PolicyLegalSnapshot,
+  PortWatchSnapshot,
   PredictionItem,
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
@@ -38,6 +39,7 @@ import { fetchWorldAttention } from './collectors/world-attention';
 import { fetchHptCompanyIntelligence } from './collectors/hpt-company-intel';
 import { fetchWorldBankMacro } from './collectors/macro-worldbank';
 import { MaritimeVesselStreamManager } from './collectors/maritime-vessels';
+import { fetchImfPortWatch } from './collectors/portwatch';
 import { fetchMarketsAndCrypto, getRetainedMarketSnapshot } from './collectors/markets-crypto';
 import { fetchNaturalEvents } from './collectors/natural-events';
 import { isRelevantNews } from './collectors/news/dedup';
@@ -146,6 +148,15 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     retainMs: 60 * 60_000,
     countItems: (items) => items.length,
     fetcher: () => vesselManager.fetchSnapshot(),
+  });
+
+  scheduler.registerCollector<PortWatchSnapshot>({
+    id: 'imf-portwatch',
+    label: 'Hàng hải & Cảng biển IMF PortWatch (28 Eo biển · 10 Cảng VN · 2h)',
+    intervalMs: 2 * 3_600_000,
+    retainMs: 72 * 3_600_000,
+    countItems: (snap) => snap.chokepoints.length + snap.vnPorts.length + snap.disruptions.length,
+    fetcher: (prev) => fetchImfPortWatch(prev),
   });
 
   scheduler.registerCollector({

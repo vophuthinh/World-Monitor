@@ -26,6 +26,7 @@ import type {
   NewsItem,
   NewsStreamStats,
   PolicyLegalSnapshot,
+  PortWatchSnapshot,
   PredictionItem,
   RealtimeServerEvent,
   SpaceWeatherSnapshot,
@@ -644,6 +645,12 @@ export function createApp(
       techEvents: store.get<TechEventsSnapshot>('tech-events', now) ?? undefined,
       aiBubble: store.get<AiBubbleSnapshot>('ai-bubble', now) ?? undefined,
       aiForecasts: store.get<AiForecastsSnapshot>('ai-forecasts', now) ?? undefined,
+      portWatch: (() => {
+        const snap = store.get<PortWatchSnapshot>('imf-portwatch', now);
+        if (!snap) return undefined;
+        const h = store.getHealth('imf-portwatch', now);
+        return h?.status === 'stale' || h?.status === 'error' ? { ...snap, retained: true } : snap;
+      })(),
       aiSitrep: store.get<AiSitrepSnapshot>('ai-sitrep', now) ?? undefined,
       regimeHistory: options.regimeLedger
         ? options.regimeLedger.getHistory()

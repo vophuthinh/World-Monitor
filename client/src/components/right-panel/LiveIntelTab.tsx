@@ -18,6 +18,7 @@ import type {
   AiForecastsSnapshot,
   WorldAttentionSnapshot,
   NewsItem,
+  PortWatchSnapshot,
   PredictionItem,
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
@@ -55,6 +56,7 @@ export interface LiveIntelTabProps {
   techCyber?: TechCyberSnapshot;
   techEvents?: TechEventsSnapshot;
   aiForecasts?: AiForecastsSnapshot;
+  portWatch?: PortWatchSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
   aiSitrep?: AiSitrepSnapshot;
@@ -80,6 +82,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   techCyber,
   techEvents,
   aiForecasts,
+  portWatch,
   vietnamEnv,
   spaceWeather,
   aiSitrep,
@@ -189,8 +192,8 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   const techItems = techCyber?.items ?? [];
 
   const theaterPostures = useMemo(
-    () => computeTheaterPostures({ vessels, geopolitics, cyberThreats }),
-    [vessels, geopolitics, cyberThreats],
+    () => computeTheaterPostures({ vessels, geopolitics, cyberThreats, portWatch }),
+    [vessels, geopolitics, cyberThreats, portWatch],
   );
 
   const ciiScores = useMemo(
@@ -317,7 +320,12 @@ export const LiveIntelTab = memo(function LiveIntelTab({
 
       {/* 1. AI Strategic Theater Posture (6 Operational Theaters) */}
       <div id="intel-region" className="scroll-mt-3">
-        <TheaterPostureSection theaterPostures={theaterPostures} />
+        <TheaterPostureSection
+          theaterPostures={theaterPostures}
+          portWatch={portWatch}
+          onForceRefresh={onForceRefresh}
+          refreshingIds={refreshingIds}
+        />
       </div>
 
       {/* 1b. News grouped by watched countries + Vietnam Marine Weather & NCHMF Storm Alerts */}

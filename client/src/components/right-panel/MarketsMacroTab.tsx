@@ -18,6 +18,7 @@ import type {
   CollectorId,
   GeoPointFeature,
   MarketSnapshot,
+  PortWatchSnapshot,
   PredictionItem,
   RegimeHistoryPoint,
 } from '@shared/types';
@@ -34,6 +35,7 @@ import { InvestmentCompassSection } from './InvestmentCompassSection';
 import { ExpiredMacroNotices, MacroHealthSection } from './MacroHealthSection';
 import { CatalystCalendarSection } from './markets/CatalystCalendarSection';
 import { ChokepointImpactSection } from './markets/ChokepointImpactSection';
+import { VnPortTradeNowcastSection } from './markets/VnPortTradeNowcastSection';
 import { VnGoldSection } from './markets/VnGoldSection';
 import { VnFuelSection } from './markets/VnFuelSection';
 import { Vn30Section } from './markets/Vn30Section';
@@ -63,6 +65,7 @@ export interface MarketsMacroTabProps {
   markets: MarketSnapshot;
   predictions: PredictionItem[];
   regimeHistory: RegimeHistoryPoint[];
+  portWatch?: PortWatchSnapshot;
   vessels: GeoPointFeature[];
   geopolitics: GeoPointFeature[];
   priceFlashes: Record<string, FlashDirection>;
@@ -96,6 +99,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   markets,
   predictions,
   regimeHistory,
+  portWatch,
   vessels,
   geopolitics,
   priceFlashes,
@@ -255,9 +259,10 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
         geopolitics,
         predictions,
         quotes: markets.quotes,
+        portWatch,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [vessels, geopolitics, predictions, markets.updatedAt],
+    [vessels, geopolitics, predictions, markets.updatedAt, portWatch],
   );
 
   const stablecoins = useMemo(
@@ -438,8 +443,18 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           {catalystCalendar.length > 0 && (
             <CatalystCalendarSection catalystCalendar={catalystCalendar} />
           )}
+          {portWatch?.vnTradeNowcast && (
+            <VnPortTradeNowcastSection
+              portWatch={portWatch}
+              onForceRefresh={onForceRefresh}
+              refreshingIds={refreshingIds}
+            />
+          )}
           {chokepointImpacts.length > 0 && (
-            <ChokepointImpactSection chokepointImpacts={chokepointImpacts} />
+            <ChokepointImpactSection
+              chokepointImpacts={chokepointImpacts}
+              disruptions={portWatch?.disruptions}
+            />
           )}
           {hasUsableFredMarketItems && (
             <SectionSurface>
@@ -586,9 +601,24 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               ),
           )}
 
+          {portWatch?.vnTradeNowcast && (
+            <FoldedSection title="Nowcast XNK Cảng Biển Việt Nam (IMF PortWatch · 10 cảng)">
+              <VnPortTradeNowcastSection
+                portWatch={portWatch}
+                onForceRefresh={onForceRefresh}
+                refreshingIds={refreshingIds}
+                embedded
+              />
+            </FoldedSection>
+          )}
+
           {chokepointImpacts.length > 0 && (
             <FoldedSection title="Eo biển và tác động thị trường">
-              <ChokepointImpactSection chokepointImpacts={chokepointImpacts} embedded />
+              <ChokepointImpactSection
+                chokepointImpacts={chokepointImpacts}
+                disruptions={portWatch?.disruptions}
+                embedded
+              />
             </FoldedSection>
           )}
 

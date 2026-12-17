@@ -17,6 +17,7 @@ export type SeverityLevel = 'low' | 'medium' | 'high' | 'critical' | 'info';
 
 export type CollectorId =
   | 'maritime-vessels'
+  | 'imf-portwatch'
   | 'cyber-threats'
   | 'gps-outages'
   | 'cloudflare-radar'
@@ -1403,6 +1404,71 @@ export interface MarketCatalystEvent {
   estimated?: boolean;
 }
 
+export type StrategicCorridorId = 'hormuz' | 'east-sea' | 'red-sea' | 'taiwan' | 'malacca';
+
+export interface PortWatchChokepointStat {
+  portId: string;
+  portName: string;
+  nameVi: string;
+  corridorId?: StrategicCorridorId;
+  role: 'corridor' | 'gateway' | 'benchmark';
+  latestDate: string;
+  latestTotal: number;
+  latestTanker: number;
+  latestContainer: number;
+  latestDryBulk?: number;
+  latestCapacityDwt: number;
+  avg7dTotal: number;
+  baseline30dTotal?: number;
+  transitDeltaPct?: number;
+}
+
+export interface PortWatchVietnamPortStat {
+  portId: string;
+  portName: string;
+  nameVi: string;
+  latestDate: string;
+  portCalls7d: number;
+  containerCalls7d: number;
+  tankerCalls7d: number;
+  importTons7d: number;
+  exportTons7d: number;
+  totalTradeTons7d: number;
+  volumeDeltaPct?: number;
+}
+
+export interface VietnamPortTradeNowcast {
+  asOfDate: string;
+  portCount: number;
+  portCalls7d: number;
+  importTons7d: number;
+  exportTons7d: number;
+  totalTradeTons7d: number;
+  netExportTons7d: number;
+  tradeDeltaPct?: number;
+}
+
+export interface PortWatchDisruptionItem {
+  id: string;
+  eventType: string;
+  eventName: string;
+  alertLevel: 'RED' | 'ORANGE' | 'GREEN' | 'INFO';
+  country?: string;
+  fromDate: number;
+  toDate: number | null;
+  severityText?: string;
+  affectedPorts: number;
+}
+
+export interface PortWatchSnapshot {
+  chokepoints: PortWatchChokepointStat[];
+  vnPorts: PortWatchVietnamPortStat[];
+  vnTradeNowcast: VietnamPortTradeNowcast | null;
+  disruptions: PortWatchDisruptionItem[];
+  updatedAt: number;
+  retained?: boolean;
+}
+
 export interface ChokepointMarketImpact {
   id: string;
   name: string;
@@ -1414,6 +1480,13 @@ export interface ChokepointMarketImpact {
   statusLabel: string;
   seaCount: number;
   conflictCount: number;
+  dailyTransits?: number;
+  dailyTankers?: number;
+  dailyContainers?: number;
+  dailyCapacityDwt?: number;
+  transitDeltaPct?: number;
+  portWatchAsOf?: string;
+  capeRerouteDeltaPct?: number;
   polymarketNote?: string;
   commodityImpact: string;
   vnStockImpact: string;
@@ -1448,6 +1521,7 @@ export interface BootstrapResponse {
   techEvents?: TechEventsSnapshot;
   aiBubble?: AiBubbleSnapshot;
   aiForecasts?: AiForecastsSnapshot;
+  portWatch?: PortWatchSnapshot;
   aiSitrep?: AiSitrepSnapshot;
   regimeHistory?: RegimeHistoryPoint[];
 }

@@ -3,6 +3,8 @@ import type {
   GeoPointFeature,
   MitreTechniqueTag,
   NewsItem,
+  PortWatchChokepointStat,
+  PortWatchSnapshot,
   PredictionItem,
   TechCyberItem,
 } from './types';
@@ -20,6 +22,9 @@ export interface TheaterPostureSummary {
   seaCount: number;
   conflictCount: number;
   cyberCount: number;
+  dailyTransits?: number;
+  dailyTankers?: number;
+  transitDeltaPct?: number;
 }
 
 interface TheaterBoxSpec {
@@ -91,10 +96,59 @@ function uWordRegex(alternation: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternation})(?![\\p{L}\\p{N}])`, 'iu');
 }
 
+function resolveTheaterPortWatch(
+  theaterId: string,
+  portWatch?: PortWatchSnapshot | null,
+): { dailyTransits: number; dailyTankers: number; transitDeltaPct?: number } | undefined {
+  if (!portWatch?.chokepoints?.length) return undefined;
+  const byId = new Map(portWatch.chokepoints.map((c) => [c.portId, c]));
+
+  let matched: PortWatchChokepointStat[] = [];
+  if (theaterId === 'east-sea') {
+    matched = (['chokepoint14', 'chokepoint27', 'chokepoint25'] as const)
+      .map((id) => byId.get(id))
+      .filter((x): x is PortWatchChokepointStat => Boolean(x));
+    if (matched.length === 0) {
+      const malacca = byId.get('chokepoint5');
+      if (malacca) matched = [malacca];
+    }
+  } else if (theaterId === 'taiwan-strait') {
+    const tw = byId.get('chokepoint11');
+    if (tw) matched = [tw];
+  } else if (theaterId === 'hormuz-gulf') {
+    const hm = byId.get('chokepoint6');
+    if (hm) matched = [hm];
+  } else if (theaterId === 'red-sea-levant') {
+    const red = byId.get('chokepoint4') ?? byId.get('chokepoint1');
+    if (red) matched = [red];
+  }
+
+  if (matched.length === 0) return undefined;
+  const dailyTransits = matched.reduce((sum, s) => sum + s.latestTotal, 0);
+  const dailyTankers = matched.reduce((sum, s) => sum + s.latestTanker, 0);
+  const withBase = matched.filter(
+    (s) => s.baseline30dTotal !== undefined && s.baseline30dTotal > 0 && s.transitDeltaPct !== undefined,
+  );
+  let transitDeltaPct: number | undefined;
+  if (withBase.length > 0) {
+    const sum7 = withBase.reduce((sum, s) => sum + s.avg7dTotal, 0);
+    const sum30 = withBase.reduce((sum, s) => sum + (s.baseline30dTotal ?? 0), 0);
+    if (sum30 > 0) {
+      transitDeltaPct = Number((((sum7 - sum30) / sum30) * 100).toFixed(1));
+    }
+  }
+  return {
+    dailyTransits,
+    dailyTankers,
+    ...(transitDeltaPct !== undefined ? { transitDeltaPct } : {}),
+  };
+}
+
 export function computeTheaterPostures(input: {
   vessels: readonly GeoPointFeature[];
   geopolitics: readonly GeoPointFeature[];
   cyberThreats: readonly GeoPointFeature[];
+  portWatch?: PortWatchSnapshot | null;
 }): TheaterPostureSummary[] {
   return THEATER_SPECS.map((spec) => {
     let seaCount = 0;
@@ -116,9 +170,16 @@ export function computeTheaterPostures(input: {
       if (inBbox(f, spec.bbox)) cyberCount += 1;
     }
 
+    const pw = resolveTheaterPortWatch(spec.id, input.portWatch);
+    const transitDropBoost =
+      pw?.transitDeltaPct !== undefined && pw.transitDeltaPct < -5
+        ? Math.min(18, Math.round(Math.abs(pw.transitDeltaPct) * 0.5))
+        : 0;
+
     const rawScore =
       10 +
       Math.min(18, seaCount * 0.1) +
+      transitDropBoost +
       conflictCount * 5 +
       criticalConflictCount * 6 +
       cyberCount * 3;
@@ -137,6 +198,13 @@ export function computeTheaterPostures(input: {
       seaCount,
       conflictCount,
       cyberCount,
+      ...(pw
+        ? {
+            dailyTransits: pw.dailyTransits,
+            dailyTankers: pw.dailyTankers,
+            ...(pw.transitDeltaPct !== undefined ? { transitDeltaPct: pw.transitDeltaPct } : {}),
+          }
+        : {}),
     };
   });
 }

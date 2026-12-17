@@ -3,6 +3,8 @@ import type {
   GeoPointFeature,
   MarketCatalystEvent,
   MarketQuote,
+  PortWatchChokepointStat,
+  PortWatchSnapshot,
   PredictionItem,
 } from './types';
 
@@ -316,6 +318,95 @@ function inBox(
   return Math.abs(pt.lat - centerLat) <= halfLat && Math.abs(pt.lon - centerLon) <= halfLon;
 }
 
+interface ResolvedCorridorPortWatch {
+  dailyTransits: number;
+  dailyTankers: number;
+  dailyContainers: number;
+  dailyCapacityDwt: number;
+  portWatchAsOf: string;
+  transitDeltaPct?: number;
+  capeRerouteDeltaPct?: number;
+}
+
+function aggregateParallelGateways(stats: readonly PortWatchChokepointStat[]): ResolvedCorridorPortWatch | undefined {
+  if (stats.length === 0) return undefined;
+  const dailyTransits = stats.reduce((sum, s) => sum + s.latestTotal, 0);
+  const dailyTankers = stats.reduce((sum, s) => sum + s.latestTanker, 0);
+  const dailyContainers = stats.reduce((sum, s) => sum + s.latestContainer, 0);
+  const dailyCapacityDwt = stats.reduce((sum, s) => sum + s.latestCapacityDwt, 0);
+  const portWatchAsOf = stats.reduce(
+    (maxDate, s) => (s.latestDate > maxDate ? s.latestDate : maxDate),
+    stats[0]!.latestDate,
+  );
+  const withBaseline = stats.filter(
+    (s) => s.baseline30dTotal !== undefined && s.baseline30dTotal > 0 && s.transitDeltaPct !== undefined,
+  );
+  let transitDeltaPct: number | undefined;
+  if (withBaseline.length > 0) {
+    const sumAvg7d = withBaseline.reduce((sum, s) => sum + s.avg7dTotal, 0);
+    const sumBase30d = withBaseline.reduce((sum, s) => sum + (s.baseline30dTotal ?? 0), 0);
+    if (sumBase30d > 0) {
+      transitDeltaPct = Number((((sumAvg7d - sumBase30d) / sumBase30d) * 100).toFixed(1));
+    }
+  }
+  return {
+    dailyTransits,
+    dailyTankers,
+    dailyContainers,
+    dailyCapacityDwt,
+    portWatchAsOf,
+    ...(transitDeltaPct !== undefined ? { transitDeltaPct } : {}),
+  };
+}
+
+function resolveCorridorPortWatch(
+  corridorId: string,
+  portWatch?: PortWatchSnapshot | null,
+): ResolvedCorridorPortWatch | undefined {
+  if (!portWatch?.chokepoints?.length) return undefined;
+  const byId = new Map(portWatch.chokepoints.map((c) => [c.portId, c]));
+
+  if (corridorId === 'malacca') {
+    const cp = byId.get('chokepoint5');
+    return cp ? aggregateParallelGateways([cp]) : undefined;
+  }
+  if (corridorId === 'taiwan') {
+    const cp = byId.get('chokepoint11');
+    return cp ? aggregateParallelGateways([cp]) : undefined;
+  }
+  if (corridorId === 'hormuz') {
+    const cp = byId.get('chokepoint6');
+    return cp ? aggregateParallelGateways([cp]) : undefined;
+  }
+  if (corridorId === 'east-sea') {
+    const gateways = (['chokepoint14', 'chokepoint27', 'chokepoint25'] as const)
+      .map((id) => byId.get(id))
+      .filter((x): x is PortWatchChokepointStat => Boolean(x));
+    return aggregateParallelGateways(gateways);
+  }
+  if (corridorId === 'red-sea') {
+    const bab = byId.get('chokepoint4');
+    const suez = byId.get('chokepoint1');
+    const primary = bab ?? suez;
+    if (!primary) return undefined;
+    const transitDeltaPct =
+      bab?.transitDeltaPct !== undefined && suez?.transitDeltaPct !== undefined
+        ? Math.min(bab.transitDeltaPct, suez.transitDeltaPct)
+        : bab?.transitDeltaPct ?? suez?.transitDeltaPct;
+    const cape = byId.get('chokepoint7');
+    return {
+      dailyTransits: primary.latestTotal,
+      dailyTankers: primary.latestTanker,
+      dailyContainers: primary.latestContainer,
+      dailyCapacityDwt: primary.latestCapacityDwt,
+      portWatchAsOf: primary.latestDate,
+      ...(transitDeltaPct !== undefined ? { transitDeltaPct } : {}),
+      ...(cape?.transitDeltaPct !== undefined ? { capeRerouteDeltaPct: cape.transitDeltaPct } : {}),
+    };
+  }
+  return undefined;
+}
+
 /**
  * Cross-Domain Geopolitical Chokepoint -> Commodity & HOSE Sector Impact Engine
  */
@@ -324,17 +415,16 @@ export function evaluateChokepointMarketImpacts(params: {
   geopolitics: readonly GeoPointFeature[];
   predictions?: readonly PredictionItem[];
   quotes?: readonly MarketQuote[];
+  portWatch?: PortWatchSnapshot | null;
 }): ChokepointMarketImpact[] {
-  const { vessels, geopolitics, predictions = [], quotes = [] } = params;
+  const { vessels, geopolitics, predictions = [], quotes = [], portWatch } = params;
   const brent = quotes.find((q) => q.symbol === 'Brent Crude');
 
   const results = STRATEGIC_MARKET_CORRIDORS.map((spec): ChokepointMarketImpact => {
     let seaCount = 0;
-    let tankerCount = 0;
     for (const v of vessels) {
       if (inBox(v, spec.lat, spec.lon, spec.boxHalfLat, spec.boxHalfLon)) {
         seaCount += 1;
-        if (v.category === 'tanker') tankerCount += 1;
       }
     }
 
@@ -380,9 +470,20 @@ export function evaluateChokepointMarketImpacts(params: {
     const oilSpikeBoost =
       spec.id === 'hormuz' && brent && brent.price >= 88 ? 10 : 0;
 
+    const pw = resolveCorridorPortWatch(spec.id, portWatch);
+    const transitDropBoost =
+      pw?.transitDeltaPct !== undefined && pw.transitDeltaPct < -5
+        ? Math.min(22, Math.round(Math.abs(pw.transitDeltaPct) * 0.65))
+        : 0;
+    const capeDiversionBoost =
+      spec.id === 'red-sea' && pw?.capeRerouteDeltaPct !== undefined && pw.capeRerouteDeltaPct > 10
+        ? Math.min(8, Math.round(pw.capeRerouteDeltaPct * 0.35))
+        : 0;
+
     const rawScore =
-      18 +
-      Math.min(12, tankerCount * 1.5 + Math.min(8, seaCount * 0.25)) +
+      20 +
+      transitDropBoost +
+      capeDiversionBoost +
       Math.min(32, conflictCount * 4.5 + criticalGeo * 6) +
       polyRiskBoost +
       oilSpikeBoost;
@@ -408,6 +509,19 @@ export function evaluateChokepointMarketImpacts(params: {
       statusLabel,
       seaCount,
       conflictCount,
+      ...(pw
+        ? {
+            dailyTransits: pw.dailyTransits,
+            dailyTankers: pw.dailyTankers,
+            dailyContainers: pw.dailyContainers,
+            dailyCapacityDwt: pw.dailyCapacityDwt,
+            portWatchAsOf: pw.portWatchAsOf,
+            ...(pw.transitDeltaPct !== undefined ? { transitDeltaPct: pw.transitDeltaPct } : {}),
+            ...(pw.capeRerouteDeltaPct !== undefined
+              ? { capeRerouteDeltaPct: pw.capeRerouteDeltaPct }
+              : {}),
+          }
+        : {}),
       ...(polymarketNote ? { polymarketNote } : {}),
       commodityImpact: spec.commodityImpact,
       vnStockImpact: spec.vnStockImpact,
@@ -416,3 +530,5 @@ export function evaluateChokepointMarketImpacts(params: {
 
   return results.sort((a, b) => b.disruptionScore - a.disruptionScore);
 }
+
+export const computeChokepointImpacts = evaluateChokepointMarketImpacts;

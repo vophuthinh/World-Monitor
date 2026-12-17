@@ -272,10 +272,12 @@ export function useMonitorData() {
           prev.aiSitrep.generatedAt > (json.aiSitrep?.generatedAt ?? 0)
             ? prev.aiSitrep
             : json.aiSitrep;
+        const preservedPortWatch = json.portWatch ?? prev?.portWatch;
         if (prev && prev.serverTime > json.serverTime) {
           return replayRealtimeEvents({
             ...json,
             aiSitrep: preservedSitrep,
+            portWatch: preservedPortWatch,
             serverTime: prev.serverTime,
             layers: { ...json.layers, vessels: prev.layers.vessels, earthquakes: prev.layers.earthquakes },
             markets: { ...json.markets, ...prev.markets, macro: json.markets.macro },
@@ -284,7 +286,7 @@ export function useMonitorData() {
             health: prev.health,
           }, events, json.serverTime);
         }
-        return replayRealtimeEvents({ ...json, aiSitrep: preservedSitrep }, events);
+        return replayRealtimeEvents({ ...json, aiSitrep: preservedSitrep, portWatch: preservedPortWatch }, events);
       });
       setError(null);
       return json;

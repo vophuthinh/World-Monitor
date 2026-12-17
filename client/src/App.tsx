@@ -283,6 +283,7 @@ export function App() {
             techEvents={data?.techEvents}
             aiBubble={data?.aiBubble}
             aiForecasts={data?.aiForecasts}
+            portWatch={data?.portWatch}
             policyLegal={data?.policyLegal}
             vietnamEnv={data?.vietnamEnv}
             spaceWeather={data?.spaceWeather}

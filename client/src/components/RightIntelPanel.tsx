@@ -22,6 +22,7 @@ import type {
   NewsItem,
   NewsStreamStats,
   PolicyLegalSnapshot,
+  PortWatchSnapshot,
   PredictionItem,
   RegimeHistoryPoint,
   SpaceWeatherSnapshot,
@@ -85,6 +86,7 @@ export interface RightIntelPanelProps {
   techEvents?: TechEventsSnapshot;
   aiBubble?: AiBubbleSnapshot;
   aiForecasts?: AiForecastsSnapshot;
+  portWatch?: PortWatchSnapshot;
   policyLegal?: PolicyLegalSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
@@ -135,6 +137,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   techEvents,
   aiBubble,
   aiForecasts,
+  portWatch,
   policyLegal,
   vietnamEnv,
   spaceWeather,
@@ -341,6 +344,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const intelVnEnv = useFrozenWhenInactive(vietnamEnv, intelActive);
   const intelSpaceWx = useFrozenWhenInactive(spaceWeather, intelActive);
   const intelSitrep = useFrozenWhenInactive(aiSitrep, intelActive);
+  const intelPortWatch = useFrozenWhenInactive(portWatch, intelActive);
   const intelVessels = useFrozenWhenInactive(vessels, intelActive);
   const intelGeopolitics = useFrozenWhenInactive(geopolitics, intelActive);
   const intelCyber = useFrozenWhenInactive(cyberThreats, intelActive);
@@ -360,6 +364,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const mktSnapshot = useFrozenWhenInactive(markets, marketsActive);
   const mktPredictions = useFrozenWhenInactive(predictions, marketsActive);
   const mktRegimeHistory = useFrozenWhenInactive(regimeHistory, marketsActive);
+  const mktPortWatch = useFrozenWhenInactive(portWatch, marketsActive);
   const mktVessels = useFrozenWhenInactive(vessels, marketsActive);
   const mktGeopolitics = useFrozenWhenInactive(geopolitics, marketsActive);
 
@@ -531,6 +536,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               techCyber={intelTech}
               techEvents={techEvents}
               aiForecasts={aiForecasts}
+              portWatch={intelPortWatch}
               vietnamEnv={intelVnEnv}
               spaceWeather={intelSpaceWx}
               aiSitrep={intelSitrep}
@@ -620,6 +626,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 markets={mktSnapshot}
                 predictions={mktPredictions}
                 regimeHistory={mktRegimeHistory}
+                portWatch={mktPortWatch}
                 vessels={mktVessels}
                 geopolitics={mktGeopolitics}
                 priceFlashes={marketsActive ? priceFlashes : EMPTY_FLASHES}
