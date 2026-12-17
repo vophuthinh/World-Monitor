@@ -360,9 +360,51 @@ export interface HoseBreadth {
   newLow52w: number;
 }
 
+export type VnStockExchangeId = 'HOSE' | 'HNX' | 'UPCOM';
+
+export type VnDerivativeAlias = 'VN30F1M' | 'VN30F2M' | 'VN30F1Q' | 'VN30F2Q';
+
+export interface VnDerivativeContract {
+  alias: VnDerivativeAlias;
+  contractCode: string;
+  underlyingSymbol: 'VN30';
+  lastTradingDate: string;
+  daysToExpiry: number;
+  matchedPrice?: number;
+  refPrice?: number;
+  changePct?: number;
+  basisPts?: number;
+  basisPct?: number;
+  openInterest?: number;
+  volume?: number;
+  foreignBuyContracts?: number;
+  foreignSellContracts?: number;
+  foreignNetContracts?: number;
+}
+
+export interface VnDerivativesSnapshot {
+  vn30Spot?: number;
+  vn30ChangePct?: number;
+  contracts: VnDerivativeContract[];
+}
+
+export interface VnExtraExchangeSummary {
+  exchange: 'HNX' | 'UPCOM';
+  indexValue?: number;
+  changePct?: number;
+  totalValueBillionVnd?: number;
+  advances?: number;
+  declines?: number;
+  unchanged?: number;
+  ceiling?: number;
+  floor?: number;
+  foreignNetBillionVnd?: number;
+}
+
 export interface VnScreenerStock {
   symbol: string;
   name: string;
+  exchange?: VnStockExchangeId;
   sector?: string;
   priceThousandVnd: number;
   changePercent: number | null;
@@ -399,6 +441,8 @@ export interface HoseMicrostructureSnapshot {
   topForeignNetSell: HoseForeignFlowLeader[];
   sectorFlows: HoseSectorFlowItem[];
   screenerStocks?: VnScreenerStock[];
+  derivatives?: VnDerivativesSnapshot;
+  extraExchanges?: VnExtraExchangeSummary[];
   breadth?: HoseBreadth;
   observedAt?: number;
   updatedAt: number;

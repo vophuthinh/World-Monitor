@@ -1,9 +1,22 @@
-import type { MarketChartSeries, MarketOhlcBar, VnStockFundamentals } from '@shared/types';
+import type {
+  DataCrossCheckSide,
+  MarketChartSeries,
+  MarketOhlcBar,
+  VnStockFundamentals,
+} from '@shared/types';
 import { setBounded } from '../../lib/bounded-map';
 import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout } from '../../lib/http';
+import { fetchVndRatios } from './cross-check';
 
 const STOCK_CHART_TTL_MS = 15 * 60_000;
+const MAX_VALUATION_AGE_MS = 400 * 86_400_000;
 const stockChartCache = new Map<string, { at: number; series: MarketChartSeries }>();
+
+export const VN_DERIVATIVE_CHART_SYMBOL_RE = /^VN30F(?:1M|2M|1Q|2Q)$/;
+
+export function clearVnStockChartCacheForTest(): void {
+  stockChartCache.clear();
+}
 
 export interface RawSimplizeCompanySummaryPayload {
   data?: Record<string, unknown>;
@@ -105,6 +118,79 @@ export function normalizeSimplizeStockFundamentals(
   };
 }
 
+/**
+ * Cross-checks and falls back Simplize equity valuation against dated VNDirect `ratios/latest`
+ * with a strict 400-day freshness guard (matching `applyHptValuation` in `hpt-company-intel.ts`).
+ * Prevents frozen 2023 UPCoM Simplize figures (e.g. HPT) from surfacing while cleanly omitting >400d ratios.
+ */
+export function reconcileVnStockFundamentals(
+  symbol: string,
+  simplize: VnStockFundamentals | null,
+  vndRatios: ReadonlyMap<string, DataCrossCheckSide> | null,
+  now = Date.now(),
+): VnStockFundamentals | null {
+  const freshSide = (key: string, maxVal: number): DataCrossCheckSide | undefined => {
+    const side = vndRatios?.get(key);
+    if (!side || !Number.isFinite(side.value) || side.value <= 0 || side.value > maxVal || !side.asOf) {
+      return undefined;
+    }
+    const asOfMs = Date.parse(side.asOf);
+    if (!Number.isFinite(asOfMs) || asOfMs > now + 7 * 86_400_000 || now - asOfMs > MAX_VALUATION_AGE_MS) {
+      return undefined;
+    }
+    return side;
+  };
+
+  const isStaleOrInvalidSide = (key: string): boolean => {
+    const side = vndRatios?.get(key);
+    if (!side) return false;
+    if (!Number.isFinite(side.value) || side.value <= 0 || !side.asOf) return true;
+    const asOfMs = Date.parse(side.asOf);
+    return !Number.isFinite(asOfMs) || now - asOfMs > MAX_VALUATION_AGE_MS;
+  };
+
+  const freshPe = freshSide('PRICE_TO_EARNINGS', 500);
+  const freshPb = freshSide('PRICE_TO_BOOK', 100);
+  const freshCap = freshSide('MARKETCAP', 1e17);
+
+  if (!simplize) {
+    if (!freshPe && !freshPb && !freshCap) return null;
+    return {
+      symbol,
+      companyName: symbol,
+      ...(freshCap ? { marketCapBillionVnd: Number((freshCap.value / 1e9).toFixed(1)) } : {}),
+      ...(freshPe ? { peRatio: Number(freshPe.value.toFixed(2)) } : {}),
+      ...(freshPb ? { pbRatio: Number(freshPb.value.toFixed(2)) } : {}),
+    };
+  }
+
+  const isUpcom = simplize.exchange === 'UPCOM';
+  const { peRatio: simpPe, pbRatio: simpPb, marketCapBillionVnd: simpCap, ...rest } = simplize;
+
+  const peRatio = freshPe
+    ? Number(freshPe.value.toFixed(2))
+    : isUpcom || isStaleOrInvalidSide('PRICE_TO_EARNINGS')
+      ? undefined
+      : simpPe;
+  const pbRatio = freshPb
+    ? Number(freshPb.value.toFixed(2))
+    : isUpcom || isStaleOrInvalidSide('PRICE_TO_BOOK')
+      ? undefined
+      : simpPb;
+  const marketCapBillionVnd = freshCap
+    ? Number((freshCap.value / 1e9).toFixed(1))
+    : isUpcom || isStaleOrInvalidSide('MARKETCAP')
+      ? undefined
+      : simpCap;
+
+  return {
+    ...rest,
+    ...(marketCapBillionVnd !== undefined ? { marketCapBillionVnd } : {}),
+    ...(peRatio !== undefined ? { peRatio } : {}),
+    ...(pbRatio !== undefined ? { pbRatio } : {}),
+  };
+}
+
 export interface RawDnseOhlcPayload {
   t?: unknown[];
   o?: unknown[];
@@ -114,8 +200,13 @@ export interface RawDnseOhlcPayload {
   v?: unknown[];
 }
 
+export function isVnDerivativeChartSymbol(raw: string): boolean {
+  return VN_DERIVATIVE_CHART_SYMBOL_RE.test(raw.trim().toUpperCase());
+}
+
 export function isValidVnStockSymbol(raw: string): boolean {
-  return /^[A-Z0-9]{3,5}$/.test(raw.trim().toUpperCase());
+  const upper = raw.trim().toUpperCase();
+  return /^[A-Z0-9]{3,5}$/.test(upper) || VN_DERIVATIVE_CHART_SYMBOL_RE.test(upper);
 }
 
 export function normalizeDnseStockOhlc(
@@ -124,6 +215,7 @@ export function normalizeDnseStockOhlc(
   now = Date.now(),
 ): MarketChartSeries {
   const upper = symbol.trim().toUpperCase();
+  const isDerivative = isVnDerivativeChartSymbol(upper);
   const times = Array.isArray(payload?.t) ? payload.t : [];
   const opens = Array.isArray(payload?.o) ? payload.o : [];
   const highs = Array.isArray(payload?.h) ? payload.h : [];
@@ -173,8 +265,8 @@ export function normalizeDnseStockOhlc(
 
   return {
     symbol: upper,
-    name: `Cổ phiếu ${upper}`,
-    unit: 'nghìn ₫',
+    name: isDerivative ? `Phái sinh ${upper}` : `Cổ phiếu ${upper}`,
+    unit: isDerivative ? 'pts' : 'nghìn ₫',
     bars,
     ...(latestTsMs > 0 ? { observedAt: latestTsMs } : {}),
     updatedAt: now,
@@ -187,9 +279,12 @@ export async function fetchVnStockChartSeries(
 ): Promise<MarketChartSeries> {
   const symbol = rawSymbol.trim().toUpperCase();
   if (!isValidVnStockSymbol(symbol)) {
-    throw new Error('Mã chứng khoán Việt Nam không hợp lệ (nhập 3–5 ký tự chữ/số, ví dụ: FPT, VCB, HPT)');
+    throw new Error(
+      'Mã chứng khoán/phái sinh Việt Nam không hợp lệ (ví dụ: FPT, VCB, HPT, VN30F1M)',
+    );
   }
 
+  const isDerivative = isVnDerivativeChartSymbol(symbol);
   const cached = stockChartCache.get(symbol);
   const ttlMs = cached?.series.fundamentals ? STOCK_CHART_TTL_MS : 60_000;
   if (cached && now - cached.at < ttlMs) {
@@ -198,26 +293,43 @@ export async function fetchVnStockChartSeries(
 
   const toSec = Math.floor(now / 1000);
   const fromSec = toSec - 380 * 86_400;
+
+  if (isDerivative) {
+    const derivUrl =
+      `https://services.entrade.com.vn/chart-api/v2/ohlcs/derivative` +
+      `?from=${fromSec}&to=${toSec}&resolution=1D&symbol=${encodeURIComponent(symbol)}`;
+    const payload = await fetchJsonWithTimeout<RawDnseOhlcPayload>(derivUrl, {
+      timeoutMs: 6_500,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    });
+    const series = normalizeDnseStockOhlc(symbol, payload, now);
+    setBounded(stockChartCache, symbol, { at: now, series }, 128);
+    return series;
+  }
+
   const url =
     `https://services.entrade.com.vn/chart-api/v2/ohlcs/stock` +
     `?from=${fromSec}&to=${toSec}&symbol=${encodeURIComponent(symbol)}&resolution=1D`;
   const simplizeUrl = `https://api2.simplize.vn/api/company/summary/${encodeURIComponent(symbol)}`;
 
-  const [payload, fundamentals] = await Promise.all([
+  const [payload, simplizeRaw, vndRatios] = await Promise.all([
     fetchJsonWithTimeout<RawDnseOhlcPayload>(url, {
       timeoutMs: 6_500,
-      retries: 1,
+      retries: 0,
       userAgent: DEFAULT_BROWSER_UA,
     }),
     fetchJsonWithTimeout<RawSimplizeCompanySummaryPayload>(simplizeUrl, {
       timeoutMs: 6_000,
-      retries: 1,
+      retries: 0,
       userAgent: DEFAULT_BROWSER_UA,
     })
       .then((res) => normalizeSimplizeStockFundamentals(res))
       .catch(() => null),
+    fetchVndRatios(encodeURIComponent(symbol)).catch(() => null),
   ]);
 
+  const fundamentals = reconcileVnStockFundamentals(symbol, simplizeRaw, vndRatios, now);
   const baseSeries = normalizeDnseStockOhlc(symbol, payload, now);
   const series: MarketChartSeries = fundamentals
     ? {

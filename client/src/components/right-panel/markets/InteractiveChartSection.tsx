@@ -34,6 +34,12 @@ type ChartViewMode = 'price_ma' | 'macd' | 'drawdown';
 
 const WATCHLIST_STORAGE_KEY = 'wm_vn_stock_watchlist_v1';
 const DEFAULT_STOCK_WATCHLIST = ['FPT', 'VCB', 'HPG', 'HPT'];
+const DERIVATIVE_QUICK_PICKS = ['VN30F1M', 'VN30F2M'] as const;
+
+export function isValidClientVnChartSymbol(raw: string): boolean {
+  const upper = raw.trim().toUpperCase();
+  return /^[A-Z0-9]{3,5}$/.test(upper) || /^VN30F(?:1M|2M|1Q|2Q)$/.test(upper);
+}
 
 function readStockWatchlist(): string[] {
   if (typeof window === 'undefined') return DEFAULT_STOCK_WATCHLIST;
@@ -44,7 +50,7 @@ function readStockWatchlist(): string[] {
     if (Array.isArray(parsed)) {
       const cleaned = parsed
         .map((x) => String(x).trim().toUpperCase())
-        .filter((s) => /^[A-Z0-9]{3,8}$/.test(s));
+        .filter((s) => isValidClientVnChartSymbol(s));
       if (cleaned.length > 0) return [...new Set(cleaned)].slice(0, 12);
     }
   } catch {
@@ -170,8 +176,8 @@ export function InteractiveChartSection({
 
   const loadCustomStock = useCallback(async (rawSym: string) => {
     const sym = rawSym.trim().toUpperCase();
-    if (!/^[A-Z0-9]{3,8}$/.test(sym)) {
-      setTickerError('Nhập mã 3-8 ký tự (ví dụ: FPT, VCB, HPG, HPT)');
+    if (!isValidClientVnChartSymbol(sym)) {
+      setTickerError('Nhập mã CK 3-5 ký tự hoặc phái sinh (ví dụ: FPT, VCB, HPT, VN30F1M)');
       return;
     }
     stockAbortRef.current?.abort();
@@ -221,7 +227,7 @@ export function InteractiveChartSection({
 
   const toggleWatchlistSymbol = (sym: string) => {
     const upper = sym.trim().toUpperCase();
-    if (!/^[A-Z0-9]{3,8}$/.test(upper)) return;
+    if (!isValidClientVnChartSymbol(upper)) return;
     setWatchlist((prev) => {
       const next = prev.includes(upper)
         ? prev.filter((x) => x !== upper)
@@ -673,10 +679,10 @@ export function InteractiveChartSection({
               type="text"
               value={tickerInput}
               onChange={(e) => setTickerInput(e.target.value.toUpperCase())}
-              placeholder="Mã CK (FPT, HPT...)"
+              placeholder="Mã CK/PS (FPT, VN30F1M...)"
               maxLength={8}
-              aria-label="Nhập mã cổ phiếu Việt Nam để xem biểu đồ nến"
-              className="min-h-8 w-[148px] rounded border border-slate-700/90 bg-[#0a1220] px-2 py-0.5 font-mono text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-6 sm:w-[132px] sm:text-xs"
+              aria-label="Nhập mã cổ phiếu hoặc phái sinh Việt Nam để xem biểu đồ nến"
+              className="min-h-8 w-[160px] rounded border border-slate-700/90 bg-[#0a1220] px-2 py-0.5 font-mono text-base text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:min-h-6 sm:w-[148px] sm:text-xs"
             />
             <button
               type="submit"
@@ -686,7 +692,7 @@ export function InteractiveChartSection({
               {tickerLoading ? <ArrowsClockwise size={11} className="animate-spin" /> : <MagnifyingGlass size={11} />}
               <span>Soi mã</span>
             </button>
-            {/^[A-Z0-9]{3,8}$/.test(activeSeries.symbol) && (
+            {isValidClientVnChartSymbol(activeSeries.symbol) && (
               <button
                 type="button"
                 onClick={() => toggleWatchlistSymbol(activeSeries.symbol)}
@@ -704,6 +710,26 @@ export function InteractiveChartSection({
           </form>
 
           <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {DERIVATIVE_QUICK_PICKS.filter((sym) => !watchlist.includes(sym)).map((sym) => {
+              const active = activeSeries.symbol === sym;
+              return (
+                <button
+                  key={sym}
+                  type="button"
+                  onClick={() => {
+                    setTickerInput(sym);
+                    void loadCustomStock(sym);
+                  }}
+                  className={`inline-flex min-h-7 shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-xs font-semibold transition sm:min-h-6 ${
+                    active
+                      ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
+                      : 'border-slate-800 bg-[#0a1220] text-cyan-300/90 hover:border-cyan-400/45 hover:text-cyan-200'
+                  }`}
+                >
+                  <span>{sym}</span>
+                </button>
+              );
+            })}
             {watchlist.map((sym) => {
               const active = activeSeries.symbol === sym;
               return (

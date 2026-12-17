@@ -408,7 +408,7 @@ export function createApp(
   app.get('/api/vn-stock-chart', async (c) => {
     const symbol = (c.req.query('symbol') ?? '').trim().toUpperCase();
     if (!isValidVnStockSymbol(symbol)) {
-      return c.json({ error: 'Mã cổ phiếu không hợp lệ (ví dụ: FPT, VCB, HPG, HPT)' }, 400);
+      return c.json({ error: 'Mã chứng khoán/phái sinh không hợp lệ (ví dụ: FPT, VCB, HPG, HPT, VN30F1M)' }, 400);
     }
     const now = Date.now();
     const clientIp = clientIpOf(c);
