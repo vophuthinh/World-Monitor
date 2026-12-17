@@ -987,10 +987,19 @@ export interface AiSitrepBullet {
   text: string;
 }
 
+export interface AiSitrepForecastOutlook {
+  horizon: string;
+  domain: string;
+  prediction: string;
+  confidencePct?: number;
+  triggerToWatch?: string;
+}
+
 export interface AiSitrepSnapshot {
   format?: 'daily-v2';
   headline: string;
   bullets: AiSitrepBullet[];
+  forecastOutlooks?: AiSitrepForecastOutlook[];
   provider: 'groq-lpu' | 'gemini' | 'deterministic';
   model: string;
   latencyMs: number;

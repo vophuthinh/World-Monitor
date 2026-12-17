@@ -1,18 +1,30 @@
 import { createSearchMatcher } from '@shared/search';
-import { extractVnTickers } from '@shared/vn-ticker-tags';
+import { classifyHeadlineSignals, extractVnTickers } from '@shared/vn-ticker-tags';
 import { Fragment, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowSquareOut,
   Broadcast,
   ChartLineUp,
+  ClockCounterClockwise,
   Fire,
   GlobeHemisphereEast,
   Lightning,
   MagnifyingGlass,
+  Pulse,
+  Sparkle,
   SquaresFour,
   Translate,
+  TrendDown,
+  TrendUp,
+  Warning,
 } from '@phosphor-icons/react';
-import type { NewsItem, NewsStreamSource, NewsStreamStats } from '@shared/types';
+import type {
+  MacroImpactTag,
+  NewsItem,
+  NewsStreamSource,
+  NewsStreamStats,
+  StoryLifecyclePhase,
+} from '@shared/types';
 import { type NewsFilterId, sourceBadgeStyle } from './shared';
 import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
@@ -42,7 +54,76 @@ const STREAM_LABELS: Record<NewsStreamSource, string> = {
   reddit: 'Reddit',
 };
 
+type LifecycleFilterId = 'all' | Exclude<StoryLifecyclePhase, 'steady'>;
+
+const MACRO_IMPACT_LABELS_VI: Record<MacroImpactTag, string> = {
+  trade_tariff: 'Thuế quan & XNK',
+  rates: 'Lãi suất',
+  fx: 'Tỷ giá',
+  cpi_fuel: 'Xăng dầu & CPI',
+  cyber_breach: 'An ninh mạng',
+  semi_ai: 'Bán dẫn & AI',
+  policy_reg: 'Chính sách',
+  geopolitics: 'Địa chính trị',
+};
+
 const normalizeSourceOption = (s: string) => s.replace(/\s*\(▲\d+\)\s*$/, '').trim();
+
+function renderLifecycleBadge(item: NewsItem) {
+  const hasVelocity =
+    typeof item.velocityPerHour === 'number' &&
+    Number.isFinite(item.velocityPerHour) &&
+    item.velocityPerHour > 0;
+
+  switch (item.lifecycle) {
+    case 'emerging':
+      return (
+        <span
+          title="Chủ đề mới bùng phát trên nhiều nguồn độc lập"
+          className="inline-flex shrink-0 items-center gap-1 rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-rose-200 tabular-nums"
+        >
+          <Sparkle size={10} weight="fill" aria-hidden="true" className="text-rose-300" />
+          <span>
+            {hasVelocity ? `Mới nổ · ${item.velocityPerHour!.toFixed(1)} ng/giờ` : 'Mới nổ'}
+          </span>
+        </span>
+      );
+    case 'accelerating':
+      return (
+        <span
+          title="Tốc độ lan truyền đa nguồn đang tăng nhanh"
+          className="inline-flex shrink-0 items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-cyan-200 tabular-nums"
+        >
+          <TrendUp size={10} weight="bold" aria-hidden="true" className="text-cyan-300" />
+          <span>
+            {hasVelocity ? `Đang lan · ${item.velocityPerHour!.toFixed(1)} ng/giờ` : 'Đang lan'}
+          </span>
+        </span>
+      );
+    case 'peaking':
+      return (
+        <span
+          title="Cụm tin đã bão hòa đa nguồn, có khả năng đã phản ánh vào giá"
+          className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/12 px-1.5 py-0.5 text-[11px] font-medium text-amber-200"
+        >
+          <Warning size={10} weight="fill" aria-hidden="true" className="text-amber-300" />
+          <span>Đạt đỉnh · Đã phản ánh</span>
+        </span>
+      );
+    case 'resurgent':
+      return (
+        <span
+          title="Chủ đề quay trở lại với diễn biến mới sau giai đoạn lắng xuống"
+          className="inline-flex shrink-0 items-center gap-1 rounded border border-violet-500/45 bg-violet-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-violet-200"
+        >
+          <ClockCounterClockwise size={10} weight="bold" aria-hidden="true" className="text-violet-300" />
+          <span>Tái bùng phát</span>
+        </span>
+      );
+    default:
+      return null;
+  }
+}
 
 const NewsFirehoseTab = memo(function NewsFirehoseTab({
   news,
@@ -55,6 +136,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
   onOpenStockChart,
 }: NewsFirehoseTabProps) {
   const [newsFilter, setNewsFilter] = useState<NewsFilterId>('all');
+  const [lifecycleFilter, setLifecycleFilter] = useState<LifecycleFilterId>('all');
   const [newsQuery, setNewsQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(25);
   const [sourceFilter, setSourceFilter] = useState('');
@@ -68,7 +150,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
 
   useEffect(() => {
     setVisibleLimit(25);
-  }, [newsFilter, deferredNewsQuery, sourceFilter, locationFilter, streamFilter, hoursFilter]);
+  }, [newsFilter, lifecycleFilter, deferredNewsQuery, sourceFilter, locationFilter, streamFilter, hoursFilter]);
 
   useEffect(() => {
     if (!hoursFilter) return;
@@ -81,6 +163,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
     if (!jumpPayload || jumpPayload.seq === lastJumpSeqRef.current) return;
     lastJumpSeqRef.current = jumpPayload.seq;
     setNewsFilter('all');
+    setLifecycleFilter('all');
     setNewsQuery(jumpPayload.query);
     setSourceFilter('');
     setLocationFilter('');
@@ -118,6 +201,16 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
     [news],
   );
 
+  const lifecycleCounts = useMemo(() => {
+    const counts = { emerging: 0, accelerating: 0, peaking: 0, resurgent: 0 };
+    for (const item of news) {
+      if (item.lifecycle && item.lifecycle !== 'steady') {
+        counts[item.lifecycle] += 1;
+      }
+    }
+    return counts;
+  }, [news]);
+
   const filteredNews = useMemo(() => {
     const q = deferredNewsQuery.trim();
     const matches = createSearchMatcher(q);
@@ -130,6 +223,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
       } else if (newsFilter !== 'all' && item.category !== newsFilter) {
         return false;
       }
+      if (lifecycleFilter !== 'all' && item.lifecycle !== lifecycleFilter) return false;
       if (sourceFilter && normalizeSourceOption(item.source) !== normalizeSourceOption(sourceFilter)) return false;
       if (locationFilter && item.matchedLocation !== locationFilter) return false;
       if (streamFilter && item.streamSource !== streamFilter) return false;
@@ -137,7 +231,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         item.publishedAt < currentTime - Number(hoursFilter) * 3_600_000 || item.publishedAt > currentTime)) return false;
       if (
         q &&
-        !matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${(item.corroboratedSources ?? []).join(' ')} ${item.matchedLocation ?? ''} ${item.category === 'vietnam' || item.category === 'finance' ? extractVnTickers(item.title).join(' ') : ''}`)
+        !matches(`${item.title} ${item.titleVi ?? ''} ${item.source} ${(item.corroboratedSources ?? []).join(' ')} ${item.matchedLocation ?? ''} ${item.tickers?.join(' ') ?? (item.category === 'vietnam' || item.category === 'finance' ? extractVnTickers(item.title).join(' ') : '')} ${(item.impactTags ?? []).map((t) => MACRO_IMPACT_LABELS_VI[t] ?? t).join(' ')}`)
       ) {
         return false;
       }
@@ -152,7 +246,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
       );
     }
     return matched;
-  }, [news, newsFilter, deferredNewsQuery, sourceFilter, locationFilter, streamFilter, hoursFilter, now]);
+  }, [news, newsFilter, lifecycleFilter, deferredNewsQuery, sourceFilter, locationFilter, streamFilter, hoursFilter, now]);
   const sortedNews = useMemo(
     () =>
       newsFilter === 'hot_multi'
@@ -267,6 +361,68 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
           ))}
         </div>
 
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo vòng đời câu chuyện">
+          {(
+            [
+              {
+                id: 'all',
+                label: 'Mọi vòng đời',
+                count: undefined,
+                icon: <Pulse size={12} weight="bold" aria-hidden="true" className="shrink-0 text-slate-300" />,
+                activeClass: 'border-cyan-500/55 bg-cyan-500/18 text-cyan-200',
+              },
+              {
+                id: 'emerging',
+                label: 'Mới nổ',
+                count: lifecycleCounts.emerging,
+                icon: <Sparkle size={12} weight="fill" aria-hidden="true" className="shrink-0 text-rose-300" />,
+                activeClass: 'border-rose-500/55 bg-rose-500/18 text-rose-200',
+              },
+              {
+                id: 'accelerating',
+                label: 'Đang lan',
+                count: lifecycleCounts.accelerating,
+                icon: <TrendUp size={12} weight="bold" aria-hidden="true" className="shrink-0 text-cyan-300" />,
+                activeClass: 'border-cyan-500/55 bg-cyan-500/18 text-cyan-200',
+              },
+              {
+                id: 'peaking',
+                label: 'Đạt đỉnh · Bão hòa',
+                count: lifecycleCounts.peaking,
+                icon: <Warning size={12} weight="fill" aria-hidden="true" className="shrink-0 text-amber-300" />,
+                activeClass: 'border-amber-500/55 bg-amber-500/18 text-amber-200',
+              },
+              {
+                id: 'resurgent',
+                label: 'Tái bùng phát',
+                count: lifecycleCounts.resurgent,
+                icon: <ClockCounterClockwise size={12} weight="bold" aria-hidden="true" className="shrink-0 text-violet-300" />,
+                activeClass: 'border-violet-500/55 bg-violet-500/18 text-violet-200',
+              },
+            ] as const
+          ).map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              aria-pressed={lifecycleFilter === pill.id}
+              onClick={() => setLifecycleFilter(pill.id)}
+              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-medium transition ${
+                lifecycleFilter === pill.id
+                  ? pill.activeClass
+                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+              }`}
+            >
+              {pill.icon}
+              <span>{pill.label}</span>
+              {typeof pill.count === 'number' && pill.count > 0 && (
+                <span className="rounded bg-slate-950/70 px-1 text-[11px] tabular-nums text-slate-300">
+                  {pill.count}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
         <div className="relative">
           <MagnifyingGlass
             size={13}
@@ -365,6 +521,26 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                 Boolean(item.titleVi) && item.titleVi !== item.title && item.category !== 'vietnam';
               const headline = translateVi ? item.titleVi || item.title : item.title;
               const isFresh = freshNewsIds?.has(item.id) ?? false;
+              const needsSignalFallback =
+                item.sentimentScore === undefined || item.impactTags === undefined;
+              const fallbackSignals = needsSignalFallback
+                ? classifyHeadlineSignals(`${item.title} ${item.titleVi ?? ''}`)
+                : null;
+              const sentimentScore =
+                typeof item.sentimentScore === 'number' && Number.isFinite(item.sentimentScore)
+                  ? item.sentimentScore
+                  : (fallbackSignals?.sentimentScore ?? 0);
+              const impactTags =
+                item.impactTags !== undefined
+                  ? item.impactTags
+                  : (fallbackSignals?.impactTags ?? []);
+              const effectiveTickers =
+                item.tickers && item.tickers.length > 0
+                  ? item.tickers
+                  : item.category === 'vietnam' || item.category === 'finance'
+                    ? extractVnTickers(item.title)
+                    : [];
+              const lifecycleBadge = renderLifecycleBadge(item);
 
               return (
                 <Fragment key={item.id}>
@@ -375,7 +551,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 font-mono text-xs">
-                    <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <span className={`truncate rounded px-1.5 py-0.5 font-semibold ${sourceBadgeStyle(item)}`}>
                         {item.source}
                       </span>
@@ -392,6 +568,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                           {item.corroborationCount} nguồn
                         </span>
                       )}
+                      {lifecycleBadge}
                       {item.isLiveStream && (
                         <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-cyan-500/20 px-1 py-0.5 text-xs font-semibold text-cyan-200">
                           <Lightning size={9} weight="fill" />
@@ -424,21 +601,40 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                     </p>
                   )}
 
-                  <div className="mt-1.5 flex items-center justify-between">
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
                     <span className="flex min-w-0 flex-wrap items-center gap-1 font-mono text-xs text-slate-400">
-                      {(item.category === 'vietnam' || item.category === 'finance') &&
-                        extractVnTickers(item.title).map((ticker) => (
-                          <button
-                            key={ticker}
-                            type="button"
-                            aria-label={`Xem biểu đồ mã ${ticker}`}
-                            title={`Xem biểu đồ kỹ thuật mã ${ticker}`}
-                            onClick={() => onOpenStockChart?.(ticker)}
-                            className="cursor-pointer rounded border border-slate-700 bg-slate-900/70 px-1.5 py-0.5 font-semibold text-sky-300 transition hover:border-cyan-400/60 hover:bg-cyan-500/15 hover:text-cyan-200 focus-visible:outline-2 focus-visible:outline-cyan-400"
-                          >
-                            {ticker}
-                          </button>
-                        ))}
+                      {effectiveTickers.map((ticker) => (
+                        <button
+                          key={ticker}
+                          type="button"
+                          aria-label={`Xem biểu đồ mã ${ticker}`}
+                          title={`Xem biểu đồ kỹ thuật mã ${ticker}`}
+                          onClick={() => onOpenStockChart?.(ticker)}
+                          className="cursor-pointer rounded border border-slate-700 bg-slate-900/70 px-1.5 py-0.5 font-semibold text-sky-300 transition hover:border-cyan-400/60 hover:bg-cyan-500/15 hover:text-cyan-200 focus-visible:outline-2 focus-visible:outline-cyan-400"
+                        >
+                          {ticker}
+                        </button>
+                      ))}
+                      {sentimentScore >= 0.35 && (
+                        <span className="inline-flex items-center gap-0.5 rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 text-[11px] font-medium text-emerald-200">
+                          <TrendUp size={10} weight="bold" aria-hidden="true" />
+                          <span>Tích cực</span>
+                        </span>
+                      )}
+                      {sentimentScore <= -0.35 && (
+                        <span className="inline-flex items-center gap-0.5 rounded border border-rose-500/40 bg-rose-500/12 px-1.5 py-0.5 text-[11px] font-medium text-rose-200">
+                          <TrendDown size={10} weight="bold" aria-hidden="true" />
+                          <span>Tiêu cực</span>
+                        </span>
+                      )}
+                      {impactTags.slice(0, 3).map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded border border-slate-700/90 bg-slate-900/80 px-1.5 py-0.5 text-[11px] text-slate-300"
+                        >
+                          {MACRO_IMPACT_LABELS_VI[tag] ?? tag}
+                        </span>
+                      ))}
                       {item.matchedLocation}
                     </span>
                     <a
