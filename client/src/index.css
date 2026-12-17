@@ -157,10 +157,9 @@
   border-color: rgba(86, 110, 160, 0.32);
 }
 
-/* Dark theme: inner blocks and chips that used grey slate fills read as dull grey boxes on the navy
-   card. Give them a navy-blue tint with a bluish edge instead, so text on them stays easy to read. */
+/* Dark theme: inner blocks get a faint neutral lift over the card, no saturated blue. */
 :root:not([data-theme="light"]) :is([class*="bg-slate-900/"], .bg-slate-800, [class*="bg-slate-800/"]) {
-  background-color: rgba(38, 84, 160, 0.2);
+  background-color: rgba(255, 255, 255, 0.04);
 }
 
 /* Arbitrary dark hex surfaces bypass the palette; map them onto the theme tokens. */

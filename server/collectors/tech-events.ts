@@ -23,6 +23,7 @@ const SOURCES: readonly EventSource[] = [
 const VN_RE = /\b(vietnam|viet nam|việt nam|hanoi|hà nội|ho chi minh|hồ chí minh|saigon|da nang|đà nẵng)\b/i;
 const CN_RE = /\b(china|beijing|shanghai|shenzhen|hangzhou|guangzhou|chengdu|hong kong)\b/i;
 const MS_RE = /\b(microsoft|azure|copilot|\.net conf|power platform|dynamics 365)\b/i;
+const NV_RE = /\b(nvidia|gtc)\b/i;
 const MAX_PER_BUCKET = 30;
 const JSON_LD_RE = /<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi;
 
@@ -93,6 +94,7 @@ export function parseTechEventsHtml(html: string, src: EventSource, now: number)
       isVietnam: (src.region === 'vn' && !online) || VN_RE.test(`${place} ${desc} ${title}`),
       isChina: (src.region === 'cn' && !online) || CN_RE.test(`${place} ${desc} ${title}`),
       isMicrosoft: Boolean(src.msPage) || MS_RE.test(`${desc} ${title}`),
+      isNvidia: NV_RE.test(`${desc} ${title}`),
       url,
       source: src.source,
     });
@@ -142,6 +144,7 @@ export function parseTechmemeEvents(html: string, now: number): TechEventItem[] 
       isVietnam: VN_RE.test(place),
       isChina: CN_RE.test(place),
       isMicrosoft: MS_RE.test(title),
+      isNvidia: NV_RE.test(title),
       url,
       source: 'techmeme',
     });
@@ -162,6 +165,7 @@ export function mergeTechEvents(all: readonly TechEventItem[]): TechEventItem[] 
     (e: TechEventItem) => e.isChina && !e.isVietnam,
     (e: TechEventItem) => !e.isVietnam && !e.isChina,
     (e: TechEventItem) => e.isMicrosoft,
+    (e: TechEventItem) => e.isNvidia,
   ];
   const keep = new Set(buckets.flatMap((inBucket) => sorted.filter(inBucket).slice(0, MAX_PER_BUCKET)));
   // Techmeme's list is short and curated (CES, GTC, Google Cloud Next...), so it is never trimmed by date.

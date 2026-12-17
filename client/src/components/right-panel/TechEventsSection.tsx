@@ -11,11 +11,12 @@ import type { CollectorId, TechEventItem, TechEventsSnapshot } from '@shared/typ
 import { safeHref } from '../../lib/safe-href';
 import { formatRelativeTime } from './shared';
 
-type Scope = 'vn' | 'ms' | 'world';
+type Scope = 'vn' | 'ms' | 'nv' | 'world';
 
 const SCOPES: Record<Scope, { label: string; match: (e: TechEventItem) => boolean }> = {
   vn: { label: 'Việt Nam', match: (e) => e.isVietnam },
   ms: { label: 'Microsoft', match: (e) => e.isMicrosoft },
+  nv: { label: 'NVIDIA', match: (e) => e.isNvidia },
   world: { label: 'Quốc tế', match: (e) => !e.isVietnam },
 };
 
@@ -66,6 +67,11 @@ function EventRow({ e, now }: { e: TechEventItem; now: number }) {
             {e.isMicrosoft && (
               <span className="rounded border border-sky-500/40 bg-sky-500/12 px-1.5 py-px text-[11px] font-medium text-sky-300">
                 Microsoft
+              </span>
+            )}
+            {e.isNvidia && (
+              <span className="rounded border border-lime-500/40 bg-lime-500/12 px-1.5 py-px text-[11px] font-medium text-lime-300">
+                NVIDIA
               </span>
             )}
             <span className="text-slate-500">{e.source}</span>

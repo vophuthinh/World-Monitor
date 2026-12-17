@@ -1049,6 +1049,7 @@ export interface TechEventItem {
   isVietnam: boolean;
   isChina: boolean;
   isMicrosoft: boolean;
+  isNvidia: boolean;
   url: string;
   source: 'dev.events' | 'eventbrite' | 'techmeme';
 }
