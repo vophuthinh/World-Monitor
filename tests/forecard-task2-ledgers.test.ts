@@ -789,7 +789,8 @@ describe('Task 2B · ForecastVerificationLedger (MAE vs Naive Baseline & Brier S
     );
 
     const sum0 = forecastLedger.evaluateStoreOutcomes(store, t0);
-    expect(sum0.byDomain.prediction_polymarket?.pendingCount).toBe(1);
+    // Polymarket events bundle several markets, so they are not auto-recorded; Manifold binaries are
+    expect(sum0.byDomain.prediction_polymarket).toBeUndefined();
     expect(sum0.byDomain.prediction_manifold?.pendingCount).toBe(1);
     expect(sum0.byDomain.vn_market_5d?.pendingCount).toBe(1);
 
@@ -864,57 +865,9 @@ describe('Task 2B · ForecastVerificationLedger (MAE vs Naive Baseline & Brier S
     );
 
     const sum5d = forecastLedger.evaluateStoreOutcomes(store, t5d);
-    // A price at 99% / 1% before the contract's end date is not a settlement: nothing is scored yet
-    expect(sum5d.byDomain.prediction_polymarket?.evaluatedCount).toBe(0);
+    // A price at 1% is not a settlement, however long the contract has been open: nothing is scored from the price
     expect(sum5d.byDomain.prediction_manifold?.evaluatedCount).toBe(0);
-
-    // After the end dates (polymarket 2026-12-25, manifold fallback t0 + 30d) the extreme price settles them
-    const tEnd = t0 + 31 * DAY_MS;
-    store.set<PredictionItem[]>(
-      'polymarket',
-      [
-        {
-          id: 'pm-open-1',
-          title: 'Will tariff pause pass?',
-          category: 'geopolitics',
-          yesPercent: 99,
-          volumeUsd: 2_000_000,
-          liquidityUsd: 400_000,
-          endDate: '2026-12-25T00:00:00Z',
-          url: 'https://polymarket.com/event/pm-open-1',
-          updatedAt: tEnd,
-        },
-      ],
-      12 * HOUR_MS,
-      1,
-      tEnd,
-    );
-    store.set<AiForecastsSnapshot>(
-      'ai-forecasts',
-      {
-        markets: [
-          {
-            id: 'manifold:ai-open-1',
-            source: 'manifold',
-            title: 'Open weight model tops Arena?',
-            theme: 'labs',
-            prob: 0.01,
-            url: 'https://manifold.markets/ai-open-1',
-          },
-        ],
-        briefs: [],
-        updatedAt: tEnd,
-      },
-      12 * HOUR_MS,
-      1,
-      tEnd,
-    );
-    const sumEnd = forecastLedger.evaluateStoreOutcomes(store, tEnd);
-    expect(sumEnd.byDomain.prediction_polymarket?.evaluatedCount).toBe(1);
-    expect(sumEnd.byDomain.prediction_polymarket?.brierScore).toBeCloseTo(0.0625, 4); // (0.75 - 1)^2
-    expect(sumEnd.byDomain.prediction_polymarket?.beatsBaseline).toBe(true);
-    expect(sumEnd.byDomain.prediction_manifold?.evaluatedCount).toBe(1);
-    expect(sumEnd.byDomain.prediction_manifold?.brierScore).toBeCloseTo(0.0625, 4); // (0.25 - 0)^2
+    expect(sum5d.byDomain.prediction_manifold?.pendingCount).toBe(1);
 
     expect(sum5d.byDomain.vn_market_5d?.evaluatedCount).toBe(1);
     expect(sum5d.byDomain.vn_market_5d?.pendingCount).toBe(1); // new daily forecast recorded at t5d
@@ -1198,6 +1151,7 @@ describe('Task 2C · Server API (/api/bootstrap, /api/live-fast) & Client Hook (
         .getLatestSnapshot()
         ?.predictionShifts.find((p) => p.id === 'kalshi:runtime-test')?.currentProbPct,
     ).toBe(65);
-    expect(runtime.forecastLedger.getSummary().byDomain.prediction_kalshi?.pendingCount).toBe(1);
+    // Kalshi events are not auto-recorded in the Brier ledger (no single yes/no answer to read back)
+    expect(runtime.forecastLedger.getSummary().byDomain.prediction_kalshi).toBeUndefined();
   });
 });

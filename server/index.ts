@@ -55,6 +55,7 @@ import { loadGroqUsage } from './lib/groq-budget';
 import { loadHostPauses } from './lib/http';
 import { loadPoliteFetch } from './collectors/tech/polite-fetch';
 import { ForecastVerificationLedger } from './lib/forecast-ledger';
+import { settleLedgerOutcomes } from './lib/outcome-resolver';
 import { RegimeHistoryLedger } from './lib/regime-ledger';
 import { SignalHistoryLedger } from './lib/signal-ledger';
 import { TelegramAlertEngine } from './lib/telegram-alerter';
@@ -429,6 +430,13 @@ async function main(): Promise<void> {
   );
   forecastLedger.evaluateStoreOutcomes(store);
   scheduler.startAll({ runImmediately: true });
+  // Outcomes come from the sources that publish them (Manifold, CISA KEV, PortWatch), a few times a day.
+  const settleOutcomes = () =>
+    void settleLedgerOutcomes(forecastLedger).catch((error) =>
+      console.warn('[forecast-ledger] settle', error instanceof Error ? error.message : String(error)),
+    );
+  setTimeout(settleOutcomes, 60_000).unref();
+  setInterval(settleOutcomes, 6 * 3_600_000).unref();
   // Dead-man switch (e.g. healthchecks.io): the outside service alerts when these pings stop.
   const heartbeatUrl = process.env.HEARTBEAT_URL?.trim();
   if (heartbeatUrl) {

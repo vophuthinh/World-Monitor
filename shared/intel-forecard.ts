@@ -737,6 +737,15 @@ function isActiveCyclone(f: GeoPointFeature): boolean {
   );
 }
 
+/** PortWatch chokepoints that make up each corridor, for both the score and reading its outcome back later. */
+export const CORRIDOR_PORTWATCH_IDS: Readonly<Record<string, readonly string[]>> = {
+  malacca: ['chokepoint5'],
+  taiwan: ['chokepoint11'],
+  hormuz: ['chokepoint6'],
+  'east-sea': ['chokepoint14', 'chokepoint27', 'chokepoint25'],
+  'red-sea': ['chokepoint4', 'chokepoint1'],
+};
+
 function resolvePortWatchForTheater(
   id: CorridorForecardId,
   portWatch?: PortWatchSnapshot | null,

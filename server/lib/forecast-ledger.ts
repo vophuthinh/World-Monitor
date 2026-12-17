@@ -17,6 +17,7 @@ import type {
 } from '@shared/types';
 import type { SnapshotStore } from '../cache/snapshot-store';
 import { getRetainedMarketSnapshot } from '../collectors/markets-crypto';
+import { CORRIDOR_PORTWATCH_IDS } from '@shared/intel-forecard';
 import { buildCorridorForecardMemo, buildVietnamCyberForecardMemo } from './forecard-memo';
 
 const HOUR_MS = 3_600_000;
@@ -25,10 +26,6 @@ const MAX_EVALUATED_RECORDS = 1_000;
 const MAX_PENDING_RECORDS = 500;
 const MIN_PREDICTION_HOLD_BEFORE_SETTLE_MS = 6 * HOUR_MS;
 const CORRIDOR_HORIZON_MS = 72 * HOUR_MS;
-/** The corridor outcome is read from the PortWatch transit count, so it is only scored within a day of the horizon. */
-const CORRIDOR_RESOLVE_WINDOW_MS = 24 * HOUR_MS;
-/** A transit count this far under its 30-day baseline counts as a realised disruption. */
-const CORRIDOR_DISRUPTION_TRANSIT_DELTA_PCT = -15;
 /** Naive baseline for "corridor disrupted in 72h": most days most corridors are fine. */
 const CORRIDOR_BASE_RATE = 0.2;
 const CYBER_HORIZON_MS = 7 * DAY_MS;
@@ -66,6 +63,8 @@ export interface ForecastRecordInput {
   horizonAt: number;
   predicted: number;
   naiveBaseline: number;
+  /** What the outcome reader needs later (corridor_72h: the PortWatch ports and the baseline the forecast was made against). */
+  meta?: { portIds: string[]; baselineTotal: number; issueDate: string };
 }
 
 export interface ForecastLedgerRecord extends ForecastRecordInput {
@@ -344,30 +343,25 @@ export class ForecastVerificationLedger {
   }
 
   /**
-   * Records the corridor scores as 72h forecasts and scores the earlier ones against the PortWatch transit
-   * count read at the horizon. Only corridors with a PortWatch reading are tracked, since the outcome needs it.
-   * shortcut: the score already uses the transit drop, so this is a partial check; upgrade with an outcome source the score does not read.
+   * Records the corridor scores as 72h forecasts. The outcome is the PortWatch transit count in the three days after
+   * the forecast (read later by `settleLedgerOutcomes`), compared with the 30-day baseline the forecast was made
+   * against, so it uses data the score never saw. Only corridors with PortWatch ports are tracked.
    */
   evaluateCorridorForecasts(
-    corridors: ReadonlyArray<{ id: string; disruptionProb72hPct: number; transitDeltaPct?: number }>,
+    corridors: ReadonlyArray<{ id: string; disruptionProb72hPct: number }>,
+    portWatch: PortWatchSnapshot | undefined,
     nowMs: number,
   ): void {
+    if (!portWatch?.chokepoints?.length) return;
     let mutated = false;
+    const day = new Date(nowMs).toISOString().slice(0, 10);
     for (const corridor of corridors) {
-      if (typeof corridor.transitDeltaPct !== 'number' || !Number.isFinite(corridor.transitDeltaPct)) continue;
-      const realised = corridor.transitDeltaPct <= CORRIDOR_DISRUPTION_TRANSIT_DELTA_PCT ? 1 : 0;
-      const resolved = this.resolveMatching(
-        (r) =>
-          r.domain === 'corridor_72h' &&
-          r.targetKey.startsWith(`${corridor.id}:`) &&
-          nowMs >= r.horizonAt &&
-          nowMs - r.horizonAt <= CORRIDOR_RESOLVE_WINDOW_MS,
-        realised,
-        nowMs,
-        false,
-      );
-      if (resolved > 0) mutated = true;
-      const day = new Date(nowMs).toISOString().slice(0, 10);
+      const portIds = CORRIDOR_PORTWATCH_IDS[corridor.id];
+      if (!portIds) continue;
+      const stats = portIds.map((id) => portWatch.chokepoints.find((c) => c.portId === id));
+      const baselines = stats.map((c) => c?.baseline30dTotal);
+      if (!baselines.every((b): b is number => typeof b === 'number' && b > 0)) continue;
+      const baselineTotal = baselines.reduce((sum, b) => sum + b, 0);
       if (
         this.upsertRecord(
           {
@@ -379,6 +373,7 @@ export class ForecastVerificationLedger {
             horizonAt: nowMs + CORRIDOR_HORIZON_MS,
             predicted: round4(corridor.disruptionProb72hPct / 100),
             naiveBaseline: CORRIDOR_BASE_RATE,
+            meta: { portIds: [...portIds], baselineTotal: round4(baselineTotal), issueDate: day },
           },
           false,
         )
@@ -390,29 +385,17 @@ export class ForecastVerificationLedger {
   }
 
   /**
-   * Scores the "imminent CVE" ranking: a CVE not yet in CISA KEV is recorded with its score as the predicted
-   * chance of being added within 7 days. Outcomes are read from every CVE the feed carries (`observedKev`),
-   * not only the top ranked ones, so a CVE that drops out of the ranking is still scored 0 and the sample is not
-   * limited to those that rose. It resolves 1 once KEV lists it, 0 when the week ends with the CVE still in the
-   * feed and not in KEV. A CVE that left the feed stays unscored. The score is a heuristic, so a poor Brier is the finding.
+   * Records the "imminent CVE" ranking: a CVE not yet in CISA KEV is kept with its score as the predicted chance of
+   * being added within 7 days. The outcome is read from the full KEV catalogue by `settleLedgerOutcomes`, so CVEs that
+   * drop out of the ranking are still scored. The score is a heuristic, so a poor Brier is the finding, not a bug.
    */
   evaluateCyberForecasts(
     ranked: ReadonlyArray<{ cveId: string; imminenceScore: number; inCisaKev: boolean }>,
-    observedKev: ReadonlyMap<string, boolean>,
     nowMs: number,
   ): void {
     let mutated = false;
-    for (const [cveId, inKev] of observedKev) {
-      const resolved = this.resolveMatching(
-        (r) => r.domain === 'cyber_7d' && r.targetKey === cveId && (inKev || nowMs >= r.horizonAt),
-        inKev ? 1 : 0,
-        nowMs,
-        false,
-      );
-      if (resolved > 0) mutated = true;
-    }
     for (const cve of ranked) {
-      if (cve.inCisaKev || observedKev.get(cve.cveId) === true) continue;
+      if (cve.inCisaKev) continue;
       if (this.records.some((r) => r.domain === 'cyber_7d' && r.targetKey === cve.cveId)) continue;
       if (
         this.upsertRecord(
@@ -443,14 +426,22 @@ export class ForecastVerificationLedger {
       techCyber,
       cloudflareRadar: store.get<CloudflareRadarSnapshot>('cloudflare-radar', nowMs),
     });
-    const observedKev = new Map<string, boolean>();
-    for (const item of techCyber.items ?? []) {
-      const cveId = (item.cveId ?? /\b(CVE-\d{4}-\d{4,})\b/i.exec(item.title)?.[1])?.trim().toUpperCase();
-      if (!cveId) continue;
-      const inKev = item.inCisaKev === true || item.id.startsWith('cisa-kev:') || /cisa\s*kev/i.test(item.source);
-      observedKev.set(cveId, (observedKev.get(cveId) ?? false) || inKev);
-    }
-    this.evaluateCyberForecasts(forecast.imminentCves, observedKev, nowMs);
+    this.evaluateCyberForecasts(forecast.imminentCves, nowMs);
+  }
+
+  /** Records still without an outcome, oldest first, for the outcome resolver. */
+  getPendingRecords(domain: ForecastVerificationDomain): ForecastLedgerRecord[] {
+    return this.records
+      .filter((r) => r.domain === domain && r.actual === undefined)
+      .sort((a, b) => a.issuedAt - b.issuedAt)
+      .map((r) => ({ ...r }));
+  }
+
+  /** Writes an outcome read from an outside source and returns how many records it closed. */
+  settleRecord(domain: ForecastVerificationDomain, targetKey: string, actual: number, nowMs: number): number {
+    const n = this.resolveMatching((r) => r.domain === domain && r.targetKey === targetKey, actual, nowMs, false);
+    if (n > 0) this.schedulePersist();
+    return n;
   }
 
   evaluateStoreCorridors(store: SnapshotStore, news: NewsItem[], nowMs = Date.now()): void {
@@ -466,7 +457,11 @@ export class ForecastVerificationLedger {
       vietnamEnv: store.get<VietnamEnvSnapshot>('vietnam-env', nowMs) ?? null,
       cloudflareRadar: store.get<CloudflareRadarSnapshot>('cloudflare-radar', nowMs),
     });
-    this.evaluateCorridorForecasts(forecard.corridors, nowMs);
+    this.evaluateCorridorForecasts(
+      forecard.corridors,
+      store.get<PortWatchSnapshot>('imf-portwatch', nowMs) ?? undefined,
+      nowMs,
+    );
   }
 
   evaluateStoreOutcomes(store: SnapshotStore, nowMs = Date.now()): ForecastVerificationSummary {
@@ -524,28 +519,11 @@ export class ForecastVerificationLedger {
       });
     }
 
+    // Only contracts whose outcome can be read back by id are scored (see outcome-resolver). A Polymarket or
+    // Kalshi event is a bundle of markets and the one shown changes between refreshes, so it has no single answer;
+    // and a price near 0/1 is not a settlement, so nothing is closed from the price alone.
     for (const contract of liveContracts) {
-      const slug = normalizeContractSlug(contract.targetKey);
-
-      // 1. Auto-resolve previously recorded contracts (>= 6h after issue) when market reaches near-certain settlement
-      if (contract.prob >= 0.985 || contract.prob <= 0.015) {
-        const settledOutcome = contract.prob >= 0.985 ? 1 : 0;
-        const resolved = this.resolveMatching(
-          (r) =>
-            r.domain === contract.domain &&
-            (r.targetKey === contract.targetKey || normalizeContractSlug(r.targetKey) === slug) &&
-            r.issuedAt <= nowMs - MIN_PREDICTION_HOLD_BEFORE_SETTLE_MS &&
-            // A price near 0/1 is not a settlement: wait for the end date, unless the price is all the way
-            // to the edge (<= 0.5% / >= 99.5%). Settled markets often leave the active feed before the date,
-            // so requiring the date alone would score only the contracts that happen to linger.
-            (nowMs >= r.horizonAt || contract.prob >= 0.995 || contract.prob <= 0.005),
-          settledOutcome,
-          nowMs,
-          false,
-        );
-        if (resolved > 0) mutated = true;
-      }
-
+      if (contract.domain !== 'prediction_manifold') continue;
       // 2. Auto-record newly seen open contracts with informative initial probability in [0.06, 0.94]
       if (
         contract.prob >= 0.06 &&
