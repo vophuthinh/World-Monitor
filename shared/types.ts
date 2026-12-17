@@ -1254,6 +1254,36 @@ export type NewsStreamSource =
   | 'bluesky'
   | 'reddit';
 
+export type VnSectorId =
+  | 'banking'
+  | 'securities'
+  | 'real_estate'
+  | 'industrial_parks'
+  | 'steel_materials'
+  | 'oil_gas'
+  | 'power_utilities'
+  | 'ports_logistics'
+  | 'tech_telecom'
+  | 'retail_consumer'
+  | 'export_agri';
+
+export type MacroImpactTag =
+  | 'rates'
+  | 'fx'
+  | 'cpi_fuel'
+  | 'trade_tariff'
+  | 'cyber_breach'
+  | 'policy_reg'
+  | 'semi_ai'
+  | 'geopolitics';
+
+export type StoryLifecyclePhase =
+  | 'emerging'
+  | 'accelerating'
+  | 'peaking'
+  | 'resurgent'
+  | 'steady';
+
 export interface NewsItem {
   id: string;
   title: string;
@@ -1269,6 +1299,14 @@ export interface NewsItem {
   matchedLocation?: string;
   corroborationCount?: number;
   corroboratedSources?: string[];
+  tickers?: string[];
+  sectors?: VnSectorId[];
+  sentimentScore?: number;
+  impactTags?: MacroImpactTag[];
+  firstSeenAt?: number;
+  lastCorroboratedAt?: number;
+  velocityPerHour?: number;
+  lifecycle?: StoryLifecyclePhase;
 }
 
 export interface NewsStreamStats {

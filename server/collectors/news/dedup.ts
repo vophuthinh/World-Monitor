@@ -1,5 +1,7 @@
-import type { NewsItem } from '@shared/types';
-import { verdictFor } from '../../lib/news-verdicts';
+import type { MacroImpactTag, NewsItem, StoryLifecyclePhase, VnSectorId } from '@shared/types';
+import { VN_TICKER_SECTOR_MAP, classifyHeadlineSignals } from '@shared/vn-ticker-tags';
+import { setBounded } from '../../lib/bounded-map';
+import { verdictFor, verdictMetaFor } from '../../lib/news-verdicts';
 
 const NAMED_HTML_ENTITIES: Record<string, string> = {
   quot: '"',
@@ -303,7 +305,214 @@ export function extractOutletRootName(source: string): string {
 /** What merging needs; both news items and tech items have it. */
 type Story = Omit<NewsItem, 'category' | 'streamSource' | 'isLiveStream'>;
 
-export function mergeCorroboratedNewsItem<T extends Story>(existing: T, incoming: T): T {
+interface StoryClusterMemoryEntry {
+  firstSeenAt: number;
+  lastCorroboratedAt: number;
+}
+
+const MAX_STORY_CLUSTER_MEMORY = 1_500;
+const STORY_CLUSTER_MEMORY_TTL_MS = 7 * 86_400_000;
+const storyClusterMemory = new Map<string, StoryClusterMemoryEntry>();
+
+export function resetStoryClusterMemory(): void {
+  storyClusterMemory.clear();
+}
+
+function isFullNewsItem(story: Story): story is NewsItem {
+  return 'category' in story && typeof (story as NewsItem).category === 'string';
+}
+
+function isPositiveTs(ts: number | undefined): ts is number {
+  return typeof ts === 'number' && Number.isFinite(ts) && ts > 0;
+}
+
+function buildStoryClusterKey(item: Pick<Story, 'id' | 'title' | 'url'>): string {
+  const titleKey = normalizeNewsHeadlineKey(item.title);
+  if (titleKey.length >= 20) return `title:${titleKey}`;
+  const urlKey = canonicalizeNewsUrl(item.url);
+  if (urlKey) return `url:${urlKey}`;
+  return `id:${item.id}`;
+}
+
+function lookupStoryClusterMemory(
+  item: Pick<Story, 'id' | 'title' | 'url'>,
+  anchorTs: number,
+): StoryClusterMemoryEntry | undefined {
+  const entry = storyClusterMemory.get(buildStoryClusterKey(item));
+  if (!entry) return undefined;
+  if (
+    isPositiveTs(anchorTs) &&
+    Math.abs(anchorTs - entry.firstSeenAt) > STORY_CLUSTER_MEMORY_TTL_MS &&
+    Math.abs(anchorTs - entry.lastCorroboratedAt) > STORY_CLUSTER_MEMORY_TTL_MS
+  ) {
+    return undefined;
+  }
+  return entry;
+}
+
+export function computeStoryLifecycleMetrics(params: {
+  corroborationCount: number;
+  firstSeenAt: number;
+  lastCorroboratedAt: number;
+  now?: number;
+}): { velocityPerHour: number; lifecycle: StoryLifecyclePhase } {
+  const count = Math.max(1, params.corroborationCount || 1);
+  const firstSeen = isPositiveTs(params.firstSeenAt) ? params.firstSeenAt : 0;
+  const lastSeen = isPositiveTs(params.lastCorroboratedAt)
+    ? Math.max(firstSeen, params.lastCorroboratedAt)
+    : firstSeen;
+  const rawNow = params.now !== undefined && Number.isFinite(params.now) ? params.now : Date.now();
+  const effectiveNow = firstSeen > 0 ? Math.max(rawNow, lastSeen) : rawNow;
+
+  const spanHours = firstSeen > 0 ? Math.max(0.25, (effectiveNow - firstSeen) / 3_600_000) : 0.25;
+  const velocityPerHour = Number((count / spanHours).toFixed(2));
+
+  if (firstSeen <= 0) {
+    return { velocityPerHour, lifecycle: 'steady' };
+  }
+
+  const ageMs = effectiveNow - firstSeen;
+  const sinceLastMs = effectiveNow - lastSeen;
+  const spreadMs = lastSeen - firstSeen;
+
+  let lifecycle: StoryLifecyclePhase = 'steady';
+  if (count >= 2 && ageMs <= 2 * 3_600_000 && velocityPerHour >= 1.5) {
+    lifecycle = 'emerging';
+  } else if (spreadMs >= 24 * 3_600_000 && sinceLastMs <= 3 * 3_600_000 && count >= 3) {
+    lifecycle = 'resurgent';
+  } else if (count >= 5 && sinceLastMs > 4 * 3_600_000) {
+    lifecycle = 'peaking';
+  } else if (count >= 3 && velocityPerHour >= 0.8) {
+    lifecycle = 'accelerating';
+  }
+
+  return { velocityPerHour, lifecycle };
+}
+
+export function enrichNewsItemSignals(
+  item: NewsItem,
+  now = Date.now(),
+  secondaryItem?: NewsItem,
+): NewsItem {
+  const primaryText =
+    item.titleVi && item.titleVi !== item.title ? `${item.title} ${item.titleVi}` : item.title;
+  const secondaryText = secondaryItem
+    ? secondaryItem.titleVi && secondaryItem.titleVi !== secondaryItem.title
+      ? `${secondaryItem.title} ${secondaryItem.titleVi}`
+      : secondaryItem.title
+    : '';
+  const combinedText = secondaryText ? `${primaryText} ${secondaryText}` : primaryText;
+
+  const det = classifyHeadlineSignals(combinedText);
+  const tickers = [...new Set([...det.tickers, ...(item.tickers ?? []), ...(secondaryItem?.tickers ?? [])])].slice(
+    0,
+    8,
+  );
+  const sectorSet = new Set<VnSectorId>([
+    ...det.sectors,
+    ...(item.sectors ?? []),
+    ...(secondaryItem?.sectors ?? []),
+  ]);
+  for (const ticker of tickers) {
+    const mapped = VN_TICKER_SECTOR_MAP[ticker];
+    if (mapped) sectorSet.add(mapped);
+  }
+  const sectors = [...sectorSet];
+
+  const llm =
+    verdictMetaFor('news', item.title, now) ??
+    (secondaryItem ? verdictMetaFor('news', secondaryItem.title, now) : undefined);
+
+  let sentimentScore: number;
+  if (llm?.sentimentScore !== undefined) {
+    if (det.sentimentScore === 0 || Math.sign(det.sentimentScore) !== Math.sign(llm.sentimentScore)) {
+      sentimentScore = llm.sentimentScore;
+    } else {
+      sentimentScore = Number(
+        Math.max(-1, Math.min(1, 0.75 * llm.sentimentScore + 0.25 * det.sentimentScore)).toFixed(2),
+      );
+    }
+  } else if (
+    !secondaryItem &&
+    item.sentimentScore !== undefined &&
+    item.sentimentScore !== 0 &&
+    (det.sentimentScore === 0 ||
+      (Math.sign(item.sentimentScore) === Math.sign(det.sentimentScore) &&
+        Math.abs(item.sentimentScore) > Math.abs(det.sentimentScore)))
+  ) {
+    sentimentScore = item.sentimentScore;
+  } else {
+    sentimentScore = det.sentimentScore;
+  }
+  if (Object.is(sentimentScore, -0)) sentimentScore = 0;
+
+  const impactTags = [
+    ...new Set<MacroImpactTag>([
+      ...(llm?.impactTags ?? []),
+      ...(item.impactTags ?? []),
+      ...(secondaryItem?.impactTags ?? []),
+      ...det.impactTags,
+    ]),
+  ];
+
+  const anchorTs = isPositiveTs(item.publishedAt)
+    ? item.publishedAt
+    : secondaryItem && isPositiveTs(secondaryItem.publishedAt)
+      ? secondaryItem.publishedAt
+      : 0;
+  const memPrimary = lookupStoryClusterMemory(item, anchorTs);
+  const memSecondary = secondaryItem ? lookupStoryClusterMemory(secondaryItem, anchorTs) : undefined;
+
+  const positiveFirst = [
+    item.firstSeenAt,
+    secondaryItem?.firstSeenAt,
+    item.publishedAt,
+    secondaryItem?.publishedAt,
+    memPrimary?.firstSeenAt,
+    memSecondary?.firstSeenAt,
+  ].filter(isPositiveTs);
+
+  const positiveLast = [
+    item.lastCorroboratedAt,
+    secondaryItem?.lastCorroboratedAt,
+    item.publishedAt,
+    secondaryItem?.publishedAt,
+    memPrimary?.lastCorroboratedAt,
+    memSecondary?.lastCorroboratedAt,
+  ].filter(isPositiveTs);
+
+  const firstSeenAt = positiveFirst.length > 0 ? Math.min(...positiveFirst) : 0;
+  const lastCorroboratedAt =
+    positiveLast.length > 0 ? Math.max(firstSeenAt, ...positiveLast) : firstSeenAt;
+
+  if (firstSeenAt > 0) {
+    const record: StoryClusterMemoryEntry = { firstSeenAt, lastCorroboratedAt };
+    setBounded(storyClusterMemory, buildStoryClusterKey(item), record, MAX_STORY_CLUSTER_MEMORY);
+    if (secondaryItem) {
+      setBounded(storyClusterMemory, buildStoryClusterKey(secondaryItem), record, MAX_STORY_CLUSTER_MEMORY);
+    }
+  }
+
+  const { velocityPerHour, lifecycle } = computeStoryLifecycleMetrics({
+    corroborationCount: item.corroborationCount ?? 1,
+    firstSeenAt,
+    lastCorroboratedAt,
+    now,
+  });
+
+  return {
+    ...item,
+    tickers,
+    sectors,
+    sentimentScore,
+    impactTags,
+    ...(firstSeenAt > 0 ? { firstSeenAt, lastCorroboratedAt } : {}),
+    velocityPerHour,
+    lifecycle,
+  };
+}
+
+export function mergeCorroboratedNewsItem<T extends Story>(existing: T, incoming: T, now = Date.now()): T {
   const incomingBetterUrl =
     isGoogleWrappedNewsUrl(existing.url) && !isGoogleWrappedNewsUrl(incoming.url);
   const primary = incomingBetterUrl ? incoming : existing;
@@ -325,7 +534,7 @@ export function mergeCorroboratedNewsItem<T extends Story>(existing: T, incoming
   }
 
   const totalCount = distinctRoots.size;
-  return {
+  const mergedBase: T = {
     ...primary,
     titleVi: primary.titleVi ?? secondary.titleVi,
     matchedLat: primary.matchedLat ?? secondary.matchedLat,
@@ -338,9 +547,14 @@ export function mergeCorroboratedNewsItem<T extends Story>(existing: T, incoming
         }
       : {}),
   };
+
+  if (isFullNewsItem(mergedBase) && isFullNewsItem(secondary)) {
+    return enrichNewsItemSignals(mergedBase, now, secondary) as unknown as T;
+  }
+  return mergedBase;
 }
 
-export function deduplicateNewsItems(items: readonly NewsItem[]): NewsItem[] {
+export function deduplicateNewsItems(items: readonly NewsItem[], now = Date.now()): NewsItem[] {
   const byUrl = new Map<string, number>();
   const byTitle = new Map<string, number>();
   const out: NewsItem[] = [];
@@ -373,7 +587,7 @@ export function deduplicateNewsItems(items: readonly NewsItem[]): NewsItem[] {
     }
 
     const prevTitle = out[existingIdx].title;
-    const merged = mergeCorroboratedNewsItem(out[existingIdx], item);
+    const merged = mergeCorroboratedNewsItem(out[existingIdx], item, now);
     out[existingIdx] = merged;
     if (merged.title !== prevTitle) {
       const mergedPrep = prepareHeadlineForDedup(merged.title);
@@ -386,7 +600,7 @@ export function deduplicateNewsItems(items: readonly NewsItem[]): NewsItem[] {
     if (mergedUrlKey) byUrl.set(mergedUrlKey, existingIdx);
   }
 
-  return out;
+  return out.map((item) => enrichNewsItemSignals(item, now));
 }
 
 // ponytail: keyword rules, so some noise slips through; edit these lists, or classify with the LLM if they stop being enough.
@@ -474,9 +688,12 @@ export function clusterSameEvent<T extends Story>(
   items: readonly T[],
   // `namesOnly`: for tech headlines, where many stories share a topic's words. Compare original
   // titles and require a word that no third headline uses (a company or product name).
-  { threshold = 0.3, namesOnly = false } = {},
+  { threshold = 0.3, namesOnly = false, now = Date.now() }: { threshold?: number; namesOnly?: boolean; now?: number } = {},
 ): T[] {
-  if (items.length <= 1) return [...items];
+  if (items.length === 0) return [];
+  if (items.length === 1) {
+    return [isFullNewsItem(items[0]) ? (enrichNewsItemSignals(items[0], now) as unknown as T) : items[0]];
+  }
 
   const rawDocs = items.map((item) => ({
     vi: eventWords(namesOnly ? item.title : item.titleVi || item.title),
@@ -544,8 +761,8 @@ export function clusterSameEvent<T extends Story>(
         Math.abs(g.item.publishedAt - item.publishedAt) <= 36 * 3_600_000 &&
         Math.max(similarity(g.doc.vi, doc.vi), similarity(g.doc.raw, doc.raw)) >= threshold,
     );
-    if (group) group.item = mergeCorroboratedNewsItem(group.item, item);
+    if (group) group.item = mergeCorroboratedNewsItem(group.item, item, now);
     else groups.push({ item, doc });
   });
-  return groups.map((g) => g.item);
+  return groups.map((g) => (isFullNewsItem(g.item) ? (enrichNewsItemSignals(g.item, now) as unknown as T) : g.item));
 }
