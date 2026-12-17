@@ -719,14 +719,13 @@ export class UnifiedNewsStreamService {
 
   private async pollSideFeeds(): Promise<void> {
     if (this.stopped) return;
-    const [hnRes, bskyRes, redditRes] = await Promise.allSettled([
-      fetchHackerNewsTop(),
+    // Hacker News is tech content: the tech-cyber collector already carries it, with relevance judging.
+    const [bskyRes, redditRes] = await Promise.allSettled([
       fetchBlueskyOsintNews(),
       fetchRedditOsintNews(),
     ]);
 
     const combined: NewsItem[] = [];
-    if (hnRes.status === 'fulfilled') combined.push(...hnRes.value);
     if (bskyRes.status === 'fulfilled') combined.push(...bskyRes.value);
     if (redditRes.status === 'fulfilled') combined.push(...redditRes.value);
 

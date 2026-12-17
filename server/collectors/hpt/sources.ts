@@ -528,10 +528,12 @@ export function parseHptExternalRss(
       String(entry?.source?.['#text'] ?? entry?.source ?? ''),
     ).trim();
     const parts = fullTitle.split(/\s+-\s+/);
-    const publisher =
+    // Bing's News:Source arrives entity-encoded ("B&#225;o Đấu thầu"); the title-suffix and <source> paths are already decoded.
+    const publisher = decodeHtmlEntities(
       parts.length >= 2 && parts[parts.length - 1].length <= 42
         ? parts[parts.length - 1].trim()
-        : rssSourceTag || String(entry?.['News:Source'] ?? feed.name);
+        : rssSourceTag || String(entry?.['News:Source'] ?? feed.name),
+    );
     if (/hpt\.vn/i.test(publisher)) continue;
 
     const cleanTitle =

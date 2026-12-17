@@ -59,6 +59,7 @@ import { settleLedgerOutcomes } from './lib/outcome-resolver';
 import { RegimeHistoryLedger } from './lib/regime-ledger';
 import { SignalHistoryLedger } from './lib/signal-ledger';
 import { TelegramAlertEngine } from './lib/telegram-alerter';
+import { MorningDigest } from './lib/telegram-digest';
 import { BinanceRealtimeStream } from './realtime/binance-stream';
 import { VnLiveStream } from './realtime/vn-live-stream';
 import { RealtimeHub } from './realtime/hub';
@@ -92,6 +93,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
   const signalLedger = new SignalHistoryLedger(cacheDir);
   const forecastLedger = new ForecastVerificationLedger(cacheDir);
   const telegramAlerter = new TelegramAlertEngine(cacheDir);
+  const morningDigest = new MorningDigest(cacheDir, telegramAlerter);
   const vesselManager = new MaritimeVesselStreamManager(hub, process.env.AISSTREAM_API_KEY);
   const newsStream = new UnifiedNewsStreamService(hub, store);
   const polymarketStream = new PolymarketRealtimeStream(hub, store);
@@ -158,6 +160,9 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     }
 
     void telegramAlerter.evaluateCollectorUpdate(id, store);
+    if (id === 'ai-sitrep') {
+      void morningDigest.evaluate(store).catch((err) => console.error('[telegram] morning digest failed:', err instanceof Error ? err.message : String(err)));
+    }
 
     hub.publish({
       type: 'collector_sync',

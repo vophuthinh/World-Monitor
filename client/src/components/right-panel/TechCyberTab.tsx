@@ -63,6 +63,8 @@ export interface TechCyberTabProps {
   onConsumeJump?: (seq: number) => void;
 }
 
+const MS_ALL_VIEW_CAP = 20;
+
 const TechCyberTab = memo(function TechCyberTab({
   techCyber,
   aiBubble,
@@ -261,7 +263,17 @@ const TechCyberTab = memo(function TechCyberTab({
   }, [techCyber?.hfTrendingModels, techSearchMatcher]);
 
   const filteredTech = useMemo(() => {
+    // In the unfiltered "Tất cả" view Microsoft has ~4x the volume of AI, so only its newest items show; the Microsoft filter and search still reach all of them.
+    const capMicrosoft = techFilter === 'all' && !mitreFilter && !techSearchMatcher;
+    const msKept = new Set(
+      capMicrosoft
+        ? sortNewestFirst(techItems.filter((i) => i.subCategory === 'microsoft'), (x) => x.publishedAt)
+            .slice(0, MS_ALL_VIEW_CAP)
+            .map((i) => i.id)
+        : [],
+    );
     return techItems.filter((item) => {
+      if (capMicrosoft && item.subCategory === 'microsoft' && !msKept.has(item.id)) return false;
       if (techFilter !== 'all' && item.subCategory !== techFilter) return false;
       if (
         techFilter === 'microsoft' &&

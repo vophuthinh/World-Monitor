@@ -537,6 +537,24 @@ async function mapFeedsWithConcurrency<T, R>(
 
 const NEWS_WINDOW = 185;
 
+/** Newest-first alone lets the high-volume world feeds crowd out Vietnamese ones; keep a floor for each. */
+const WINDOW_RESERVE: Partial<Record<NewsCategory, number>> = { vietnam: 60, finance: 40 };
+
+/** Takes the newest `size` items, but at least WINDOW_RESERVE of a category when it has that many. Input must be newest-first. */
+export function selectNewsWindow(sorted: readonly NewsItem[], size: number): NewsItem[] {
+  const picked = new Set<NewsItem>();
+  const taken: Partial<Record<NewsCategory, number>> = {};
+  for (const item of sorted) {
+    const floor = WINDOW_RESERVE[item.category] ?? 0;
+    if (picked.size < size && (taken[item.category] ?? 0) < floor) {
+      picked.add(item);
+      taken[item.category] = (taken[item.category] ?? 0) + 1;
+    }
+  }
+  for (const item of sorted) if (picked.size < size) picked.add(item);
+  return sorted.filter((item) => picked.has(item));
+}
+
 export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
   const now = Date.now();
   const [feedResults, usgsResult, apiResult] = await Promise.all([
@@ -578,9 +596,10 @@ export async function fetchCuratedRssNews(): Promise<NewsItem[]> {
 
   // The keyed APIs lag 12-24 h on free plans, so a plain newest-first cut would drop all of them.
   // Cut the RSS window first, then merge the API items (already capped per source) into it.
-  const rssWindow = deduplicateNewsItems(rssItems)
-    .sort((a, b) => b.publishedAt - a.publishedAt)
-    .slice(0, NEWS_WINDOW - apiItems.length); // RSS + API together stay within the window
+  const rssWindow = selectNewsWindow(
+    deduplicateNewsItems(rssItems).sort((a, b) => b.publishedAt - a.publishedAt),
+    NEWS_WINDOW - apiItems.length, // RSS + API together stay within the window
+  );
   const sorted = deduplicateNewsItems([...rssWindow, ...apiItems]).sort((a, b) => b.publishedAt - a.publishedAt);
   return globalViTranslator.enrichNewsItems(sorted);
 }

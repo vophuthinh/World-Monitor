@@ -48,14 +48,14 @@ export const GEO_GAZETTEER: readonly GeoKeywordRule[] = [
   { pattern: geoRe('indonesia|jakarta|nusantara|surabaya'), name: 'Indonesia', lat: -6.2, lon: 106.82 },
   { pattern: geoRe('thailand|thái lan|bangkok|phuket'), name: 'Thái Lan', lat: 13.75, lon: 100.5 },
   { pattern: geoRe('campuchia|cambodia|phnom penh|phnôm pênh|sihanoukville'), name: 'Campuchia', lat: 11.55, lon: 104.92 },
-  { pattern: geoRe('lào|laos|vientiane|viêng chăn|luang prabang'), name: 'Lào', lat: 17.97, lon: 102.63 },
+  { pattern: geoRe('nước lào|cộng hòa dân chủ nhân dân lào|laos|vientiane|viêng chăn|luang prabang'), name: 'Lào', lat: 17.97, lon: 102.63 },
   { pattern: geoRe('myanmar|yangon|naypyidaw|mandalay'), name: 'Myanmar', lat: 19.76, lon: 96.07 },
   { pattern: geoRe('brunei|bandar seri begawan'), name: 'Brunei', lat: 4.9, lon: 114.94 },
   { pattern: geoRe('panama'), name: 'Kênh đào Panama', lat: 9.1, lon: -79.7 },
   { pattern: geoRe('fed|federal reserve|washington|white house|pentagon|wall street|silicon valley|mỹ|hoa kỳ'), name: 'Hoa Kỳ', lat: 38.9, lon: -77.04 },
-  { pattern: geoRe('ecb|frankfurt|germany|đức|berlin'), name: 'Đức / Khu vực Euro', lat: 50.11, lon: 8.68 },
-  { pattern: geoRe('france|pháp|paris'), name: 'Pháp', lat: 48.85, lon: 2.35 },
-  { pattern: geoRe('uk|britain|london|anh'), name: 'Vương quốc Anh', lat: 51.51, lon: -0.12 },
+  { pattern: geoRe('ecb|frankfurt|germany|nước đức|cộng hòa liên bang đức|berlin'), name: 'Đức / Khu vực Euro', lat: 50.11, lon: 8.68 },
+  { pattern: geoRe('france|nước pháp|cộng hòa pháp|tổng thống pháp|paris'), name: 'Pháp', lat: 48.85, lon: 2.35 },
+  { pattern: geoRe('uk|britain|london|nước anh|vương quốc anh|anh quốc|thủ tướng anh'), name: 'Vương quốc Anh', lat: 51.51, lon: -0.12 },
   { pattern: geoRe('india|ấn độ|new delhi|mumbai'), name: 'Ấn Độ', lat: 20.59, lon: 78.96 },
 ];
 

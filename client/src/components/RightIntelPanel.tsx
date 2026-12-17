@@ -424,7 +424,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
         fullWidth ? '' : 'border-l border-slate-800/95 lg:w-[454px] xl:w-[494px] 2xl:w-[548px]'
       }`}
     >
-      {/* Command Header: Live Intel · AI & ML · Tin nóng · Chính sách · Thị trường · HPT */}
+      {/* Command Header: Live Intel · Công nghệ & Cyber · Tin nóng · Chính sách · Thị trường · HPT */}
       <div className="intel-panel-tabs flex shrink-0 items-stretch border-b border-slate-800/95 bg-[#070b12]">
         <nav aria-label="Chuyên mục bảng Intel" className="grid min-w-0 flex-1 grid-cols-3 items-stretch lg:flex lg:overflow-x-auto">
         <button
@@ -453,7 +453,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           }`}
         >
           <Cpu size={13} className="shrink-0" />
-          <span>AI &amp; ML</span>
+          <span>Công nghệ &amp; Cyber</span>
         </button>
         <button
           type="button"

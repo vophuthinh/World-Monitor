@@ -750,3 +750,23 @@ describe('Collectors Normalizers & Fault-Tolerant Parsers', () => {
     expect(events[0].meta.actors).toBe('IRAN ↔ UNITED STATES');
   });
 });
+
+describe('matchGeoLocation ambiguous Vietnamese words', () => {
+  it.each([
+    'Giải pháp mới cho nhà ở xã hội',
+    'Biện pháp xử lý vi phạm giao thông',
+    'Anh ấy bị khởi tố vì lừa đảo',
+    'Nguyễn Đức Thịnh nhận giải',
+    'Lào Cai đón khách',
+  ])('does not place %s abroad', (title) => {
+    expect(matchGeoLocation(title)).toBeNull();
+  });
+
+  it('still places explicit country mentions', () => {
+    expect(matchGeoLocation('Tổng thống Pháp thăm Hà Nội')?.name).toBe('Hà Nội, Việt Nam');
+    expect(matchGeoLocation('Tổng thống Pháp phát biểu')?.name).toBe('Pháp');
+    expect(matchGeoLocation('Thủ tướng Anh nói về Brexit')?.name).toBe('Vương quốc Anh');
+    expect(matchGeoLocation('Nước Đức tăng lãi suất')?.name).toBe('Đức / Khu vực Euro');
+    expect(matchGeoLocation('Nước Lào đón khách')?.name).toBe('Lào');
+  });
+});

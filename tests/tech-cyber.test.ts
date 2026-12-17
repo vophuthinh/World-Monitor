@@ -688,8 +688,7 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
 
   it('masks Microsoft product names (Azure, Foundry, Entra, Teams) during Vietnamese translation and uses active Agent Framework feed', async () => {
     const names = TECH_CYBER_FEEDS.map((f) => f.name);
-    expect(names).toContain('Release · MS Agent Framework');
-    expect(names).not.toContain('Release · MS AutoGen');
+    expect(names.some((n) => n.startsWith('Release ·'))).toBe(false);
 
     const translator = new VietnamTranslator(async (lines) =>
       // Simulate machine translator leaving XQ..Z tokens intact while translating surrounding English
@@ -738,8 +737,6 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
       'DevBlogs · .NET',
       'DevBlogs · TypeScript',
       'DevBlogs · Azure SQL',
-      'Release · MS Playwright',
-      'Release · MS GraphRAG',
       'Microsoft tại Việt Nam',
     ]) {
       expect(msNames).toContain(expected);
@@ -816,9 +813,9 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
     expect(viLine).not.toContain('Nhà viết kịch');
   });
 
-  it('registers all 75 official & MVP/analyst/video Microsoft feeds with msOrigin, strips emojis/hashtags, and filters Xbox gaming & off-topic CRM promos', () => {
+  it('registers all 71 official & MVP/analyst/video Microsoft feeds with msOrigin, strips emojis/hashtags, and filters Xbox gaming & off-topic CRM promos', () => {
     const msFeeds = TECH_CYBER_FEEDS.filter((f) => f.subCategory === 'microsoft');
-    expect(msFeeds.length).toBeGreaterThanOrEqual(75);
+    expect(msFeeds.length).toBeGreaterThanOrEqual(71);
 
     // Every single Microsoft feed URL must be unique
     const msUrls = msFeeds.map((f) => f.url);

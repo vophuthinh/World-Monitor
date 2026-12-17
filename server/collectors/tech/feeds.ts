@@ -51,14 +51,6 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   },
 
   // 1b. Frontier AI & Agent CLI GitHub Releases (fchchen/news-dashboard pattern — 8 feeds, 0 API keys)
-  { name: 'Release · Claude Code', subCategory: 'github_release', url: 'https://github.com/anthropics/claude-code/releases.atom', maxItems: 3 },
-  { name: 'Release · OpenAI Codex', subCategory: 'github_release', url: 'https://github.com/openai/codex/releases.atom', maxItems: 3 },
-  { name: 'Release · Gemini CLI', subCategory: 'github_release', url: 'https://github.com/google-gemini/gemini-cli/releases.atom', maxItems: 3 },
-  { name: 'Release · Ollama', subCategory: 'github_release', url: 'https://github.com/ollama/ollama/releases.atom', maxItems: 3 },
-  { name: 'Release · vLLM Engine', subCategory: 'github_release', url: 'https://github.com/vllm-project/vllm/releases.atom', maxItems: 3 },
-  { name: 'Release · llama.cpp', subCategory: 'github_release', url: 'https://github.com/ggml-org/llama.cpp/releases.atom', maxItems: 3 },
-  { name: 'Release · LangGraph', subCategory: 'github_release', url: 'https://github.com/langchain-ai/langgraph/releases.atom', maxItems: 2 },
-  { name: 'Release · Cline AI', subCategory: 'github_release', url: 'https://github.com/cline/cline/releases.atom', maxItems: 2 },
 
   // 2. National CERTs, APT Threat Labs, Cloud/RCE & OSS Supply-Chain Security (verified feeds)
   {
@@ -277,24 +269,6 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
     // Google News: the microsoft.com feed answers 403 to automated requests.
     url: 'https://news.google.com/rss/search?q=site:microsoft.com/en-us/research/blog+when:45d&hl=en-US&gl=US&ceid=US:en',
     maxItems: 3,
-  },
-  {
-    name: 'Release · MS Agent Framework',
-    subCategory: 'microsoft',
-    msTopic: 'product_news',
-    msPillar: 'ai_copilot',
-    msOrigin: 'official',
-    url: 'https://github.com/microsoft/agent-framework/releases.atom',
-    maxItems: 2,
-  },
-  {
-    name: 'Release · MS GraphRAG',
-    subCategory: 'microsoft',
-    msTopic: 'product_news',
-    msPillar: 'ai_copilot',
-    msOrigin: 'official',
-    url: 'https://github.com/microsoft/graphrag/releases.atom',
-    maxItems: 2,
   },
   {
     name: 'Microsoft Source · AI',
@@ -600,24 +574,6 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
     msPillar: 'dev_oss',
     msOrigin: 'official',
     url: 'https://devblogs.microsoft.com/powershell/feed/',
-    maxItems: 2,
-  },
-  {
-    name: 'Release · MS Playwright',
-    subCategory: 'microsoft',
-    msTopic: 'product_news',
-    msPillar: 'dev_oss',
-    msOrigin: 'official',
-    url: 'https://github.com/microsoft/playwright/releases.atom',
-    maxItems: 2,
-  },
-  {
-    name: 'Release · MS MarkItDown',
-    subCategory: 'microsoft',
-    msTopic: 'product_news',
-    msPillar: 'dev_oss',
-    msOrigin: 'official',
-    url: 'https://github.com/microsoft/markitdown/releases.atom',
     maxItems: 2,
   },
 
