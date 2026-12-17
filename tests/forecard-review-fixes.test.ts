@@ -51,18 +51,24 @@ describe('review fixes', () => {
     expect(acc.brierScore).toBeCloseTo(0.05, 4);
   });
 
-  it('scores imminent CVEs: KEV listing resolves to 1, a quiet week in the feed resolves to 0', () => {
+  it('scores imminent CVEs: KEV listing resolves to 1; a CVE that fell out of the ranking but stayed in the feed resolves to 0', () => {
     const ledger = new ForecastVerificationLedger(mkdtempSync(join(tmpdir(), 'cyber-ledger-')));
     const t0 = Date.UTC(2026, 11, 10, 6, 0, 0);
-    const feed = (a: boolean) => [
-      { cveId: 'CVE-2026-0001', imminenceScore: 60, inCisaKev: a },
+    const ranked = [
+      { cveId: 'CVE-2026-0001', imminenceScore: 60, inCisaKev: false },
       { cveId: 'CVE-2026-0002', imminenceScore: 20, inCisaKev: false },
     ];
-    ledger.evaluateCyberForecasts(feed(false), t0);
-    ledger.evaluateCyberForecasts(feed(false), t0 + 24 * HOUR_MS); // no duplicate records
+    const seen = (kev1: boolean) =>
+      new Map([
+        ['CVE-2026-0001', kev1],
+        ['CVE-2026-0002', false],
+      ]);
+    ledger.evaluateCyberForecasts(ranked, seen(false), t0);
+    ledger.evaluateCyberForecasts(ranked, seen(false), t0 + 24 * HOUR_MS); // no duplicate records
     expect(ledger.getSummary(t0).byDomain.cyber_7d?.pendingCount).toBe(2);
-    ledger.evaluateCyberForecasts(feed(true), t0 + 2 * 24 * HOUR_MS);
-    ledger.evaluateCyberForecasts(feed(true), t0 + 8 * 24 * HOUR_MS);
+    ledger.evaluateCyberForecasts([], seen(true), t0 + 2 * 24 * HOUR_MS);
+    // week ends: 0002 is no longer ranked, but the feed still carries it outside KEV
+    ledger.evaluateCyberForecasts([], seen(true), t0 + 8 * 24 * HOUR_MS);
     const acc = ledger.getSummary(t0 + 9 * 24 * HOUR_MS).byDomain.cyber_7d!;
     expect(acc.evaluatedCount).toBe(2);
     // (0.6-1)^2 = 0.16 and (0.2-0)^2 = 0.04 -> mean 0.10

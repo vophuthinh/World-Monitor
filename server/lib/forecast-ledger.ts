@@ -391,31 +391,28 @@ export class ForecastVerificationLedger {
 
   /**
    * Scores the "imminent CVE" ranking: a CVE not yet in CISA KEV is recorded with its score as the predicted
-   * chance of being added within 7 days; it resolves 1 when it shows up in KEV, 0 when the week ends and it is
-   * still in the feed but not in KEV. The score is a heuristic, so a poor Brier here is the finding, not a bug.
+   * chance of being added within 7 days. Outcomes are read from every CVE the feed carries (`observedKev`),
+   * not only the top ranked ones, so a CVE that drops out of the ranking is still scored 0 and the sample is not
+   * limited to those that rose. It resolves 1 once KEV lists it, 0 when the week ends with the CVE still in the
+   * feed and not in KEV. A CVE that left the feed stays unscored. The score is a heuristic, so a poor Brier is the finding.
    */
   evaluateCyberForecasts(
-    cves: ReadonlyArray<{ cveId: string; imminenceScore: number; inCisaKev: boolean }>,
+    ranked: ReadonlyArray<{ cveId: string; imminenceScore: number; inCisaKev: boolean }>,
+    observedKev: ReadonlyMap<string, boolean>,
     nowMs: number,
   ): void {
     let mutated = false;
-    for (const cve of cves) {
-      if (cve.inCisaKev) {
-        if (this.resolveMatching((r) => r.domain === 'cyber_7d' && r.targetKey === cve.cveId, 1, nowMs, false) > 0) {
-          mutated = true;
-        }
-        continue;
-      }
-      if (
-        this.resolveMatching(
-          (r) => r.domain === 'cyber_7d' && r.targetKey === cve.cveId && nowMs >= r.horizonAt,
-          0,
-          nowMs,
-          false,
-        ) > 0
-      ) {
-        mutated = true;
-      }
+    for (const [cveId, inKev] of observedKev) {
+      const resolved = this.resolveMatching(
+        (r) => r.domain === 'cyber_7d' && r.targetKey === cveId && (inKev || nowMs >= r.horizonAt),
+        inKev ? 1 : 0,
+        nowMs,
+        false,
+      );
+      if (resolved > 0) mutated = true;
+    }
+    for (const cve of ranked) {
+      if (cve.inCisaKev || observedKev.get(cve.cveId) === true) continue;
       if (this.records.some((r) => r.domain === 'cyber_7d' && r.targetKey === cve.cveId)) continue;
       if (
         this.upsertRecord(
@@ -446,7 +443,14 @@ export class ForecastVerificationLedger {
       techCyber,
       cloudflareRadar: store.get<CloudflareRadarSnapshot>('cloudflare-radar', nowMs),
     });
-    this.evaluateCyberForecasts(forecast.imminentCves, nowMs);
+    const observedKev = new Map<string, boolean>();
+    for (const item of techCyber.items ?? []) {
+      const cveId = (item.cveId ?? /\b(CVE-\d{4}-\d{4,})\b/i.exec(item.title)?.[1])?.trim().toUpperCase();
+      if (!cveId) continue;
+      const inKev = item.inCisaKev === true || item.id.startsWith('cisa-kev:') || /cisa\s*kev/i.test(item.source);
+      observedKev.set(cveId, (observedKev.get(cveId) ?? false) || inKev);
+    }
+    this.evaluateCyberForecasts(forecast.imminentCves, observedKev, nowMs);
   }
 
   evaluateStoreCorridors(store: SnapshotStore, news: NewsItem[], nowMs = Date.now()): void {
@@ -531,8 +535,10 @@ export class ForecastVerificationLedger {
             r.domain === contract.domain &&
             (r.targetKey === contract.targetKey || normalizeContractSlug(r.targetKey) === slug) &&
             r.issuedAt <= nowMs - MIN_PREDICTION_HOLD_BEFORE_SETTLE_MS &&
-            // A price near 0/1 is not a settlement: wait for the contract's end date, or the market scores itself.
-            nowMs >= r.horizonAt,
+            // A price near 0/1 is not a settlement: wait for the end date, unless the price is all the way
+            // to the edge (<= 0.5% / >= 99.5%). Settled markets often leave the active feed before the date,
+            // so requiring the date alone would score only the contracts that happen to linger.
+            (nowMs >= r.horizonAt || contract.prob >= 0.995 || contract.prob <= 0.005),
           settledOutcome,
           nowMs,
           false,
