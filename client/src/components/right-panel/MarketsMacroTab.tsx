@@ -18,6 +18,7 @@ import type {
   CollectorId,
   ForecastVerificationSummary,
   GeoPointFeature,
+  HptCompanyItem,
   MarketSnapshot,
   NewsItem,
   PortWatchSnapshot,
@@ -56,6 +57,7 @@ import { VnMarketHeatmapSection } from './markets/VnMarketHeatmapSection';
 import { VnMicrostructureSection } from './markets/VnMicrostructureSection';
 import { QuantRiskSection } from './markets/QuantRiskSection';
 import { VietnamForecastSection } from './markets/VietnamForecastSection';
+import { VnNewsAlphaForecardSection } from './markets/VnNewsAlphaForecardSection';
 import { CryptoDerivativesSection } from './markets/CryptoDerivativesSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
 
@@ -72,6 +74,7 @@ export interface MarketsMacroTabProps {
   portWatch?: PortWatchSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   news?: NewsItem[];
+  hptItems?: readonly HptCompanyItem[];
   signalIntel?: WorkstationSignalSnapshot;
   forecastVerification?: ForecastVerificationSummary;
   vessels: GeoPointFeature[];
@@ -110,6 +113,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   portWatch,
   vietnamEnv,
   news,
+  hptItems,
   signalIntel,
   forecastVerification,
   vessels,
@@ -341,6 +345,9 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           <LazyInteractiveChartSection
             chartSeries={markets.chartSeries ?? []}
             requestedTicker={localTickerReq}
+            news={news}
+            hptItems={hptItems}
+            translateVi={translateVi}
           />
         </Suspense>
       </div>
@@ -384,6 +391,16 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {/* WORKSPACE 2: Dedicated Vietnam Equities & Quant Workstation */}
       {workspace === 'vn_stocks' && (
         <>
+          <VnNewsAlphaForecardSection
+            now={calendarNow}
+            markets={markets}
+            news={news}
+            signalIntel={signalIntel}
+            hptItems={hptItems}
+            forecastVerification={forecastVerification}
+            translateVi={translateVi}
+            onPickSymbol={handlePickVnStock}
+          />
           {renderInteractiveChart()}
           <VnMarketHeatmapSection
             vn30={markets.vn30}
@@ -545,6 +562,21 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             translateVi={translateVi}
             onOpenFullForecard={() => {
               setWorkspace('macro_risk');
+              scrollContainerRef.current?.scrollTo?.({ top: 0 });
+            }}
+          />
+          <VnNewsAlphaForecardSection
+            compact
+            now={calendarNow}
+            markets={markets}
+            news={news}
+            signalIntel={signalIntel}
+            hptItems={hptItems}
+            forecastVerification={forecastVerification}
+            translateVi={translateVi}
+            onPickSymbol={handlePickVnStock}
+            onOpenFullForecard={() => {
+              setWorkspace('vn_stocks');
               scrollContainerRef.current?.scrollTo?.({ top: 0 });
             }}
           />

@@ -1866,6 +1866,129 @@ export interface VietnamGdpEnsemble {
   ledgerAccuracy?: ForecastDomainAccuracy;
 }
 
+export type VnBacktestPreset =
+  | 'breakout_20d'
+  | 'rsi_oversold'
+  | 'ema20_50_cross'
+  | 'volume_catalyst_surge';
+
+export type NewsFlowRegime =
+  | 'confirmed_catalyst'
+  | 'contrarian_absorption'
+  | 'news_exhaustion'
+  | 'stealth_squeeze';
+
+export type VnMarketAlphaStance =
+  | 'bullish_confirmed'
+  | 'absorption_accumulate'
+  | 'exhaustion_trap'
+  | 'defensive_distribution'
+  | 'neutral';
+
+export interface VnNewsAlphaEvidence {
+  title: string;
+  url: string;
+  source: string;
+  corroborationCount: number;
+  kind?: 'news' | 'filing' | 'tender';
+  publishedAt?: number;
+}
+
+export interface VnMarketAlphaVerification {
+  evaluatedCount: number;
+  pendingCount: number;
+  modelMae?: number;
+  baselineMae?: number;
+  hitRatePct?: number;
+  beatsBaseline?: boolean;
+}
+
+export interface VnMarketAlphaOutlook {
+  pressureScore: number;
+  stance: VnMarketAlphaStance;
+  stanceLabel: string;
+  horizonLabel: '5 phiên (T+5)';
+  derivativesNote: string;
+  activeBuyPct?: number;
+  foreignNetBillionVnd?: number;
+  vn30f1mBasisPts?: number;
+  vn30f1mBasisPct?: number;
+  vn30f1mForeignNetContracts?: number;
+  vn30f1mDaysToExpiry?: number;
+  newsNetSentiment24h: number;
+  newsMentionCount24h: number;
+  emergingStoryCount24h: number;
+  verification?: VnMarketAlphaVerification;
+}
+
+export interface VnSectorAlphaCard {
+  sector: VnSectorId;
+  sectorLabel: string;
+  regime: NewsFlowRegime;
+  regimeLabel: string;
+  signalStrength: number;
+  mentionCount24h: number;
+  mentionZScore: number;
+  netSentiment: number;
+  foreignNetBillionVnd: number;
+  activeBuyPct?: number;
+  flowScore?: number;
+  changePct?: number;
+  tickers: string[];
+  evidence: VnNewsAlphaEvidence[];
+}
+
+export interface VnStockAlphaSignal {
+  symbol: string;
+  name: string;
+  exchange?: VnStockExchangeId;
+  sector?: VnSectorId;
+  sectorLabel?: string;
+  isVn30?: boolean;
+  regime: NewsFlowRegime;
+  regimeLabel: string;
+  signalStrength: number;
+  mentionCount24h: number;
+  mentionZScore: number;
+  netSentiment: number;
+  hasPositiveFilingOrTender?: boolean;
+  foreignNetBillionVnd: number;
+  activeBuyPct?: number;
+  flowScore?: number;
+  changePct?: number | null;
+  priceThousandVnd?: number;
+  tickers: string[];
+  evidence: VnNewsAlphaEvidence[];
+}
+
+export type SymbolChartEventKind =
+  | 'filing'
+  | 'tender'
+  | 'positive_news'
+  | 'negative_news'
+  | 'neutral_news';
+
+export interface SymbolChartEventPin {
+  barDate: string;
+  eventDateIct: string;
+  symbol: string;
+  kind: SymbolChartEventKind;
+  badgeLabel: string;
+  leadTitle: string;
+  leadUrl: string;
+  leadSource: string;
+  sentimentScore: number;
+  corroborationCount: number;
+  eventCount: number;
+}
+
+export interface VnNewsAlphaForecard {
+  generatedAt: number;
+  marketOutlook: VnMarketAlphaOutlook;
+  sectorCards: VnSectorAlphaCard[];
+  stockSignals: VnStockAlphaSignal[];
+}
+
 export interface VietnamMacroBridgeForecard {
   generatedAt: number;
   cpiEnsemble: VietnamCpiEnsemble;
