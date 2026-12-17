@@ -458,6 +458,7 @@ dialog.command-palette-dialog::backdrop {
   --color-slate-950: #dfe5ec;
   --color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0c6e87; --color-cyan-400: #0c6e87; --color-cyan-950: #cffafe;
   --color-emerald-100: #065f46; --color-emerald-200: #065f46; --color-emerald-300: #046b4d; --color-emerald-400: #046b4d; --color-emerald-950: #d1fae5;
+  --color-lime-300: #3f6212; --color-lime-400: #3f6212;
   --color-sky-100: #075985; --color-sky-200: #075985; --color-sky-300: #0369a1; --color-sky-400: #0369a1; --color-sky-950: #e0f2fe;
   --color-violet-100: #5b21b6; --color-violet-200: #5b21b6; --color-violet-300: #6d28d9; --color-violet-400: #6d28d9; --color-violet-950: #ede9fe;
   --color-purple-100: #6b21a8; --color-purple-200: #6b21a8; --color-purple-300: #7e22ce; --color-purple-400: #7e22ce; --color-purple-950: #f3e8ff;
