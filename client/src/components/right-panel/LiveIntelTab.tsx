@@ -10,6 +10,7 @@ import {
 import type {
   AiAskResponse,
   AiSitrepSnapshot,
+  CloudflareRadarSnapshot,
   CollectorId,
   GeoPointFeature,
   GoogleTrendGeo,
@@ -37,6 +38,7 @@ import { AiForecastsSection } from './AiForecastsSection';
 import { IntelFeedsSection } from './IntelFeedsSection';
 import { PolymarketSection } from './PolymarketSection';
 import { RegionalHazardsSection } from './RegionalHazardsSection';
+import { CloudflareRadarSection } from './CloudflareRadarSection';
 import { ReserveSpace } from './shared';
 import { VietnamEnvSection } from './VietnamEnvSection';
 import { safeHref } from '../../lib/safe-href';
@@ -49,6 +51,23 @@ const LazyNewsByCountrySection = lazy(() =>
   import('./NewsByCountrySection').then((m) => ({ default: m.NewsByCountrySection })),
 );
 
+export function countActiveGpsBgpOutages(items?: readonly GeoPointFeature[]): number {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  let count = 0;
+  for (const item of items) {
+    if (!item) continue;
+    if (
+      item.category === 'bgp_watch' ||
+      item.meta?.status === 'NOMINAL' ||
+      item.severity === 'info'
+    ) {
+      continue;
+    }
+    count += 1;
+  }
+  return count;
+}
+
 export interface LiveIntelTabProps {
   predictions: PredictionItem[];
   googleTrends?: GoogleTrendsSnapshot;
@@ -60,6 +79,7 @@ export interface LiveIntelTabProps {
   portWatch?: PortWatchSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
+  cloudflareRadar?: CloudflareRadarSnapshot;
   aiSitrep?: AiSitrepSnapshot;
   vessels: GeoPointFeature[];
   geopolitics: GeoPointFeature[];
@@ -88,6 +108,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   portWatch,
   vietnamEnv,
   spaceWeather,
+  cloudflareRadar,
   aiSitrep,
   vessels,
   geopolitics,
@@ -277,6 +298,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
   }, []);
 
+  const activeGpsOutagesCount = useMemo(() => countActiveGpsBgpOutages(gpsOutages), [gpsOutages]);
   const top5HotPolymarket = useMemo(() => selectTopHotPolymarket(predictions, 5), [predictions]);
 
   const activeGoogleTrends = useMemo(
@@ -362,11 +384,22 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           <Suspense fallback={null}>
             <LazySpaceWeatherSection
               spaceWeather={spaceWeather}
-              gpsOutagesCount={gpsOutages?.length ?? 0}
+              gpsOutagesCount={activeGpsOutagesCount}
               onForceRefresh={onForceRefresh}
               refreshingIds={refreshingIds}
             />
           </Suspense>
+        </div>
+      )}
+      {cloudflareRadar && (cloudflareRadar.configured || cloudflareRadar.iodaVn) && (
+        <div className="perf-section-deferred">
+          <CloudflareRadarSection
+            radar={cloudflareRadar}
+            variant="intel"
+            translateVi={translateVi}
+            onForceRefresh={onForceRefresh}
+            refreshingIds={refreshingIds}
+          />
         </div>
       )}
 

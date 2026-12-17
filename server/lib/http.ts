@@ -289,7 +289,7 @@ const MAX_VALIDATED_BYTES = 300_000;
 interface Validated {
   etag?: string;
   lastModified?: string;
-  result: { text: string; contentType: string; status: number };
+  result: { bytes: Uint8Array; text: string; contentType: string; status: number };
 }
 const validated = new Map<string, Validated>();
 
@@ -357,7 +357,18 @@ function noteResponse(url: string, status: number, retryAfter: string | null | u
   }
 }
 
-export async function fetchTextWithTimeout(url: string, options: HttpFetchOptions = {}): Promise<{
+export function decodeHttpBytes(bytes: Uint8Array): string {
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return new TextDecoder('utf-16le').decode(bytes).replace(/^\uFEFF/, '');
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return new TextDecoder('utf-16be').decode(bytes).replace(/^\uFEFF/, '');
+  }
+  return new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '');
+}
+
+async function fetchRawWithTimeout(url: string, options: HttpFetchOptions = {}): Promise<{
+  bytes: Uint8Array;
   text: string;
   contentType: string;
   status: number;
@@ -519,8 +530,8 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
 
       const contentType = response.headers?.get?.('content-type') ?? '';
       const bytes = await readResponseBytesWithLimit(response, maxBytes, hostLabel, () => byteAbort.abort());
-      const text = new TextDecoder().decode(bytes);
-      const result = { text, contentType, status: response.status };
+      const text = decodeHttpBytes(bytes);
+      const result = { bytes, text, contentType, status: response.status };
       const etag = response.headers?.get?.('etag') ?? undefined;
       const lastModified = response.headers?.get?.('last-modified') ?? undefined;
       if (cacheable && (etag || lastModified) && bytes.length <= MAX_VALIDATED_BYTES) {
@@ -538,6 +549,24 @@ export async function fetchTextWithTimeout(url: string, options: HttpFetchOption
   }
 
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+export async function fetchBytesWithTimeout(url: string, options: HttpFetchOptions = {}): Promise<{
+  bytes: Uint8Array;
+  contentType: string;
+  status: number;
+}> {
+  const { bytes, contentType, status } = await fetchRawWithTimeout(url, options);
+  return { bytes, contentType, status };
+}
+
+export async function fetchTextWithTimeout(url: string, options: HttpFetchOptions = {}): Promise<{
+  text: string;
+  contentType: string;
+  status: number;
+}> {
+  const { text, contentType, status } = await fetchRawWithTimeout(url, options);
+  return { text, contentType, status };
 }
 
 export async function fetchJsonWithTimeout<T>(url: string, options: HttpFetchOptions = {}): Promise<T> {

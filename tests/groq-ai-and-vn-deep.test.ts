@@ -42,6 +42,7 @@ import {
   parseNoaaNhcCycloneRss,
 } from '../server/collectors/natural-events';
 import {
+  EW_THEATER_PROBES,
   normalizeAdsbGpsJammingZone,
   normalizeRipeBgpCountryAnomaly,
   classifyWeatherCodeVi,
@@ -484,6 +485,73 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
     expect(bgpFeature?.layer).toBe('gpsOutages');
     expect(bgpFeature?.category).toBe('bgp_outage');
     expect(bgpFeature?.severity).toBe('high');
+
+    // Includes central Vietnam FIR ADS-B probe (16.05, 108.2)
+    const vnFirProbe = EW_THEATER_PROBES.find((p) => p.id === 'ew-vn-fir');
+    expect(vnFirProbe).toBeDefined();
+    expect(vnFirProbe).toMatchObject({
+      id: 'ew-vn-fir',
+      lat: 16.05,
+      lon: 108.2,
+    });
+
+    // Regression: 1 lone nic: 3 transponder out of 15 airborne aircraft must NOT trigger a false jamming alert
+    const fifteenAircraftWithOneLoneLowNic = [
+      { lat: 16.05, lon: 108.2, alt_baro: 35000, nic: 3 },
+      ...Array.from({ length: 14 }, (_, idx) => ({
+        lat: 16.1 + idx * 0.02,
+        lon: 108.2 + idx * 0.02,
+        alt_baro: 33000,
+        nic: 8,
+      })),
+    ];
+    expect(
+      normalizeAdsbGpsJammingZone(
+        vnFirProbe ?? { id: 'ew-vn-fir', name: 'FIR Hà Nội / TP.HCM (Trung Bộ – Biển Đông)', lat: 16.05, lon: 108.2 },
+        fifteenAircraftWithOneLoneLowNic,
+        1700000000000,
+      ),
+    ).toBeNull();
+
+    // Regression: 2 jammed out of 30 normal aircraft (6.7% < 10% and < 4 aircraft) also rejected as background noise
+    const thirtyAircraftWithTwoLowNic = [
+      { lat: 16.05, lon: 108.2, alt_baro: 35000, nic: 2 },
+      { lat: 16.06, lon: 108.22, alt_baro: 34000, nic: 3 },
+      ...Array.from({ length: 28 }, (_, idx) => ({
+        lat: 16.1 + idx * 0.02,
+        lon: 108.2 + idx * 0.02,
+        alt_baro: 33000,
+        nic: 8,
+      })),
+    ];
+    expect(
+      normalizeAdsbGpsJammingZone(
+        vnFirProbe ?? { id: 'ew-vn-fir', name: 'FIR Hà Nội / TP.HCM (Trung Bộ – Biển Đông)', lat: 16.05, lon: 108.2 },
+        thirtyAircraftWithTwoLowNic,
+        1700000000000,
+      ),
+    ).toBeNull();
+
+    // 4 jammed out of 50 airborne aircraft (>= 4 jammed even when ratio < 10%) DOES trigger
+    const fiftyAircraftWithFourLowNic = [
+      { lat: 16.05, lon: 108.2, alt_baro: 35000, nic: 2 },
+      { lat: 16.06, lon: 108.22, alt_baro: 34000, nic: 1 },
+      { lat: 16.07, lon: 108.24, alt_baro: 36000, nic: 0 },
+      { lat: 16.08, lon: 108.26, alt_baro: 35500, nic: 3 },
+      ...Array.from({ length: 46 }, (_, idx) => ({
+        lat: 16.1 + idx * 0.01,
+        lon: 108.2 + idx * 0.01,
+        alt_baro: 33000,
+        nic: 8,
+      })),
+    ];
+    const fourJammedFeature = normalizeAdsbGpsJammingZone(
+      vnFirProbe ?? { id: 'ew-vn-fir', name: 'FIR Hà Nội / TP.HCM (Trung Bộ – Biển Đông)', lat: 16.05, lon: 108.2 },
+      fiftyAircraftWithFourLowNic,
+      1700000000000,
+    );
+    expect(fourJammedFeature).not.toBeNull();
+    expect(fourJammedFeature?.meta.jammedAircraft).toBe(4);
   });
 
   it('normalizes FRED Federal Reserve series and 375m VIIRS NASA FIRMS CSV', () => {

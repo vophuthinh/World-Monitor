@@ -907,6 +907,10 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
 
 export const AZURE_STATUS_RSS_URL = 'https://azure.status.microsoft/en-us/status/feed/';
 export const AZURE_STATUS_PAGE_URL = 'https://azure.status.microsoft/en-us/status';
+export const GCP_STATUS_INCIDENTS_URL = 'https://status.cloud.google.com/incidents.json';
+export const GCP_STATUS_PAGE_URL = 'https://status.cloud.google.com/';
+export const AWS_STATUS_DATA_URL = 'https://status.aws.amazon.com/data.json';
+export const AWS_STATUS_PAGE_URL = 'https://health.aws.amazon.com/health/status';
 
 export const CISA_KEV_JSON_URL =
   'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
@@ -927,4 +931,8 @@ export const INFRA_STATUS_TARGETS: ReadonlyArray<{ name: string; pageUrl: string
   { name: 'Anthropic', pageUrl: 'https://status.anthropic.com', apiUrl: 'https://status.anthropic.com/api/v2/summary.json' },
   { name: 'GitHub', pageUrl: 'https://www.githubstatus.com', apiUrl: 'https://www.githubstatus.com/api/v2/summary.json' },
   { name: 'Cloudflare', pageUrl: 'https://www.cloudflarestatus.com', apiUrl: 'https://www.cloudflarestatus.com/api/v2/summary.json' },
+  { name: 'GroqCloud', pageUrl: 'https://groqstatus.com', apiUrl: 'https://groqstatus.com/api/v2/summary.json' },
+  { name: 'Vercel', pageUrl: 'https://www.vercel-status.com', apiUrl: 'https://www.vercel-status.com/api/v2/summary.json' },
+  { name: 'npm', pageUrl: 'https://status.npmjs.org', apiUrl: 'https://status.npmjs.org/api/v2/summary.json' },
+  { name: 'PyPI', pageUrl: 'https://status.python.org', apiUrl: 'https://status.python.org/api/v2/summary.json' },
 ];

@@ -180,14 +180,14 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
   scheduler.registerCollector<CloudflareRadarSnapshot>({
     id: 'cloudflare-radar',
     label: process.env.CLOUDFLARE_API_TOKEN?.trim()
-      ? 'Cloudflare Radar (Đứt cáp · BGP · DDoS & AI Bot VN · 10p)'
-      : 'Cloudflare Radar (Tùy chọn CLOUDFLARE_API_TOKEN · 10p)',
+      ? 'Cloudflare Radar + CAIDA IODA VN (Đứt cáp · BGP · Độ trễ · DDoS · 10p)'
+      : 'CAIDA IODA VN + Cloudflare Radar (Định tuyến BGP · Độ trễ · Keyless · 10p)',
     intervalMs: 600_000,
     retainMs: 6 * 3_600_000,
     countItems: (snap) =>
-      snap.configured
+      (snap.configured
         ? snap.outages.length + snap.anomalies.length + snap.bgpHijacks.length + snap.vnTopDomains.length
-        : 0,
+        : 0) + (snap.iodaVn ? 1 + (snap.iodaVn.events?.length ?? 0) : 0),
     fetcher: (prev) => fetchCloudflareRadar(prev),
   });
 

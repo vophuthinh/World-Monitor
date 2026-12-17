@@ -583,12 +583,20 @@ export async function fetchVietnamEnvironment(
 
 export interface EwTheaterProbe {
   id: string;
-  name: string;
+  name?: string;
+  label?: string;
   lat: number;
   lon: number;
 }
 
-const EW_THEATER_PROBES: readonly EwTheaterProbe[] = [
+export const EW_THEATER_PROBES: readonly EwTheaterProbe[] = [
+  {
+    id: 'ew-vn-fir',
+    name: 'FIR Hà Nội / TP.HCM (Trung Bộ – Biển Đông)',
+    label: 'FIR Hà Nội / TP.HCM (Trung Bộ – Biển Đông)',
+    lat: 16.05,
+    lon: 108.2,
+  },
   { id: 'ew-east-sea', name: 'Biển Đông (Hoàng Sa – Hải Nam)', lat: 16.4, lon: 111.5 },
   { id: 'ew-taiwan', name: 'Eo biển Đài Loan', lat: 24.3, lon: 119.8 },
   { id: 'ew-baltic', name: 'Baltic / Kaliningrad', lat: 54.7, lon: 20.5 },
@@ -627,9 +635,11 @@ export function normalizeAdsbGpsJammingZone(
       (typeof a.nic === 'number' && a.nic <= 4) ||
       (typeof a.nac_p === 'number' && a.nac_p <= 4),
   );
-  if (jammed.length === 0) return null;
+  const jammedRatio = jammed.length / airborne.length;
+  if (jammed.length < 2 || (jammedRatio < 0.1 && jammed.length < 4)) return null;
 
-  const ratioPct = Math.round((jammed.length * 100) / airborne.length);
+  const zoneLabel = zone.name ?? zone.label ?? zone.id;
+  const ratioPct = Math.round(jammedRatio * 100);
   const severity: SeverityLevel =
     ratioPct >= 25 || jammed.length >= 12
       ? 'critical'
@@ -644,7 +654,7 @@ export function normalizeAdsbGpsJammingZone(
   return {
     id: `gpsjam:${zone.id}`,
     layer: 'gpsOutages',
-    title: `Nhiễu GPS/GNSS: ${zone.name}`,
+    title: `Nhiễu GPS/GNSS: ${zoneLabel}`,
     subtitle: `${jammed.length}/${airborne.length} máy bay mất độ chính xác định vị (${ratioPct}% NIC≤4)`,
     category: 'gps_jamming',
     severity,
@@ -655,7 +665,7 @@ export function normalizeAdsbGpsJammingZone(
     url: 'https://gpsjam.org/',
     magnitude: Math.max(2, jammed.length),
     meta: {
-      theater: zone.name,
+      theater: zoneLabel,
       jammedAircraft: jammed.length,
       airborneSampled: airborne.length,
       jammedRatioPct: ratioPct,

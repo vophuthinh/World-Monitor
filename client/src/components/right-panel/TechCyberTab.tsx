@@ -443,16 +443,19 @@ const TechCyberTab = memo(function TechCyberTab({
       </div>
 
       <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
-        {cloudflareRadar?.configured &&
+        {(cloudflareRadar?.configured || cloudflareRadar?.iodaVn) &&
           !mitreFilter &&
           !techQuery.trim() &&
-          techFilter === 'cyber' && (
+          (techFilter === 'all' || techFilter === 'cyber') && (
             <>
-              <CloudflareRadarSection
-                radar={cloudflareRadar}
-                variant="cyber"
-                translateVi={translateVi}
-              />
+              {techFilter === 'cyber' && cloudflareRadar.configured && (
+                <CloudflareRadarSection
+                  radar={cloudflareRadar}
+                  variant="cyber"
+                  hideIoda={Boolean(cloudflareRadar.iodaVn)}
+                  translateVi={translateVi}
+                />
+              )}
               <div className="border-b border-slate-800/80 px-3 py-2.5 empty:hidden">
                 <CloudflareRadarSection
                   radar={cloudflareRadar}

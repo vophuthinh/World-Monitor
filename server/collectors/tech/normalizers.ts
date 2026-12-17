@@ -6,6 +6,7 @@ import type {
   TechCyberItem,
   TechInfraStatus,
 } from '@shared/types';
+import { decodeHttpBytes } from '../../lib/http';
 import { decodeHtmlEntities } from '../news/dedup';
 import { matchGeoLocation } from '../news/feeds';
 
@@ -124,6 +125,98 @@ export function normalizeAzureStatusRss(
     name: 'Azure',
     level: outageTitle ? 'outage' : 'degraded',
     description: outageTitle ?? activeTitles[0],
+    url: pageUrl,
+  };
+}
+
+export interface GoogleCloudIncidentEntry {
+  id?: string;
+  begin?: string;
+  end?: string | null;
+  external_desc?: string;
+  severity?: string;
+  service_name?: string;
+}
+
+export function normalizeGoogleCloudStatus(
+  payload: unknown,
+  pageUrl = 'https://status.cloud.google.com/',
+): TechInfraStatus {
+  if (!Array.isArray(payload)) {
+    throw new Error('Invalid Google Cloud incidents JSON payload');
+  }
+
+  const active = (payload as GoogleCloudIncidentEntry[]).filter(
+    (inc) => inc && typeof inc === 'object' && !inc.end,
+  );
+  if (active.length === 0) {
+    return {
+      name: 'Google Cloud',
+      level: 'operational',
+      description: 'Operational',
+      url: pageUrl,
+    };
+  }
+
+  const highIncident = active.find(
+    (inc) => String(inc.severity ?? '').trim().toLowerCase() === 'high',
+  );
+  const lead = highIncident ?? active[0];
+  const level: InfraStatusLevel = highIncident ? 'outage' : 'degraded';
+  const svc = String(lead.service_name ?? '').trim();
+  const desc = decodeHtmlEntities(String(lead.external_desc ?? '').trim());
+  const description =
+    [svc, desc].filter(Boolean).join(': ').slice(0, 180) ||
+    (highIncident ? 'Major Outage' : 'Service Disruption');
+
+  return {
+    name: 'Google Cloud',
+    level,
+    description,
+    url: pageUrl,
+  };
+}
+
+export function normalizeAwsStatusData(
+  rawInput: Uint8Array | string | unknown,
+  pageUrl = 'https://health.aws.amazon.com/health/status',
+): TechInfraStatus {
+  let parsed: unknown = rawInput;
+  if (rawInput instanceof Uint8Array) {
+    const text = decodeHttpBytes(rawInput).trim();
+    parsed = JSON.parse(text);
+  } else if (typeof rawInput === 'string') {
+    parsed = JSON.parse(rawInput.replace(/^\uFEFF/, '').trim());
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Invalid AWS status data payload');
+  }
+
+  const currentList: unknown[] = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray((parsed as { current?: unknown[] }).current)
+      ? (parsed as { current: unknown[] }).current
+      : [];
+
+  if (currentList.length === 0) {
+    return {
+      name: 'AWS',
+      level: 'operational',
+      description: 'Operational',
+      url: pageUrl,
+    };
+  }
+
+  const lead = (currentList[0] ?? {}) as Record<string, unknown>;
+  const svc = String(lead.service_name ?? lead.service ?? '').trim();
+  const summary = decodeHtmlEntities(String(lead.summary ?? lead.description ?? '').trim());
+  const description = [svc, summary].filter(Boolean).join(': ').slice(0, 180) || 'Degraded Service';
+
+  return {
+    name: 'AWS',
+    level: 'degraded',
+    description,
     url: pageUrl,
   };
 }

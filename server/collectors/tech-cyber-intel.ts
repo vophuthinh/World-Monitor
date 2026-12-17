@@ -16,6 +16,7 @@ import type {
 import {
   DEFAULT_BROWSER_UA,
   NAMED_APP_UA,
+  fetchBytesWithTimeout,
   fetchJsonWithTimeout,
   fetchTextWithTimeout,
   sanitizeHttpUrl,
@@ -40,9 +41,13 @@ import {
 } from './tech/release-comms';
 import { isBlocked, noteBlock, politeFetch } from './tech/polite-fetch';
 import {
+  AWS_STATUS_DATA_URL,
+  AWS_STATUS_PAGE_URL,
   AZURE_STATUS_PAGE_URL,
   AZURE_STATUS_RSS_URL,
   CISA_KEV_JSON_URL,
+  GCP_STATUS_INCIDENTS_URL,
+  GCP_STATUS_PAGE_URL,
   GITHUB_CRITICAL_ADVISORIES_URL,
   GITHUB_MALWARE_ADVISORIES_URL,
   GITHUB_TRENDING_DAILY_URL,
@@ -57,6 +62,7 @@ import {
 } from './tech/feeds';
 import {
   type CisaKevPayload,
+  type GoogleCloudIncidentEntry,
   type HuggingFaceDailyPaperEntry,
   NCA_VIETNAM_SOURCE_NAME,
   type NcaVietnamArticleEntry,
@@ -64,9 +70,11 @@ import {
   type RawGitHubSecurityAdvisory,
   type StatuspageSummaryPayload,
   buildNcaVietnamArticleUrl,
+  normalizeAwsStatusData,
   normalizeAzureStatusRss,
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
+  normalizeGoogleCloudStatus,
   normalizeHuggingFaceDailyPapers,
   normalizeNcaVietnamArticles,
   normalizeRansomwareLiveVictims,
@@ -76,6 +84,7 @@ import {
 
 export {
   type CisaKevPayload,
+  type GoogleCloudIncidentEntry,
   type HuggingFaceDailyPaperEntry,
   NCA_VIETNAM_SOURCE_NAME,
   NCA_VN_EVENTS_JSON_URL,
@@ -87,9 +96,11 @@ export {
   TECH_CYBER_FEEDS,
   type TechFeedDefinition,
   buildNcaVietnamArticleUrl,
+  normalizeAwsStatusData,
   normalizeAzureStatusRss,
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
+  normalizeGoogleCloudStatus,
   normalizeHuggingFaceDailyPapers,
   normalizeNcaVietnamArticles,
   normalizeRansomwareLiveVictims,
@@ -613,6 +624,8 @@ export async function fetchTechCyberIntelligence(
     ghWeeklyRepos,
     statusResults,
     azureStatusResult,
+    gcpStatusResult,
+    awsStatusResult,
   ] = await Promise.all([
     mapWithConcurrency(TECH_CYBER_FEEDS, 14, (feed) =>
       feed.subCategory === 'microsoft'
@@ -677,6 +690,20 @@ export async function fetchTechCyberIntelligence(
       userAgent: DEFAULT_BROWSER_UA,
     })
       .then(({ text }) => normalizeAzureStatusRss(text, AZURE_STATUS_PAGE_URL))
+      .catch(() => null),
+    fetchJsonWithTimeout<unknown>(GCP_STATUS_INCIDENTS_URL, {
+      timeoutMs: 5_000,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+    })
+      .then((payload) => normalizeGoogleCloudStatus(payload, GCP_STATUS_PAGE_URL))
+      .catch(() => null),
+    fetchBytesWithTimeout(AWS_STATUS_DATA_URL, {
+      timeoutMs: 6_000,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    })
+      .then(({ bytes }) => normalizeAwsStatusData(bytes, AWS_STATUS_PAGE_URL))
       .catch(() => null),
   ]);
 
@@ -842,6 +869,12 @@ export async function fetchTechCyberIntelligence(
     if (sRes.status === 'fulfilled') {
       infraStatus.push(sRes.value);
     }
+  }
+  if (gcpStatusResult) {
+    infraStatus.push(gcpStatusResult);
+  }
+  if (awsStatusResult) {
+    infraStatus.push(awsStatusResult);
   }
 
   return {

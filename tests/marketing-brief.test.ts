@@ -20,7 +20,7 @@ const tech = (id: string, extra: object = {}) => ({
 const snap = (items: object[]) => ({ items, infraStatus: [], activeSourceCount: 1, updatedAt: 1 }) as never;
 
 describe('buildMarketingBrief', () => {
-  it('tách riêng cyber, ai, microsoft và gom vn_tech/tech_infra + tin công nghệ sang nhóm tech, bỏ github_release', () => {
+  it('tách riêng cyber, ai (gồm cả github_release AI/CLI), microsoft (gồm cả github_release của Microsoft) và gom vn_tech/tech_infra/quantum + tin công nghệ sang nhóm tech', () => {
     const news: NewsItem[] = [
       {
         id: 'n-tech-1',
@@ -51,21 +51,34 @@ describe('buildMarketingBrief', () => {
     const out = buildMarketingBrief(
       snap([
         tech('c1', { subCategory: 'cyber' }),
-        tech('a1', { subCategory: 'ai' }),
-        tech('m1', { subCategory: 'microsoft', msPillar: 'ai_copilot', msTopic: 'product_news' }),
-        tech('vn1', { subCategory: 'vn_tech' }),
-        tech('inf1', { subCategory: 'tech_infra' }),
-        tech('gh1', { subCategory: 'github_release' }),
+        tech('a1', { subCategory: 'ai', publishedAt: 10 }),
+        tech('m1', { subCategory: 'microsoft', msPillar: 'ai_copilot', msTopic: 'product_news', publishedAt: 10 }),
+        tech('vn1', { subCategory: 'vn_tech', publishedAt: 3 }),
+        tech('inf1', { subCategory: 'tech_infra', publishedAt: 2 }),
+        tech('q1', { subCategory: 'quantum', publishedAt: 4 }),
+        tech('gh-ai', {
+          subCategory: 'github_release',
+          source: 'Release · Claude Code',
+          url: 'https://github.com/anthropics/claude-code/releases/tag/v1.0.40',
+          publishedAt: 5,
+        }),
+        tech('gh-ms', {
+          subCategory: 'github_release',
+          source: 'Release · MS Playwright',
+          url: 'https://github.com/microsoft/playwright/releases/tag/v1.58.0',
+          publishedAt: 5,
+        }),
       ]),
       null,
       news,
     );
 
     expect(out.filter((i) => i.bucket === 'cyber').map((i) => i.id)).toEqual(['c1']);
-    expect(out.filter((i) => i.bucket === 'ai').map((i) => i.id)).toEqual(['a1']);
-    expect(out.filter((i) => i.bucket === 'microsoft').map((i) => i.id)).toEqual(['m1']);
+    expect(out.filter((i) => i.bucket === 'ai').map((i) => i.id)).toEqual(['a1', 'gh-ai']);
+    expect(out.filter((i) => i.bucket === 'microsoft').map((i) => i.id)).toEqual(['m1', 'gh-ms']);
     expect(out.find((i) => i.id === 'm1')?.summaryFacts).toEqual(['ai_copilot', 'product_news']);
-    expect(out.filter((i) => i.bucket === 'tech').map((i) => i.id)).toEqual(['n-tech-1', 'vn1', 'inf1']);
+    expect(out.filter((i) => i.bucket === 'tech').map((i) => i.id)).toEqual(['n-tech-1', 'q1', 'vn1', 'inf1']);
+    expect(out.find((i) => i.id === 'q1')?.summaryFacts).toContain('Điện toán lượng tử');
     expect(out.find((i) => i.id === 'n-tech-1')?.title).toBe('Tin công nghệ mới VI');
   });
 

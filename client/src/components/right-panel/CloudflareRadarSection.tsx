@@ -3,41 +3,233 @@ import {
   ArrowSquareOut,
   ArrowsClockwise,
   Globe,
+  Pulse,
   Robot,
   ShieldWarning,
   WifiSlash,
 } from '@phosphor-icons/react';
-import type { CloudflareRadarSnapshot, CollectorId } from '@shared/types';
+import type { CloudflareRadarSnapshot, CollectorId, IodaVietnamTelemetry } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
 import { formatRelativeTime } from './shared';
 
 interface CloudflareRadarSectionProps {
   radar?: CloudflareRadarSnapshot;
   variant: 'intel' | 'cyber';
+  hideIoda?: boolean;
   translateVi?: boolean;
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
 }
 
+function formatSignedPct(val?: number): string | null {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+  return `${val > 0 ? '+' : ''}${val.toFixed(2)}%`;
+}
+
+function IodaVietnamTelemetryCard({
+  ioda,
+  embedded = false,
+  headingId,
+  isRefreshing = false,
+  onForceRefresh,
+}: {
+  ioda: IodaVietnamTelemetry;
+  embedded?: boolean;
+  headingId?: string;
+  isRefreshing?: boolean;
+  onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
+}) {
+  const bgpDelta = formatSignedPct(ioda.bgpDeltaPct);
+  const slash24Delta = formatSignedPct(ioda.slash24DeltaPct);
+
+  return (
+    <div className={embedded ? 'mt-2.5 rounded-md border border-slate-800/90 bg-slate-900/65 p-2.5' : ''}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3
+            id={headingId}
+            className={`flex flex-wrap items-center gap-1.5 font-semibold text-slate-100 ${
+              embedded ? 'text-xs' : 'text-[15px]'
+            }`}
+          >
+            <Pulse size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
+            <span>CAIDA IODA · Đo lường Định tuyến BGP, Độ trễ &amp; Lưu lượng Tìm kiếm Việt Nam (Keyless)</span>
+            {ioda.googleTrafficAlert && (
+              <span className="rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-0.5 font-mono text-xs font-semibold text-rose-200">
+                Cảnh báo sụt lưu lượng Google
+              </span>
+            )}
+            {ioda.events.length > 0 && (
+              <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 font-mono text-xs font-semibold text-amber-200">
+                {ioda.events.length} sự kiện 7 ngày
+              </span>
+            )}
+            {ioda.retained && (
+              <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 font-mono text-xs text-amber-300">
+                dữ liệu lưu tạm
+              </span>
+            )}
+          </h3>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <a
+            href="https://ioda.inetintel.cc.gatech.edu/country/VN"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-7 items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 font-mono text-xs text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200"
+          >
+            <span>IODA VN</span>
+            <ArrowSquareOut size={11} aria-hidden="true" />
+          </a>
+          {!embedded && onForceRefresh && (
+            <button
+              type="button"
+              disabled={isRefreshing}
+              onClick={() => onForceRefresh('cloudflare-radar')}
+              aria-label="Làm mới số liệu CAIDA IODA Việt Nam"
+              className="inline-flex min-h-7 items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 font-mono text-xs text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 disabled:opacity-50"
+            >
+              <ArrowsClockwise size={11} aria-hidden="true" className={isRefreshing ? 'animate-spin' : ''} />
+              <span>Làm mới</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-2 grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+        <div className="rounded border border-slate-800/90 bg-[#070d18] px-2.5 py-2">
+          <div className="text-[11px] text-slate-400">Định tuyến BGP VN</div>
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5 font-mono tabular-nums">
+            <span className="text-sm font-semibold text-slate-100">
+              {ioda.bgpPrefixes !== undefined ? ioda.bgpPrefixes.toLocaleString('en-US') : '—'}
+            </span>
+            {bgpDelta && (
+              <span
+                className={`text-xs ${
+                  (ioda.bgpDeltaPct ?? 0) <= -3
+                    ? 'text-rose-300'
+                    : (ioda.bgpDeltaPct ?? 0) < 0
+                      ? 'text-amber-300'
+                      : 'text-emerald-300'
+                }`}
+              >
+                {bgpDelta} (4h)
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded border border-slate-800/90 bg-[#070d18] px-2.5 py-2">
+          <div className="text-[11px] text-slate-400">Khối /24 phản hồi ICMP</div>
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5 font-mono tabular-nums">
+            <span className="text-sm font-semibold text-slate-100">
+              {ioda.activeSlash24s !== undefined ? ioda.activeSlash24s.toLocaleString('en-US') : '—'}
+            </span>
+            {slash24Delta && (
+              <span
+                className={`text-xs ${
+                  (ioda.slash24DeltaPct ?? 0) <= -3
+                    ? 'text-rose-300'
+                    : (ioda.slash24DeltaPct ?? 0) < 0
+                      ? 'text-amber-300'
+                      : 'text-emerald-300'
+                }`}
+              >
+                {slash24Delta} (4h)
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded border border-slate-800/90 bg-[#070d18] px-2.5 py-2">
+          <div className="text-[11px] text-slate-400">Độ trễ &amp; Mất gói tin</div>
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5 font-mono tabular-nums">
+            <span className="text-sm font-semibold text-cyan-200">
+              {ioda.medianLatencyMs !== undefined ? `${ioda.medianLatencyMs} ms` : '—'}
+            </span>
+            {ioda.p90LatencyMs !== undefined && (
+              <span className="text-xs text-slate-400">P90 {ioda.p90LatencyMs} ms</span>
+            )}
+            {ioda.packetLossPct !== undefined && (
+              <span className="text-xs text-amber-300">· Loss {ioda.packetLossPct}%</span>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded border border-slate-800/90 bg-[#070d18] px-2.5 py-2">
+          <div className="text-[11px] text-slate-400">Google Search SARIMA</div>
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5 font-mono tabular-nums">
+            <span
+              className={`text-sm font-semibold ${
+                ioda.googleTrafficAlert ? 'text-rose-300' : 'text-emerald-300'
+              }`}
+            >
+              {ioda.googleSearchRatioPct !== undefined ? `${ioda.googleSearchRatioPct}%` : '—'}
+            </span>
+            <span className="text-xs text-slate-400">
+              {ioda.googleTrafficAlert ? 'dưới ngưỡng' : 'dự báo'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {ioda.events.length > 0 && (
+        <ul className="mt-2 divide-y divide-slate-800/80 rounded border border-slate-800/80 bg-[#070d18] px-2.5 py-1">
+          {ioda.events.slice(0, 3).map((ev) => (
+            <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 py-1 font-mono text-xs">
+              <span className="text-amber-200">
+                {ev.locationName} · {ev.datasource} ({Math.max(1, Math.round(ev.durationSec / 60))}p · điểm {ev.score})
+              </span>
+              <span className="text-slate-400">{formatRelativeTime(ev.startTime)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export const CloudflareRadarSection = memo(function CloudflareRadarSection({
   radar,
   variant,
+  hideIoda = false,
   translateVi = true,
   refreshingIds,
   onForceRefresh,
 }: CloudflareRadarSectionProps) {
-  if (!radar || !radar.configured) return null;
+  if (!radar || (!radar.configured && !radar.iodaVn)) return null;
 
   const isRefreshing = Boolean(refreshingIds?.has('cloudflare-radar'));
-  const vnHijacks = radar.bgpHijacks.filter((h) => h.isVietnamInvolved);
-  const vnOrAseanOutages = radar.outages.filter((o) => o.isVietnamOrAsean);
+  const vnHijacks = radar.configured ? radar.bgpHijacks.filter((h) => h.isVietnamInvolved) : [];
+  const vnOrAseanOutages = radar.configured ? radar.outages.filter((o) => o.isVietnamOrAsean) : [];
+  const showIoda = Boolean(radar.iodaVn && !hideIoda);
 
   if (variant === 'intel') {
-    const topHijacks = radar.bgpHijacks.slice(0, 4);
-    const topOutages = radar.outages.slice(0, 4);
-    const topAnomalies = radar.anomalies.slice(0, 4);
-    if (topHijacks.length === 0 && topOutages.length === 0 && topAnomalies.length === 0) {
+    const topHijacks = radar.configured ? radar.bgpHijacks.slice(0, 4) : [];
+    const topOutages = radar.configured ? radar.outages.slice(0, 4) : [];
+    const topAnomalies = radar.configured ? radar.anomalies.slice(0, 4) : [];
+    const hasCfIntel =
+      radar.configured && (topHijacks.length > 0 || topOutages.length > 0 || topAnomalies.length > 0);
+
+    if (!hasCfIntel && !showIoda) {
       return null;
+    }
+
+    if (!hasCfIntel && showIoda && radar.iodaVn) {
+      return (
+        <section
+          className="@container rounded-lg border border-slate-800 bg-[#0a1220] p-3"
+          aria-labelledby="ioda-vn-intel-heading"
+        >
+          <IodaVietnamTelemetryCard
+            ioda={radar.iodaVn}
+            headingId="ioda-vn-intel-heading"
+            isRefreshing={isRefreshing}
+            onForceRefresh={onForceRefresh}
+          />
+        </section>
+      );
     }
 
     return (
@@ -222,13 +414,28 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
             )}
           </div>
         </div>
+        {showIoda && radar.iodaVn && <IodaVietnamTelemetryCard ioda={radar.iodaVn} embedded />}
       </section>
     );
   }
 
-  // variant === 'cyber': Vietnam DDoS L7/L3, Human vs Bot, AI Crawlers & Top DNS Domains
-  const vn = radar.vnTelemetry;
-  if (!vn && radar.vnTopDomains.length === 0) return null;
+  // variant === 'cyber': Vietnam DDoS L7/L3, Human vs Bot, AI Crawlers & Top DNS Domains (+ optional keyless CAIDA IODA VN)
+  const vn = radar.configured ? radar.vnTelemetry : null;
+  const topDomains = radar.configured ? radar.vnTopDomains : [];
+  const hasCfCyber = Boolean(vn || topDomains.length > 0);
+  if (!hasCfCyber && !showIoda) return null;
+
+  if (!hasCfCyber && showIoda && radar.iodaVn) {
+    return (
+      <div className="@container border-b border-slate-800/80 bg-slate-900/45 px-3 py-2.5">
+        <IodaVietnamTelemetryCard
+          ioda={radar.iodaVn}
+          isRefreshing={isRefreshing}
+          onForceRefresh={onForceRefresh}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="@container border-b border-slate-800/80 bg-slate-900/45 px-3 py-2.5">
@@ -333,13 +540,13 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
           )}
 
           {/* Column 3: Top 10 DNS Domains in Vietnam */}
-          {radar.vnTopDomains.length > 0 && (
+          {topDomains.length > 0 && (
             <div className="rounded-md border border-slate-800 bg-[#0a1220] p-2.5">
               <div className="text-xs font-semibold text-slate-200">
                 Top tên miền truy vấn DNS tại Việt Nam
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1">
-                {radar.vnTopDomains.slice(0, 8).map((dom) => (
+                {topDomains.slice(0, 8).map((dom) => (
                   <span
                     key={dom.domain}
                     title={dom.category ? `#${dom.rank} ${dom.domain} (${dom.category})` : `#${dom.rank} ${dom.domain}`}
@@ -353,6 +560,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
             </div>
           )}
         </div>
+        {showIoda && radar.iodaVn && <IodaVietnamTelemetryCard ioda={radar.iodaVn} embedded />}
       </details>
     </div>
   );

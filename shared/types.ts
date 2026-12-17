@@ -166,6 +166,31 @@ export interface CloudflareRadarTopDomain {
   category?: string;
 }
 
+export interface IodaOutageEvent {
+  id: string;
+  location: string;
+  locationName: string;
+  datasource: string;
+  startTime: number;
+  durationSec: number;
+  score: number;
+}
+
+export interface IodaVietnamTelemetry {
+  bgpPrefixes?: number;
+  bgpDeltaPct?: number;
+  activeSlash24s?: number;
+  slash24DeltaPct?: number;
+  medianLatencyMs?: number;
+  p90LatencyMs?: number;
+  packetLossPct?: number;
+  googleSearchRatioPct?: number;
+  googleTrafficAlert?: boolean;
+  events: IodaOutageEvent[];
+  updatedAt: number;
+  retained?: boolean;
+}
+
 export interface CloudflareRadarSnapshot {
   configured: boolean;
   outages: CloudflareRadarOutageItem[];
@@ -174,6 +199,7 @@ export interface CloudflareRadarSnapshot {
   bgpLeaks: CloudflareRadarBgpLeakItem[];
   vnTelemetry: CloudflareRadarVnTelemetry | null;
   vnTopDomains: CloudflareRadarTopDomain[];
+  iodaVn?: IodaVietnamTelemetry;
   updatedAt: number;
   retained?: boolean;
 }
