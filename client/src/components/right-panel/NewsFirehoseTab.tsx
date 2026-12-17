@@ -31,12 +31,14 @@ export interface NewsFirehoseTabProps {
   onToggleTranslateVi: () => void;
   jumpPayload: NewsJumpPayload | null;
   onConsumeJump?: (seq: number) => void;
+  onOpenStockChart?: (symbol: string) => void;
 }
 
 const STREAM_LABELS: Record<NewsStreamSource, string> = {
   rss: 'RSS',
   wikimedia: 'Wikimedia',
   hackernews: 'Hacker News',
+  bluesky: 'Bluesky',
   reddit: 'Reddit',
 };
 
@@ -50,6 +52,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
   onToggleTranslateVi,
   jumpPayload,
   onConsumeJump,
+  onOpenStockChart,
 }: NewsFirehoseTabProps) {
   const [newsFilter, setNewsFilter] = useState<NewsFilterId>('all');
   const [newsQuery, setNewsQuery] = useState('');
@@ -169,11 +172,25 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5">
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
-            <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300">
-              Reddit {newsStreamStats?.redditCount ?? 0}
-            </span>
-
-            <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300">
+            {(
+              [
+                ['RSS', newsStreamStats?.rssCount ?? 0],
+                ['Wikimedia', newsStreamStats?.wikimediaCount ?? 0],
+                ['HN', newsStreamStats?.hnCount ?? 0],
+                ['Bluesky', newsStreamStats?.blueskyCount ?? 0],
+                ['Reddit', newsStreamStats?.redditCount ?? 0],
+              ] as const
+            )
+              .filter(([, count]) => count > 0)
+              .map(([label, count]) => (
+                <span
+                  key={label}
+                  className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300 tabular-nums"
+                >
+                  {label} {count}
+                </span>
+              ))}
+            <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300 tabular-nums">
               BBC {bbcCount}
             </span>
           </div>
@@ -411,9 +428,16 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                     <span className="flex min-w-0 flex-wrap items-center gap-1 font-mono text-xs text-slate-400">
                       {(item.category === 'vietnam' || item.category === 'finance') &&
                         extractVnTickers(item.title).map((ticker) => (
-                          <span key={ticker} className="rounded border border-slate-700 px-1 font-semibold text-sky-300">
+                          <button
+                            key={ticker}
+                            type="button"
+                            aria-label={`Xem biểu đồ mã ${ticker}`}
+                            title={`Xem biểu đồ kỹ thuật mã ${ticker}`}
+                            onClick={() => onOpenStockChart?.(ticker)}
+                            className="cursor-pointer rounded border border-slate-700 bg-slate-900/70 px-1.5 py-0.5 font-semibold text-sky-300 transition hover:border-cyan-400/60 hover:bg-cyan-500/15 hover:text-cyan-200 focus-visible:outline-2 focus-visible:outline-cyan-400"
+                          >
                             {ticker}
-                          </span>
+                          </button>
                         ))}
                       {item.matchedLocation}
                     </span>

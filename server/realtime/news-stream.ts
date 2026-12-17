@@ -28,6 +28,16 @@ const REDDIT_DIRECT_URLS = [
 ];
 const ARCTIC_SHIFT_WORLDNEWS_URL =
   'https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=worldnews&limit=12&sort=desc';
+export const BLUESKY_CURATED_ACTORS = [
+  'reuters.com',
+  'apnews.com',
+  'bloomberg.com',
+  'ft.com',
+  'bellingcat.com',
+  'simonwillison.net',
+] as const;
+const BLUESKY_AUTHOR_FEED_URL = (actor: string) =>
+  `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(actor)}&limit=3&filter=posts_no_replies`;
 
 export interface WikimediaRecentChangeEvent {
   bot?: boolean;
@@ -347,6 +357,147 @@ export async function fetchRedditOsintNews(): Promise<NewsItem[]> {
   return globalViTranslator.enrichNewsItems(collected.slice(0, 14));
 }
 
+export interface RawBlueskyExternalEmbed {
+  uri?: string;
+  title?: string;
+  description?: string;
+}
+
+export interface RawBlueskyFeedPost {
+  uri?: string;
+  author?: {
+    handle?: string;
+    displayName?: string;
+  };
+  record?: {
+    text?: string;
+    createdAt?: string;
+    reply?: unknown;
+    embed?: {
+      external?: RawBlueskyExternalEmbed;
+    };
+  };
+  embed?: {
+    external?: RawBlueskyExternalEmbed;
+    media?: {
+      external?: RawBlueskyExternalEmbed;
+    };
+  };
+}
+
+function clampBlueskyHeadline(text: string, maxChars = 180): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxChars) return clean;
+  const sliced = clean.slice(0, maxChars);
+  const wordBoundary = sliced.replace(/\s+\S*$/, '').trim();
+  return `${wordBoundary.length >= 20 ? wordBoundary : sliced.trim()}…`;
+}
+
+function extractBlueskyRecordHeadline(rawText: string): string {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => decodeHtmlEntities(l).replace(/\s*https?:\/\/\S+\s*/gi, ' ').replace(/\s+/g, ' ').trim())
+    .filter((l) => l.length > 0);
+  const firstLine = lines[0] ?? '';
+  if (!firstLine) return '';
+  const sentenceMatch = /^(.{24,180}?[.!?])(?:\s+[A-ZÀ-Ỹ"“']|$)/u.exec(firstLine);
+  const candidate = sentenceMatch ? sentenceMatch[1].trim() : firstLine;
+  return clampBlueskyHeadline(candidate, 180);
+}
+
+export function normalizeBlueskyAuthorFeed(
+  payload: unknown,
+  defaultHandle = '',
+): NewsItem[] {
+  const feed = Array.isArray((payload as { feed?: unknown[] })?.feed)
+    ? ((payload as { feed: Array<{ post?: RawBlueskyFeedPost }> }).feed)
+    : [];
+  const out: NewsItem[] = [];
+
+  for (const entry of feed) {
+    const post = entry?.post;
+    if (!post || post.record?.reply) continue;
+
+    const handle = (post.author?.handle ?? defaultHandle).trim().toLowerCase();
+    const displayName = decodeHtmlEntities(post.author?.displayName ?? '').trim() || handle;
+    const rkey =
+      typeof post.uri === 'string'
+        ? post.uri.split('/').filter(Boolean).pop()?.trim() ?? ''
+        : '';
+
+    const external =
+      post.embed?.external ?? post.embed?.media?.external ?? post.record?.embed?.external;
+    const extTitle = decodeHtmlEntities(external?.title ?? '').replace(/\s+/g, ' ').trim();
+
+    let title = '';
+    if (extTitle.length >= 15) {
+      title = clampBlueskyHeadline(extTitle, 180);
+    } else {
+      const recordHeadline = extractBlueskyRecordHeadline(post.record?.text ?? '');
+      if (recordHeadline.length < 20) continue;
+      title = recordHeadline;
+    }
+
+    const externalUrl = sanitizeHttpUrl(external?.uri);
+    const fallbackUrl =
+      handle &&
+      rkey &&
+      /^[a-z0-9.-]+$/i.test(handle) &&
+      /^[a-z0-9._-]+$/i.test(rkey)
+        ? sanitizeHttpUrl(`https://bsky.app/profile/${handle}/post/${rkey}`)
+        : undefined;
+    const url = externalUrl ?? fallbackUrl;
+    if (!url) continue;
+
+    const parsedCreatedAt = post.record?.createdAt ? Date.parse(post.record.createdAt) : NaN;
+    const publishedAt =
+      Number.isFinite(parsedCreatedAt) && parsedCreatedAt > 0 ? parsedCreatedAt : Date.now();
+    const category =
+      handle === 'bloomberg.com' || handle === 'ft.com'
+        ? 'finance'
+        : handle === 'simonwillison.net'
+          ? 'tech'
+          : 'osint_live';
+    const loc = matchGeoLocation(title);
+
+    out.push({
+      id: `bluesky:${handle || 'feed'}:${rkey || url}`,
+      title,
+      source: `Bluesky · ${displayName || 'OSINT'}`,
+      category,
+      streamSource: 'bluesky',
+      publishedAt,
+      url,
+      ...(loc
+        ? {
+            matchedLat: loc.lat,
+            matchedLon: loc.lon,
+            matchedLocation: loc.name,
+          }
+        : {}),
+    });
+  }
+
+  return out;
+}
+
+export async function fetchBlueskyOsintNews(): Promise<NewsItem[]> {
+  const perActor = await Promise.all(
+    BLUESKY_CURATED_ACTORS.map((actor) =>
+      fetchJsonWithTimeout<unknown>(BLUESKY_AUTHOR_FEED_URL(actor), {
+        timeoutMs: 6_000,
+        retries: 0,
+        userAgent: NAMED_APP_UA,
+      })
+        .then((json) => normalizeBlueskyAuthorFeed(json, actor))
+        .catch(() => [] as NewsItem[]),
+    ),
+  );
+  const collected = perActor.flat();
+  if (collected.length === 0) return [];
+  return globalViTranslator.enrichNewsItems(collected);
+}
+
 export class UnifiedNewsStreamService {
   private wikiAbort: AbortController | null = null;
   private wikiReconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -421,8 +572,8 @@ export class UnifiedNewsStreamService {
       // Titles cached before double-encoded entities were decoded still carry them.
       const decode = (text: string) => (/&(#\w+|[a-zA-Z]+);/.test(text) ? decodeHtmlEntities(text) : text);
       const item = { ...raw, title: decode(raw.title), ...(raw.titleVi ? { titleVi: decode(raw.titleVi) } : {}) };
-      // Purge any legacy Bluesky items from disk cache
-      if (item.id.startsWith('bsky:') || (item as { streamSource?: string }).streamSource === 'bluesky') {
+      // Purge legacy Phase 1 Jetstream firehose items (`bsky:did:...`) from disk cache
+      if (item.id.startsWith('bsky:')) {
         continue;
       }
       // Wikipedia items cached before the crisis-topic rule.
@@ -532,6 +683,7 @@ export class UnifiedNewsStreamService {
   getStats(): NewsStreamStats {
     let wikimediaCount = 0;
     let hnCount = 0;
+    let blueskyCount = 0;
     let redditCount = 0;
     let rssCount = 0;
 
@@ -542,6 +694,9 @@ export class UnifiedNewsStreamService {
           break;
         case 'hackernews':
           hnCount += 1;
+          break;
+        case 'bluesky':
+          blueskyCount += 1;
           break;
         case 'reddit':
           redditCount += 1;
@@ -556,6 +711,7 @@ export class UnifiedNewsStreamService {
       wikimediaConnected: this.wikiConnected,
       wikimediaCount,
       hnCount,
+      blueskyCount,
       redditCount,
       rssCount,
     };
@@ -563,13 +719,15 @@ export class UnifiedNewsStreamService {
 
   private async pollSideFeeds(): Promise<void> {
     if (this.stopped) return;
-    const [hnRes, redditRes] = await Promise.allSettled([
+    const [hnRes, bskyRes, redditRes] = await Promise.allSettled([
       fetchHackerNewsTop(),
+      fetchBlueskyOsintNews(),
       fetchRedditOsintNews(),
     ]);
 
     const combined: NewsItem[] = [];
     if (hnRes.status === 'fulfilled') combined.push(...hnRes.value);
+    if (bskyRes.status === 'fulfilled') combined.push(...bskyRes.value);
     if (redditRes.status === 'fulfilled') combined.push(...redditRes.value);
 
     if (combined.length > 0) {

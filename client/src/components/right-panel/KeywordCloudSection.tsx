@@ -8,9 +8,10 @@ const KIND_LABEL: Record<CloudKind, string> = {
   tech: 'Wikipedia',
   policy: 'GDELT (báo chí thế giới)',
   trend: 'Mastodon',
+  bluesky: 'Bluesky',
 };
 
-const MAX_WORDS = 24;
+const MAX_WORDS = 28;
 const MIN_PX = 13;
 const MAX_PX = 26;
 

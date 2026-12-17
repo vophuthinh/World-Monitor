@@ -603,6 +603,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 onToggleTranslateVi={toggleTranslateVi}
                 jumpPayload={newsJumpPayload}
                 onConsumeJump={handleConsumeNewsJump}
+                onOpenStockChart={handleJumpToMarketsStock}
               />
             </Suspense>
           </div>

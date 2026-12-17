@@ -282,7 +282,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       }));
     };
     const attention = (source: string[]) => (attentionItems ?? []).filter((i) => source.includes(i.source));
-    // One colour per source (reusing existing kinds, see KIND_LABEL): Google, Wikipedia, GDELT, Mastodon.
+    // One colour per source (reusing existing kinds, see KIND_LABEL): Google, Wikipedia, GDELT, Mastodon, Bluesky.
     // Google Trends Vietnam and world share a colour and are told apart by a small tag next to the word.
     return [
       ...group(trendCandidates(vnTrends, 'VN'), 'news', 6),
@@ -290,6 +290,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       ...group(attention(['wikipedia-en', 'wikipedia-vi']), 'tech', 5),
       ...group(attention(['gdelt']), 'policy', 4),
       ...group(attention(['mastodon']), 'trend', 4),
+      ...group(attention(['bluesky']), 'bluesky', 4),
     ].sort((a, b) => b.weight - a.weight);
   }, [vnTrends, worldTrends, attentionItems, translateVi]);
 

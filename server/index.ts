@@ -276,7 +276,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector<WorldAttentionSnapshot>({
     id: 'world-attention',
-    label: 'World Attention (Wikipedia · GDELT · Mastodon · 30p)',
+    label: 'World Attention (Wikipedia · GDELT · Mastodon · Bluesky · 30p)',
     intervalMs: 1_800_000,
     retainMs: 6 * 3_600_000,
     countItems: (snap) => snap.items.length,
@@ -285,7 +285,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector({
     id: 'rss-news',
-    label: 'News Stream (RSS + Wiki SSE + Reddit · 4p)',
+    label: 'News Stream (RSS + Wiki SSE + HN + Bluesky + Reddit · 4p)',
     intervalMs: 240_000,
     retainMs: 6 * 3_600_000,
     countItems: (items) => Math.max(items.length, newsStream.getUnifiedNews().length),

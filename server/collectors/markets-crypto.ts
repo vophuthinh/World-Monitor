@@ -20,6 +20,7 @@ import { crossCheckMarketQuotes } from './markets/cross-check';
 import { ErApiPayload, YahooChartPayload, computeTechnicalIndicators, extractYahooChartSeries, normalizeErApiFx, normalizeYahooChartQuote } from './markets/fx-yahoo';
 import { dchartObservationTime, extractDchartSeries, fetchVietnamDomesticGold, fetchVn30Leaders, type VndDchartPayload } from './markets/vn-gold-stocks';
 import { fetchVietnamDomesticFuel } from './markets/vn-fuel';
+import { fetchUsCrudeInventoryPulse } from './markets/eia-energy';
 import { fetchHoseMicrostructure } from './markets/vn-microstructure';
 import { fetchSimplizeVnIndexValuation, fetchVietnamAndGlobalMacroPulse } from './markets/vn-valuation-macro';
 
@@ -28,6 +29,7 @@ export * from './markets/crypto-derivatives';
 export * from './markets/fx-yahoo';
 export * from './markets/vn-gold-stocks';
 export * from './markets/vn-fuel';
+export * from './markets/eia-energy';
 export * from './markets/vn-microstructure';
 export * from './markets/vn-valuation-macro';
 export * from './markets/fred';
@@ -552,6 +554,9 @@ export function markMarketSnapshotRetained(snapshot: MarketSnapshot, now = Date.
     fearGreed: snapshot.fearGreed ? { ...snapshot.fearGreed, retained: true } : null,
     vnGold: snapshot.vnGold?.map((quote) => ({ ...quote, retained: true })),
     vnFuel: snapshot.vnFuel?.map((quote) => ({ ...quote, retained: true })),
+    ...(snapshot.usCrudeInventory
+      ? { usCrudeInventory: { ...snapshot.usCrudeInventory, retained: true } }
+      : {}),
     hoseMicrostructure: snapshot.hoseMicrostructure
       ? { ...snapshot.hoseMicrostructure, retained: true }
       : undefined,
@@ -770,6 +775,7 @@ export async function fetchMarketsAndCrypto(
     cryptoDerivRes,
     bisRatesRes,
     fredCalendarRes,
+    eiaCrudeRes,
   ] = await Promise.allSettled([
     fetchCryptoQuotes(now),
     fetchJsonWithTimeout<FearGreedPayload>(FEAR_GREED_URL, {
@@ -792,6 +798,7 @@ export async function fetchMarketsAndCrypto(
     fetchCryptoDerivativesAndStablecoins(now),
     fetchBisCentralBankPolicyRates(now),
     fetchFredReleaseDates(now),
+    fetchUsCrudeInventoryPulse(now),
   ]);
 
   const crypto = cryptoRes.status === 'fulfilled'
@@ -945,6 +952,13 @@ export async function fetchMarketsAndCrypto(
     // Keep retained vnFuel if upstream fuel portals are unreachable
   }
 
+  const freshCrudeInventory = eiaCrudeRes.status === 'fulfilled' ? eiaCrudeRes.value : undefined;
+  const usCrudeInventory = freshCrudeInventory
+    ? { ...freshCrudeInventory, retained: false }
+    : previous?.usCrudeInventory && recent(previous.usCrudeInventory.updatedAt, 7 * 86_400_000)
+      ? { ...previous.usCrudeInventory, retained: true }
+      : undefined;
+
   const vn30 = vn30Res.status === 'fulfilled'
     ? vn30Res.value.map((quote) => ({
         ...quote,
@@ -1064,6 +1078,7 @@ export async function fetchMarketsAndCrypto(
     macro: previous?.macro ?? [],
     vnGold,
     ...(vnFuel.length > 0 ? { vnFuel } : {}),
+    ...(usCrudeInventory ? { usCrudeInventory } : {}),
     vn30,
     ...(hoseMicrostructure ? { hoseMicrostructure } : {}),
     ...(cryptoDerivatives ? { cryptoDerivatives } : {}),

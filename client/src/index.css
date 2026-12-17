@@ -528,6 +528,7 @@ dialog.command-palette-dialog::backdrop {
   --kw-pill-text: #fef3c7;
 }
 .kw-chip[data-kind="trend"], .kw-legend-pill[data-kind="trend"] { --kw-accent: #fb7185; --kw-text: #fda4af; }
+.kw-chip[data-kind="bluesky"], .kw-legend-pill[data-kind="bluesky"] { --kw-accent: #818cf8; --kw-text: #a5b4fc; }
 
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill) {
   --kw-bg: #f1f5f9;
@@ -541,12 +542,14 @@ dialog.command-palette-dialog::backdrop {
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="tech"] { --kw-accent: #0d9488; --kw-text: #115e59; }
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="policy"] { --kw-accent: #b45309; --kw-text: #92400e; }
 :root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="trend"] { --kw-accent: #e11d48; --kw-text: #be123c; }
+:root[data-theme="light"] :is(.kw-chip, .kw-legend-pill)[data-kind="bluesky"] { --kw-accent: #4f46e5; --kw-text: #3730a3; }
 
-/* Dark theme: four distinct, readable hues for the cloud, a notch below the stock neon. */
+/* Dark theme: distinct, readable hues for the cloud, a notch below the stock neon. */
 :root:not([data-theme="light"]) .kw-chip { --kw-text: #8fd0ff; }
 :root:not([data-theme="light"]) .kw-chip[data-kind="tech"] { --kw-text: #5fe3c8; }
 :root:not([data-theme="light"]) .kw-chip[data-kind="policy"] { --kw-text: #ffd45e; }
 :root:not([data-theme="light"]) .kw-chip[data-kind="trend"] { --kw-text: #ff9db0; }
+:root:not([data-theme="light"]) .kw-chip[data-kind="bluesky"] { --kw-text: #b4c2ff; }
 
 .kw-chip {
   cursor: pointer;

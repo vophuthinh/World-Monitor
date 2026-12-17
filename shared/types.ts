@@ -800,6 +800,16 @@ export interface DataCrossCheck {
   stale?: boolean;
 }
 
+export interface UsCrudeInventoryPulse {
+  period: string;
+  commercialMbbl: number;
+  changeMbbl?: number;
+  sprMbbl?: number;
+  sprChangeMbbl?: number;
+  updatedAt: number;
+  retained?: boolean;
+}
+
 export interface MarketSnapshot {
   crossChecks?: DataCrossCheck[];
   quotes: MarketQuote[];
@@ -808,6 +818,7 @@ export interface MarketSnapshot {
   macro: MacroCountryIndicator[];
   vnGold?: VnGoldQuote[];
   vnFuel?: VnFuelQuote[];
+  usCrudeInventory?: UsCrudeInventoryPulse;
   vn30?: Vn30StockQuote[];
   hoseMicrostructure?: HoseMicrostructureSnapshot;
   cryptoDerivatives?: CryptoDerivativesSnapshot;
@@ -1215,7 +1226,7 @@ export interface GoogleTrendsSnapshot {
   updatedAt: number;
 }
 
-export type WorldAttentionSource = 'wikipedia-en' | 'wikipedia-vi' | 'gdelt' | 'mastodon';
+export type WorldAttentionSource = 'wikipedia-en' | 'wikipedia-vi' | 'gdelt' | 'mastodon' | 'bluesky';
 
 export interface WorldAttentionItem {
   id: string;
@@ -1240,6 +1251,7 @@ export type NewsStreamSource =
   | 'rss'
   | 'wikimedia'
   | 'hackernews'
+  | 'bluesky'
   | 'reddit';
 
 export interface NewsItem {
@@ -1263,6 +1275,7 @@ export interface NewsStreamStats {
   wikimediaConnected: boolean;
   wikimediaCount: number;
   hnCount: number;
+  blueskyCount?: number;
   redditCount: number;
   rssCount: number;
 }

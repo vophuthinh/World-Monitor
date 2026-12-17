@@ -316,7 +316,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   ];
 
   const renderInteractiveChart = () =>
-    (markets.chartSeries?.length ?? 0) > 0 ? (
+    (markets.chartSeries?.length ?? 0) > 0 || Boolean(localTickerReq?.symbol) ? (
       <div ref={chartAnchorRef}>
         <Suspense
           fallback={
@@ -327,7 +327,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           }
         >
           <LazyInteractiveChartSection
-            chartSeries={markets.chartSeries!}
+            chartSeries={markets.chartSeries ?? []}
             requestedTicker={localTickerReq}
           />
         </Suspense>
@@ -414,7 +414,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               <FxRatesSection fxQuotes={fxQuotes} />
             </SectionSurface>
           )}
-          {(markets.vnFuel?.length ?? 0) > 0 && (
+          {((markets.vnFuel?.length ?? 0) > 0 || Boolean(markets.usCrudeInventory)) && (
             <SectionSurface>
               <VnFuelSection markets={markets} />
             </SectionSurface>
@@ -646,7 +646,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             </FoldedSection>
           )}
 
-          {(markets.vnFuel?.length ?? 0) > 0 && (
+          {((markets.vnFuel?.length ?? 0) > 0 || Boolean(markets.usCrudeInventory)) && (
             <FoldedSection title="Xăng dầu bán lẻ trong nước">
               <VnFuelSection markets={markets} />
             </FoldedSection>
