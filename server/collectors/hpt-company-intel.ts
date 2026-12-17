@@ -523,6 +523,9 @@ export function mergeDuplicateHptItems(existing: HptCompanyItem, incoming: HptCo
       ? runnerUp.dateLabel
       : winner.dateLabel ?? runnerUp.dateLabel;
 
+  const preserveRunnerUpAi = Boolean(runnerUp.aiVerified && !winner.aiVerified);
+  const mergedAiSummary = winner.aiSummary || runnerUp.aiSummary;
+
   return {
     ...winner,
     category: mergedCategory,
@@ -533,7 +536,9 @@ export function mergeDuplicateHptItems(existing: HptCompanyItem, incoming: HptCo
     publishedAt: bestPublishedAt,
     dateLabel: bestDateLabel,
     pdfUrl: winner.pdfUrl ?? runnerUp.pdfUrl,
-    aiSummary: winner.aiSummary ?? runnerUp.aiSummary,
+    sentiment: preserveRunnerUpAi ? runnerUp.sentiment : winner.sentiment,
+    ...(winner.aiVerified || runnerUp.aiVerified ? { aiVerified: true } : {}),
+    ...(mergedAiSummary !== undefined ? { aiSummary: mergedAiSummary } : {}),
   };
 }
 

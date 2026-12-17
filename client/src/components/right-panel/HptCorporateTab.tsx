@@ -17,11 +17,16 @@ import {
   SquaresFour,
 } from '@phosphor-icons/react';
 import type {
+  CloudflareRadarSnapshot,
   CollectorId,
   HptCompanyIntelSnapshot,
   HptItemCategory,
   HptSentiment,
+  MarketSnapshot,
+  PolicyLegalSnapshot,
+  TechCyberSnapshot,
 } from '@shared/types';
+import { HptExecutiveForecardSection } from './HptExecutiveForecardSection';
 import { MiniSparkline, renderInlineMarkdown } from './shared';
 import { safeHref } from '../../lib/safe-href';
 
@@ -34,6 +39,10 @@ const dayKeyOfItem = (item: { publishedAt: number; dateLabel?: string }) =>
 
 export interface HptCorporateTabProps {
   hptIntel?: HptCompanyIntelSnapshot;
+  policyLegal?: PolicyLegalSnapshot;
+  techCyber?: TechCyberSnapshot;
+  cloudflareRadar?: CloudflareRadarSnapshot;
+  markets?: MarketSnapshot;
   sourceStale?: boolean;
   sentimentStats: { pos: number; neg: number; neu: number; total: number };
   refreshingIds?: ReadonlySet<string>;
@@ -43,6 +52,10 @@ export interface HptCorporateTabProps {
 
 const HptCorporateTab = memo(function HptCorporateTab({
   hptIntel,
+  policyLegal,
+  techCyber,
+  cloudflareRadar,
+  markets,
   sourceStale,
   sentimentStats,
   refreshingIds,
@@ -519,6 +532,15 @@ const HptCorporateTab = memo(function HptCorporateTab({
           {filteredHptItems.length} bài phù hợp trong {hptIntel?.items.length ?? 0} bài hiện có
         </p>
       </div>
+
+      <HptExecutiveForecardSection
+        hptIntel={hptIntel}
+        policyLegal={policyLegal}
+        techCyber={techCyber}
+        cloudflareRadar={cloudflareRadar}
+        markets={markets}
+        onOpenStockChart={onOpenStockChart}
+      />
 
       <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredHptItems.length === 0 ? (

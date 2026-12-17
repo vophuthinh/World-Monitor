@@ -321,6 +321,14 @@ export const RightIntelPanel = memo(function RightIntelPanel({
     [activateTabWithLru, onActiveTabChange],
   );
 
+  const handleJumpToHpt = useCallback(() => {
+    void loadHptCorporateTab();
+    startTransition(() => {
+      activateTabWithLru('hpt');
+    });
+    onActiveTabChange?.('hpt');
+  }, [activateTabWithLru, onActiveTabChange]);
+
   const hptSentimentStats = useMemo(() => {
     const list = hptIntel?.items ?? [];
     let pos = 0;
@@ -402,6 +410,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
 
   const hptSnapshot = useFrozenWhenInactive(hptIntel, hptActive);
   const hptFrozenStats = useFrozenWhenInactive(hptSentimentStats, hptActive);
+  const hptPolicy = useFrozenWhenInactive(policyLegal, hptActive);
+  const hptTech = useFrozenWhenInactive(techCyber, hptActive);
+  const hptCfRadar = useFrozenWhenInactive(cloudflareRadar, hptActive);
+  const hptMarkets = useFrozenWhenInactive(markets, hptActive);
   const ContainerTag = fullWidth ? 'main' : 'aside';
 
   return (
@@ -655,6 +667,8 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 jumpPayload={policyJumpPayload}
                 onConsumeJump={handleConsumePolicyJump}
                 onSubViewChange={handlePolicySubViewChange}
+                onOpenStockChart={handleJumpToMarketsStock}
+                onJumpToHpt={handleJumpToHpt}
               />
             </Suspense>
           </div>
@@ -698,6 +712,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
             <Suspense fallback={<TabLoadingFallback />}>
               <HptCorporateTab
                 hptIntel={hptSnapshot}
+                policyLegal={hptPolicy}
+                techCyber={hptTech}
+                cloudflareRadar={hptCfRadar}
+                markets={hptMarkets}
                 sourceStale={hptSourceStale}
                 sentimentStats={hptFrozenStats}
                 refreshingIds={refreshingIds}

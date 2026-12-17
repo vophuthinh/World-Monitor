@@ -37,6 +37,7 @@ import { fetchAiBubble } from './collectors/ai-bubble';
 import { fetchAiForecasts } from './collectors/ai-forecasts';
 import { fetchWorldAttention } from './collectors/world-attention';
 import { fetchHptCompanyIntelligence } from './collectors/hpt-company-intel';
+import { loadHptAiCache } from './collectors/hpt/ai';
 import { fetchWorldBankMacro } from './collectors/macro-worldbank';
 import { MaritimeVesselStreamManager } from './collectors/maritime-vessels';
 import { fetchImfPortWatch } from './collectors/portwatch';
@@ -81,6 +82,7 @@ const CACHE_DIR = resolve(process.cwd(), '.cache');
 export function buildProductionRuntime(cacheDir = CACHE_DIR) {
   const store = new SnapshotStore(cacheDir);
   loadVerdicts(cacheDir);
+  loadHptAiCache(cacheDir);
   loadGroqUsage(cacheDir);
   loadPoliteFetch(cacheDir);
   loadHostPauses(cacheDir);

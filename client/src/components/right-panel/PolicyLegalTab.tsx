@@ -29,6 +29,7 @@ import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from '.
 import { safeHref } from '../../lib/safe-href';
 import { LegalKnowledgeGraphView } from './LegalKnowledgeGraphView';
 import { LegalValidity } from './LegalValidity';
+import { PolicyImpactForecardSection } from './PolicyImpactForecardSection';
 
 function isEffectiveWatchDoc(doc: PolicyLegalItem): boolean {
   if (doc.isEffectiveWatch) return true;
@@ -78,6 +79,8 @@ export interface PolicyLegalTabProps {
   jumpPayload?: PolicyJumpPayload | null;
   onConsumeJump?: (seq: number) => void;
   onSubViewChange?: (mode: 'list' | 'graph') => void;
+  onOpenStockChart?: (ticker: string) => void;
+  onJumpToHpt?: () => void;
 }
 
 const PolicyLegalTab = memo(function PolicyLegalTab({
@@ -87,6 +90,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   jumpPayload,
   onConsumeJump,
   onSubViewChange,
+  onOpenStockChart,
+  onJumpToHpt,
 }: PolicyLegalTabProps) {
   const [legalFilter, setLegalFilter] = useState<
     'all' | 'most' | 'effective_watch' | 'ai_only' | LegalDocType
@@ -479,6 +484,12 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           {filteredPolicy.length} văn bản phù hợp trong {policyItems.length} văn bản hiện có
         </p>
       </div>
+
+      <PolicyImpactForecardSection
+        policyLegal={policyLegal}
+        onOpenStockChart={onOpenStockChart}
+        onJumpToHpt={onJumpToHpt}
+      />
 
       {viewMode === 'graph' ? (
         <LegalKnowledgeGraphView
