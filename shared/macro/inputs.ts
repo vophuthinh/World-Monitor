@@ -21,13 +21,19 @@ function expiredPrice(quote: MarketQuote, now: number): boolean {
 const VN_PULSE_LABELS: Partial<Record<VietnamMacroPulseFieldKey, { label: string; defaultSource: string; unit: string }>> = {
   quarterlyGdpPct: { label: 'GDP thực Quý VN', defaultSource: 'NSO / TE', unit: '%' },
   manufacturingPmi: { label: 'PMI Sản xuất VN', defaultSource: 'S&P Global / TE', unit: ' pts' },
+  iipYoyPct: { label: 'Sản xuất Công nghiệp IIP (YoY)', defaultSource: 'WiChart', unit: '%' },
   tradeBalanceBillionUsd: { label: 'Cán cân Thương mại Tháng', defaultSource: 'Hải quan / TE', unit: 'B$' },
   ytdTradeBalanceBillionUsd: { label: 'Cán cân Thương mại Lũy kế', defaultSource: 'Cục Thống kê (NSO)', unit: 'B$' },
+  disbursedFdiBillionUsd: { label: 'Vốn FDI thực hiện', defaultSource: 'WiChart', unit: 'B$' },
+  registeredFdiBillionUsd: { label: 'Vốn FDI đăng ký', defaultSource: 'WiChart', unit: 'B$' },
+  internationalVisitorsThousand: { label: 'Khách quốc tế đến VN', defaultSource: 'WiChart', unit: 'k lượt' },
   ytdAvgCpiPct: { label: 'CPI Bình quân Lũy kế', defaultSource: 'Cục Thống kê (NSO)', unit: '%' },
   ytdCoreCpiPct: { label: 'CPI Lõi Bình quân Lũy kế', defaultSource: 'Cục Thống kê (NSO)', unit: '%' },
   monthlyCpiPct: { label: 'CPI Tháng VN (YoY)', defaultSource: 'GSO / TE', unit: '%' },
   interbankRatePct: { label: 'Lãi suất Liên ngân hàng qua đêm', defaultSource: 'Báo chí · thị trường LNH', unit: '%' },
-  interbankTermRatePct: { label: 'Lãi suất Liên ngân hàng kỳ hạn dài', defaultSource: 'TradingEconomics', unit: '%' },
+  interbankTermRatePct: { label: 'Lãi suất Liên ngân hàng kỳ hạn dài', defaultSource: 'WiChart', unit: '%' },
+  depositRate12mPct: { label: 'Lãi suất huy động 12-13T NHTM', defaultSource: 'WiChart', unit: '%' },
+  systemDepositGrowthPct: { label: 'Tăng trưởng tiền gửi hệ thống', defaultSource: 'WiChart', unit: '%' },
   vn10yYieldPct: { label: 'Lợi suất TPCP VN 10Y', defaultSource: 'VBMA / TE', unit: '%' },
   vcbSellUsdVnd: { label: 'Tỷ giá bán Vietcombank', defaultSource: 'Vietcombank', unit: '₫' },
 };
@@ -165,9 +171,10 @@ export function usableMacroInputs(markets: MarketSnapshot, now: number): MarketS
   if (pulse) {
     const fm = pulse.fieldMeta;
     const periodKeys: VietnamMacroPulseFieldKey[] = [
-      'quarterlyGdpPct', 'manufacturingPmi', 'monthlyCpiPct', 'ytdAvgCpiPct', 'ytdCoreCpiPct',
-      'tradeBalanceBillionUsd', 'ytdTradeBalanceBillionUsd', 'interbankRatePct', 'interbankTermRatePct',
-      'sp500PeRatio', 'vn10yYieldPct', 'vcbSellUsdVnd',
+      'quarterlyGdpPct', 'manufacturingPmi', 'iipYoyPct', 'monthlyCpiPct', 'ytdAvgCpiPct', 'ytdCoreCpiPct',
+      'tradeBalanceBillionUsd', 'ytdTradeBalanceBillionUsd', 'disbursedFdiBillionUsd', 'registeredFdiBillionUsd',
+      'internationalVisitorsThousand', 'systemDepositGrowthPct', 'interbankRatePct', 'interbankTermRatePct',
+      'depositRate12mPct', 'sp500PeRatio', 'vn10yYieldPct', 'vcbSellUsdVnd',
     ];
     for (const key of periodKeys) {
       if (pulse[key] !== undefined && !isFreshVietnamObservation(key, fm?.[key]?.period, now)) {

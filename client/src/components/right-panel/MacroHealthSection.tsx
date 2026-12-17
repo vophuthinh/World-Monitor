@@ -28,6 +28,15 @@ export function ExpiredMacroNotices({ notices }: { notices: readonly ExpiredMacr
 
 const PILLAR_SHORT_NAME = { growth: 'Tăng trưởng', inflation: 'Lạm phát, tỷ giá, lãi suất', monetary: 'Tiền tệ và định giá' } as const;
 
+const VN_LIVE_PULSE_HIGHLIGHTS: ReadonlyArray<{ id: string; shortLabel: string; signed?: boolean }> = [
+  { id: 'vn-pmi', shortLabel: 'PMI Sản xuất' },
+  { id: 'vn-iip', shortLabel: 'IIP Công nghiệp', signed: true },
+  { id: 'vn-fdi-monthly', shortLabel: 'FDI thực hiện' },
+  { id: 'vn-deposit-rate', shortLabel: 'Huy động 12–13T' },
+  { id: 'vn-deposit-growth', shortLabel: 'Tiền gửi HT', signed: true },
+  { id: 'vn-visitors', shortLabel: 'Khách quốc tế' },
+];
+
 const scoreColor = (score: number) => (score >= 70 ? '#22c55e' : score >= 52 ? '#fbbf24' : '#ef4444');
 
 export const MacroHealthSection = memo(function MacroHealthSection({
@@ -54,6 +63,15 @@ export const MacroHealthSection = memo(function MacroHealthSection({
   );
   const importantFlags = activeMacroReport.warningFlags.filter((flag) => flag.severity !== 'good');
   const otherFlags = activeMacroReport.warningFlags.filter((flag) => flag.severity === 'good');
+  const vnPulseHighlights =
+    activeMacroReport.id === 'VN'
+      ? VN_LIVE_PULSE_HIGHLIGHTS.flatMap((spec) => {
+          const metric = activeMacroReport.pillars
+            .flatMap((p) => p.metrics)
+            .find((m) => m.id === spec.id);
+          return metric ? [{ ...spec, metric }] : [];
+        })
+      : [];
 
   return (
       <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
@@ -292,6 +310,49 @@ export const MacroHealthSection = memo(function MacroHealthSection({
             </details>
           )}
         </div>
+
+        {vnPulseHighlights.length > 0 && (
+          <div
+            aria-label="Xung lực vĩ mô Việt Nam mới nhất"
+            className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3"
+          >
+            {vnPulseHighlights.map(({ id, shortLabel, signed, metric }) => {
+              const prefix = signed && metric.actual > 0 ? '+' : '';
+              const formattedValue =
+                metric.unit === 'pts'
+                  ? `${metric.actual.toFixed(1)} pts`
+                  : metric.unit.startsWith('%')
+                    ? `${prefix}${metric.actual.toFixed(2)}${metric.unit}`
+                    : `${prefix}${metric.actual.toFixed(2)} ${metric.unit}`;
+              return (
+                <div
+                  key={id}
+                  className="min-w-0 rounded-md border border-slate-800 bg-slate-900/65 px-2 py-1.5 font-mono"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="truncate text-xs text-slate-300">{shortLabel}</span>
+                    <span
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        metric.status === 'good'
+                          ? 'bg-emerald-400'
+                          : metric.status === 'watch'
+                            ? 'bg-amber-400'
+                            : 'bg-rose-400'
+                      }`}
+                    />
+                  </div>
+                  <div className="mt-0.5 truncate text-xs font-bold tabular-nums text-cyan-200">
+                    {formattedValue}
+                  </div>
+                  <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                    {metric.periodLabel}
+                    {metric.sourceLabel ? ` · ${metric.sourceLabel}` : ''}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         <details className="mt-2 rounded-md border border-slate-800 bg-slate-900/50 p-2.5">
           <summary className="cursor-pointer text-xs font-semibold text-slate-200">Xem chi tiết các chỉ báo vĩ mô</summary>

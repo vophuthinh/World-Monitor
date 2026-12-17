@@ -4,6 +4,7 @@ import type {
   MarketQuote,
   MarketSnapshot,
   PredictionItem,
+  VietnamMacroPulseFieldKey,
   VnGoldQuote,
 } from '../types';
 import {
@@ -14,6 +15,7 @@ import {
   extractPolymarketMacroInsight,
   resolveNyFedSpreadAndProb,
   smoothFactorScore,
+  weightedMean,
 } from './core';
 
 export interface WeightedFactorInput {
@@ -137,7 +139,27 @@ export function collectCompassFactorSignals(
   const audJpy = quoteBySym.get('AUD/JPY');
   const sjcGold = markets.vnGold?.find((g) => g.code === 'SJC');
 
-  if (!m2 && !nfci && !hySpread && !realYield && !copper && !sox && !walcl && !vni && !markets.hoseMicrostructure) {
+  const isFreshVnPulseField = (key: VietnamMacroPulseFieldKey): boolean =>
+    pulse?.[key] !== undefined &&
+    Boolean(pulse.fieldMeta?.[key]?.period) &&
+    pulse.fieldMeta?.[key]?.retained !== true;
+  const hasVnDomesticLiquidity =
+    isFreshVnPulseField('depositRate12mPct') ||
+    isFreshVnPulseField('systemDepositGrowthPct') ||
+    isFreshVnPulseField('interbankRatePct');
+
+  if (
+    !m2 &&
+    !nfci &&
+    !hySpread &&
+    !realYield &&
+    !copper &&
+    !sox &&
+    !walcl &&
+    !vni &&
+    !markets.hoseMicrostructure &&
+    !hasVnDomesticLiquidity
+  ) {
     return null;
   }
 
@@ -712,6 +734,88 @@ export function collectCompassFactorSignals(
             : 'CUNG ỔN ĐỊNH',
       tone: chg30 >= 2.0 ? 'bullish' : chg30 <= -1.5 ? 'bearish' : 'neutral',
     });
+  }
+
+  // 17. Vietnam Domestic Banking Liquidity (12–13M JSB Deposit Rate, System Deposit Growth, Overnight Interbank)
+  if (hasVnDomesticLiquidity && pulse) {
+    const freshDep12m = isFreshVnPulseField('depositRate12mPct') ? pulse.depositRate12mPct : undefined;
+    const freshDepGrowth = isFreshVnPulseField('systemDepositGrowthPct') ? pulse.systemDepositGrowthPct : undefined;
+    const freshInterbank = isFreshVnPulseField('interbankRatePct') ? pulse.interbankRatePct : undefined;
+
+    const vnLiqParts: WeightedFactorInput[] = [];
+    if (freshDep12m !== undefined) {
+      vnLiqParts.push({
+        score: smoothFactorScore(
+          freshDep12m,
+          VN_MACRO_CALIBRATION.depositRate12mCenterPct,
+          VN_MACRO_CALIBRATION.depositRate12mScalePct,
+          true,
+        ),
+        weight: 0.45,
+      });
+    }
+    if (freshDepGrowth !== undefined) {
+      vnLiqParts.push({
+        score: smoothFactorScore(
+          freshDepGrowth,
+          VN_MACRO_CALIBRATION.systemDepositGrowthCenterPct,
+          VN_MACRO_CALIBRATION.systemDepositGrowthScalePct,
+          false,
+        ),
+        weight: 0.35,
+      });
+    }
+    if (freshInterbank !== undefined) {
+      vnLiqParts.push({
+        score: smoothFactorScore(
+          freshInterbank,
+          VN_MACRO_CALIBRATION.interbankCenterPct,
+          VN_MACRO_CALIBRATION.interbankScalePct,
+          true,
+        ),
+        weight: 0.2,
+      });
+    }
+
+    if (vnLiqParts.length > 0) {
+      const vnLiqScore = weightedMean(vnLiqParts);
+      f1Liquidity.push({ score: vnLiqScore, weight: 0.14 });
+
+      const valueDisplay =
+        freshDep12m !== undefined
+          ? `${freshDep12m.toFixed(2)}% (12T)`
+          : freshDepGrowth !== undefined
+            ? `${freshDepGrowth >= 0 ? '+' : ''}${freshDepGrowth.toFixed(1)}% YoY`
+            : `LNH ${freshInterbank!.toFixed(2)}%`;
+      const subParts: string[] = [];
+      if (freshDep12m !== undefined && freshDepGrowth !== undefined) {
+        subParts.push(`Tiền gửi ${freshDepGrowth >= 0 ? '+' : ''}${freshDepGrowth.toFixed(1)}%`);
+      } else if (freshDep12m !== undefined) {
+        subParts.push('Huy động 12–13T NHTM lớn');
+      } else if (freshDepGrowth !== undefined) {
+        subParts.push('Tăng trưởng tiền gửi hệ thống');
+      }
+      if (freshInterbank !== undefined && (freshDep12m !== undefined || freshDepGrowth !== undefined)) {
+        subParts.push(`LNH ${freshInterbank.toFixed(2)}%`);
+      } else if (freshInterbank !== undefined) {
+        subParts.push('Liên ngân hàng VND qua đêm');
+      }
+
+      signals.push({
+        id: 'vn-domestic-liquidity',
+        label: 'Thanh khoản Nội địa VN',
+        category: 'liquidity',
+        valueDisplay,
+        subtext: subParts.join(' · '),
+        signalBadge:
+          vnLiqScore >= 60
+            ? 'THANH KHOẢN NỘI DỒI DÀO'
+            : vnLiqScore <= 44
+              ? 'LÃI HUY ĐỘNG CĂNG'
+              : 'THANH KHOẢN CÂN BẰNG',
+        tone: vnLiqScore >= 60 ? 'bullish' : vnLiqScore <= 44 ? 'bearish' : 'neutral',
+      });
+    }
   }
 
   return {

@@ -48,6 +48,12 @@ export function buildVietnamMacroHealth(
 
   const hasLivePmi = pulse?.manufacturingPmi !== undefined;
   const pmi = pulse?.manufacturingPmi;
+  const iip = pulse?.iipYoyPct;
+  const visitorsK = pulse?.internationalVisitorsThousand;
+  const disbursedFdiB = pulse?.disbursedFdiBillionUsd;
+  const registeredFdiB = pulse?.registeredFdiBillionUsd;
+  const depositRate12m = pulse?.depositRate12mPct;
+  const systemDepositGrowth = pulse?.systemDepositGrowthPct;
   const manf = vn.manufacturingGrowthPct ?? undefined;
   const manfBenchmark = VN_MACRO_CALIBRATION.manufacturingBenchmarkPct;
 
@@ -112,7 +118,9 @@ export function buildVietnamMacroHealth(
       ? (pmi - VN_MACRO_CALIBRATION.pmiExpansionPts) / 2.2
       : manf !== undefined
         ? (manf - manfBenchmark) / 2.2
-        : 0;
+        : iip !== undefined
+          ? (iip - VN_MACRO_CALIBRATION.iipBenchmarkPct) / 3.5
+          : 0;
   const growthZ = Number(
     Math.max(-3, Math.min(3, ((gdp - gdpBenchmark) / 1.2) * 0.6 + manfZ * 0.4)).toFixed(2),
   );
@@ -245,6 +253,53 @@ export function buildVietnamMacroHealth(
         retained: wbRetained,
         status: exportsGdp >= 75 ? 'good' : 'watch',
       },
+    iip !== undefined
+      ? {
+        id: 'vn-iip',
+        name: 'Sản xuất Công nghiệp IIP (YoY)',
+        actual: iip,
+        unit: '%',
+        benchmarkLabel: 'Đà mở rộng SX',
+        benchmarkValue: VN_MACRO_CALIBRATION.iipBenchmarkPct,
+        deltaVsBenchmark: Number((iip - VN_MACRO_CALIBRATION.iipBenchmarkPct).toFixed(2)),
+        zScore: Number(((iip - VN_MACRO_CALIBRATION.iipBenchmarkPct) / 3.5).toFixed(2)),
+        periodLabel: fm?.iipYoyPct?.period ?? 'Tháng mới nhất',
+        sourceLabel: fm?.iipYoyPct?.source ?? 'WiChart',
+        retained: Boolean(fm?.iipYoyPct?.retained),
+        fetchedAt: fm?.iipYoyPct?.fetchedAt,
+        status:
+          iip >= VN_MACRO_CALIBRATION.iipBenchmarkPct
+            ? 'good'
+            : iip >= VN_MACRO_CALIBRATION.iipWarnBelowPct
+              ? 'watch'
+              : 'warn',
+      }
+      : null,
+    visitorsK !== undefined
+      ? {
+        id: 'vn-visitors',
+        scored: false,
+        name: 'Khách quốc tế đến Việt Nam (Tháng)',
+        actual: Number((visitorsK / 1000).toFixed(2)),
+        unit: 'tr lượt',
+        benchmarkLabel: 'Du lịch sôi động',
+        benchmarkValue: VN_MACRO_CALIBRATION.visitorsMonthlyBenchmarkMillion,
+        deltaVsBenchmark: Number(
+          (visitorsK / 1000 - VN_MACRO_CALIBRATION.visitorsMonthlyBenchmarkMillion).toFixed(2),
+        ),
+        trendLabel: `${Math.round(visitorsK).toLocaleString('en-US')} nghìn lượt khách`,
+        periodLabel: fm?.internationalVisitorsThousand?.period ?? 'Tháng mới nhất',
+        sourceLabel: fm?.internationalVisitorsThousand?.source ?? 'WiChart',
+        retained: Boolean(fm?.internationalVisitorsThousand?.retained),
+        fetchedAt: fm?.internationalVisitorsThousand?.fetchedAt,
+        status:
+          visitorsK / 1000 >= VN_MACRO_CALIBRATION.visitorsMonthlyBenchmarkMillion
+            ? 'good'
+            : visitorsK / 1000 >= 0.9
+              ? 'watch'
+              : 'warn',
+      }
+      : null,
   ];
   const growthMetrics = growthMetricsRaw.filter((m): m is MacroPillarMetric => m !== null);
 
@@ -359,14 +414,17 @@ export function buildVietnamMacroHealth(
     inflationMetrics.push({
       id: 'vn-interbank-term',
       scored: false,
-      name: 'Lãi suất Liên ngân hàng kỳ hạn dài',
+      name:
+        meta?.source === 'WiChart'
+          ? 'Lãi suất Liên ngân hàng kỳ hạn 1 tuần'
+          : 'Lãi suất Liên ngân hàng kỳ hạn dài',
       actual: pulse.interbankTermRatePct,
       unit: '%',
       benchmarkLabel: 'So lãi điều hành',
       benchmarkValue: policyRef,
       deltaVsBenchmark: Number((pulse.interbankTermRatePct - policyRef).toFixed(2)),
       periodLabel: meta?.period ?? 'Chưa rõ kỳ',
-      sourceLabel: meta?.source ?? 'TradingEconomics',
+      sourceLabel: meta?.source ?? 'WiChart',
       retained: Boolean(meta?.retained),
       fetchedAt: meta?.fetchedAt,
       status: 'watch',
@@ -431,6 +489,82 @@ export function buildVietnamMacroHealth(
         status: currentAccount >= 2.0 ? 'good' : currentAccount >= 0 ? 'watch' : 'warn',
       });
     }
+  }
+
+  if (depositRate12m !== undefined) {
+    const depCenter = VN_MACRO_CALIBRATION.depositRate12mCenterPct;
+    monetaryMetrics.push({
+      id: 'vn-deposit-rate',
+      name: 'Lãi suất Huy động 12–13T NHTM lớn',
+      actual: depositRate12m,
+      unit: '%',
+      benchmarkLabel: 'Mặt bằng cân bằng',
+      benchmarkValue: depCenter,
+      deltaVsBenchmark: Number((depositRate12m - depCenter).toFixed(2)),
+      periodLabel: fm?.depositRate12mPct?.period ?? 'Hiện hành',
+      sourceLabel: fm?.depositRate12mPct?.source ?? 'WiChart',
+      retained: Boolean(fm?.depositRate12mPct?.retained),
+      fetchedAt: fm?.depositRate12mPct?.fetchedAt,
+      status:
+        depositRate12m <= depCenter
+          ? 'good'
+          : depositRate12m < VN_MACRO_CALIBRATION.depositRate12mWarnAtPct
+            ? 'watch'
+            : 'warn',
+    });
+  }
+
+  if (systemDepositGrowth !== undefined) {
+    const tdCenter = VN_MACRO_CALIBRATION.systemDepositGrowthCenterPct;
+    monetaryMetrics.push({
+      id: 'vn-deposit-growth',
+      name: 'Tăng trưởng Tiền gửi Hệ thống (YoY)',
+      actual: systemDepositGrowth,
+      unit: '%',
+      benchmarkLabel: 'Thanh khoản hệ thống',
+      benchmarkValue: tdCenter,
+      deltaVsBenchmark: Number((systemDepositGrowth - tdCenter).toFixed(2)),
+      periodLabel: fm?.systemDepositGrowthPct?.period ?? 'Tháng mới nhất',
+      sourceLabel: fm?.systemDepositGrowthPct?.source ?? 'WiChart',
+      retained: Boolean(fm?.systemDepositGrowthPct?.retained),
+      fetchedAt: fm?.systemDepositGrowthPct?.fetchedAt,
+      status:
+        systemDepositGrowth >= tdCenter
+          ? 'good'
+          : systemDepositGrowth >= VN_MACRO_CALIBRATION.systemDepositGrowthWarnBelowPct
+            ? 'watch'
+            : 'warn',
+    });
+  }
+
+  if (disbursedFdiB !== undefined) {
+    const fdiBench = VN_MACRO_CALIBRATION.disbursedFdiMonthlyBenchmarkB;
+    monetaryMetrics.push({
+      id: 'vn-fdi-monthly',
+      name: 'Vốn FDI Thực hiện (Tháng)',
+      actual: disbursedFdiB,
+      unit: 'B$',
+      benchmarkLabel: 'Nhịp giải ngân khỏe',
+      benchmarkValue: fdiBench,
+      deltaVsBenchmark: Number((disbursedFdiB - fdiBench).toFixed(2)),
+      trendLabel:
+        registeredFdiB !== undefined
+          ? `FDI đăng ký: ${registeredFdiB.toFixed(2)} B$`
+          : undefined,
+      periodLabel: fm?.disbursedFdiBillionUsd?.period ?? 'Tháng mới nhất',
+      sourceLabel: fm?.disbursedFdiBillionUsd?.source ?? 'WiChart',
+      retained: Boolean(
+        fm?.disbursedFdiBillionUsd?.retained ||
+          (registeredFdiB !== undefined && fm?.registeredFdiBillionUsd?.retained),
+      ),
+      fetchedAt: fm?.disbursedFdiBillionUsd?.fetchedAt,
+      status:
+        disbursedFdiB >= fdiBench
+          ? 'good'
+          : disbursedFdiB >= VN_MACRO_CALIBRATION.disbursedFdiWarnBelowB
+            ? 'watch'
+            : 'warn',
+    });
   }
 
   if (fdi !== undefined) {
@@ -510,6 +644,9 @@ export function buildVietnamMacroHealth(
       : manf !== undefined
         ? [{ score: smoothFactorScore(manf, 5.8, 3.2, false), weight: 0.3 }]
         : []),
+    ...(iip !== undefined
+      ? [{ score: smoothFactorScore(iip, VN_MACRO_CALIBRATION.iipBenchmarkPct, 4.0, false), weight: 0.18 }]
+      : []),
     ...(pulse?.tradeBalanceBillionUsd !== undefined
       ? [{ score: smoothFactorScore(pulse.tradeBalanceBillionUsd, 0.2, 3.5, false), weight: 0.2 }]
       : exportsGdp !== undefined
@@ -554,7 +691,42 @@ export function buildVietnamMacroHealth(
   ]);
 
   const monetaryScore = weightedMean([
-    ...(fdi !== undefined ? [{ score: smoothFactorScore(fdi, 2.3, 1.4, false), weight: 0.3 }] : []),
+    ...(disbursedFdiB !== undefined
+      ? [{
+          score: smoothFactorScore(
+            disbursedFdiB,
+            VN_MACRO_CALIBRATION.disbursedFdiMonthlyBenchmarkB,
+            0.9,
+            false,
+          ),
+          weight: fdi !== undefined ? 0.18 : 0.3,
+        }]
+      : []),
+    ...(fdi !== undefined
+      ? [{ score: smoothFactorScore(fdi, 2.3, 1.4, false), weight: disbursedFdiB !== undefined ? 0.15 : 0.3 }]
+      : []),
+    ...(depositRate12m !== undefined
+      ? [{
+          score: smoothFactorScore(
+            depositRate12m,
+            VN_MACRO_CALIBRATION.depositRate12mCenterPct,
+            VN_MACRO_CALIBRATION.depositRate12mScalePct,
+            true,
+          ),
+          weight: 0.18,
+        }]
+      : []),
+    ...(systemDepositGrowth !== undefined
+      ? [{
+          score: smoothFactorScore(
+            systemDepositGrowth,
+            VN_MACRO_CALIBRATION.systemDepositGrowthCenterPct,
+            VN_MACRO_CALIBRATION.systemDepositGrowthScalePct,
+            false,
+          ),
+          weight: 0.16,
+        }]
+      : []),
     ...(unemp !== undefined ? [{ score: smoothFactorScore(unemp, 2.8, 1.0, true), weight: 0.2 }] : []),
     ...(!isCabNotCurrentYear && currentAccount !== null && currentAccount !== undefined
       ? [{ score: smoothFactorScore(currentAccount, 0.5, 3.2, false), weight: 0.25 }]
@@ -689,16 +861,23 @@ export function buildVietnamMacroHealth(
     });
   }
 
+  if (depositRate12m !== undefined && depositRate12m >= VN_MACRO_CALIBRATION.depositRate12mWarnAtPct) {
+    warningFlags.push({
+      severity: 'warn',
+      text: `Lãi suất huy động 12–13T NHTM lớn neo cao (${depositRate12m.toFixed(2)}%): mặt bằng chi phí vốn dâng lên cạnh tranh trực tiếp với định giá cổ phiếu.`,
+    });
+  }
+
   const pillars: MacroPillarGroup[] = [
-    { id: 'growth', title: '1. TĂNG TRƯỞNG GDP · PMI & XUẤT SIÊU', score: growthScore, metrics: growthMetrics },
+    { id: 'growth', title: '1. TĂNG TRƯỞNG GDP · PMI · IIP & XUẤT SIÊU', score: growthScore, metrics: growthMetrics },
     { id: 'inflation', title: '2. LẠM PHÁT CPI · TỶ GIÁ & LIÊN NGÂN HÀNG', score: inflationScore, metrics: inflationMetrics },
-    { id: 'monetary', title: '3. TPCP 10Y · VÃNG LAI · FDI & ĐỊNH GIÁ ERP', score: monetaryScore, metrics: monetaryMetrics },
+    { id: 'monetary', title: '3. TPCP 10Y · HUY ĐỘNG · FDI & ĐỊNH GIÁ ERP', score: monetaryScore, metrics: monetaryMetrics },
   ];
 
   return {
     id: 'VN',
     title: 'Việt Nam (VNM)',
-    subtitle: 'PMI & CPI Tháng · TPCP VN 10Y · Định giá ERP · World Bank',
+    subtitle: 'PMI · IIP · FDI · Lãi huy động · TPCP 10Y · Định giá ERP · World Bank',
     compositeScore,
     ...(classified ? { regime: classified.regime } : {}),
     regimeLabel: regimeText?.label ?? 'CHƯA ĐỦ DỮ LIỆU CPI BÌNH QUÂN',

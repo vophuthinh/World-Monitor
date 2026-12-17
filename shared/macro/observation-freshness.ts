@@ -11,13 +11,19 @@ const FRED_MONTHLY = new Set(['FEDFUNDS', 'RSAFS', 'INDPRO', 'NEWORDER', 'PCEPIL
 const VN_FIELDS: Partial<Record<VietnamMacroPulseFieldKey, { label: string; days: number }>> = {
   quarterlyGdpPct: { label: 'GDP quý', days: 240 },
   manufacturingPmi: { label: 'PMI sản xuất', days: 120 },
+  iipYoyPct: { label: 'Sản xuất công nghiệp (IIP)', days: 120 },
   monthlyCpiPct: { label: 'CPI tháng', days: 120 },
   ytdAvgCpiPct: { label: 'CPI bình quân lũy kế', days: 120 },
   ytdCoreCpiPct: { label: 'CPI lõi lũy kế', days: 120 },
   tradeBalanceBillionUsd: { label: 'Cán cân thương mại tháng', days: 120 },
   ytdTradeBalanceBillionUsd: { label: 'Cán cân thương mại lũy kế', days: 120 },
+  disbursedFdiBillionUsd: { label: 'FDI thực hiện', days: 120 },
+  registeredFdiBillionUsd: { label: 'FDI đăng ký', days: 120 },
+  internationalVisitorsThousand: { label: 'Khách quốc tế', days: 120 },
+  systemDepositGrowthPct: { label: 'Tăng trưởng tiền gửi hệ thống', days: 100 },
   interbankRatePct: { label: 'Lãi suất liên ngân hàng qua đêm', days: 30 },
   interbankTermRatePct: { label: 'Lãi suất liên ngân hàng kỳ hạn dài', days: 45 },
+  depositRate12mPct: { label: 'Lãi suất huy động 12-13 tháng', days: 30 },
   sp500PeRatio: { label: 'P/E S&P 500', days: 14 },
   vn10yYieldPct: { label: 'Lợi suất TPCP 10 năm', days: 30 },
   vcbSellUsdVnd: { label: 'Tỷ giá bán Vietcombank', days: 2 },
@@ -119,6 +125,9 @@ export function isFreshVietnamObservation(key: VietnamMacroPulseFieldKey, period
     // "12T" figure stays the latest cumulative one until "2T" of the next year (early March).
     const lastAge = /^12T\//.test(period ?? '') ? 3 : 2;
     return age >= 0 && (age < lastAge || (age === lastAge && vnNow.getUTCDate() < VN_RELEASE_DAY));
+  }
+  if (key === 'systemDepositGrowthPct' && !/^(?:(?:T\d{1,2}|\d{1,2}T)|\d{1,2}\/\d{1,2})\/20\d{2}$/.test(period ?? '')) {
+    return false;
   }
   return now - bounds.end <= info.days * DAY;
 }

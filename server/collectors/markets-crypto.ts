@@ -303,12 +303,18 @@ const VN_PULSE_DATA_KEYS: readonly VietnamMacroPulseFieldKey[] = [
   'ytdTradeBalanceBillionUsd',
   'vcbSellUsdVnd',
   'sp500PeRatio',
+  'iipYoyPct',
+  'disbursedFdiBillionUsd',
+  'registeredFdiBillionUsd',
+  'depositRate12mPct',
+  'systemDepositGrowthPct',
+  'internationalVisitorsThousand',
 ];
 
 const DEFAULT_VN_PULSE_SOURCE: Record<VietnamMacroPulseFieldKey, string> = {
   vn10yYieldPct: 'VBMA / TE',
   interbankRatePct: 'Báo chí · thị trường LNH (RSS)',
-  interbankTermRatePct: 'TradingEconomics',
+  interbankTermRatePct: 'WiChart',
   sbvPolicyRatePct: 'NHNN / TE',
   monthlyCpiPct: 'GSO / TradingEconomics',
   ytdAvgCpiPct: 'Cục Thống kê (NSO)',
@@ -319,6 +325,12 @@ const DEFAULT_VN_PULSE_SOURCE: Record<VietnamMacroPulseFieldKey, string> = {
   ytdTradeBalanceBillionUsd: 'Cục Thống kê (NSO)',
   vcbSellUsdVnd: 'Vietcombank',
   sp500PeRatio: 'State Street SPY',
+  iipYoyPct: 'WiChart',
+  disbursedFdiBillionUsd: 'WiChart',
+  registeredFdiBillionUsd: 'WiChart',
+  depositRate12mPct: 'WiChart',
+  systemDepositGrowthPct: 'WiChart',
+  internationalVisitorsThousand: 'WiChart',
 };
 
 export function mergeFredWithPrevious(

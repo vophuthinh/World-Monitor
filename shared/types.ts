@@ -598,7 +598,13 @@ export type VietnamMacroPulseFieldKey =
   | 'tradeBalanceBillionUsd'
   | 'ytdTradeBalanceBillionUsd'
   | 'vcbSellUsdVnd'
-  | 'sp500PeRatio';
+  | 'sp500PeRatio'
+  | 'iipYoyPct'
+  | 'disbursedFdiBillionUsd'
+  | 'registeredFdiBillionUsd'
+  | 'depositRate12mPct'
+  | 'systemDepositGrowthPct'
+  | 'internationalVisitorsThousand';
 
 export interface MacroFieldMeta {
   source: string;
@@ -611,7 +617,7 @@ export interface VietnamLiveMacroPulse {
   vn10yYieldPct?: number;
   /** VND overnight interbank rate. */
   interbankRatePct?: number;
-  /** Longer-tenor interbank figure, shown for reference and never scored. */
+  /** Longer-tenor (e.g. 1W WiChart / TE) interbank figure, shown for reference and never scored. */
   interbankTermRatePct?: number;
   sbvPolicyRatePct?: number;
   monthlyCpiPct?: number;
@@ -627,6 +633,18 @@ export interface VietnamLiveMacroPulse {
   ytdTradeBalanceBillionUsd?: number;
   vcbSellUsdVnd?: number;
   sp500PeRatio?: number;
+  /** Monthly Index of Industrial Production (IIP) YoY growth (%). */
+  iipYoyPct?: number;
+  /** Monthly realized/disbursed FDI ($B). */
+  disbursedFdiBillionUsd?: number;
+  /** Monthly total registered FDI ($B). */
+  registeredFdiBillionUsd?: number;
+  /** 12–13M commercial bank deposit rate across major JSBs (%). */
+  depositRate12mPct?: number;
+  /** YoY banking system deposit growth (%). */
+  systemDepositGrowthPct?: number;
+  /** Monthly international visitor arrivals (thousand persons). */
+  internationalVisitorsThousand?: number;
   fieldMeta?: Partial<Record<VietnamMacroPulseFieldKey, MacroFieldMeta>>;
   updatedAt: number;
 }
