@@ -296,6 +296,8 @@ export function App() {
             geopolitics={filteredData.geopolitics}
             cyberThreats={filteredData.cyberThreats}
             gpsOutages={filteredData.gpsOutages}
+            earthquakes={filteredData.earthquakes}
+            natural={filteredData.natural}
             newsStreamStats={data?.newsStreamStats}
             freshNewsIds={freshNewsIds}
             priceFlashes={priceFlashes}

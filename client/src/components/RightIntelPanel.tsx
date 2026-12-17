@@ -99,6 +99,8 @@ export interface RightIntelPanelProps {
   geopolitics: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
   gpsOutages?: GeoPointFeature[];
+  earthquakes?: GeoPointFeature[];
+  natural?: GeoPointFeature[];
   newsStreamStats?: NewsStreamStats;
   freshNewsIds?: ReadonlySet<string>;
   priceFlashes: Record<string, FlashDirection>;
@@ -150,6 +152,8 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   geopolitics,
   cyberThreats,
   gpsOutages = [],
+  earthquakes = [],
+  natural = [],
   newsStreamStats,
   freshNewsIds,
   priceFlashes,
@@ -349,6 +353,8 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const intelGeopolitics = useFrozenWhenInactive(geopolitics, intelActive);
   const intelCyber = useFrozenWhenInactive(cyberThreats, intelActive);
   const intelGps = useFrozenWhenInactive(gpsOutages, intelActive);
+  const intelQuakes = useFrozenWhenInactive(earthquakes, intelActive);
+  const intelNatural = useFrozenWhenInactive(natural, intelActive);
 
   const techSnapshot = useFrozenWhenInactive(techCyber, techActive);
   const techAiBubble = useFrozenWhenInactive(aiBubble, techActive);
@@ -544,6 +550,8 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               geopolitics={intelGeopolitics}
               cyberThreats={intelCyber}
               gpsOutages={intelGps}
+              earthquakes={intelQuakes}
+              natural={intelNatural}
               predictionFlashes={intelActive ? predictionFlashes : EMPTY_FLASHES}
               refreshingIds={refreshingIds}
               onForceRefresh={onForceRefresh}

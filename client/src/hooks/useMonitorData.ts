@@ -716,6 +716,7 @@ export function useMonitorData() {
   const cyberThreats = layersRef?.cyberThreats ?? EMPTY_POINTS;
   const gpsOutages = layersRef?.gpsOutages ?? EMPTY_POINTS;
   const earthquakes = layersRef?.earthquakes ?? EMPTY_POINTS;
+  const natural = layersRef?.natural ?? EMPTY_POINTS;
   const geopolitics = layersRef?.geopolitics ?? EMPTY_POINTS;
   const news = rawNewsRef ?? EMPTY_NEWS;
 
@@ -726,6 +727,7 @@ export function useMonitorData() {
         cyberThreats: EMPTY_POINTS,
         gpsOutages: EMPTY_POINTS,
         earthquakes: EMPTY_POINTS,
+        natural: EMPTY_POINTS,
         geopolitics: EMPTY_POINTS,
         news: EMPTY_NEWS,
         predictions: EMPTY_PREDICTIONS,
@@ -737,11 +739,12 @@ export function useMonitorData() {
       cyberThreats,
       gpsOutages,
       earthquakes,
+      natural,
       geopolitics,
       news,
       predictions: rawPredictionsRef ?? EMPTY_PREDICTIONS,
     };
-  }, [layersRef, rawPredictionsRef, cyberThreats, gpsOutages, earthquakes, geopolitics, news]);
+  }, [layersRef, rawPredictionsRef, cyberThreats, gpsOutages, earthquakes, natural, geopolitics, news]);
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const techCyberRef = data?.techCyber;

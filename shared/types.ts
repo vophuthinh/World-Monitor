@@ -836,6 +836,42 @@ export interface VietnamWeatherAlert {
   url: string;
 }
 
+export interface VietnamHydropowerReservoir {
+  id: string;
+  name: string;
+  region: string;
+  syncedAtLabel?: string;
+  observedLabel: string;
+  waterLevelM?: number;
+  normalLevelM?: number;
+  deadLevelM?: number;
+  usefulStoragePct?: number;
+  inflowM3s?: number;
+  totalDischargeM3s?: number;
+  spillwayDischargeM3s?: number;
+  turbineDischargeM3s?: number;
+  deepGatesOpen?: number;
+  surfaceGatesOpen?: number;
+  isSpilling: boolean;
+}
+
+export type MetarFlightCategory = 'VFR' | 'MVFR' | 'IFR' | 'LIFR' | 'UNKNOWN';
+
+export interface VietnamAirportMetar {
+  icaoId: string;
+  name: string;
+  flightCategory: MetarFlightCategory;
+  tempC?: number;
+  dewpointC?: number;
+  windDirDeg?: number;
+  windSpeedKt?: number;
+  windGustKt?: number;
+  visibility?: string;
+  altimeterHpa?: number;
+  observedAt?: number;
+  rawOb: string;
+}
+
 export interface VietnamEnvSnapshot {
   locations: VietnamEnvLocation[];
   riverDischarge?: Array<{
@@ -844,6 +880,10 @@ export interface VietnamEnvSnapshot {
     longitude: number;
     forecast: Array<{ date: string; dischargeM3s: number }>;
   }>;
+  reservoirs?: VietnamHydropowerReservoir[];
+  reservoirsRetained?: boolean;
+  airports?: VietnamAirportMetar[];
+  airportsRetained?: boolean;
   alerts?: VietnamWeatherAlert[];
   maxSeaGustKmh: number;
   maxWaveHeightM?: number;

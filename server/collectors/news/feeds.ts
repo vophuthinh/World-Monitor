@@ -7,41 +7,56 @@ export interface GeoKeywordRule {
   lon: number;
 }
 
+function geoRe(alternation: string): RegExp {
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternation})(?![\\p{L}\\p{N}])`, 'iu');
+}
+
 export const GEO_GAZETTEER: readonly GeoKeywordRule[] = [
-  { pattern: /\b(hoàng sa|paracel)\b/i, name: 'Quần đảo Hoàng Sa (VN)', lat: 16.48, lon: 111.98 },
-  { pattern: /\b(trường sa|spratly|song tử tây|sinh tồn)\b/i, name: 'Quần đảo Trường Sa (VN)', lat: 9.95, lon: 113.85 },
-  { pattern: /\b(biển đông|south china sea|vịnh bắc bộ|tonkin)\b/i, name: 'Biển Đông', lat: 14.5, lon: 112.0 },
-  { pattern: /\b(hà nội|hanoi)\b/i, name: 'Hà Nội, Việt Nam', lat: 21.0285, lon: 105.8542 },
-  { pattern: /\b(tp\.?\s*hcm|hồ chí minh|ho chi minh|saigon|sài gòn)\b/i, name: 'TP.HCM, Việt Nam', lat: 10.7769, lon: 106.7009 },
-  { pattern: /\b(đà nẵng|da nang)\b/i, name: 'Đà Nẵng, Việt Nam', lat: 16.0544, lon: 108.2022 },
-  { pattern: /\b(hải phòng|hai phong)\b/i, name: 'Hải Phòng, Việt Nam', lat: 20.8449, lon: 106.6881 },
-  { pattern: /\b(phú quốc|phu quoc)\b/i, name: 'Phú Quốc, Việt Nam', lat: 10.2289, lon: 103.9572 },
-  { pattern: /\b(cần thơ|đồng bằng sông cửu long|mekong)\b/i, name: 'ĐBSCL, Việt Nam', lat: 10.0452, lon: 105.7469 },
-  { pattern: /\b(việt nam|vietnam|vn-index|nhnn)\b/i, name: 'Việt Nam', lat: 16.0, lon: 107.8 },
-  { pattern: /\b(hormuz)\b/i, name: 'Strait of Hormuz', lat: 26.5, lon: 56.5 },
-  { pattern: /\b(red sea|biển đỏ|bab el-mandeb|houthi|yemen)\b/i, name: 'Biển Đỏ / Bab el-Mandeb', lat: 14.5, lon: 42.5 },
-  { pattern: /\b(suez)\b/i, name: 'Kênh đào Suez', lat: 30.5, lon: 32.3 },
-  { pattern: /\b(malacca)\b/i, name: 'Eo biển Malacca', lat: 2.5, lon: 101.5 },
-  { pattern: /\b(taiwan|đài loan|taipei|đài bắc|tsmc)\b/i, name: 'Đài Loan', lat: 24.0, lon: 120.8 },
-  { pattern: /\b(ukraine|kyiv|kiev|kharkiv|odesa|crimea|zaporizhzhia|donetsk)\b/i, name: 'Ukraine', lat: 49.0, lon: 31.4 },
-  { pattern: /\b(gaza|israel|tel aviv|jerusalem|lebanon|beirut|hezbollah|syria|damascus)\b/i, name: 'Trung Đông / Levant', lat: 31.8, lon: 35.0 },
-  { pattern: /\b(iran|tehran|natanz)\b/i, name: 'Iran', lat: 32.4, lon: 53.7 },
-  { pattern: /\b(russia|moscow|nga|kremlin)\b/i, name: 'Nga (Moscow)', lat: 55.75, lon: 37.62 },
-  { pattern: /\b(north korea|triều tiên|pyongyang|bình nhưỡng)\b/i, name: 'Triều Tiên', lat: 39.03, lon: 125.75 },
-  { pattern: /\b(south korea|hàn quốc|seoul)\b/i, name: 'Hàn Quốc', lat: 37.56, lon: 126.98 },
-  { pattern: /\b(japan|nhật bản|tokyo|boj|nikkei)\b/i, name: 'Nhật Bản', lat: 35.68, lon: 139.76 },
-  { pattern: /\b(china|trung quốc|beijing|bắc kinh|shanghai|thượng hải)\b/i, name: 'Trung Quốc', lat: 35.86, lon: 104.19 },
-  { pattern: /\b(philippines|manila|luzon)\b/i, name: 'Philippines', lat: 14.6, lon: 120.98 },
-  { pattern: /\b(singapore)\b/i, name: 'Singapore', lat: 1.35, lon: 103.82 },
-  { pattern: /\b(indonesia|jakarta)\b/i, name: 'Indonesia', lat: -6.2, lon: 106.82 },
-  { pattern: /\b(thailand|thái lan|bangkok)\b/i, name: 'Thái Lan', lat: 13.75, lon: 100.5 },
-  { pattern: /\b(myanmar|yangon)\b/i, name: 'Myanmar', lat: 19.76, lon: 96.07 },
-  { pattern: /\b(panama)\b/i, name: 'Kênh đào Panama', lat: 9.1, lon: -79.7 },
-  { pattern: /\b(fed\b|federal reserve|washington|white house|pentagon|wall street|silicon valley|mỹ|hoa kỳ)\b/i, name: 'Hoa Kỳ', lat: 38.9, lon: -77.04 },
-  { pattern: /\b(ecb|frankfurt|germany|đức|berlin)\b/i, name: 'Đức / Khu vực Euro', lat: 50.11, lon: 8.68 },
-  { pattern: /\b(france|pháp|paris)\b/i, name: 'Pháp', lat: 48.85, lon: 2.35 },
-  { pattern: /\b(uk\b|britain|london|anh)\b/i, name: 'Vương quốc Anh', lat: 51.51, lon: -0.12 },
-  { pattern: /\b(india|ấn độ|new delhi|mumbai)\b/i, name: 'Ấn Độ', lat: 20.59, lon: 78.96 },
+  { pattern: geoRe('hoàng sa|paracel'), name: 'Quần đảo Hoàng Sa (VN)', lat: 16.48, lon: 111.98 },
+  { pattern: geoRe('trường sa|spratly|song tử tây|sinh tồn'), name: 'Quần đảo Trường Sa (VN)', lat: 9.95, lon: 113.85 },
+  { pattern: geoRe('biển đông|south china sea|vịnh bắc bộ|tonkin'), name: 'Biển Đông', lat: 14.5, lon: 112.0 },
+  { pattern: geoRe('hà nội|hanoi'), name: 'Hà Nội, Việt Nam', lat: 21.0285, lon: 105.8542 },
+  { pattern: geoRe('tp\\.?\\s*hcm|hồ chí minh|ho chi minh|saigon|sài gòn'), name: 'TP.HCM, Việt Nam', lat: 10.7769, lon: 106.7009 },
+  { pattern: geoRe('đà nẵng|da nang'), name: 'Đà Nẵng, Việt Nam', lat: 16.0544, lon: 108.2022 },
+  { pattern: geoRe('hải phòng|hai phong'), name: 'Hải Phòng, Việt Nam', lat: 20.8449, lon: 106.6881 },
+  { pattern: geoRe('quảng ninh|quang ninh|hạ long|ha long|móng cái|mong cai'), name: 'Quảng Ninh, Việt Nam', lat: 20.9599, lon: 107.0425 },
+  { pattern: geoRe('lạng sơn|lang son|hữu nghị'), name: 'Lạng Sơn, Việt Nam', lat: 21.8537, lon: 106.7615 },
+  { pattern: geoRe('khánh hòa|khanh hoa|cam ranh|nha trang'), name: 'Khánh Hòa / Cam Ranh, Việt Nam', lat: 11.9981, lon: 109.2194 },
+  { pattern: geoRe('phú quốc|phu quoc'), name: 'Phú Quốc, Việt Nam', lat: 10.2289, lon: 103.9572 },
+  { pattern: geoRe('cần thơ|can tho|đồng bằng sông cửu long|đbscl|sông hậu|mekong'), name: 'Cần Thơ · ĐBSCL, Việt Nam', lat: 10.0452, lon: 105.7469 },
+  { pattern: geoRe('việt nam|vietnam|vn-index|nhnn'), name: 'Việt Nam', lat: 16.0, lon: 107.8 },
+  { pattern: geoRe('hormuz'), name: 'Strait of Hormuz', lat: 26.5, lon: 56.5 },
+  { pattern: geoRe('red sea|biển đỏ|bab el-mandeb|houthi|yemen'), name: 'Biển Đỏ / Bab el-Mandeb', lat: 14.5, lon: 42.5 },
+  { pattern: geoRe('suez'), name: 'Kênh đào Suez', lat: 30.5, lon: 32.3 },
+  { pattern: geoRe('malacca'), name: 'Eo biển Malacca', lat: 2.5, lon: 101.5 },
+  { pattern: geoRe('singapore strait|eo biển singapore'), name: 'Eo biển Singapore', lat: 1.22, lon: 103.92 },
+  { pattern: geoRe('sunda strait|eo biển sunda|lombok strait|eo biển lombok|makassar strait'), name: 'Eo biển Sunda / Lombok', lat: -6.1, lon: 105.85 },
+  { pattern: geoRe('luzon strait|eo biển luzon|bashi channel'), name: 'Eo biển Luzon', lat: 20.5, lon: 121.5 },
+  { pattern: geoRe('natuna'), name: 'Biển Natuna (Indonesia)', lat: 4.0, lon: 108.2 },
+  { pattern: geoRe('taiwan|đài loan|taipei|đài bắc|tsmc'), name: 'Đài Loan', lat: 24.0, lon: 120.8 },
+  { pattern: geoRe('ukraine|kyiv|kiev|kharkiv|odesa|crimea|zaporizhzhia|donetsk'), name: 'Ukraine', lat: 49.0, lon: 31.4 },
+  { pattern: geoRe('gaza|israel|tel aviv|jerusalem|lebanon|beirut|hezbollah|syria|damascus'), name: 'Trung Đông / Levant', lat: 31.8, lon: 35.0 },
+  { pattern: geoRe('iran|tehran|natanz'), name: 'Iran', lat: 32.4, lon: 53.7 },
+  { pattern: geoRe('russia|moscow|nga|kremlin'), name: 'Nga (Moscow)', lat: 55.75, lon: 37.62 },
+  { pattern: geoRe('north korea|triều tiên|pyongyang|bình nhưỡng'), name: 'Triều Tiên', lat: 39.03, lon: 125.75 },
+  { pattern: geoRe('south korea|hàn quốc|seoul'), name: 'Hàn Quốc', lat: 37.56, lon: 126.98 },
+  { pattern: geoRe('japan|nhật bản|tokyo|boj|nikkei'), name: 'Nhật Bản', lat: 35.68, lon: 139.76 },
+  { pattern: geoRe('china|trung quốc|beijing|bắc kinh|shanghai|thượng hải'), name: 'Trung Quốc', lat: 35.86, lon: 104.19 },
+  { pattern: geoRe('philippines|manila|luzon|subic|palawan'), name: 'Philippines', lat: 14.6, lon: 120.98 },
+  { pattern: geoRe('singapore'), name: 'Singapore', lat: 1.35, lon: 103.82 },
+  { pattern: geoRe('malaysia|kuala lumpur|putrajaya|johor|penang'), name: 'Malaysia', lat: 3.14, lon: 101.69 },
+  { pattern: geoRe('indonesia|jakarta|nusantara|surabaya'), name: 'Indonesia', lat: -6.2, lon: 106.82 },
+  { pattern: geoRe('thailand|thái lan|bangkok|phuket'), name: 'Thái Lan', lat: 13.75, lon: 100.5 },
+  { pattern: geoRe('campuchia|cambodia|phnom penh|phnôm pênh|sihanoukville'), name: 'Campuchia', lat: 11.55, lon: 104.92 },
+  { pattern: geoRe('lào|laos|vientiane|viêng chăn|luang prabang'), name: 'Lào', lat: 17.97, lon: 102.63 },
+  { pattern: geoRe('myanmar|yangon|naypyidaw|mandalay'), name: 'Myanmar', lat: 19.76, lon: 96.07 },
+  { pattern: geoRe('brunei|bandar seri begawan'), name: 'Brunei', lat: 4.9, lon: 114.94 },
+  { pattern: geoRe('panama'), name: 'Kênh đào Panama', lat: 9.1, lon: -79.7 },
+  { pattern: geoRe('fed|federal reserve|washington|white house|pentagon|wall street|silicon valley|mỹ|hoa kỳ'), name: 'Hoa Kỳ', lat: 38.9, lon: -77.04 },
+  { pattern: geoRe('ecb|frankfurt|germany|đức|berlin'), name: 'Đức / Khu vực Euro', lat: 50.11, lon: 8.68 },
+  { pattern: geoRe('france|pháp|paris'), name: 'Pháp', lat: 48.85, lon: 2.35 },
+  { pattern: geoRe('uk|britain|london|anh'), name: 'Vương quốc Anh', lat: 51.51, lon: -0.12 },
+  { pattern: geoRe('india|ấn độ|new delhi|mumbai'), name: 'Ấn Độ', lat: 20.59, lon: 78.96 },
 ];
 
 // A match report is not an event at a place worth plotting.
@@ -49,9 +64,10 @@ const SPORTS_HEADLINE_RE =
   /(?<!\p{L})(?:U1[5-9]|U2[0-3]|HCV|HCB|HCĐ|V-?League|World Cup|SEA Games|bóng đá|bóng chuyền|taekwondo|karate|cầu thủ|trận đấu|vòng đấu|bàn thắng|huy chương|football|soccer|premier league)(?!\p{L})/iu;
 
 export function matchGeoLocation(text: string): { name: string; lat: number; lon: number } | null {
-  if (!text || SPORTS_HEADLINE_RE.test(text)) return null;
+  const normalized = text ? text.normalize('NFC') : '';
+  if (!normalized || SPORTS_HEADLINE_RE.test(normalized)) return null;
   for (const rule of GEO_GAZETTEER) {
-    if (rule.pattern.test(text)) {
+    if (rule.pattern.test(normalized)) {
       return { name: rule.name, lat: rule.lat, lon: rule.lon };
     }
   }

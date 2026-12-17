@@ -12,6 +12,12 @@ const NOAA_NHC_FEEDS = [
   'https://www.nhc.noaa.gov/index-at.xml',
   'https://www.nhc.noaa.gov/index-ep.xml',
 ] as const;
+const JMA_TYPHOON_URL = 'https://www.jma.go.jp/bosai/typhoon/data/targetTc.json';
+const JTWC_CYCLONE_RSS_URL = 'https://www.metoc.navy.mil/jtwc/rss/jtwc.rss';
+const HKO_FND_URL =
+  'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=en';
+const WHO_DON_URL =
+  'https://www.who.int/api/news/diseaseoutbreaknews?sf_provider=dynamicProvider372&sf_culture=en&$top=8&$orderby=PublicationDateAndTime%20desc';
 const NASA_FIRMS_SEA_MODIS_URL =
   'https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_SouthEast_Asia_24h.csv';
 const WILDFIRE_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
@@ -478,52 +484,489 @@ export function parseNoaaNhcCycloneRss(xml: string, now = Date.now()): GeoPointF
   return out;
 }
 
+export function normalizeJmaTyphoons(payload: unknown, now = Date.now()): GeoPointFeature[] {
+  if (!Array.isArray(payload)) return [];
+  const out: GeoPointFeature[] = [];
+
+  for (const raw of payload) {
+    if (!raw || typeof raw !== 'object') continue;
+    const obj = raw as Record<string, unknown>;
+    const tcId = String(obj.tropicalCycloneId ?? obj.id ?? obj.tcId ?? '').trim();
+    const rawName = String(obj.enName ?? obj.name ?? obj.typhoonName ?? '').trim();
+    if (!tcId && !rawName) continue;
+
+    const rawLat = Number(obj.lat ?? obj.latitude ?? (Array.isArray(obj.center) ? obj.center[0] : Number.NaN));
+    const rawLon = Number(obj.lon ?? obj.longitude ?? obj.lng ?? (Array.isArray(obj.center) ? obj.center[1] : Number.NaN));
+    const hasCoords =
+      Number.isFinite(rawLat) &&
+      Number.isFinite(rawLon) &&
+      Math.abs(rawLat) <= 90 &&
+      Math.abs(rawLon) <= 180;
+    const lat = hasCoords ? rawLat : 18.0;
+    const lon = hasCoords ? rawLon : 118.0;
+
+    const pressureNum = Number(obj.pressure ?? obj.centralPressure ?? Number.NaN);
+    const windNum = Number(obj.maxWind ?? obj.wind ?? obj.maxWindSpeed ?? Number.NaN);
+    const pressure = Number.isFinite(pressureNum) && pressureNum > 0 ? pressureNum : undefined;
+    const maxWind = Number.isFinite(windNum) && windNum > 0 ? windNum : undefined;
+
+    const rawTs = String(obj.issueTime ?? obj.validTime ?? obj.datetime ?? obj.updated ?? '').trim();
+    const parsedTs = rawTs ? Date.parse(rawTs) : Number.NaN;
+    const timestamp = Number.isFinite(parsedTs) ? parsedTs : now;
+
+    const isTyphoonStrength =
+      (pressure !== undefined && pressure <= 975) || (maxWind !== undefined && maxWind >= 64);
+    const cleanName = sanitizeSeaSovereigntyText(decodeHtmlEntities(rawName || tcId));
+    const detailParts = [
+      'JMA Tây Bắc TBD',
+      hasCoords ? `Tâm ${lat.toFixed(1)}°N, ${lon.toFixed(1)}°E` : 'Khu vực Tây Bắc TBD / Biển Đông',
+      pressure !== undefined ? `${pressure} hPa` : '',
+      maxWind !== undefined ? `Gió cực đại ${maxWind}` : '',
+    ].filter(Boolean);
+
+    out.push({
+      id: `jma:${(tcId || cleanName).toLowerCase().replace(/\s+/g, '-')}`,
+      layer: 'natural',
+      title: /\b(typhoon|storm|depression|bão)\b/i.test(cleanName)
+        ? cleanName
+        : `Bão Tây Bắc TBD: ${cleanName}`,
+      subtitle: detailParts.join(' · '),
+      category: 'severeStorms',
+      severity: isTyphoonStrength ? 'critical' : 'high',
+      lat,
+      lon,
+      timestamp,
+      source: 'JMA Typhoon',
+      url:
+        sanitizeHttpUrl(obj.url) ??
+        'https://www.jma.go.jp/bosai/map.html#contents=typhoon&lang=en',
+      magnitude: maxWind,
+      meta: {
+        provider: 'JMA',
+        cycloneId: tcId || null,
+        cycloneName: cleanName || null,
+        pressureHpa: pressure ?? null,
+        maxWind: maxWind ?? null,
+      },
+    });
+  }
+
+  return out;
+}
+
+export function parseJtwcCycloneRss(xml: string, now = Date.now()): GeoPointFeature[] {
+  if (!xml) return [];
+  const items = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)];
+  const out: GeoPointFeature[] = [];
+  const seenIds = new Set<string>();
+
+  const readXmlField = (block: string, tag: string): string => {
+    const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+    if (!m) return '';
+    const unwrapped = m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, '$1');
+    return decodeHtmlEntities(unwrapped).trim();
+  };
+
+  for (const m of items) {
+    const block = m[1];
+    const rawTitle = readXmlField(block, 'title').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const rawDescHtml = readXmlField(block, 'description');
+    const plainDesc = rawDescHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const combined = `${rawTitle} ${plainDesc}`.trim();
+    if (!combined) continue;
+
+    if (/no\s+(?:current(?:ly)?|active)\s+tropical|currently\s+no\s+(?:active\s+)?tropical/i.test(combined)) {
+      continue;
+    }
+
+    const windMatch = combined.match(/(\d{2,3})\s*(?:kt|knots)\b/i);
+    const windKt = windMatch ? Number(windMatch[1]) : undefined;
+    const isMajor =
+      /\b(?:super\s+typhoon|category\s*[345])\b/i.test(combined) ||
+      (windKt !== undefined && windKt >= 96);
+
+    if ((/\bSH\s*\d{2}\b/i.test(combined) || /^Southern Hemisphere\b/i.test(rawTitle)) && !isMajor) {
+      continue;
+    }
+
+    // Ignore pure basin-header items that do not actually contain an active warning/cyclone
+    if (
+      !/\b(?:typhoon|tropical\s+(?:cyclone|storm|depression)|super\s+typhoon|warning\s*#?\s*\d+|(?:WP|IO|SH)\s*\d{2}|\d{2}[WAB])\b/i.test(
+        combined,
+      )
+    ) {
+      continue;
+    }
+
+    const coordMatch = combined.match(
+      /(\d+(?:\.\d+)?)\s*°?\s*([NS])[\s,/]+(\d+(?:\.\d+)?)\s*°?\s*([EW])/i,
+    );
+    let lat = 16.5;
+    let lon = 114.5;
+    if (coordMatch) {
+      const parsedLat = Number(coordMatch[1]) * (coordMatch[2].toUpperCase() === 'S' ? -1 : 1);
+      const parsedLon = Number(coordMatch[3]) * (coordMatch[4].toUpperCase() === 'W' ? -1 : 1);
+      if (
+        Number.isFinite(parsedLat) &&
+        Number.isFinite(parsedLon) &&
+        Math.abs(parsedLat) <= 90 &&
+        Math.abs(parsedLon) <= 180
+      ) {
+        lat = parsedLat;
+        lon = parsedLon;
+      }
+    } else if (/\b(?:IO\s*\d{2}|\d{2}[AB]|north indian|bay of bengal|arabian sea)\b/i.test(combined)) {
+      lat = 15.0;
+      lon = 88.0;
+    } else if (/\bSH\s*\d{2}\b/i.test(combined)) {
+      lat = -16.0;
+      lon = 120.0;
+    }
+
+    const hrefMatch = rawDescHtml.match(/href=["']([^"']+)["']/i);
+    const link =
+      sanitizeHttpUrl(readXmlField(block, 'link')) ??
+      sanitizeHttpUrl(hrefMatch?.[1], 'https://www.metoc.navy.mil/jtwc/') ??
+      'https://www.metoc.navy.mil/jtwc/jtwc.html';
+
+    const pubDate = readXmlField(block, 'pubDate');
+    const parsedTs = pubDate ? parseFeedDate(pubDate) : Number.NaN;
+    const timestamp = Number.isFinite(parsedTs) ? parsedTs : now;
+
+    const cleanTitle = sanitizeSeaSovereigntyText(rawTitle || 'JTWC Tropical Cyclone Warning');
+    const cleanDesc = sanitizeSeaSovereigntyText(plainDesc);
+    const idSlug = cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const id = `jtwc:${idSlug || `${lat.toFixed(1)}-${lon.toFixed(1)}`}`;
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const isCritical =
+      /\b(?:super\s+typhoon|typhoon)\b/i.test(combined) || (windKt !== undefined && windKt >= 64);
+
+    out.push({
+      id,
+      layer: 'natural',
+      title: cleanTitle,
+      subtitle: cleanDesc ? `JTWC · ${cleanDesc.slice(0, 180)}` : `JTWC · Tâm ${lat.toFixed(1)}°, ${lon.toFixed(1)}°`,
+      category: 'severeStorms',
+      severity: isCritical ? 'critical' : 'high',
+      lat,
+      lon,
+      timestamp,
+      source: 'JTWC',
+      url: link,
+      ...(windKt !== undefined ? { magnitude: windKt } : {}),
+      meta: {
+        provider: 'JTWC',
+        maxWindKt: windKt ?? null,
+      },
+    });
+  }
+
+  return out;
+}
+
+export function normalizeHkoCycloneSituation(
+  payload: unknown,
+  now = Date.now(),
+): GeoPointFeature[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const obj = payload as Record<string, unknown>;
+  const rawSituation = typeof obj.generalSituation === 'string' ? obj.generalSituation.trim() : '';
+  if (!rawSituation) return [];
+
+  if (
+    !/\b(tropical cyclone|typhoon|severe tropical storm|tropical depression|super typhoon)\b/i.test(
+      rawSituation,
+    ) ||
+    /\bno\s+(?:active\s+)?tropical\s+cyclone\b/i.test(rawSituation)
+  ) {
+    return [];
+  }
+
+  const cleanSituation = sanitizeSeaSovereigntyText(decodeHtmlEntities(rawSituation));
+  const updateRaw = typeof obj.updateTime === 'string' ? Date.parse(obj.updateTime) : Number.NaN;
+  const timestamp = Number.isFinite(updateRaw) ? updateRaw : now;
+  const isCritical = /\b(super typhoon|typhoon|severe tropical storm)\b/i.test(rawSituation);
+
+  return [
+    {
+      id: 'hko:scs-cyclone-situation',
+      layer: 'natural',
+      title: `HKO Biển Đông: ${cleanSituation.slice(0, 110)}${cleanSituation.length > 110 ? '…' : ''}`,
+      subtitle: `Đài Khí tượng Hồng Kông (HKO) · ${cleanSituation}`,
+      category: 'severeStorms',
+      severity: isCritical ? 'critical' : 'high',
+      lat: 19.5,
+      lon: 114.2,
+      timestamp,
+      source: 'HKO',
+      url: 'https://www.hko.gov.hk/en/wxinfo/currwx/tc.htm',
+      meta: {
+        provider: 'HKO',
+        generalSituation: cleanSituation,
+      },
+    },
+  ];
+}
+
+const WHO_COUNTRY_COORDS: ReadonlyArray<{
+  pattern: RegExp;
+  country: string;
+  lat: number;
+  lon: number;
+  isRegional?: boolean;
+}> = [
+  { pattern: /\b(?:viet\s*nam|vietnam)\b/i, country: 'Việt Nam', lat: 16.05, lon: 108.0, isRegional: true },
+  { pattern: /\bcambodia\b/i, country: 'Campuchia', lat: 11.55, lon: 104.92, isRegional: true },
+  { pattern: /\b(?:lao\s+people'?s\s+democratic\s+republic|laos|lao\s+pdr)\b/i, country: 'Lào', lat: 17.97, lon: 102.63, isRegional: true },
+  { pattern: /\bthailand\b/i, country: 'Thái Lan', lat: 13.75, lon: 100.5, isRegional: true },
+  { pattern: /\bmyanmar\b/i, country: 'Myanmar', lat: 19.76, lon: 96.07, isRegional: true },
+  { pattern: /\bmalaysia\b/i, country: 'Malaysia', lat: 3.14, lon: 101.69, isRegional: true },
+  { pattern: /\bsingapore\b/i, country: 'Singapore', lat: 1.35, lon: 103.82, isRegional: true },
+  { pattern: /\bindonesia\b/i, country: 'Indonesia', lat: -6.2, lon: 106.82, isRegional: true },
+  { pattern: /\bphilippines\b/i, country: 'Philippines', lat: 14.6, lon: 120.98, isRegional: true },
+  { pattern: /\bbrunei\b/i, country: 'Brunei', lat: 4.9, lon: 114.94, isRegional: true },
+  { pattern: /\btimor-leste\b/i, country: 'Timor-Leste', lat: -8.55, lon: 125.56, isRegional: true },
+  { pattern: /\bhong\s+kong\b/i, country: 'Hong Kong', lat: 22.32, lon: 114.17, isRegional: true },
+  { pattern: /\btaiwan\b/i, country: 'Đài Loan', lat: 23.8, lon: 121.0, isRegional: true },
+  { pattern: /\bchina\b/i, country: 'Trung Quốc', lat: 35.86, lon: 104.19, isRegional: true },
+  { pattern: /\bjapan\b/i, country: 'Nhật Bản', lat: 35.68, lon: 139.76 },
+  { pattern: /\b(?:republic\s+of\s+korea|south\s+korea)\b/i, country: 'Hàn Quốc', lat: 37.56, lon: 126.98 },
+  { pattern: /\bindia\b/i, country: 'Ấn Độ', lat: 20.59, lon: 78.96 },
+  { pattern: /\bbangladesh\b/i, country: 'Bangladesh', lat: 23.68, lon: 90.35 },
+  { pattern: /\bpakistan\b/i, country: 'Pakistan', lat: 30.38, lon: 69.35 },
+  { pattern: /\baustralia\b/i, country: 'Úc', lat: -25.27, lon: 133.78 },
+  { pattern: /\b(?:democratic\s+republic\s+of\s+the\s+congo|dr\s+congo|\bdrc\b)\b/i, country: 'CHDC Congo', lat: -4.04, lon: 21.76 },
+  { pattern: /\brwanda\b/i, country: 'Rwanda', lat: -1.94, lon: 29.87 },
+  { pattern: /\buganda\b/i, country: 'Uganda', lat: 1.37, lon: 32.29 },
+  { pattern: /\bburundi\b/i, country: 'Burundi', lat: -3.37, lon: 29.92 },
+  { pattern: /\bkenya\b/i, country: 'Kenya', lat: -0.02, lon: 37.91 },
+  { pattern: /\b(?:united\s+republic\s+of\s+tanzania|tanzania)\b/i, country: 'Tanzania', lat: -6.37, lon: 34.89 },
+  { pattern: /\bethiopia\b/i, country: 'Ethiopia', lat: 9.15, lon: 40.49 },
+  { pattern: /\bsudan\b/i, country: 'Sudan', lat: 15.5, lon: 32.56 },
+  { pattern: /\bnigeria\b/i, country: 'Nigeria', lat: 9.08, lon: 8.68 },
+  { pattern: /\bghana\b/i, country: 'Ghana', lat: 7.95, lon: -1.02 },
+  { pattern: /\bguinea\b/i, country: 'Guinea', lat: 9.95, lon: -9.7 },
+  { pattern: /\bsouth\s+africa\b/i, country: 'Nam Phi', lat: -30.56, lon: 22.94 },
+  { pattern: /\bsaudi\s+arabia\b/i, country: 'Ả Rập Xê Út', lat: 23.89, lon: 45.08 },
+  { pattern: /\bunited\s+arab\s+emirates\b/i, country: 'UAE', lat: 23.42, lon: 53.85 },
+  { pattern: /\bqatar\b/i, country: 'Qatar', lat: 25.35, lon: 51.18 },
+  { pattern: /\boman\b/i, country: 'Oman', lat: 21.47, lon: 55.98 },
+  { pattern: /\biran\b/i, country: 'Iran', lat: 32.43, lon: 53.69 },
+  { pattern: /\biraq\b/i, country: 'Iraq', lat: 33.22, lon: 43.68 },
+  { pattern: /\byemen\b/i, country: 'Yemen', lat: 15.55, lon: 48.52 },
+  { pattern: /\b(?:united\s+states(?:\s+of\s+america)?|\busa\b)\b/i, country: 'Hoa Kỳ', lat: 38.9, lon: -77.04 },
+  { pattern: /\bcanada\b/i, country: 'Canada', lat: 45.42, lon: -75.7 },
+  { pattern: /\bmexico\b/i, country: 'Mexico', lat: 23.63, lon: -102.55 },
+  { pattern: /\bbrazil\b/i, country: 'Brazil', lat: -14.24, lon: -51.93 },
+  { pattern: /\bargentina\b/i, country: 'Argentina', lat: -38.42, lon: -63.62 },
+  { pattern: /\b(?:united\s+kingdom|great\s+britain)\b/i, country: 'Vương quốc Anh', lat: 51.51, lon: -0.12 },
+  { pattern: /\bfrance\b/i, country: 'Pháp', lat: 48.85, lon: 2.35 },
+  { pattern: /\bgermany\b/i, country: 'Đức', lat: 52.52, lon: 13.4 },
+];
+
+function geolocateWhoOutbreakTitle(title: string): {
+  country: string;
+  lat: number;
+  lon: number;
+  isRegional: boolean;
+} {
+  if (!/\bglobal\b/i.test(title)) {
+    for (const entry of WHO_COUNTRY_COORDS) {
+      if (entry.pattern.test(title)) {
+        return {
+          country: entry.country,
+          lat: entry.lat,
+          lon: entry.lon,
+          isRegional: Boolean(entry.isRegional),
+        };
+      }
+    }
+  }
+  // Geneva WHO Headquarters fallback when global or unspecified
+  return { country: 'Toàn cầu (WHO Geneva)', lat: 46.23, lon: 6.13, isRegional: false };
+}
+
+export function normalizeWhoDiseaseOutbreaks(
+  payload: unknown,
+  now = Date.now(),
+): GeoPointFeature[] {
+  const rows = Array.isArray((payload as { value?: unknown })?.value)
+    ? ((payload as { value: unknown[] }).value)
+    : [];
+  const out: GeoPointFeature[] = [];
+
+  for (const row of rows.slice(0, 10)) {
+    if (!row || typeof row !== 'object') continue;
+    const item = row as Record<string, unknown>;
+    const rawTitle = decodeHtmlEntities(
+      String(item.Title ?? '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' '),
+    ).trim();
+    if (!rawTitle) continue;
+
+    const urlName = String(item.UrlName ?? '').trim().replace(/^\/+/, '');
+    const url =
+      (urlName
+        ? sanitizeHttpUrl(
+            `https://www.who.int/emergencies/disease-outbreak-news/item/${encodeURI(urlName)}`,
+          )
+        : undefined) ?? 'https://www.who.int/emergencies/disease-outbreak-news';
+
+    const rawSummary = decodeHtmlEntities(
+      String(item.Summary ?? item.Overview ?? '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' '),
+    ).trim();
+    const cleanTitle = sanitizeSeaSovereigntyText(rawTitle);
+    const cleanSummary = sanitizeSeaSovereigntyText(rawSummary).slice(0, 260);
+
+    const pubRaw = item.PublicationDateAndTime
+      ? Date.parse(String(item.PublicationDateAndTime))
+      : Number.NaN;
+    const timestamp = Number.isFinite(pubRaw) ? pubRaw : now;
+    const geo = geolocateWhoOutbreakTitle(rawTitle);
+    const isHighPriority =
+      geo.isRegional ||
+      /\b(ebola|marburg|nipah|avian influenza|h5n1|mers|mpox|cholera|plague|lassa)\b/i.test(rawTitle);
+
+    const itemId = String(item.UrlName ?? item.Id ?? cleanTitle.toLowerCase().replace(/\s+/g, '-')).trim();
+
+    out.push({
+      id: `who:${itemId}`,
+      layer: 'natural',
+      title: cleanTitle,
+      subtitle: cleanSummary
+        ? `WHO DON · ${geo.country} · ${cleanSummary}`
+        : `WHO Disease Outbreak News · ${geo.country}`,
+      category: 'natural',
+      severity: isHighPriority ? 'high' : 'medium',
+      lat: geo.lat,
+      lon: geo.lon,
+      timestamp,
+      source: 'WHO DON',
+      url,
+      meta: {
+        eventType: 'disease_outbreak',
+        source: 'WHO DON',
+        url,
+        summary: cleanSummary || null,
+        country: geo.country,
+      },
+    });
+  }
+
+  return out;
+}
+
 export async function fetchNaturalEvents(): Promise<GeoPointFeature[]> {
   const now = Date.now();
-  const [eonetRes, gdacsRes, firmsRes, nwsRes, ...nhcResults] = await Promise.allSettled([
+  const [
+    eonetRes,
+    gdacsRes,
+    firmsRes,
+    nwsRes,
+    jmaFeatures,
+    jtwcFeatures,
+    hkoFeatures,
+    whoFeatures,
+    ...nhcResults
+  ] = await Promise.all([
     fetchJsonWithTimeout<EonetPayload>(EONET_URL, {
       timeoutMs: 12_000,
       retries: 1,
       userAgent: NAMED_APP_UA,
-    }).then((data) => normalizeEonetEvents(data, now)),
+    })
+      .then((data) => normalizeEonetEvents(data, now))
+      .then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason) => ({ status: 'rejected' as const, reason }),
+      ),
     fetchJsonWithTimeout<GdacsPayload>(GDACS_MAP_URL, {
       timeoutMs: 35_000,
       retries: 1,
       // Named application UA avoids GDACS F5 HTML challenge
       userAgent: NAMED_APP_UA,
-    }).then((data) => normalizeGdacsEvents(data, now)),
-    fetchNasaFirmsHotspots(now),
+    })
+      .then((data) => normalizeGdacsEvents(data, now))
+      .then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason) => ({ status: 'rejected' as const, reason }),
+      ),
+    fetchNasaFirmsHotspots(now).then(
+      (value) => ({ status: 'fulfilled' as const, value }),
+      (reason) => ({ status: 'rejected' as const, reason }),
+    ),
     fetchJsonWithTimeout<NwsAlertsGeoJsonPayload>(NWS_SEVERE_ALERTS_URL, {
       timeoutMs: 10_000,
       retries: 0,
       userAgent: '(WorldMonitorVN/1.0, contact@worldmonitor.vn)',
       headers: { Accept: 'application/geo+json' },
-    }).then((data) => normalizeNwsWeatherAlerts(data, now, 16)),
-    ...NOAA_NHC_FEEDS.map((url) =>
-      fetchTextWithTimeout(url, { timeoutMs: 8_000, retries: 0, userAgent: NAMED_APP_UA }).then(
-        (r) => parseNoaaNhcCycloneRss(r.text, now),
+    })
+      .then((data) => normalizeNwsWeatherAlerts(data, now, 16))
+      .then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason) => ({ status: 'rejected' as const, reason }),
       ),
+    fetchJsonWithTimeout<unknown>(JMA_TYPHOON_URL, {
+      timeoutMs: 8_000,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+    })
+      .then((data) => normalizeJmaTyphoons(data, now))
+      .catch(() => [] as GeoPointFeature[]),
+    fetchTextWithTimeout(JTWC_CYCLONE_RSS_URL, {
+      timeoutMs: 8_000,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+    })
+      .then((r) => parseJtwcCycloneRss(r.text, now))
+      .catch(() => [] as GeoPointFeature[]),
+    fetchJsonWithTimeout<unknown>(HKO_FND_URL, {
+      timeoutMs: 8_000,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+    })
+      .then((data) => normalizeHkoCycloneSituation(data, now))
+      .catch(() => [] as GeoPointFeature[]),
+    fetchJsonWithTimeout<unknown>(WHO_DON_URL, {
+      timeoutMs: 9_000,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+    })
+      .then((data) => normalizeWhoDiseaseOutbreaks(data, now))
+      .catch(() => [] as GeoPointFeature[]),
+    ...NOAA_NHC_FEEDS.map((url) =>
+      fetchTextWithTimeout(url, { timeoutMs: 8_000, retries: 0, userAgent: NAMED_APP_UA })
+        .then((r) => parseNoaaNhcCycloneRss(r.text, now))
+        .catch(() => [] as GeoPointFeature[]),
     ),
   ]);
+
+  const extraFeatures: GeoPointFeature[] = [
+    ...jmaFeatures,
+    ...jtwcFeatures,
+    ...hkoFeatures,
+    ...whoFeatures,
+    ...nhcResults.flat(),
+  ];
 
   if (
     eonetRes.status === 'rejected' &&
     gdacsRes.status === 'rejected' &&
     firmsRes.status === 'rejected' &&
-    nwsRes.status === 'rejected'
+    nwsRes.status === 'rejected' &&
+    extraFeatures.length === 0
   ) {
     throw new Error(
       `Natural event sources failed: EONET=${eonetRes.reason?.message ?? eonetRes.reason}; GDACS=${gdacsRes.reason?.message ?? gdacsRes.reason}`,
     );
   }
 
-  const nhcFeatures: GeoPointFeature[] = [];
-  for (const r of nhcResults) {
-    if (r.status === 'fulfilled') nhcFeatures.push(...r.value);
-  }
-
   const merged = [
-    ...nhcFeatures,
+    ...extraFeatures,
     ...(gdacsRes.status === 'fulfilled' ? gdacsRes.value : []),
     ...(nwsRes.status === 'fulfilled' ? nwsRes.value : []),
     ...(eonetRes.status === 'fulfilled' ? eonetRes.value : []),

@@ -1,6 +1,10 @@
 import { parseFeedDate } from '../lib/feed-date';
 import { XMLParser } from 'fast-xml-parser';
 import { attachEnsembles, fetchMultiModelForecasts } from './forecast-ensemble';
+import {
+  fetchVietnamAirportMetars,
+  fetchVietnamReservoirs,
+} from './vietnam-reservoirs-metar';
 import type {
   AqiBand,
   GeoPointFeature,
@@ -46,7 +50,15 @@ export const VIETNAM_STATIONS: readonly VietnamStationDef[] = [
   { id: 'vn-haiphong', name: 'Hải Phòng · VBB', region: 'mainland', lat: 20.8449, lon: 106.6881 },
   { id: 'vn-hoang-sa', name: 'QĐ. Hoàng Sa', region: 'maritime', lat: 16.53, lon: 111.62 },
   { id: 'vn-truong-sa', name: 'QĐ. Trường Sa', region: 'maritime', lat: 8.64, lon: 111.92 },
-  { id: 'vn-cantho', name: 'Cần Thơ · ĐBSCL', region: 'mainland', lat: 10.0452, lon: 105.7469 },
+  {
+    id: 'vn-cantho',
+    name: 'Cần Thơ · ĐBSCL',
+    region: 'mainland',
+    lat: 10.0452,
+    lon: 105.7469,
+    riverLat: 10.05,
+    riverLon: 105.78,
+  },
   { id: 'vn-camau', name: 'Mũi Cà Mau', region: 'mainland', lat: 8.814, lon: 105.033 },
   { id: 'vn-nhatrang', name: 'Nha Trang', region: 'mainland', lat: 12.2388, lon: 109.1967 },
   { id: 'vn-pleiku', name: 'Pleiku · Tây Nguyên', region: 'mainland', lat: 13.9833, lon: 108.0 },
@@ -108,9 +120,11 @@ export function normalizeRiverDischarge(payload: unknown): NonNullable<VietnamEn
   if (!Array.isArray(payload)) return [];
   const hcmc = VIETNAM_STATIONS[0];
   const hanoi = VIETNAM_STATIONS[1];
+  const cantho = VIETNAM_STATIONS.find((s) => s.id === 'vn-cantho');
   const cities = [
     { city: 'TP.HCM', lat: hcmc.riverLat ?? hcmc.lat, lon: hcmc.riverLon ?? hcmc.lon },
     { city: 'Hà Nội', lat: hanoi.riverLat ?? 21.06, lon: hanoi.riverLon ?? 105.86 },
+    { city: 'Cần Thơ (Sông Hậu)', lat: cantho?.riverLat ?? 10.05, lon: cantho?.riverLon ?? 105.78 },
   ];
   return cities.flatMap(({ city, lat, lon }, index) => {
     const row = payload[index] as { latitude?: unknown; longitude?: unknown; daily?: { time?: unknown; river_discharge?: unknown } } | undefined;
@@ -450,38 +464,44 @@ export async function fetchVietnamEnvironment(
   const hcmcRiverLon = VIETNAM_STATIONS[0].riverLon ?? VIETNAM_STATIONS[0].lon;
   const hanoiRiverLat = VIETNAM_STATIONS[1].riverLat ?? 20.975;
   const hanoiRiverLon = VIETNAM_STATIONS[1].riverLon ?? 105.875;
-  const riverUrl = `https://flood-api.open-meteo.com/v1/flood?latitude=${hcmcRiverLat},${hanoiRiverLat}&longitude=${hcmcRiverLon},${hanoiRiverLon}&daily=river_discharge&forecast_days=3&timezone=Asia%2FHo_Chi_Minh`;
+  const canthoStation = VIETNAM_STATIONS.find((s) => s.id === 'vn-cantho');
+  const canthoRiverLat = canthoStation?.riverLat ?? 10.05;
+  const canthoRiverLon = canthoStation?.riverLon ?? 105.78;
+  const riverUrl = `https://flood-api.open-meteo.com/v1/flood?latitude=${hcmcRiverLat},${hanoiRiverLat},${canthoRiverLat}&longitude=${hcmcRiverLon},${hanoiRiverLon},${canthoRiverLon}&daily=river_discharge&forecast_days=3&timezone=Asia%2FHo_Chi_Minh`;
 
-  const [fcRaw, aqiRaw, marineRaw, nchmfRssText, ensembles, riverRaw] = await Promise.all([
-    fetchJsonWithTimeout<OpenMeteoForecastEntry[] | OpenMeteoForecastEntry>(forecastUrl, {
-      timeoutMs: 8_500,
-      retries: 1,
-      userAgent: NAMED_APP_UA,
-    }),
-    fetchJsonWithTimeout<OpenMeteoAqiEntry[] | OpenMeteoAqiEntry>(aqiUrl, {
-      timeoutMs: 8_000,
-      retries: 1,
-      userAgent: NAMED_APP_UA,
-    }).catch(() => [] as OpenMeteoAqiEntry[]),
-    fetchJsonWithTimeout<OpenMeteoMarineEntry[] | OpenMeteoMarineEntry>(marineUrl, {
-      timeoutMs: 8_000,
-      retries: 1,
-      userAgent: NAMED_APP_UA,
-    }).catch(() => [] as OpenMeteoMarineEntry[]),
-    fetchTextWithTimeout(NCHMF_WEATHER_RSS_URL, {
-      timeoutMs: 7_500,
-      retries: 0,
-      userAgent: DEFAULT_BROWSER_UA,
-    })
-      .then((r) => r.text)
-      .catch(() => ''),
-    // Never throws: no multi-model data simply means no ensemble line in the UI.
-    fetchMultiModelForecasts(VIETNAM_STATIONS, now),
-    fetchJsonWithTimeout<unknown>(riverUrl, { timeoutMs: 8_000, retries: 0 }).catch((error: unknown) => {
-      console.warn('[vietnam-env] Open-Meteo river forecast unavailable:', error instanceof Error ? error.message : 'unknown error');
-      return null;
-    }),
-  ]);
+  const [fcRaw, aqiRaw, marineRaw, nchmfRssText, ensembles, riverRaw, freshReservoirs, freshAirports] =
+    await Promise.all([
+      fetchJsonWithTimeout<OpenMeteoForecastEntry[] | OpenMeteoForecastEntry>(forecastUrl, {
+        timeoutMs: 8_500,
+        retries: 1,
+        userAgent: NAMED_APP_UA,
+      }),
+      fetchJsonWithTimeout<OpenMeteoAqiEntry[] | OpenMeteoAqiEntry>(aqiUrl, {
+        timeoutMs: 8_000,
+        retries: 1,
+        userAgent: NAMED_APP_UA,
+      }).catch(() => [] as OpenMeteoAqiEntry[]),
+      fetchJsonWithTimeout<OpenMeteoMarineEntry[] | OpenMeteoMarineEntry>(marineUrl, {
+        timeoutMs: 8_000,
+        retries: 1,
+        userAgent: NAMED_APP_UA,
+      }).catch(() => [] as OpenMeteoMarineEntry[]),
+      fetchTextWithTimeout(NCHMF_WEATHER_RSS_URL, {
+        timeoutMs: 7_500,
+        retries: 0,
+        userAgent: DEFAULT_BROWSER_UA,
+      })
+        .then((r) => r.text)
+        .catch(() => ''),
+      // Never throws: no multi-model data simply means no ensemble line in the UI.
+      fetchMultiModelForecasts(VIETNAM_STATIONS, now),
+      fetchJsonWithTimeout<unknown>(riverUrl, { timeoutMs: 8_000, retries: 0 }).catch((error: unknown) => {
+        console.warn('[vietnam-env] Open-Meteo river forecast unavailable:', error instanceof Error ? error.message : 'unknown error');
+        return null;
+      }),
+      fetchVietnamReservoirs(),
+      fetchVietnamAirportMetars(),
+    ]);
 
   const fcArray = Array.isArray(fcRaw) ? fcRaw : [fcRaw];
   const aqiArray = Array.isArray(aqiRaw) ? aqiRaw : [aqiRaw];
@@ -527,9 +547,27 @@ export async function fetchVietnamEnvironment(
     .filter((l) => l.usAqi !== undefined)
     .sort((a, b) => (b.usAqi ?? 0) - (a.usAqi ?? 0));
 
+  const hasFreshReservoirs = freshReservoirs.length > 0;
+  const retainedReservoirs =
+    !hasFreshReservoirs && previous?.reservoirs && previous.reservoirs.length > 0
+      ? previous.reservoirs
+      : undefined;
+  const reservoirs = hasFreshReservoirs ? freshReservoirs : retainedReservoirs;
+
+  const hasFreshAirports = freshAirports.length > 0;
+  const retainedAirports =
+    !hasFreshAirports && previous?.airports && previous.airports.length > 0
+      ? previous.airports
+      : undefined;
+  const airports = hasFreshAirports ? freshAirports : retainedAirports;
+
   return {
     locations,
     riverDischarge,
+    ...(reservoirs ? { reservoirs } : {}),
+    ...(retainedReservoirs ? { reservoirsRetained: true } : {}),
+    ...(airports ? { airports } : {}),
+    ...(retainedAirports ? { airportsRetained: true } : {}),
     alerts,
     maxSeaGustKmh,
     maxWaveHeightM: maxWaveHeightM > 0 ? maxWaveHeightM : undefined,

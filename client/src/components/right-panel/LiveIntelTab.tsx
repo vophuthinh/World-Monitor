@@ -36,6 +36,7 @@ import { TechEventsSection } from './TechEventsSection';
 import { AiForecastsSection } from './AiForecastsSection';
 import { IntelFeedsSection } from './IntelFeedsSection';
 import { PolymarketSection } from './PolymarketSection';
+import { RegionalHazardsSection } from './RegionalHazardsSection';
 import { ReserveSpace } from './shared';
 import { VietnamEnvSection } from './VietnamEnvSection';
 import { safeHref } from '../../lib/safe-href';
@@ -64,6 +65,8 @@ export interface LiveIntelTabProps {
   geopolitics: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
   gpsOutages?: GeoPointFeature[];
+  earthquakes?: GeoPointFeature[];
+  natural?: GeoPointFeature[];
   predictionFlashes: Record<string, FlashDirection>;
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
@@ -90,6 +93,8 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   geopolitics,
   cyberThreats,
   gpsOutages,
+  earthquakes,
+  natural,
   predictionFlashes,
   refreshingIds,
   onForceRefresh,
@@ -340,6 +345,14 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       {vietnamEnv && vietnamEnv.locations.length > 0 && (
         <VietnamEnvSection
           vietnamEnv={vietnamEnv}
+          onForceRefresh={onForceRefresh}
+          refreshingIds={refreshingIds}
+        />
+      )}
+      {((earthquakes && earthquakes.length > 0) || (natural && natural.length > 0)) && (
+        <RegionalHazardsSection
+          earthquakes={earthquakes}
+          natural={natural}
           onForceRefresh={onForceRefresh}
           refreshingIds={refreshingIds}
         />
