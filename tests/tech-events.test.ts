@@ -72,6 +72,12 @@ describe('tech events', () => {
     expect(parseTechEventsHtml(ld(ev({})), world, NOW)[0]).toMatchObject({ isChina: false, isMicrosoft: false });
   });
 
+  it('tags NVIDIA events by title', () => {
+    const gtc = ld(ev({ name: 'NVIDIA GTC 2027' }));
+    expect(parseTechEventsHtml(gtc, world, NOW)[0].isNvidia).toBe(true);
+    expect(parseTechEventsHtml(ld(ev({})), world, NOW)[0].isNvidia).toBe(false);
+  });
+
   it('merges duplicates, keeping the first (Vietnam page) copy, and sorts by date', () => {
     const a = parseTechEventsHtml(ld(ev({ name: 'Dup', startDate: '2026-12-25' })), vn, NOW);
     const b = parseTechEventsHtml(ld(ev({ name: 'dup', startDate: '2026-12-25', url: 'https://dev.events/d2' })), world, NOW);
@@ -104,7 +110,7 @@ describe('tech events', () => {
   it('never trims the curated Techmeme list by date', () => {
     const many = Array.from({ length: 40 }, (_, i) => ({
       id: `tm:${i}`, title: `TM ${i}`, startsAt: NOW + (i + 1) * 86_400_000, endsAt: NOW + (i + 1) * 86_400_000,
-      online: false, isVietnam: false, isChina: false, isMicrosoft: false, url: `https://techmeme.com/r2/${i}`, source: 'techmeme' as const,
+      online: false, isVietnam: false, isChina: false, isMicrosoft: false, isNvidia: false, url: `https://techmeme.com/r2/${i}`, source: 'techmeme' as const,
     }));
     expect(mergeTechEvents(many)).toHaveLength(40);
   });
