@@ -22,6 +22,7 @@ import type {
   NewsItem,
   NewsStreamStats,
   PolicyLegalSnapshot,
+  PortWatchSnapshot,
   PredictionItem,
   RegimeHistoryPoint,
   SpaceWeatherSnapshot,
@@ -29,7 +30,9 @@ import type {
   TechEventsSnapshot,
   AiBubbleSnapshot,
   AiForecastsSnapshot,
+  ForecastVerificationSummary,
   VietnamEnvSnapshot,
+  WorkstationSignalSnapshot,
 } from '@shared/types';
 import type { FlashDirection } from '../hooks/useMonitorData';
 import { LiveIntelTab } from './right-panel/LiveIntelTab';
@@ -85,6 +88,7 @@ export interface RightIntelPanelProps {
   techEvents?: TechEventsSnapshot;
   aiBubble?: AiBubbleSnapshot;
   aiForecasts?: AiForecastsSnapshot;
+  portWatch?: PortWatchSnapshot;
   policyLegal?: PolicyLegalSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
@@ -93,10 +97,14 @@ export interface RightIntelPanelProps {
   hptSourceStale?: boolean;
   aiSitrep?: AiSitrepSnapshot;
   regimeHistory?: RegimeHistoryPoint[];
+  signalIntel?: WorkstationSignalSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
   vessels: GeoPointFeature[];
   geopolitics: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
   gpsOutages?: GeoPointFeature[];
+  earthquakes?: GeoPointFeature[];
+  natural?: GeoPointFeature[];
   newsStreamStats?: NewsStreamStats;
   freshNewsIds?: ReadonlySet<string>;
   priceFlashes: Record<string, FlashDirection>;
@@ -135,6 +143,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   techEvents,
   aiBubble,
   aiForecasts,
+  portWatch,
   policyLegal,
   vietnamEnv,
   spaceWeather,
@@ -143,10 +152,14 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   hptSourceStale,
   aiSitrep,
   regimeHistory = [],
+  signalIntel,
+  forecastVerification,
   vessels,
   geopolitics,
   cyberThreats,
   gpsOutages = [],
+  earthquakes = [],
+  natural = [],
   newsStreamStats,
   freshNewsIds,
   priceFlashes,
@@ -308,6 +321,14 @@ export const RightIntelPanel = memo(function RightIntelPanel({
     [activateTabWithLru, onActiveTabChange],
   );
 
+  const handleJumpToHpt = useCallback(() => {
+    void loadHptCorporateTab();
+    startTransition(() => {
+      activateTabWithLru('hpt');
+    });
+    onActiveTabChange?.('hpt');
+  }, [activateTabWithLru, onActiveTabChange]);
+
   const hptSentimentStats = useMemo(() => {
     const list = hptIntel?.items ?? [];
     let pos = 0;
@@ -340,16 +361,34 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const intelTech = useFrozenWhenInactive(techCyber, intelActive);
   const intelVnEnv = useFrozenWhenInactive(vietnamEnv, intelActive);
   const intelSpaceWx = useFrozenWhenInactive(spaceWeather, intelActive);
+  const intelCfRadar = useFrozenWhenInactive(cloudflareRadar, intelActive);
   const intelSitrep = useFrozenWhenInactive(aiSitrep, intelActive);
+  const intelPortWatch = useFrozenWhenInactive(portWatch, intelActive);
   const intelVessels = useFrozenWhenInactive(vessels, intelActive);
   const intelGeopolitics = useFrozenWhenInactive(geopolitics, intelActive);
   const intelCyber = useFrozenWhenInactive(cyberThreats, intelActive);
   const intelGps = useFrozenWhenInactive(gpsOutages, intelActive);
+  const rawVnIndexPrice = markets.quotes.find((q) => q.symbol === 'VN-INDEX')?.price;
+  const rawUsdVndPrice =
+    markets.vnMacroPulse?.vcbSellUsdVnd ??
+    markets.quotes.find((q) => q.symbol === 'USD/VND')?.price;
+  const latestRegimePoint =
+    regimeHistory.length > 0 ? regimeHistory[regimeHistory.length - 1] : undefined;
+
+  const intelVnIndexPrice = useFrozenWhenInactive(rawVnIndexPrice, intelActive);
+  const intelUsdVndPrice = useFrozenWhenInactive(rawUsdVndPrice, intelActive);
+  const intelCompassScore = useFrozenWhenInactive(latestRegimePoint?.compassScore, intelActive);
+  const intelVnMacroScore = useFrozenWhenInactive(latestRegimePoint?.vnMacroScore, intelActive);
+  const intelSignalIntel = useFrozenWhenInactive(signalIntel, intelActive);
+  const intelForecastVerification = useFrozenWhenInactive(forecastVerification, intelActive);
+  const intelQuakes = useFrozenWhenInactive(earthquakes, intelActive);
+  const intelNatural = useFrozenWhenInactive(natural, intelActive);
 
   const techSnapshot = useFrozenWhenInactive(techCyber, techActive);
   const techAiBubble = useFrozenWhenInactive(aiBubble, techActive);
   const techCyberPts = useFrozenWhenInactive(cyberThreats, techActive);
   const techCfRadar = useFrozenWhenInactive(cloudflareRadar, techActive);
+  const techForecastVerification = useFrozenWhenInactive(forecastVerification, techActive);
 
   const firehoseNews = useFrozenWhenInactive(news, newsActive);
   const firehoseStats = useFrozenWhenInactive(newsStreamStats, newsActive);
@@ -360,11 +399,21 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const mktSnapshot = useFrozenWhenInactive(markets, marketsActive);
   const mktPredictions = useFrozenWhenInactive(predictions, marketsActive);
   const mktRegimeHistory = useFrozenWhenInactive(regimeHistory, marketsActive);
+  const mktPortWatch = useFrozenWhenInactive(portWatch, marketsActive);
+  const mktVnEnv = useFrozenWhenInactive(vietnamEnv, marketsActive);
+  const mktNews = useFrozenWhenInactive(news, marketsActive);
+  const mktHptItems = useFrozenWhenInactive(hptIntel?.items, marketsActive);
+  const mktSignalIntel = useFrozenWhenInactive(signalIntel, marketsActive);
+  const mktForecastVerification = useFrozenWhenInactive(forecastVerification, marketsActive);
   const mktVessels = useFrozenWhenInactive(vessels, marketsActive);
   const mktGeopolitics = useFrozenWhenInactive(geopolitics, marketsActive);
 
   const hptSnapshot = useFrozenWhenInactive(hptIntel, hptActive);
   const hptFrozenStats = useFrozenWhenInactive(hptSentimentStats, hptActive);
+  const hptPolicy = useFrozenWhenInactive(policyLegal, hptActive);
+  const hptTech = useFrozenWhenInactive(techCyber, hptActive);
+  const hptCfRadar = useFrozenWhenInactive(cloudflareRadar, hptActive);
+  const hptMarkets = useFrozenWhenInactive(markets, hptActive);
   const ContainerTag = fullWidth ? 'main' : 'aside';
 
   return (
@@ -375,7 +424,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
         fullWidth ? '' : 'border-l border-slate-800/95 lg:w-[454px] xl:w-[494px] 2xl:w-[548px]'
       }`}
     >
-      {/* Command Header: Live Intel · AI & ML · Tin nóng · Chính sách · Thị trường · HPT */}
+      {/* Command Header: Live Intel · Công nghệ & Cyber · Tin nóng · Chính sách · Thị trường · HPT */}
       <div className="intel-panel-tabs flex shrink-0 items-stretch border-b border-slate-800/95 bg-[#070b12]">
         <nav aria-label="Chuyên mục bảng Intel" className="grid min-w-0 flex-1 grid-cols-3 items-stretch lg:flex lg:overflow-x-auto">
         <button
@@ -404,7 +453,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           }`}
         >
           <Cpu size={13} className="shrink-0" />
-          <span>AI &amp; ML</span>
+          <span>Công nghệ &amp; Cyber</span>
         </button>
         <button
           type="button"
@@ -531,13 +580,23 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               techCyber={intelTech}
               techEvents={techEvents}
               aiForecasts={aiForecasts}
+              portWatch={intelPortWatch}
               vietnamEnv={intelVnEnv}
               spaceWeather={intelSpaceWx}
+              cloudflareRadar={intelCfRadar}
               aiSitrep={intelSitrep}
+              vnIndexPrice={intelVnIndexPrice}
+              usdVndPrice={intelUsdVndPrice}
+              compassScore={intelCompassScore}
+              vnMacroScore={intelVnMacroScore}
+              signalIntel={intelSignalIntel}
+              forecastVerification={intelForecastVerification}
               vessels={intelVessels}
               geopolitics={intelGeopolitics}
               cyberThreats={intelCyber}
               gpsOutages={intelGps}
+              earthquakes={intelQuakes}
+              natural={intelNatural}
               predictionFlashes={intelActive ? predictionFlashes : EMPTY_FLASHES}
               refreshingIds={refreshingIds}
               onForceRefresh={onForceRefresh}
@@ -546,6 +605,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               onJumpToTechCyber={handleJumpToTechCyber}
               onJumpToNews={handleJumpToNews}
               onJumpToPolicy={handleJumpToPolicy}
+              onOpenStockChart={handleJumpToMarketsStock}
             />
           </div>
         )}
@@ -562,6 +622,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 aiBubble={techAiBubble}
                 cyberThreats={techCyberPts}
                 cloudflareRadar={techCfRadar}
+                forecastVerification={techForecastVerification}
                 refreshingIds={refreshingIds}
                 onForceRefresh={onForceRefresh}
                 translateVi={translateVi}
@@ -587,6 +648,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 onToggleTranslateVi={toggleTranslateVi}
                 jumpPayload={newsJumpPayload}
                 onConsumeJump={handleConsumeNewsJump}
+                onOpenStockChart={handleJumpToMarketsStock}
               />
             </Suspense>
           </div>
@@ -605,6 +667,8 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 jumpPayload={policyJumpPayload}
                 onConsumeJump={handleConsumePolicyJump}
                 onSubViewChange={handlePolicySubViewChange}
+                onOpenStockChart={handleJumpToMarketsStock}
+                onJumpToHpt={handleJumpToHpt}
               />
             </Suspense>
           </div>
@@ -620,6 +684,12 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 markets={mktSnapshot}
                 predictions={mktPredictions}
                 regimeHistory={mktRegimeHistory}
+                portWatch={mktPortWatch}
+                vietnamEnv={mktVnEnv}
+                news={mktNews}
+                hptItems={mktHptItems}
+                signalIntel={mktSignalIntel}
+                forecastVerification={mktForecastVerification}
                 vessels={mktVessels}
                 geopolitics={mktGeopolitics}
                 priceFlashes={marketsActive ? priceFlashes : EMPTY_FLASHES}
@@ -642,6 +712,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
             <Suspense fallback={<TabLoadingFallback />}>
               <HptCorporateTab
                 hptIntel={hptSnapshot}
+                policyLegal={hptPolicy}
+                techCyber={hptTech}
+                cloudflareRadar={hptCfRadar}
+                markets={hptMarkets}
                 sourceStale={hptSourceStale}
                 sentimentStats={hptFrozenStats}
                 refreshingIds={refreshingIds}

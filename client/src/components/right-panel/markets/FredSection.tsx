@@ -8,10 +8,15 @@ export function FredSection({ markets }: {
   if (!(markets.fred && markets.fred.length > 0)) return null;
   const displayed = markets.fred.filter(
     (fm) => isUsableFredObservation(fm, Date.now()) &&
-      (fm.pillar === 'market' || fm.id === 'FEDFUNDS' || fm.id === 'T10Y2Y'),
+      (fm.pillar === 'market' || fm.id === 'FEDFUNDS' || fm.id === 'T10Y2Y' || fm.id === 'SOFR'),
   );
   if (displayed.length === 0) return null;
   const anyRetained = displayed.some((fm) => fm.retained);
+  const distinctSources = [...new Set(displayed.map((fm) => fm.source ?? 'FRED'))];
+  const providerSummary =
+    distinctSources.length === 1 && distinctSources[0] === 'FRED'
+      ? 'St. Louis Fed'
+      : distinctSources.join(' · ');
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -21,7 +26,7 @@ export function FredSection({ markets }: {
         <span
           className={`font-mono text-xs ${anyRetained ? 'text-amber-300' : 'text-slate-400'}`}
         >
-          {anyRetained ? 'St. Louis Fed · Có số giữ lại' : 'St. Louis Fed'}
+          {anyRetained ? `${providerSummary} · Có số giữ lại` : providerSummary}
         </span>
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -49,7 +54,10 @@ export function FredSection({ markets }: {
               </div>
               <div className="mt-0.5 truncate text-xs text-slate-400">{fm.subtitle}</div>
               <div className="mt-0.5 flex items-center justify-between gap-1 font-mono text-xs text-slate-400">
-                <span className="truncate">Kỳ: {fm.date}</span>
+                <span className="truncate">
+                  Kỳ: {fm.date}
+                  {fm.source && fm.source !== 'FRED' ? ` · ${fm.source}` : ''}
+                </span>
                 {fm.retained ? (
                   <span
                     title="Chuỗi này không cập nhật được ở lần quét gần nhất; đang hiển thị số giữ lại từ cache"

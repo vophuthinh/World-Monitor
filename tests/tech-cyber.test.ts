@@ -10,16 +10,26 @@ import {
 import {
   TECH_CYBER_FEEDS,
   canClusterTechStory,
+  fetchTechCyberIntelligence,
   isTechArticle,
   mergeBalancedTechItems,
+  normalizeAwsStatusData,
   normalizeAzureStatusRss,
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
+  normalizeGoogleCloudStatus,
   normalizeHuggingFaceDailyPapers,
   normalizeStatuspageSummary,
   parseGitHubTrendingHtml,
   parseTechFeedXml,
 } from '../server/collectors/tech-cyber-intel';
+import {
+  AWS_STATUS_DATA_URL,
+  AZURE_STATUS_RSS_URL,
+  GCP_STATUS_INCIDENTS_URL,
+  INFRA_STATUS_TARGETS,
+  NCA_VN_NEWS_JSON_URL,
+} from '../server/collectors/tech/feeds';
 import { azureUpdatesToRss } from '../server/collectors/tech/release-comms';
 import { loadPoliteFetch, politeFetch } from '../server/collectors/tech/polite-fetch';
 import { normalizeShodanInternetDb } from '../server/lib/ioc-scanner';
@@ -678,8 +688,7 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
 
   it('masks Microsoft product names (Azure, Foundry, Entra, Teams) during Vietnamese translation and uses active Agent Framework feed', async () => {
     const names = TECH_CYBER_FEEDS.map((f) => f.name);
-    expect(names).toContain('Release · MS Agent Framework');
-    expect(names).not.toContain('Release · MS AutoGen');
+    expect(names.some((n) => n.startsWith('Release ·'))).toBe(false);
 
     const translator = new VietnamTranslator(async (lines) =>
       // Simulate machine translator leaving XQ..Z tokens intact while translating surrounding English
@@ -728,8 +737,6 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
       'DevBlogs · .NET',
       'DevBlogs · TypeScript',
       'DevBlogs · Azure SQL',
-      'Release · MS Playwright',
-      'Release · MS GraphRAG',
       'Microsoft tại Việt Nam',
     ]) {
       expect(msNames).toContain(expected);
@@ -806,9 +813,9 @@ describe('Dedicated AI, Tech, Semiconductor & Cybersecurity Intelligence Collect
     expect(viLine).not.toContain('Nhà viết kịch');
   });
 
-  it('registers all 75 official & MVP/analyst/video Microsoft feeds with msOrigin, strips emojis/hashtags, and filters Xbox gaming & off-topic CRM promos', () => {
+  it('registers all 71 official & MVP/analyst/video Microsoft feeds with msOrigin, strips emojis/hashtags, and filters Xbox gaming & off-topic CRM promos', () => {
     const msFeeds = TECH_CYBER_FEEDS.filter((f) => f.subCategory === 'microsoft');
-    expect(msFeeds.length).toBeGreaterThanOrEqual(75);
+    expect(msFeeds.length).toBeGreaterThanOrEqual(71);
 
     // Every single Microsoft feed URL must be unique
     const msUrls = msFeeds.map((f) => f.url);
@@ -1064,5 +1071,160 @@ describe('politeFetch', () => {
     await expect(politeFetch('c', load, T0 + MIN)).rejects.toThrow('Paused');
     expect(calls).toBe(1);
     await expect(politeFetch('c', load, T0 + 3 * MIN)).rejects.toThrow('403');
+  });
+});
+
+function encodeUtf16LeWithBom(str: string): Uint8Array {
+  const out = new Uint8Array(2 + str.length * 2);
+  out[0] = 0xff;
+  out[1] = 0xfe;
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    out[2 + i * 2] = code & 0xff;
+    out[2 + i * 2 + 1] = (code >> 8) & 0xff;
+  }
+  return out;
+}
+
+describe('11-Provider Cloud / AI / Registry Infra Status Matrix', () => {
+  it('registers all 8 Statuspage v2 targets plus Azure RSS, Google Cloud incidents.json, and AWS UTF-16LE data.json (11 total)', () => {
+    const targetNames = INFRA_STATUS_TARGETS.map((t) => t.name);
+    expect(targetNames).toEqual([
+      'OpenAI',
+      'Anthropic',
+      'GitHub',
+      'Cloudflare',
+      'GroqCloud',
+      'Vercel',
+      'npm',
+      'PyPI',
+    ]);
+  });
+
+  it('normalizes Google Cloud incidents.json and AWS UTF-16LE BOM / UTF-8 data.json accurately', () => {
+    expect(
+      normalizeGoogleCloudStatus([
+        {
+          id: 'inc-old',
+          begin: '2026-12-10T00:00:00Z',
+          end: '2026-12-10T02:00:00Z',
+          external_desc: 'Resolved issue',
+          severity: 'high',
+          service_name: 'Vertex AI',
+        },
+      ]),
+    ).toEqual({
+      name: 'Google Cloud',
+      level: 'operational',
+      description: 'Operational',
+      url: 'https://status.cloud.google.com/',
+    });
+
+    const gcpDegraded = normalizeGoogleCloudStatus([
+      {
+        id: 'inc-med',
+        begin: '2026-12-17T08:00:00Z',
+        external_desc: 'Elevated latency in asia-southeast1',
+        severity: 'medium',
+        service_name: 'Google Compute Engine',
+      },
+    ]);
+    expect(gcpDegraded.level).toBe('degraded');
+    expect(gcpDegraded.url).toBe('https://status.cloud.google.com/');
+
+    const gcpMajor = normalizeGoogleCloudStatus([
+      {
+        id: 'inc-high',
+        begin: '2026-12-17T08:30:00Z',
+        end: null,
+        external_desc: 'API outage across multiple regions',
+        severity: 'high',
+        service_name: 'Cloud IAM',
+      },
+    ]);
+    expect(gcpMajor.level).toBe('outage');
+
+    // AWS UTF-16LE with BOM (0xFF 0xFE) nominal
+    const awsNominalBytes = encodeUtf16LeWithBom(JSON.stringify({ current: [], archive: [{ service_name: 'EC2' }] }));
+    expect(normalizeAwsStatusData(awsNominalBytes)).toEqual({
+      name: 'AWS',
+      level: 'operational',
+      description: 'Operational',
+      url: 'https://health.aws.amazon.com/health/status',
+    });
+
+    // AWS UTF-16LE with BOM degraded when current is non-empty
+    const awsDegradedBytes = encodeUtf16LeWithBom(
+      JSON.stringify({
+        current: [{ service_name: 'Amazon Bedrock (ap-southeast-1)', summary: 'Increased error rates' }],
+        archive: [],
+      }),
+    );
+    const awsDegraded = normalizeAwsStatusData(awsDegradedBytes);
+    expect(awsDegraded.level).toBe('degraded');
+    expect(awsDegraded.url).toBe('https://health.aws.amazon.com/health/status');
+  });
+
+  it('collects all 11 providers end-to-end in fetchTechCyberIntelligence including UTF-16LE AWS data.json', async () => {
+    const awsBytes = encodeUtf16LeWithBom(JSON.stringify({ current: [], archive: [] }));
+    const origFetch = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const u = String(input);
+        if (u === NCA_VN_NEWS_JSON_URL) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: 1,
+                slug: 'canh-bao-an-ninh-mang-2026',
+                title: 'Cảnh báo chiến dịch tấn công mạng tại Việt Nam',
+                published_time: Date.now() - 60_000,
+              },
+            ]),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        if (u === AZURE_STATUS_RSS_URL) {
+          return new Response('<rss><channel></channel></rss>', { status: 200 });
+        }
+        if (u === GCP_STATUS_INCIDENTS_URL) {
+          return new Response(JSON.stringify([]), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        if (u === AWS_STATUS_DATA_URL) {
+          return new Response(awsBytes as unknown as BodyInit, {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (INFRA_STATUS_TARGETS.some((t) => t.apiUrl === u)) {
+          return new Response(
+            JSON.stringify({ status: { indicator: 'none', description: 'All Systems Operational' } }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        return new Response('unavailable', { status: 503 });
+      }),
+    );
+
+    try {
+      const snap = await fetchTechCyberIntelligence();
+      expect(snap.infraStatus.map((s) => s.name)).toEqual([
+        'Azure',
+        'OpenAI',
+        'Anthropic',
+        'GitHub',
+        'Cloudflare',
+        'GroqCloud',
+        'Vercel',
+        'npm',
+        'PyPI',
+        'Google Cloud',
+        'AWS',
+      ]);
+    } finally {
+      globalThis.fetch = origFetch;
+      vi.unstubAllGlobals();
+    }
   });
 });

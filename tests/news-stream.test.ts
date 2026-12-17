@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CURATED_RSS_FEEDS, normalizeSignificantEarthquakeNews, parseRssFeedXml } from '../server/collectors/polymarket-news';
+import { CURATED_RSS_FEEDS, normalizeSignificantEarthquakeNews, parseRssFeedXml, selectNewsWindow } from '../server/collectors/polymarket-news';
 import {
   VietnamTranslator,
   isLikelyVietnamese,
@@ -230,5 +230,22 @@ describe('Unified OSINT Realtime News Stream & Auto-Vietnamese Translator', () =
     expect(hn[0].category).toBe('tech');
     expect(hn[1].url).toBe('https://news.ycombinator.com/item?id=9002');
     expect(hn[1].matchedLocation).toBe('Đài Loan');
+  });
+});
+
+describe('selectNewsWindow', () => {
+  const item = (id: number, category: 'world' | 'vietnam' | 'finance') =>
+    ({ id: String(id), title: `t${id}`, source: 's', category, publishedAt: 1000 - id, url: `https://x/${id}` }) as never;
+
+  it('keeps a floor of Vietnamese items that newest-first would drop', () => {
+    const sorted = [...Array.from({ length: 150 }, (_, i) => item(i, 'world')), ...Array.from({ length: 80 }, (_, i) => item(150 + i, 'vietnam'))];
+    const out = selectNewsWindow(sorted, 100);
+    expect(out).toHaveLength(100);
+    expect(out.filter((i) => i.category === 'vietnam')).toHaveLength(60);
+    expect(out.map((i) => i.publishedAt)).toEqual([...out.map((i) => i.publishedAt)].sort((a, b) => b - a));
+  });
+
+  it('returns everything when under the size', () => {
+    expect(selectNewsWindow([item(1, 'world'), item(2, 'vietnam')], 100)).toHaveLength(2);
   });
 });

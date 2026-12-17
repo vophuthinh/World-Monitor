@@ -16,10 +16,16 @@ import {
 import { isFreshQuantRiskSeries } from '@shared/macro/quant-risk';
 import type {
   CollectorId,
+  ForecastVerificationSummary,
   GeoPointFeature,
+  HptCompanyItem,
   MarketSnapshot,
+  NewsItem,
+  PortWatchSnapshot,
   PredictionItem,
   RegimeHistoryPoint,
+  VietnamEnvSnapshot,
+  WorkstationSignalSnapshot,
 } from '@shared/types';
 import {
   Bank,
@@ -34,6 +40,7 @@ import { InvestmentCompassSection } from './InvestmentCompassSection';
 import { ExpiredMacroNotices, MacroHealthSection } from './MacroHealthSection';
 import { CatalystCalendarSection } from './markets/CatalystCalendarSection';
 import { ChokepointImpactSection } from './markets/ChokepointImpactSection';
+import { VnPortTradeNowcastSection } from './markets/VnPortTradeNowcastSection';
 import { VnGoldSection } from './markets/VnGoldSection';
 import { VnFuelSection } from './markets/VnFuelSection';
 import { Vn30Section } from './markets/Vn30Section';
@@ -50,6 +57,7 @@ import { VnMarketHeatmapSection } from './markets/VnMarketHeatmapSection';
 import { VnMicrostructureSection } from './markets/VnMicrostructureSection';
 import { QuantRiskSection } from './markets/QuantRiskSection';
 import { VietnamForecastSection } from './markets/VietnamForecastSection';
+import { VnNewsAlphaForecardSection } from './markets/VnNewsAlphaForecardSection';
 import { CryptoDerivativesSection } from './markets/CryptoDerivativesSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
 
@@ -63,6 +71,12 @@ export interface MarketsMacroTabProps {
   markets: MarketSnapshot;
   predictions: PredictionItem[];
   regimeHistory: RegimeHistoryPoint[];
+  portWatch?: PortWatchSnapshot;
+  vietnamEnv?: VietnamEnvSnapshot;
+  news?: NewsItem[];
+  hptItems?: readonly HptCompanyItem[];
+  signalIntel?: WorkstationSignalSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
   vessels: GeoPointFeature[];
   geopolitics: GeoPointFeature[];
   priceFlashes: Record<string, FlashDirection>;
@@ -96,6 +110,12 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   markets,
   predictions,
   regimeHistory,
+  portWatch,
+  vietnamEnv,
+  news,
+  hptItems,
+  signalIntel,
+  forecastVerification,
   vessels,
   geopolitics,
   priceFlashes,
@@ -237,15 +257,20 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
         markets.fred?.some(
           (fm) =>
             isUsableFredObservation(fm, calendarNow) &&
-            (fm.pillar === 'market' || fm.id === 'FEDFUNDS' || fm.id === 'T10Y2Y'),
+            (fm.pillar === 'market' || fm.id === 'FEDFUNDS' || fm.id === 'T10Y2Y' || fm.id === 'SOFR'),
         ),
       ),
     [markets.fred, calendarNow],
   );
 
   const catalystCalendar = useMemo(
-    () => buildMarketCatalystCalendar(calendarNow, investmentCompass?.polymarketFedSummary),
-    [calendarNow, investmentCompass?.polymarketFedSummary],
+    () =>
+      buildMarketCatalystCalendar(
+        calendarNow,
+        investmentCompass?.polymarketFedSummary,
+        markets.confirmedReleaseDates,
+      ),
+    [calendarNow, investmentCompass?.polymarketFedSummary, markets.confirmedReleaseDates],
   );
 
   const chokepointImpacts = useMemo(
@@ -255,9 +280,10 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
         geopolitics,
         predictions,
         quotes: markets.quotes,
+        portWatch,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [vessels, geopolitics, predictions, markets.updatedAt],
+    [vessels, geopolitics, predictions, markets.updatedAt, portWatch],
   );
 
   const stablecoins = useMemo(
@@ -306,7 +332,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   ];
 
   const renderInteractiveChart = () =>
-    (markets.chartSeries?.length ?? 0) > 0 ? (
+    (markets.chartSeries?.length ?? 0) > 0 || Boolean(localTickerReq?.symbol) ? (
       <div ref={chartAnchorRef}>
         <Suspense
           fallback={
@@ -317,8 +343,11 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           }
         >
           <LazyInteractiveChartSection
-            chartSeries={markets.chartSeries!}
+            chartSeries={markets.chartSeries ?? []}
             requestedTicker={localTickerReq}
+            news={news}
+            hptItems={hptItems}
+            translateVi={translateVi}
           />
         </Suspense>
       </div>
@@ -362,6 +391,16 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {/* WORKSPACE 2: Dedicated Vietnam Equities & Quant Workstation */}
       {workspace === 'vn_stocks' && (
         <>
+          <VnNewsAlphaForecardSection
+            now={calendarNow}
+            markets={markets}
+            news={news}
+            signalIntel={signalIntel}
+            hptItems={hptItems}
+            forecastVerification={forecastVerification}
+            translateVi={translateVi}
+            onPickSymbol={handlePickVnStock}
+          />
           {renderInteractiveChart()}
           <VnMarketHeatmapSection
             vn30={markets.vn30}
@@ -404,7 +443,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               <FxRatesSection fxQuotes={fxQuotes} />
             </SectionSurface>
           )}
-          {(markets.vnFuel?.length ?? 0) > 0 && (
+          {((markets.vnFuel?.length ?? 0) > 0 || Boolean(markets.usCrudeInventory)) && (
             <SectionSurface>
               <VnFuelSection markets={markets} />
             </SectionSurface>
@@ -420,12 +459,25 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {/* WORKSPACE 4: Macro Regimes, Quant Risk, Catalysts & Maritime Chokepoints */}
       {workspace === 'macro_risk' && (
         <div className="space-y-3 @5xl:columns-2 @5xl:gap-3 @5xl:*:break-inside-avoid">
-          <VietnamForecastSection now={calendarNow} />
+          <VietnamForecastSection
+            now={calendarNow}
+            markets={markets}
+            portWatch={portWatch}
+            vietnamEnv={vietnamEnv}
+            news={news}
+            signalIntel={signalIntel}
+            forecastVerification={forecastVerification}
+            predictions={predictions}
+            translateVi={translateVi}
+          />
           {activeMacroReport && (
             <MacroHealthSection
               activeMacroReport={activeMacroReport}
               macroHealth={macroHealth}
               setMacroRegion={setMacroRegion}
+              centralBankRates={markets.centralBankRates}
+              fred={markets.fred}
+              vnMacroPulse={markets.vnMacroPulse}
               onForceRefresh={onForceRefresh}
               refreshingIds={refreshingIds}
             />
@@ -436,10 +488,23 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           {excludedRiskSeries > 0 && <p className="text-xs text-amber-300">Rủi ro định lượng: đã loại {excludedRiskSeries} chuỗi giá cũ hoặc không rõ thời điểm.</p>}
           {quantRiskReport && <QuantRiskSection report={quantRiskReport} />}
           {catalystCalendar.length > 0 && (
-            <CatalystCalendarSection catalystCalendar={catalystCalendar} />
+            <CatalystCalendarSection
+              catalystCalendar={catalystCalendar}
+              confirmedReleaseDates={markets.confirmedReleaseDates}
+            />
+          )}
+          {portWatch?.vnTradeNowcast && (
+            <VnPortTradeNowcastSection
+              portWatch={portWatch}
+              onForceRefresh={onForceRefresh}
+              refreshingIds={refreshingIds}
+            />
           )}
           {chokepointImpacts.length > 0 && (
-            <ChokepointImpactSection chokepointImpacts={chokepointImpacts} />
+            <ChokepointImpactSection
+              chokepointImpacts={chokepointImpacts}
+              disruptions={portWatch?.disruptions}
+            />
           )}
           {hasUsableFredMarketItems && (
             <SectionSurface>
@@ -484,6 +549,37 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {workspace === 'overview' && (
         <>
           <MarketOverviewSection markets={markets} priceFlashes={priceFlashes} now={calendarNow} />
+          <VietnamForecastSection
+            compact
+            now={calendarNow}
+            markets={markets}
+            portWatch={portWatch}
+            vietnamEnv={vietnamEnv}
+            news={news}
+            signalIntel={signalIntel}
+            forecastVerification={forecastVerification}
+            predictions={predictions}
+            translateVi={translateVi}
+            onOpenFullForecard={() => {
+              setWorkspace('macro_risk');
+              scrollContainerRef.current?.scrollTo?.({ top: 0 });
+            }}
+          />
+          <VnNewsAlphaForecardSection
+            compact
+            now={calendarNow}
+            markets={markets}
+            news={news}
+            signalIntel={signalIntel}
+            hptItems={hptItems}
+            forecastVerification={forecastVerification}
+            translateVi={translateVi}
+            onPickSymbol={handlePickVnStock}
+            onOpenFullForecard={() => {
+              setWorkspace('vn_stocks');
+              scrollContainerRef.current?.scrollTo?.({ top: 0 });
+            }}
+          />
           {renderInteractiveChart()}
           <div id="market-analysis" className="scroll-mt-12 pt-1">
             <h2 className="text-[17px] font-semibold text-slate-100">Phân tích thị trường</h2>
@@ -513,6 +609,9 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               activeMacroReport={activeMacroReport}
               macroHealth={macroHealth}
               setMacroRegion={setMacroRegion}
+              centralBankRates={markets.centralBankRates}
+              fred={markets.fred}
+              vnMacroPulse={markets.vnMacroPulse}
               onForceRefresh={onForceRefresh}
               refreshingIds={refreshingIds}
             />
@@ -549,7 +648,11 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           </div>
           {catalystCalendar.length > 0 && (
             <FoldedSection title="Lịch sự kiện sắp tới">
-              <CatalystCalendarSection catalystCalendar={catalystCalendar} embedded />
+              <CatalystCalendarSection
+                catalystCalendar={catalystCalendar}
+                confirmedReleaseDates={markets.confirmedReleaseDates}
+                embedded
+              />
             </FoldedSection>
           )}
 
@@ -586,9 +689,24 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               ),
           )}
 
+          {portWatch?.vnTradeNowcast && (
+            <FoldedSection title="Ước tính XNK Cảng Biển Việt Nam (IMF PortWatch · 10 cảng)">
+              <VnPortTradeNowcastSection
+                portWatch={portWatch}
+                onForceRefresh={onForceRefresh}
+                refreshingIds={refreshingIds}
+                embedded
+              />
+            </FoldedSection>
+          )}
+
           {chokepointImpacts.length > 0 && (
             <FoldedSection title="Eo biển và tác động thị trường">
-              <ChokepointImpactSection chokepointImpacts={chokepointImpacts} embedded />
+              <ChokepointImpactSection
+                chokepointImpacts={chokepointImpacts}
+                disruptions={portWatch?.disruptions}
+                embedded
+              />
             </FoldedSection>
           )}
 
@@ -598,7 +716,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             </FoldedSection>
           )}
 
-          {(markets.vnFuel?.length ?? 0) > 0 && (
+          {((markets.vnFuel?.length ?? 0) > 0 || Boolean(markets.usCrudeInventory)) && (
             <FoldedSection title="Xăng dầu bán lẻ trong nước">
               <VnFuelSection markets={markets} />
             </FoldedSection>

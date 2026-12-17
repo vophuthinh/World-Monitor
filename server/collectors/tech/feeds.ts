@@ -51,14 +51,6 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   },
 
   // 1b. Frontier AI & Agent CLI GitHub Releases (fchchen/news-dashboard pattern — 8 feeds, 0 API keys)
-  { name: 'Release · Claude Code', subCategory: 'github_release', url: 'https://github.com/anthropics/claude-code/releases.atom', maxItems: 3 },
-  { name: 'Release · OpenAI Codex', subCategory: 'github_release', url: 'https://github.com/openai/codex/releases.atom', maxItems: 3 },
-  { name: 'Release · Gemini CLI', subCategory: 'github_release', url: 'https://github.com/google-gemini/gemini-cli/releases.atom', maxItems: 3 },
-  { name: 'Release · Ollama', subCategory: 'github_release', url: 'https://github.com/ollama/ollama/releases.atom', maxItems: 3 },
-  { name: 'Release · vLLM Engine', subCategory: 'github_release', url: 'https://github.com/vllm-project/vllm/releases.atom', maxItems: 3 },
-  { name: 'Release · llama.cpp', subCategory: 'github_release', url: 'https://github.com/ggml-org/llama.cpp/releases.atom', maxItems: 3 },
-  { name: 'Release · LangGraph', subCategory: 'github_release', url: 'https://github.com/langchain-ai/langgraph/releases.atom', maxItems: 2 },
-  { name: 'Release · Cline AI', subCategory: 'github_release', url: 'https://github.com/cline/cline/releases.atom', maxItems: 2 },
 
   // 2. National CERTs, APT Threat Labs, Cloud/RCE & OSS Supply-Chain Security (verified feeds)
   {
@@ -277,24 +269,6 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
     // Google News: the microsoft.com feed answers 403 to automated requests.
     url: 'https://news.google.com/rss/search?q=site:microsoft.com/en-us/research/blog+when:45d&hl=en-US&gl=US&ceid=US:en',
     maxItems: 3,
-  },
-  {
-    name: 'Release · MS Agent Framework',
-    subCategory: 'microsoft',
-    msTopic: 'product_news',
-    msPillar: 'ai_copilot',
-    msOrigin: 'official',
-    url: 'https://github.com/microsoft/agent-framework/releases.atom',
-    maxItems: 2,
-  },
-  {
-    name: 'Release · MS GraphRAG',
-    subCategory: 'microsoft',
-    msTopic: 'product_news',
-    msPillar: 'ai_copilot',
-    msOrigin: 'official',
-    url: 'https://github.com/microsoft/graphrag/releases.atom',
-    maxItems: 2,
   },
   {
     name: 'Microsoft Source · AI',
@@ -602,24 +576,6 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
     url: 'https://devblogs.microsoft.com/powershell/feed/',
     maxItems: 2,
   },
-  {
-    name: 'Release · MS Playwright',
-    subCategory: 'microsoft',
-    msTopic: 'product_news',
-    msPillar: 'dev_oss',
-    msOrigin: 'official',
-    url: 'https://github.com/microsoft/playwright/releases.atom',
-    maxItems: 2,
-  },
-  {
-    name: 'Release · MS MarkItDown',
-    subCategory: 'microsoft',
-    msTopic: 'product_news',
-    msPillar: 'dev_oss',
-    msOrigin: 'official',
-    url: 'https://github.com/microsoft/markitdown/releases.atom',
-    maxItems: 2,
-  },
 
   // 5f. Microsoft Learn Official Documentation & Release Streams
   {
@@ -907,6 +863,10 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
 
 export const AZURE_STATUS_RSS_URL = 'https://azure.status.microsoft/en-us/status/feed/';
 export const AZURE_STATUS_PAGE_URL = 'https://azure.status.microsoft/en-us/status';
+export const GCP_STATUS_INCIDENTS_URL = 'https://status.cloud.google.com/incidents.json';
+export const GCP_STATUS_PAGE_URL = 'https://status.cloud.google.com/';
+export const AWS_STATUS_DATA_URL = 'https://status.aws.amazon.com/data.json';
+export const AWS_STATUS_PAGE_URL = 'https://health.aws.amazon.com/health/status';
 
 export const CISA_KEV_JSON_URL =
   'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
@@ -927,4 +887,8 @@ export const INFRA_STATUS_TARGETS: ReadonlyArray<{ name: string; pageUrl: string
   { name: 'Anthropic', pageUrl: 'https://status.anthropic.com', apiUrl: 'https://status.anthropic.com/api/v2/summary.json' },
   { name: 'GitHub', pageUrl: 'https://www.githubstatus.com', apiUrl: 'https://www.githubstatus.com/api/v2/summary.json' },
   { name: 'Cloudflare', pageUrl: 'https://www.cloudflarestatus.com', apiUrl: 'https://www.cloudflarestatus.com/api/v2/summary.json' },
+  { name: 'GroqCloud', pageUrl: 'https://groqstatus.com', apiUrl: 'https://groqstatus.com/api/v2/summary.json' },
+  { name: 'Vercel', pageUrl: 'https://www.vercel-status.com', apiUrl: 'https://www.vercel-status.com/api/v2/summary.json' },
+  { name: 'npm', pageUrl: 'https://status.npmjs.org', apiUrl: 'https://status.npmjs.org/api/v2/summary.json' },
+  { name: 'PyPI', pageUrl: 'https://status.python.org', apiUrl: 'https://status.python.org/api/v2/summary.json' },
 ];

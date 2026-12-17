@@ -3,6 +3,8 @@ import type {
   GeoPointFeature,
   MitreTechniqueTag,
   NewsItem,
+  PortWatchChokepointStat,
+  PortWatchSnapshot,
   PredictionItem,
   TechCyberItem,
 } from './types';
@@ -20,6 +22,9 @@ export interface TheaterPostureSummary {
   seaCount: number;
   conflictCount: number;
   cyberCount: number;
+  dailyTransits?: number;
+  dailyTankers?: number;
+  transitDeltaPct?: number;
 }
 
 interface TheaterBoxSpec {
@@ -91,10 +96,59 @@ function uWordRegex(alternation: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternation})(?![\\p{L}\\p{N}])`, 'iu');
 }
 
+function resolveTheaterPortWatch(
+  theaterId: string,
+  portWatch?: PortWatchSnapshot | null,
+): { dailyTransits: number; dailyTankers: number; transitDeltaPct?: number } | undefined {
+  if (!portWatch?.chokepoints?.length) return undefined;
+  const byId = new Map(portWatch.chokepoints.map((c) => [c.portId, c]));
+
+  let matched: PortWatchChokepointStat[] = [];
+  if (theaterId === 'east-sea') {
+    matched = (['chokepoint14', 'chokepoint27', 'chokepoint25'] as const)
+      .map((id) => byId.get(id))
+      .filter((x): x is PortWatchChokepointStat => Boolean(x));
+    if (matched.length === 0) {
+      const malacca = byId.get('chokepoint5');
+      if (malacca) matched = [malacca];
+    }
+  } else if (theaterId === 'taiwan-strait') {
+    const tw = byId.get('chokepoint11');
+    if (tw) matched = [tw];
+  } else if (theaterId === 'hormuz-gulf') {
+    const hm = byId.get('chokepoint6');
+    if (hm) matched = [hm];
+  } else if (theaterId === 'red-sea-levant') {
+    const red = byId.get('chokepoint4') ?? byId.get('chokepoint1');
+    if (red) matched = [red];
+  }
+
+  if (matched.length === 0) return undefined;
+  const dailyTransits = matched.reduce((sum, s) => sum + s.latestTotal, 0);
+  const dailyTankers = matched.reduce((sum, s) => sum + s.latestTanker, 0);
+  const withBase = matched.filter(
+    (s) => s.baseline30dTotal !== undefined && s.baseline30dTotal > 0 && s.transitDeltaPct !== undefined,
+  );
+  let transitDeltaPct: number | undefined;
+  if (withBase.length > 0) {
+    const sum7 = withBase.reduce((sum, s) => sum + s.avg7dTotal, 0);
+    const sum30 = withBase.reduce((sum, s) => sum + (s.baseline30dTotal ?? 0), 0);
+    if (sum30 > 0) {
+      transitDeltaPct = Number((((sum7 - sum30) / sum30) * 100).toFixed(1));
+    }
+  }
+  return {
+    dailyTransits,
+    dailyTankers,
+    ...(transitDeltaPct !== undefined ? { transitDeltaPct } : {}),
+  };
+}
+
 export function computeTheaterPostures(input: {
   vessels: readonly GeoPointFeature[];
   geopolitics: readonly GeoPointFeature[];
   cyberThreats: readonly GeoPointFeature[];
+  portWatch?: PortWatchSnapshot | null;
 }): TheaterPostureSummary[] {
   return THEATER_SPECS.map((spec) => {
     let seaCount = 0;
@@ -116,9 +170,16 @@ export function computeTheaterPostures(input: {
       if (inBbox(f, spec.bbox)) cyberCount += 1;
     }
 
+    const pw = resolveTheaterPortWatch(spec.id, input.portWatch);
+    const transitDropBoost =
+      pw?.transitDeltaPct !== undefined && pw.transitDeltaPct < -5
+        ? Math.min(18, Math.round(Math.abs(pw.transitDeltaPct) * 0.5))
+        : 0;
+
     const rawScore =
       10 +
       Math.min(18, seaCount * 0.1) +
+      transitDropBoost +
       conflictCount * 5 +
       criticalConflictCount * 6 +
       cyberCount * 3;
@@ -137,6 +198,13 @@ export function computeTheaterPostures(input: {
       seaCount,
       conflictCount,
       cyberCount,
+      ...(pw
+        ? {
+            dailyTransits: pw.dailyTransits,
+            dailyTankers: pw.dailyTankers,
+            ...(pw.transitDeltaPct !== undefined ? { transitDeltaPct: pw.transitDeltaPct } : {}),
+          }
+        : {}),
     };
   });
 }
@@ -269,6 +337,51 @@ const COUNTRY_RISK_SEEDS: readonly CountryRiskSeed[] = [
     keywords: uWordRegex('united states|pentagon|washington|white house|fed|hoa kỳ'),
   },
   {
+    code: 'TH',
+    name: 'Thái Lan',
+    baseline: 26,
+    lat: 13.75,
+    lon: 100.5,
+    bbox: [5.6, 97.3, 20.5, 105.6],
+    keywords: uWordRegex('thái lan|thailand|bangkok|phuket|chiang mai'),
+  },
+  {
+    code: 'ID',
+    name: 'Indonesia',
+    baseline: 25,
+    lat: -6.2,
+    lon: 106.82,
+    bbox: [-11.0, 95.0, 5.9, 141.0],
+    keywords: uWordRegex('indonesia|jakarta|nusantara|surabaya|natuna'),
+  },
+  {
+    code: 'KH',
+    name: 'Campuchia',
+    baseline: 24,
+    lat: 11.55,
+    lon: 104.92,
+    bbox: [10.35, 102.3, 14.5, 107.5],
+    keywords: uWordRegex('campuchia|cambodia|phnom penh|phnôm pênh|sihanoukville'),
+  },
+  {
+    code: 'LA',
+    name: 'Lào',
+    baseline: 21,
+    lat: 17.97,
+    lon: 102.63,
+    bbox: [13.9, 100.1, 22.5, 107.7],
+    keywords: uWordRegex('lào|laos|vientiane|viêng chăn|luang prabang'),
+  },
+  {
+    code: 'MY',
+    name: 'Malaysia',
+    baseline: 20,
+    lat: 3.14,
+    lon: 101.69,
+    bbox: [0.85, 99.6, 7.4, 119.3],
+    keywords: uWordRegex('malaysia|kuala lumpur|putrajaya|johor|penang'),
+  },
+  {
     code: 'SG',
     name: 'Singapore',
     baseline: 12,
@@ -301,6 +414,23 @@ function matchesCountryFeature(pt: GeoPointFeature, seed: CountryRiskSeed): bool
     }
   } else if (seed.code === 'RU') {
     if (inBbox(pt, [44.0, 22.0, 52.5, 40.5])) return false; // Ukraine
+  } else if (seed.code === 'KH') {
+    if (pt.lon >= 106.05 && pt.lat < 12.2) return false; // Southern Vietnam / HCMC / Mekong Delta east
+    if (pt.lon >= 107.35) return false; // Vietnam Central Highlands
+  } else if (seed.code === 'LA') {
+    if (pt.lat >= 19.5 && pt.lon >= 104.8) return false; // Northern Vietnam / Hanoi
+    if (pt.lat < 19.5 && pt.lon >= 106.2) return false; // North-Central Vietnam coast
+    if (pt.lat < 18.0 && pt.lon < 102.3) return false; // Northeast Thailand interior
+  } else if (seed.code === 'TH') {
+    if (pt.lat >= 10.4 && pt.lat < 14.2 && pt.lon >= 102.5) return false; // Cambodia
+    if (pt.lat >= 17.8 && pt.lon >= 102.2) return false; // Laos
+    if (pt.lat < 6.4 && pt.lon >= 100.1 && pt.lon <= 103.6 && pt.lat < 5.9) return false; // Peninsular Malaysia
+  } else if (seed.code === 'MY') {
+    if (inBbox(pt, [1.15, 103.6, 1.48, 104.1])) return false; // Singapore
+  } else if (seed.code === 'ID') {
+    if (inBbox(pt, [1.15, 103.6, 1.48, 104.1])) return false; // Singapore
+    if (pt.lat >= 1.25 && pt.lon >= 99.6 && pt.lon <= 104.6) return false; // Peninsular Malaysia
+    if (pt.lat >= 1.5 && pt.lon >= 109.5 && pt.lon <= 119.3) return false; // Malaysian Borneo / Brunei
   }
   return true;
 }

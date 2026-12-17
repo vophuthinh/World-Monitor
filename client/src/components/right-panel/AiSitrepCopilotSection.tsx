@@ -1,4 +1,4 @@
-import { ArrowsClockwise, PaperPlaneRight, Sparkle } from '@phosphor-icons/react';
+import { ArrowsClockwise, PaperPlaneRight, Sparkle, Target, TrendUp } from '@phosphor-icons/react';
 import { FormattedAiMarkdown, formatRelativeTime, renderInlineMarkdown } from './shared';
 import type { AiAskResponse, AiSitrepSnapshot } from '@shared/types';
 
@@ -76,6 +76,56 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
               </li>
             ))}
           </ul>
+
+          {effectiveSitrep.forecastOutlooks && effectiveSitrep.forecastOutlooks.length > 0 && (
+            <div className="rounded-md bg-slate-900/80 p-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 pb-1.5">
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-cyan-200">
+                  <TrendUp size={13} weight="bold" aria-hidden="true" className="shrink-0 text-cyan-400" />
+                  <span>Dự báo 24h – 7 ngày</span>
+                </h3>
+                <span className="font-mono text-[11px] text-slate-400">Tổng hợp dự báo</span>
+              </div>
+              <ul className="mt-2 space-y-2 text-xs leading-snug">
+                {effectiveSitrep.forecastOutlooks.map((outlook, idx) => (
+                  <li
+                    key={`${outlook.horizon}-${outlook.domain}-${idx}`}
+                    className="rounded border border-slate-800/90 bg-[#0a1220]/80 p-2"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+                      <span className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 font-semibold text-cyan-200">
+                        {outlook.horizon}
+                      </span>
+                      <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-semibold text-slate-200">
+                        {outlook.domain}
+                      </span>
+                      {typeof outlook.confidencePct === 'number' && Number.isFinite(outlook.confidencePct) && (
+                        <span
+                          title="Chỉ số tổng hợp 0–100 từ các dự báo, không phải xác suất đã hiệu chỉnh"
+                          className={`rounded border px-1.5 py-0.5 font-semibold tabular-nums ${
+                            outlook.confidencePct >= 70
+                              ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
+                              : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-200'
+                          }`}
+                        >
+                          {Math.round(outlook.confidencePct)}/100
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                      {renderInlineMarkdown(outlook.prediction)}
+                    </p>
+                    {outlook.triggerToWatch && (
+                      <p className="mt-1 flex items-start gap-1 font-mono text-xs text-slate-400">
+                        <Target size={12} weight="bold" aria-hidden="true" className="mt-0.5 shrink-0 text-cyan-400" />
+                        <span>Theo dõi: {outlook.triggerToWatch}</span>
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       ) : (
         <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 px-3 py-3 text-center text-xs text-slate-400">
@@ -119,6 +169,21 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
       </form>
 
       <div className="mt-2 flex flex-wrap gap-1 text-xs">
+        {[
+          'Dự báo rủi ro 72h tới?',
+          'Ngành nào đang hút dòng tiền & tin tốt?',
+          'Lỗ hổng CVE nào nguy hiểm nhất cho VN tuần này?',
+        ].map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            disabled={askLoading}
+            onClick={() => void submitAiQuestion(chip)}
+            className="rounded border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 font-medium text-cyan-200 transition hover:border-cyan-400/65 hover:bg-cyan-500/20 disabled:opacity-50"
+          >
+            {chip}
+          </button>
+        ))}
         {[
           'Tin Việt Nam và thế giới nổi bật?',
           'Giá vàng SJC, USD/VND & VN-Index?',

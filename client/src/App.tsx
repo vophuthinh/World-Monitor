@@ -283,6 +283,7 @@ export function App() {
             techEvents={data?.techEvents}
             aiBubble={data?.aiBubble}
             aiForecasts={data?.aiForecasts}
+            portWatch={data?.portWatch}
             policyLegal={data?.policyLegal}
             vietnamEnv={data?.vietnamEnv}
             spaceWeather={data?.spaceWeather}
@@ -291,10 +292,14 @@ export function App() {
             hptSourceStale={data?.health.some((source) => source.id === 'hpt-intel' && (source.status === 'stale' || source.status === 'error'))}
             aiSitrep={data?.aiSitrep}
             regimeHistory={data?.regimeHistory}
+            signalIntel={data?.signalIntel}
+            forecastVerification={data?.forecastVerification}
             vessels={filteredData.vessels}
             geopolitics={filteredData.geopolitics}
             cyberThreats={filteredData.cyberThreats}
             gpsOutages={filteredData.gpsOutages}
+            earthquakes={filteredData.earthquakes}
+            natural={filteredData.natural}
             newsStreamStats={data?.newsStreamStats}
             freshNewsIds={freshNewsIds}
             priceFlashes={priceFlashes}

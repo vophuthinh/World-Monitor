@@ -629,8 +629,8 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
     await clickNavTab('Chính sách');
     await clickNavTab('Thị trường');
 
-    // Remount techCyber by clicking AI & ML
-    await clickNavTab('AI & ML');
+    // Remount techCyber by clicking Công nghệ & Cyber
+    await clickNavTab('Công nghệ & Cyber');
     await act(async () => {
       await Promise.resolve();
     });

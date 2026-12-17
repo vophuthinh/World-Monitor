@@ -18,8 +18,13 @@ export const VN_MACRO_CALIBRATION = {
   pmiExpansionPts: 50.0,
   /** World Bank manufacturing value-added growth benchmark (%). */
   manufacturingBenchmarkPct: 8.0,
+  /** Monthly Index of Industrial Production (IIP) YoY expansion benchmark (%). */
+  iipBenchmarkPct: 8.0,
+  iipWarnBelowPct: 3.5,
   /** Monthly merchandise trade surplus benchmark ($B). */
   monthlyTradeSurplusBenchmarkB: 1.5,
+  /** Monthly international visitor arrivals healthy benchmark (million arrivals). */
+  visitorsMonthlyBenchmarkMillion: 1.5,
   /** ASEAN structural export openness benchmark (% of GDP). */
   exportsGdpBenchmarkPct: 75.0,
 
@@ -55,6 +60,17 @@ export const VN_MACRO_CALIBRATION = {
   /** External & structural balance sheet benchmarks. */
   cabSafeSurplusPct: 2.0,
   fdiBenchmarkPct: 3.5,
+  /** Monthly realized/disbursed FDI healthy pace ($B/month). */
+  disbursedFdiMonthlyBenchmarkB: 1.8,
+  disbursedFdiWarnBelowB: 1.0,
+  /** 12–13M commercial bank deposit rate equilibrium & tightening thresholds (%). */
+  depositRate12mCenterPct: 5.6,
+  depositRate12mScalePct: 1.4,
+  depositRate12mWarnAtPct: 7.2,
+  /** Banking system YoY deposit growth equilibrium & funding squeeze floor (%). */
+  systemDepositGrowthCenterPct: 11.5,
+  systemDepositGrowthScalePct: 4.0,
+  systemDepositGrowthWarnBelowPct: 6.5,
   creditGdpSensitivePct: 130.0,
   unemploymentCeilingPct: 2.5,
   erpAttractivePct: 2.5,

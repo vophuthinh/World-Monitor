@@ -1,9 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Funnel, MagnifyingGlass, Sparkle, TrendUp, UsersThree, Lightning } from '@phosphor-icons/react';
 import { createSearchMatcher } from '@shared/search';
-import type { VnScreenerStock } from '@shared/types';
+import type { VnScreenerStock, VnStockExchangeId } from '@shared/types';
 
 export type VnScreenerPreset = 'quality_roe' | 'active_buy' | 'foreign_net' | 'flow' | 'liquidity';
+export type VnScreenerExchangeFilter = 'ALL' | VnStockExchangeId;
+
+const EXCHANGE_PILLS: ReadonlyArray<{ id: VnScreenerExchangeFilter; label: string }> = [
+  { id: 'ALL', label: 'Tất cả' },
+  { id: 'HOSE', label: 'HOSE' },
+  { id: 'HNX', label: 'HNX' },
+  { id: 'UPCOM', label: 'UPCoM' },
+];
 
 export function VnStockScreenerSection({
   stocks,
@@ -13,32 +21,43 @@ export function VnStockScreenerSection({
   onPickSymbol?: (symbol: string) => void;
 }) {
   const [preset, setPreset] = useState<VnScreenerPreset>('quality_roe');
+  const [exchangeFilter, setExchangeFilter] = useState<VnScreenerExchangeFilter>('ALL');
   const [query, setQuery] = useState('');
 
+  const exchangeScopedStocks = useMemo(
+    () =>
+      exchangeFilter === 'ALL'
+        ? stocks
+        : stocks.filter((s) => (s.exchange ?? 'HOSE') === exchangeFilter),
+    [stocks, exchangeFilter],
+  );
+
   const counts = useMemo(() => {
-    const qualityRoe = stocks.filter(
+    const qualityRoe = exchangeScopedStocks.filter(
       (s) =>
         (s.roePct ?? -999) >= 15 &&
         (s.sector === 'Ngân hàng' || s.debtToEquity === undefined || s.debtToEquity <= 2.2),
     ).length;
-    const activeBuy = stocks.filter(
+    const activeBuy = exchangeScopedStocks.filter(
       (s) => (s.activeBuyPct ?? 0) >= 55 && (s.changePercent ?? 0) >= 0,
     ).length;
-    const foreignNet = stocks.filter((s) => s.foreignNetBillionVnd >= 2).length;
+    const foreignNet = exchangeScopedStocks.filter((s) => s.foreignNetBillionVnd >= 2).length;
     return {
       quality_roe: qualityRoe,
       active_buy: activeBuy,
       foreign_net: foreignNet,
-      flow: stocks.filter((s) => s.flowScore !== undefined).length,
-      liquidity: stocks.length,
+      flow: exchangeScopedStocks.filter((s) => s.flowScore !== undefined).length,
+      liquidity: exchangeScopedStocks.length,
     };
-  }, [stocks]);
+  }, [exchangeScopedStocks]);
 
   const filtered = useMemo(() => {
     const matcher = query.trim() ? createSearchMatcher(query) : null;
     let base = matcher
-      ? stocks.filter((s) => matcher(`${s.symbol} ${s.name} ${s.sector ?? ''}`))
-      : [...stocks];
+      ? exchangeScopedStocks.filter((s) =>
+          matcher(`${s.symbol} ${s.name} ${s.sector ?? ''} ${s.exchange ?? 'HOSE'}`),
+        )
+      : [...exchangeScopedStocks];
 
     if (preset === 'quality_roe') {
       const quality = base.filter(
@@ -70,7 +89,7 @@ export function VnStockScreenerSection({
     }
 
     return base.slice(0, 14);
-  }, [stocks, preset, query]);
+  }, [exchangeScopedStocks, preset, query]);
 
   if (stocks.length === 0) return null;
 
@@ -107,9 +126,33 @@ export function VnStockScreenerSection({
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <h3 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
           <Funnel size={13} className="text-cyan-400" weight="duotone" />
-          <span>BỘ LỌC CỔ PHIẾU HOSE · DÒNG TIỀN &amp; CƠ BẢN</span>
+          <span>BỘ LỌC CỔ PHIẾU HOSE · HNX · UPCoM</span>
         </h3>
-        <span className="text-xs text-slate-400">Bấm mã để soi nến</span>
+        <div
+          role="group"
+          aria-label="Lọc theo sàn chứng khoán"
+          className="inline-flex items-center gap-1 font-mono text-xs"
+        >
+          {EXCHANGE_PILLS.map((ex) => {
+            const active = exchangeFilter === ex.id;
+            return (
+              <button
+                key={ex.id}
+                type="button"
+                data-exchange-filter={ex.id}
+                aria-pressed={active}
+                onClick={() => setExchangeFilter(ex.id)}
+                className={`min-h-6 rounded border px-1.5 py-0.5 font-semibold transition ${
+                  active
+                    ? 'border-cyan-500/55 bg-cyan-500/15 text-cyan-200'
+                    : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {ex.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="mt-2 flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -163,7 +206,7 @@ export function VnStockScreenerSection({
       </div>
 
       <div className="mt-2 overflow-x-auto rounded-md border border-slate-800">
-        <table className="w-full text-left font-mono text-xs">
+        <table data-testid="vn-screener-table" className="w-full text-left font-mono text-xs">
           <thead className="bg-slate-900/85 text-xs text-slate-400">
             <tr>
               <th className="px-2 py-1.5 font-medium">Mã</th>
@@ -177,6 +220,7 @@ export function VnStockScreenerSection({
             {filtered.map((row) => {
               const up = (row.changePercent ?? 0) >= 0;
               const ab = row.activeBuyPct;
+              const rowExchange = row.exchange ?? 'HOSE';
               return (
                 <tr key={row.symbol} className="hover:bg-slate-800/45">
                   <td className="px-2 py-1.5">
@@ -186,8 +230,15 @@ export function VnStockScreenerSection({
                       className="text-left transition hover:text-cyan-300"
                       title={`${row.name} - Bấm để xem biểu đồ nến, P/E, ROE & Backtest`}
                     >
-                      <div className="font-bold text-slate-100 underline decoration-slate-700 underline-offset-2">
-                        {row.symbol}
+                      <div className="inline-flex items-center gap-1">
+                        <span className="font-bold text-slate-100 underline decoration-slate-700 underline-offset-2">
+                          {row.symbol}
+                        </span>
+                        {rowExchange !== 'HOSE' && (
+                          <span className="rounded border border-slate-700 bg-slate-900 px-1 py-px text-[11px] font-semibold text-cyan-300">
+                            {rowExchange === 'UPCOM' ? 'UPCoM' : rowExchange}
+                          </span>
+                        )}
                       </div>
                       {row.sector && (
                         <div className="max-w-[160px] truncate font-sans text-xs text-slate-400 sm:max-w-[210px]">

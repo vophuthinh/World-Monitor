@@ -1,10 +1,26 @@
-import { memo, useState } from 'react';
-import { ArrowsClockwise, ArrowSquareOut, CaretDown, Newspaper, Sparkle } from '@phosphor-icons/react';
-import type { AiForecastItem, AiForecastsSnapshot, CollectorId } from '@shared/types';
+import { memo, useMemo, useState } from 'react';
+import {
+  ArrowsClockwise,
+  ArrowSquareOut,
+  CaretDown,
+  CheckCircle,
+  Newspaper,
+  Scales,
+  Sparkle,
+} from '@phosphor-icons/react';
+import { buildCrossVenueAiConsensus } from '@shared/cyber-ai-forecard';
+import type {
+  AiForecastItem,
+  AiForecastsSnapshot,
+  CollectorId,
+  ForecastVerificationSummary,
+  OpenRouterModelItem,
+} from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
-import { formatCompactUsd, formatRelativeTime, probabilityTone } from './shared';
+import { TAG, formatCompactUsd, formatRelativeTime, probabilityTone } from './shared';
 
 type Scope = 'all' | 'agi' | 'labs' | 'infra';
+type VenueFilter = 'all' | AiForecastItem['source'];
 
 // Order mirrors how a viewer thinks: when AGI arrives, who leads the race, what it costs and who pays for it.
 const SCOPES: Record<Scope, { label: string; match: (m: AiForecastItem) => boolean }> = {
@@ -14,7 +30,27 @@ const SCOPES: Record<Scope, { label: string; match: (m: AiForecastItem) => boole
   infra: { label: 'Hạ tầng & vốn', match: (m) => m.theme === 'compute' || m.theme === 'money' },
 };
 
-const SOURCE_LABEL: Record<AiForecastItem['source'], string> = { polymarket: 'Polymarket', manifold: 'Manifold' };
+const SOURCE_LABEL: Record<AiForecastItem['source'], string> = {
+  polymarket: 'Polymarket',
+  kalshi: 'Kalshi · CFTC',
+  manifold: 'Manifold',
+  metaculus: 'Metaculus',
+};
+
+const SOURCE_BADGE_STYLE: Record<AiForecastItem['source'], string> = {
+  polymarket: TAG.sky,
+  kalshi: TAG.emerald,
+  manifold: TAG.indigo,
+  metaculus: TAG.amber,
+};
+
+const VENUES: readonly { id: VenueFilter; label: string }[] = [
+  { id: 'all', label: 'Mọi sàn' },
+  { id: 'polymarket', label: 'Polymarket' },
+  { id: 'kalshi', label: 'Kalshi · CFTC' },
+  { id: 'manifold', label: 'Manifold' },
+  { id: 'metaculus', label: 'Metaculus' },
+];
 const COLLAPSED_COUNT = 6;
 const BRIEF_COUNT = 3;
 const dateFmt = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -51,9 +87,18 @@ function MarketRow({ m, translateVi }: { m: AiForecastItem; translateVi: boolean
               {m.leader ? 'Dẫn đầu: ' : 'Khả năng xảy ra'}
               {m.leader && <span className="font-medium text-slate-200">{m.leader}</span>}
             </span>
-            <span className="rounded border border-slate-700 bg-slate-900/70 px-1.5 py-px text-[11px]">{SOURCE_LABEL[m.source]}</span>
-            {m.source === 'polymarket' && m.volume24h ? <span className="font-mono tabular-nums">Giao dịch 24h {formatCompactUsd(m.volume24h)}</span> : null}
-            {m.source === 'manifold' && m.traders ? <span className="font-mono tabular-nums">{m.traders} người tham gia</span> : null}
+            <span className={`rounded px-1.5 py-px text-[11px] font-medium ${SOURCE_BADGE_STYLE[m.source]}`}>
+              {SOURCE_LABEL[m.source]}
+            </span>
+            {(m.source === 'polymarket' || m.source === 'kalshi') && m.volume24h ? (
+              <span className="font-mono tabular-nums">Giao dịch 24h {formatCompactUsd(m.volume24h)}</span>
+            ) : null}
+            {m.source === 'manifold' && m.traders ? (
+              <span className="font-mono tabular-nums">{m.traders} người tham gia</span>
+            ) : null}
+            {m.source === 'metaculus' && m.traders ? (
+              <span className="font-mono tabular-nums">{m.traders} dự báo viên</span>
+            ) : null}
             {m.closesAt ? <span>đến {dateFmt.format(m.closesAt)}</span> : null}
           </div>
         </div>
@@ -65,19 +110,40 @@ function MarketRow({ m, translateVi }: { m: AiForecastItem; translateVi: boolean
 
 export const AiForecastsSection = memo(function AiForecastsSection({
   aiForecasts,
+  forecastVerification,
+  frontierModels,
   translateVi,
   onForceRefresh,
   refreshingIds,
 }: {
   aiForecasts?: AiForecastsSnapshot;
+  forecastVerification?: ForecastVerificationSummary | null;
+  frontierModels?: readonly OpenRouterModelItem[];
   translateVi: boolean;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   refreshingIds?: ReadonlySet<string>;
 }) {
   const [scope, setScope] = useState<Scope>('all');
+  const [venue, setVenue] = useState<VenueFilter>('all');
   const [expanded, setExpanded] = useState(false);
   const markets = aiForecasts?.markets ?? [];
-  const items = sortFor(scope, markets.filter(SCOPES[scope].match));
+
+  const consensus = useMemo(
+    () =>
+      buildCrossVenueAiConsensus({
+        markets,
+        forecastVerification,
+        frontierModels,
+      }),
+    [markets, forecastVerification, frontierModels],
+  );
+
+  const scopeMarkets = markets.filter(SCOPES[scope].match);
+  const venueMarkets = venue === 'all' ? markets : markets.filter((m) => m.source === venue);
+  const items = sortFor(
+    scope,
+    scopeMarkets.filter((m) => venue === 'all' || m.source === venue),
+  );
   const shown = expanded ? items : items.slice(0, COLLAPSED_COUNT);
   const briefs = (aiForecasts?.briefs ?? []).slice(0, BRIEF_COUNT);
 
@@ -101,6 +167,94 @@ export const AiForecastsSection = memo(function AiForecastsSection({
       </div>
       <p className="mt-1 text-xs text-slate-400">Xác suất do thị trường dự báo định giá, không phải dự báo của hệ thống.</p>
 
+      {(consensus.clusters.length > 0 || consensus.venueAccuracy.length > 0) && (
+        <div
+          aria-label="Đồng thuận và chênh giá dự báo AI đa sàn"
+          className="mt-2 rounded-md border border-cyan-500/30 bg-slate-900/65 p-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-cyan-300">
+              <Scales size={12} weight="duotone" aria-hidden="true" className="shrink-0" />
+              <span>Đồng thuận &amp; Chênh giá Đa Sàn (Polymarket × Kalshi × Manifold × Metaculus)</span>
+            </div>
+            {consensus.tokenPricing && (
+              <span className="rounded border border-slate-700/90 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[11px] text-slate-300 tabular-nums">
+                OpenRouter trung vị: ${consensus.tokenPricing.medianPromptUsdPer1M} / $
+                {consensus.tokenPricing.medianCompletionUsdPer1M} · 1M tok
+              </span>
+            )}
+          </div>
+
+          {consensus.venueAccuracy.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1 font-mono text-[11px]">
+              {consensus.venueAccuracy.map((acc) => (
+                <span
+                  key={acc.source}
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 tabular-nums ${
+                    acc.beatsBaseline
+                      ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
+                      : 'border-amber-500/40 bg-amber-500/12 text-amber-200'
+                  }`}
+                >
+                  <CheckCircle size={10} weight="duotone" aria-hidden="true" />
+                  <span>
+                    {SOURCE_LABEL[acc.source]} Brier {acc.brierScore.toFixed(3)} ({acc.evaluatedCount})
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {consensus.clusters.length > 0 && (
+            <ul className="mt-2 space-y-1.5">
+              {consensus.clusters.slice(0, 3).map((cluster) => {
+                const tone = probabilityTone(cluster.consensusPct);
+                return (
+                  <li
+                    key={cluster.id}
+                    className="rounded border border-slate-800/95 bg-[#0a1220]/90 px-2 py-1.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-semibold text-slate-100">{cluster.canonicalLabelVi}</span>
+                      <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                        <span className={`font-bold ${tone.text}`}>
+                          Đồng thuận {cluster.consensusPct}%
+                        </span>
+                        <span
+                          className={`rounded border px-1.5 py-px text-[11px] font-semibold ${
+                            cluster.highDivergence
+                              ? 'border-amber-500/50 bg-amber-500/18 text-amber-200'
+                              : 'border-slate-700 bg-slate-800/80 text-slate-300'
+                          }`}
+                        >
+                          Chênh giá {cluster.spreadPct}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      {cluster.venues.map((q) => (
+                        <a
+                          key={`${cluster.id}:${q.source}`}
+                          href={safeHref(q.url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`inline-flex items-center gap-1 rounded px-1.5 py-px font-mono text-[11px] font-medium transition hover:opacity-90 ${
+                            SOURCE_BADGE_STYLE[q.source]
+                          }`}
+                        >
+                          <span>{SOURCE_LABEL[q.source]}</span>
+                          <span className="font-bold tabular-nums">{q.probPct}%</span>
+                        </a>
+                      ))}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
       <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Lọc dự báo AI">
         {(Object.keys(SCOPES) as Scope[]).map((s) => (
           <button
@@ -117,9 +271,36 @@ export const AiForecastsSection = memo(function AiForecastsSection({
                 : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
             }`}
           >
-            {SCOPES[s].label} ({markets.filter(SCOPES[s].match).length})
+            {SCOPES[s].label} ({venueMarkets.filter(SCOPES[s].match).length})
           </button>
         ))}
+      </div>
+
+      <div className="mt-1.5 flex flex-wrap gap-1" role="group" aria-label="Lọc sàn dự báo AI">
+        {VENUES.map((v) => {
+          const count =
+            v.id === 'all'
+              ? scopeMarkets.length
+              : scopeMarkets.filter((m) => m.source === v.id).length;
+          return (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={venue === v.id}
+              onClick={() => {
+                setVenue(v.id);
+                setExpanded(false);
+              }}
+              className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${
+                venue === v.id
+                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/55 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {v.label} ({count})
+            </button>
+          );
+        })}
       </div>
 
       {shown.length === 0 ? (
@@ -177,7 +358,7 @@ export const AiForecastsSection = memo(function AiForecastsSection({
         <a href="https://theagiclock.com/" target="_blank" rel="noopener noreferrer" className="text-cyan-300 hover:text-cyan-200">
           The AGI Clock
         </a>{' '}
-        (xem trên trang gốc). Nguồn: Polymarket · Manifold · Exponential View
+        (xem trên trang gốc). Nguồn: Polymarket · Kalshi (CFTC) · Manifold · Metaculus · Exponential View
         {aiForecasts?.updatedAt ? ` · cập nhật ${formatRelativeTime(aiForecasts.updatedAt)}` : ''}.
       </p>
     </section>

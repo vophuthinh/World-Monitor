@@ -6,6 +6,7 @@ import { CloudflareRadarSection } from '../client/src/components/right-panel/Clo
 import { sanitizeSourceError } from '../server/cache/snapshot-store';
 import {
   fetchCloudflareRadar,
+  normalizeIodaVietnamTelemetry,
   normalizeRadarAnomalies,
   normalizeRadarBgpHijacks,
   normalizeRadarBgpLeaks,
@@ -13,6 +14,8 @@ import {
   normalizeRadarTopDomains,
   normalizeRadarVnTelemetry,
 } from '../server/collectors/cloudflare-radar';
+import TechCyberTab from '../client/src/components/right-panel/TechCyberTab';
+import { LiveIntelTab, countActiveGpsBgpOutages } from '../client/src/components/right-panel/LiveIntelTab';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -34,6 +37,7 @@ describe('Cloudflare Radar API v4 Collector, Security Redaction & UI Panels', ()
 
   it('returns configured: false cleanly without errors when CLOUDFLARE_API_TOKEN is unset', async () => {
     vi.stubEnv('CLOUDFLARE_API_TOKEN', '');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('offline', { status: 503 })));
     const snap = await fetchCloudflareRadar();
     expect(snap.configured).toBe(false);
     expect(snap.outages).toEqual([]);
@@ -245,6 +249,310 @@ describe('Cloudflare Radar API v4 Collector, Security Redaction & UI Panels', ()
       expect(container.textContent).toContain('Cloudflare Radar Việt Nam (7 ngày)');
       expect(container.textContent).toContain('ClaudeBot');
       expect(container.textContent).toContain('zalo.me');
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+
+  it('normalizes Georgia Tech CAIDA IODA v2 Vietnam BGP, /24 ping, latency, packet loss, Google Search SARIMA & 7d outage events', () => {
+    const now = 1_766_000_000_000;
+    const signalsPayload = {
+      data: [
+        [
+          { datasource: 'bgp', from: 1765985600, until: 1766000000, step: 300, values: [63500, null, 63749, 63749] },
+          { datasource: 'ping-slash24', from: 1765985600, until: 1766000000, step: 600, values: [36636, 36547] },
+          {
+            datasource: 'ping-slash24-latency',
+            from: 1765985600,
+            until: 1766000000,
+            step: 600,
+            values: [[{ agg_values: { median_latency: 235, p90_latency: 269, mean_latency: 250 } }]],
+          },
+          {
+            datasource: 'ping-slash24-loss',
+            from: 1765985600,
+            until: 1766000000,
+            step: 600,
+            values: [[{ agg_values: { loss_pct: 27.4, probe_count: 49543 } }]],
+          },
+          {
+            datasource: 'gtr-sarima',
+            from: 1765985600,
+            until: 1766000000,
+            step: 300,
+            values: [[{ agg_values: { observed: 5323751770, predicted: 5365068640, threshold: 4580389410 } }]],
+          },
+        ],
+      ],
+    };
+    const eventsPayload = {
+      data: [
+        {
+          id: 'vn-ev-1',
+          location: 'country/VN',
+          location_name: 'Vietnam',
+          datasource: 'ping-slash24',
+          start: 1765900000,
+          duration: 1800,
+          score: 412.5,
+        },
+      ],
+    };
+
+    const telemetry = normalizeIodaVietnamTelemetry(signalsPayload, eventsPayload, now);
+    expect(telemetry).not.toBeNull();
+    expect(telemetry?.bgpPrefixes).toBe(63749);
+    expect(telemetry?.bgpDeltaPct).toBeCloseTo(0.39, 2);
+    expect(telemetry?.activeSlash24s).toBe(36547);
+    expect(telemetry?.slash24DeltaPct).toBeCloseTo(-0.24, 2);
+    expect(telemetry?.medianLatencyMs).toBe(235);
+    expect(telemetry?.p90LatencyMs).toBe(269);
+    expect(telemetry?.packetLossPct).toBe(27.4);
+    expect(telemetry?.googleSearchRatioPct).toBe(99.2);
+    expect(telemetry?.googleTrafficAlert).toBe(false);
+    expect(telemetry?.events).toHaveLength(1);
+    expect(telemetry?.events[0]).toMatchObject({
+      id: 'vn-ev-1',
+      datasource: 'ping-slash24',
+      durationSec: 1800,
+      score: 412.5,
+    });
+
+    // Alert triggers when observed < threshold
+    const alertTelemetry = normalizeIodaVietnamTelemetry(
+      {
+        data: [
+          [
+            {
+              datasource: 'gtr-sarima',
+              values: [[{ agg_values: { observed: 4100000000, predicted: 5365068640, threshold: 4580389410 } }]],
+            },
+          ],
+        ],
+      },
+      { data: [] },
+      now,
+    );
+    expect(alertTelemetry?.googleTrafficAlert).toBe(true);
+    expect(alertTelemetry?.googleSearchRatioPct).toBe(76.4);
+  });
+
+  it('fetches keyless CAIDA IODA v2 when CLOUDFLARE_API_TOKEN is unset and retains previous.iodaVn on transient error', async () => {
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', '');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const u = String(input);
+        if (u.includes('api.ioda.inetintel.cc.gatech.edu/v2/signals/raw/country/VN')) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                [
+                  { datasource: 'bgp', values: [63700, 63749] },
+                  { datasource: 'ping-slash24', values: [36500, 36547] },
+                ],
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        if (u.includes('api.ioda.inetintel.cc.gatech.edu/v2/outages/events')) {
+          return new Response(JSON.stringify({ data: [] }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response('not found', { status: 404 });
+      }),
+    );
+
+    const freshSnap = await fetchCloudflareRadar();
+    expect(freshSnap.configured).toBe(false);
+    expect(freshSnap.iodaVn?.bgpPrefixes).toBe(63749);
+    expect(freshSnap.iodaVn?.retained).toBeUndefined();
+
+    // Now simulate transient upstream IODA failure -> retains previous.iodaVn with retained: true
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('gateway timeout', { status: 504 })));
+    const retainedSnap = await fetchCloudflareRadar(freshSnap);
+    expect(retainedSnap.configured).toBe(false);
+    expect(retainedSnap.iodaVn?.bgpPrefixes).toBe(63749);
+    expect(retainedSnap.iodaVn?.retained).toBe(true);
+  });
+
+  it('renders keyless CAIDA IODA VN block standalone (configured: false), alongside Cloudflare Radar, and in TechCyberTab all & cyber views', async () => {
+    const keylessSnapshot = {
+      configured: false,
+      outages: [],
+      anomalies: [],
+      bgpHijacks: [],
+      bgpLeaks: [],
+      vnTelemetry: null,
+      vnTopDomains: [],
+      iodaVn: {
+        bgpPrefixes: 63749,
+        bgpDeltaPct: 0.12,
+        activeSlash24s: 36547,
+        slash24DeltaPct: -0.24,
+        medianLatencyMs: 235,
+        p90LatencyMs: 269,
+        packetLossPct: 27.4,
+        googleSearchRatioPct: 99.2,
+        googleTrafficAlert: false,
+        events: [],
+        updatedAt: Date.now(),
+      },
+      updatedAt: Date.now(),
+    };
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(<CloudflareRadarSection radar={keylessSnapshot} variant="intel" />);
+      });
+      expect(container.textContent).toContain('CAIDA IODA');
+      expect(container.textContent).toContain('63,749');
+      expect(container.textContent).toContain('235 ms');
+      expect(container.textContent).toContain('99.2%');
+
+      await act(async () => {
+        root.render(
+          <TechCyberTab
+            techCyber={{ items: [], infraStatus: [], activeSourceCount: 1, updatedAt: Date.now() }}
+            cyberThreats={[]}
+            cloudflareRadar={keylessSnapshot}
+            translateVi={true}
+            onToggleTranslateVi={() => {}}
+            jumpPayload={null}
+          />,
+        );
+      });
+      // Visible in default 'all' filter view
+      expect(container.textContent).toContain('CAIDA IODA');
+      expect(container.textContent).toContain('63,749');
+
+      // Switch to 'cyber' filter view -> still visible without duplicate
+      const cyberBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Cyber · NVD'),
+      );
+      expect(cyberBtn).toBeDefined();
+      await act(async () => {
+        cyberBtn!.click();
+      });
+      expect(container.textContent).toContain('CAIDA IODA');
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+
+  it('filters out nominal bgp_watch / NOMINAL / info heartbeat entries in countActiveGpsBgpOutages', () => {
+    const nominalVnBgp = {
+      id: 'bgp:VN',
+      layer: 'gpsOutages' as const,
+      title: 'Định tuyến BGP Quốc gia: Việt Nam (VNIX / Quốc tế)',
+      category: 'bgp_watch',
+      severity: 'info' as const,
+      lat: 21.03,
+      lon: 105.85,
+      timestamp: Date.now(),
+      source: 'RIPE NCC Stat RIS BGP',
+      meta: { countryCode: 'VN', status: 'NOMINAL' },
+    };
+    const realGpsJam = {
+      id: 'gpsjam:ew-vn-fir',
+      layer: 'gpsOutages' as const,
+      title: 'Nhiễu GPS/GNSS: FIR Hà Nội / TP.HCM (Trung Bộ – Biển Đông)',
+      category: 'gps_jamming',
+      severity: 'high' as const,
+      lat: 16.05,
+      lon: 108.2,
+      timestamp: Date.now(),
+      source: 'ADS-B Live GNSS Integrity (NIC≤4)',
+      meta: { jammedAircraft: 3 },
+    };
+
+    expect(countActiveGpsBgpOutages(undefined)).toBe(0);
+    expect(countActiveGpsBgpOutages([nominalVnBgp])).toBe(0);
+    expect(countActiveGpsBgpOutages([nominalVnBgp, realGpsJam])).toBe(1);
+  });
+
+  it('keeps CAIDA IODA off LiveIntelTab (it lives in the tech tab) and suppresses false GPS/BGP warning when only nominal bgp:VN is present', async () => {
+    const nominalVnBgp = {
+      id: 'bgp:VN',
+      layer: 'gpsOutages' as const,
+      title: 'Định tuyến BGP Quốc gia: Việt Nam (VNIX / Quốc tế)',
+      category: 'bgp_watch',
+      severity: 'info' as const,
+      lat: 21.03,
+      lon: 105.85,
+      timestamp: Date.now(),
+      source: 'RIPE NCC Stat RIS BGP',
+      meta: { countryCode: 'VN', status: 'NOMINAL' },
+    };
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(
+          <LiveIntelTab
+            predictions={[]}
+            news={[]}
+            vessels={[]}
+            geopolitics={[]}
+            cyberThreats={[]}
+            gpsOutages={[nominalVnBgp]}
+            spaceWeather={{
+              kpCurrent: 2.0,
+              kpMax24h: 2.67,
+              kpHistory24h: [{ timeTag: '2026-12-17T06:00:00', kp: 2.0 }],
+              gScale: 0,
+              rScale: 0,
+              sScale: 0,
+              observedAt: Date.now() - 60_000,
+              updatedAt: Date.now(),
+            }}
+            cloudflareRadar={{
+              configured: false,
+              outages: [],
+              anomalies: [],
+              bgpHijacks: [],
+              bgpLeaks: [],
+              vnTelemetry: null,
+              vnTopDomains: [],
+              iodaVn: {
+                bgpPrefixes: 63749,
+                activeSlash24s: 36547,
+                medianLatencyMs: 235,
+                p90LatencyMs: 269,
+                packetLossPct: 27.4,
+                googleSearchRatioPct: 99.2,
+                googleTrafficAlert: false,
+                events: [],
+                updatedAt: Date.now(),
+              },
+              updatedAt: Date.now(),
+            }}
+            predictionFlashes={{}}
+            streamConnected={true}
+            translateVi={true}
+            onJumpToTechCyber={() => {}}
+            onJumpToNews={() => {}}
+          />,
+        );
+      });
+      // Wait for lazy SpaceWeatherSection chunk to resolve
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 40));
+      });
+      expect(container.textContent).not.toContain('CAIDA IODA');
+      expect(container.textContent).toContain('THỜI TIẾT KHÔNG GIAN & BÃO TỪ (NOAA SWPC)');
+      expect(container.textContent).not.toContain('điểm nhiễu GPS/BGP ghi nhận');
+      expect(container.textContent).toContain('điều kiện truyền sóng ngắn HF hàng hải và định vị vệ tinh GPS/GNSS bình thường');
     } finally {
       await act(async () => root.unmount());
       container.remove();

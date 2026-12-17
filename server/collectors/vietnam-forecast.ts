@@ -1,4 +1,14 @@
-import { forecastVietnamSeries, type ForecastObservation, type VietnamForecast } from '@shared/macro/vietnam-forecast';
+import {
+  resolveVietnamForecastHorizonMs,
+  type VietnamMacroBridgeForecard,
+} from '@shared/macro/vietnam-bridge-nowcast';
+import {
+  forecastVietnamSeries,
+  isVietnamForecastStale,
+  type ForecastObservation,
+  type VietnamForecast,
+} from '@shared/macro/vietnam-forecast';
+import type { ForecastVerificationLedger } from '../lib/forecast-ledger';
 import { fetchJsonWithTimeout } from '../lib/http';
 
 interface WorldBankRow {
@@ -38,4 +48,95 @@ export async function fetchVietnamForecasts(now = new Date()): Promise<{ generat
   const cpi = forecastVietnamSeries('cpi', parseWorldBankSeries(cpiPayload, 12), now);
   if (!gdp || !cpi) throw new Error('Không đủ chuỗi GDP quý hoặc CPI tháng liên tục để kiểm thử');
   return { generatedAt: now.getTime(), forecasts: [gdp, cpi] };
+}
+
+export function syncVietnamBridgeWithLedger(
+  forecard: VietnamMacroBridgeForecard,
+  forecastLedger: ForecastVerificationLedger | undefined,
+  now: number,
+): VietnamMacroBridgeForecard {
+  if (!forecastLedger) return forecard;
+
+  const { cpiEnsemble, gdpEnsemble } = forecard;
+
+  // 1. Resolve any pending prior-period CPI / GDP forecasts when latestPeriod matches their targetKey
+  if (
+    cpiEnsemble.latestPeriod &&
+    Number.isFinite(cpiEnsemble.latestValue) &&
+    !isVietnamForecastStale('cpi', cpiEnsemble.latestPeriod, now)
+  ) {
+    forecastLedger.resolveByTarget(
+      'vn_cpi',
+      cpiEnsemble.latestPeriod,
+      cpiEnsemble.latestValue,
+      now,
+      false,
+    );
+  }
+
+  if (
+    gdpEnsemble.latestPeriod &&
+    Number.isFinite(gdpEnsemble.latestValue) &&
+    !isVietnamForecastStale('gdp', gdpEnsemble.latestPeriod, now)
+  ) {
+    forecastLedger.resolveByTarget(
+      'vn_gdp',
+      gdpEnsemble.latestPeriod,
+      gdpEnsemble.latestValue,
+      now,
+      false,
+    );
+  }
+
+  // 2. Record non-suppressed forward predictions for targetPeriod against persistence baseline
+  if (
+    !cpiEnsemble.suppressedReason &&
+    cpiEnsemble.mean !== undefined &&
+    cpiEnsemble.targetPeriod
+  ) {
+    forecastLedger.recordForecast({
+      domain: 'vn_cpi',
+      targetKey: cpiEnsemble.targetPeriod,
+      label: `Dự báo CPI Việt Nam ${cpiEnsemble.targetPeriod}`,
+      kind: 'continuous',
+      issuedAt: now,
+      horizonAt: resolveVietnamForecastHorizonMs('cpi', cpiEnsemble.targetPeriod, now),
+      predicted: cpiEnsemble.mean,
+      naiveBaseline: cpiEnsemble.latestValue,
+    });
+  }
+
+  if (
+    !gdpEnsemble.suppressedReason &&
+    gdpEnsemble.mean !== undefined &&
+    gdpEnsemble.targetPeriod
+  ) {
+    forecastLedger.recordForecast({
+      domain: 'vn_gdp',
+      targetKey: gdpEnsemble.targetPeriod,
+      label: `Dự báo GDP thực Việt Nam ${gdpEnsemble.targetPeriod}`,
+      kind: 'continuous',
+      issuedAt: now,
+      horizonAt: resolveVietnamForecastHorizonMs('gdp', gdpEnsemble.targetPeriod, now),
+      predicted: gdpEnsemble.mean,
+      naiveBaseline: gdpEnsemble.latestValue,
+    });
+  }
+
+  const latestVerification = forecastLedger.getSummary(now);
+  return {
+    ...forecard,
+    cpiEnsemble: {
+      ...cpiEnsemble,
+      ...(latestVerification.byDomain.vn_cpi
+        ? { ledgerAccuracy: latestVerification.byDomain.vn_cpi }
+        : {}),
+    },
+    gdpEnsemble: {
+      ...gdpEnsemble,
+      ...(latestVerification.byDomain.vn_gdp
+        ? { ledgerAccuracy: latestVerification.byDomain.vn_gdp }
+        : {}),
+    },
+  };
 }

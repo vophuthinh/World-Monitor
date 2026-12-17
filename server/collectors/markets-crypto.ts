@@ -1,4 +1,6 @@
 import type {
+  CentralBankCode,
+  CentralBankPolicyRate,
   CryptoQuote,
   FredMacroMetric,
   MacroFieldMeta,
@@ -12,11 +14,13 @@ import { isFreshDomesticGold, isFreshGoldComparison, isFreshMarketObservation } 
 import { DEFAULT_BROWSER_UA, NAMED_APP_UA, fetchJsonWithTimeout, fetchTextWithTimeout } from '../lib/http';
 import { FearGreedPayload, fetchCryptoQuotes, normalizeFearGreed } from './markets/crypto';
 import { fetchCryptoDerivativesAndStablecoins } from './markets/crypto-derivatives';
-import { FRED_SERIES_TARGETS, fetchFredMacroMetrics } from './markets/fred';
+import { FRED_SERIES_TARGETS, fetchFredMacroMetrics, fetchFredReleaseDates } from './markets/fred';
+import { fetchBisCentralBankPolicyRates } from './markets/us-keyless-macro';
 import { crossCheckMarketQuotes } from './markets/cross-check';
 import { ErApiPayload, YahooChartPayload, computeTechnicalIndicators, extractYahooChartSeries, normalizeErApiFx, normalizeYahooChartQuote } from './markets/fx-yahoo';
 import { dchartObservationTime, extractDchartSeries, fetchVietnamDomesticGold, fetchVn30Leaders, type VndDchartPayload } from './markets/vn-gold-stocks';
 import { fetchVietnamDomesticFuel } from './markets/vn-fuel';
+import { fetchUsCrudeInventoryPulse } from './markets/eia-energy';
 import { fetchHoseMicrostructure } from './markets/vn-microstructure';
 import { fetchSimplizeVnIndexValuation, fetchVietnamAndGlobalMacroPulse } from './markets/vn-valuation-macro';
 
@@ -25,9 +29,11 @@ export * from './markets/crypto-derivatives';
 export * from './markets/fx-yahoo';
 export * from './markets/vn-gold-stocks';
 export * from './markets/vn-fuel';
+export * from './markets/eia-energy';
 export * from './markets/vn-microstructure';
 export * from './markets/vn-valuation-macro';
 export * from './markets/fred';
+export * from './markets/us-keyless-macro';
 
 const FEAR_GREED_URL = 'https://api.alternative.me/fng/?limit=1';
 const ER_API_USD_URL = 'https://open.er-api.com/v6/latest/USD';
@@ -303,12 +309,18 @@ const VN_PULSE_DATA_KEYS: readonly VietnamMacroPulseFieldKey[] = [
   'ytdTradeBalanceBillionUsd',
   'vcbSellUsdVnd',
   'sp500PeRatio',
+  'iipYoyPct',
+  'disbursedFdiBillionUsd',
+  'registeredFdiBillionUsd',
+  'depositRate12mPct',
+  'systemDepositGrowthPct',
+  'internationalVisitorsThousand',
 ];
 
 const DEFAULT_VN_PULSE_SOURCE: Record<VietnamMacroPulseFieldKey, string> = {
   vn10yYieldPct: 'VBMA / TE',
   interbankRatePct: 'Báo chí · thị trường LNH (RSS)',
-  interbankTermRatePct: 'TradingEconomics',
+  interbankTermRatePct: 'WiChart',
   sbvPolicyRatePct: 'NHNN / TE',
   monthlyCpiPct: 'GSO / TradingEconomics',
   ytdAvgCpiPct: 'Cục Thống kê (NSO)',
@@ -319,7 +331,76 @@ const DEFAULT_VN_PULSE_SOURCE: Record<VietnamMacroPulseFieldKey, string> = {
   ytdTradeBalanceBillionUsd: 'Cục Thống kê (NSO)',
   vcbSellUsdVnd: 'Vietcombank',
   sp500PeRatio: 'State Street SPY',
+  iipYoyPct: 'WiChart',
+  disbursedFdiBillionUsd: 'WiChart',
+  registeredFdiBillionUsd: 'WiChart',
+  depositRate12mPct: 'WiChart',
+  systemDepositGrowthPct: 'WiChart',
+  internationalVisitorsThousand: 'WiChart',
 };
+
+const CENTRAL_BANK_ORDER: readonly CentralBankCode[] = ['US', 'XM', 'CN', 'JP', 'GB'];
+
+export function mergeCentralBankRatesWithPrevious(
+  fresh: readonly CentralBankPolicyRate[] | null | undefined,
+  previous: readonly CentralBankPolicyRate[] | undefined,
+  now = Date.now(),
+): CentralBankPolicyRate[] {
+  const maxRetainAgeMs = 7 * 86_400_000;
+  const freshByCode = new Map<CentralBankCode, CentralBankPolicyRate>();
+  for (const r of fresh ?? []) {
+    freshByCode.set(r.code, {
+      ...r,
+      updatedAt: now,
+      retained: false,
+    });
+  }
+  const prevByCode = new Map<CentralBankCode, CentralBankPolicyRate>();
+  for (const r of previous ?? []) {
+    if (
+      Number.isFinite(r.updatedAt) &&
+      r.updatedAt > 0 &&
+      r.updatedAt <= now &&
+      now - r.updatedAt <= maxRetainAgeMs
+    ) {
+      prevByCode.set(r.code, r);
+    }
+  }
+
+  const out: CentralBankPolicyRate[] = [];
+  for (const code of CENTRAL_BANK_ORDER) {
+    const freshItem = freshByCode.get(code);
+    if (freshItem) {
+      out.push(freshItem);
+      continue;
+    }
+    const prevItem = prevByCode.get(code);
+    if (prevItem) {
+      out.push({ ...prevItem, retained: true });
+    }
+  }
+  return out;
+}
+
+export function mergeConfirmedReleaseDates(
+  fresh: Readonly<Record<string, string>> | null | undefined,
+  previous: Readonly<Record<string, string>> | undefined,
+  now = Date.now(),
+): Record<string, string> {
+  const vnTodayIso = new Date(now + 7 * 3_600_000).toISOString().slice(0, 10);
+  const out: Record<string, string> = {};
+  for (const [key, iso] of Object.entries(previous ?? {})) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && iso >= vnTodayIso) {
+      out[key] = iso;
+    }
+  }
+  for (const [key, iso] of Object.entries(fresh ?? {})) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && iso >= vnTodayIso) {
+      out[key] = iso;
+    }
+  }
+  return out;
+}
 
 export function mergeFredWithPrevious(
   fresh: readonly FredMacroMetric[] | null | undefined,
@@ -473,6 +554,9 @@ export function markMarketSnapshotRetained(snapshot: MarketSnapshot, now = Date.
     fearGreed: snapshot.fearGreed ? { ...snapshot.fearGreed, retained: true } : null,
     vnGold: snapshot.vnGold?.map((quote) => ({ ...quote, retained: true })),
     vnFuel: snapshot.vnFuel?.map((quote) => ({ ...quote, retained: true })),
+    ...(snapshot.usCrudeInventory
+      ? { usCrudeInventory: { ...snapshot.usCrudeInventory, retained: true } }
+      : {}),
     hoseMicrostructure: snapshot.hoseMicrostructure
       ? { ...snapshot.hoseMicrostructure, retained: true }
       : undefined,
@@ -481,6 +565,11 @@ export function markMarketSnapshotRetained(snapshot: MarketSnapshot, now = Date.
       : undefined,
     chartSeries: snapshot.chartSeries?.map((s) => ({ ...s, retained: true })),
     fred: mergeFredWithPrevious(undefined, snapshot.fred, now),
+    ...(snapshot.centralBankRates
+      ? {
+          centralBankRates: snapshot.centralBankRates.map((r) => ({ ...r, retained: true })),
+        }
+      : {}),
     vnMacroPulse: mergeVietnamMacroPulse(undefined, snapshot.vnMacroPulse, now),
     vn30: snapshot.vn30?.map((quote) => ({ ...quote, retained: true })),
   };
@@ -684,6 +773,9 @@ export async function fetchMarketsAndCrypto(
     liveFxRes,
     hoseMicroRes,
     cryptoDerivRes,
+    bisRatesRes,
+    fredCalendarRes,
+    eiaCrudeRes,
   ] = await Promise.allSettled([
     fetchCryptoQuotes(now),
     fetchJsonWithTimeout<FearGreedPayload>(FEAR_GREED_URL, {
@@ -704,6 +796,9 @@ export async function fetchMarketsAndCrypto(
     fetchYahooUsdVnd(),
     fetchHoseMicrostructure(now),
     fetchCryptoDerivativesAndStablecoins(now),
+    fetchBisCentralBankPolicyRates(now),
+    fetchFredReleaseDates(now),
+    fetchUsCrudeInventoryPulse(now),
   ]);
 
   const crypto = cryptoRes.status === 'fulfilled'
@@ -857,6 +952,13 @@ export async function fetchMarketsAndCrypto(
     // Keep retained vnFuel if upstream fuel portals are unreachable
   }
 
+  const freshCrudeInventory = eiaCrudeRes.status === 'fulfilled' ? eiaCrudeRes.value : undefined;
+  const usCrudeInventory = freshCrudeInventory
+    ? { ...freshCrudeInventory, retained: false }
+    : previous?.usCrudeInventory && recent(previous.usCrudeInventory.updatedAt, 7 * 86_400_000)
+      ? { ...previous.usCrudeInventory, retained: true }
+      : undefined;
+
   const vn30 = vn30Res.status === 'fulfilled'
     ? vn30Res.value.map((quote) => ({
         ...quote,
@@ -890,6 +992,18 @@ export async function fetchMarketsAndCrypto(
   const fred = mergeFredWithPrevious(
     fredRes.status === 'fulfilled' ? fredRes.value : null,
     previous?.fred,
+    now,
+  );
+
+  const centralBankRates = mergeCentralBankRatesWithPrevious(
+    bisRatesRes.status === 'fulfilled' ? bisRatesRes.value : null,
+    previous?.centralBankRates,
+    now,
+  );
+
+  const confirmedReleaseDates = mergeConfirmedReleaseDates(
+    fredCalendarRes.status === 'fulfilled' ? fredCalendarRes.value : null,
+    previous?.confirmedReleaseDates,
     now,
   );
 
@@ -949,6 +1063,7 @@ export async function fetchMarketsAndCrypto(
     (fgRes.status === 'fulfilled' && fgRes.value !== null && recent(fgRes.value.updatedAt, 7 * 86_400_000)) ||
     vn30.some((quote) => !quote.retained) ||
     (fredRes.status === 'fulfilled' && fredRes.value.length > 0) ||
+    (bisRatesRes.status === 'fulfilled' && bisRatesRes.value.length > 0) ||
     (vnPulseRes.status === 'fulfilled' && VN_PULSE_DATA_KEYS.some((key) => vnPulseRes.value?.[key] !== undefined)) ||
     hasFreshGold;
   if (!hasFreshData) {
@@ -963,11 +1078,14 @@ export async function fetchMarketsAndCrypto(
     macro: previous?.macro ?? [],
     vnGold,
     ...(vnFuel.length > 0 ? { vnFuel } : {}),
+    ...(usCrudeInventory ? { usCrudeInventory } : {}),
     vn30,
     ...(hoseMicrostructure ? { hoseMicrostructure } : {}),
     ...(cryptoDerivatives ? { cryptoDerivatives } : {}),
     ...(chartSeries.length > 0 ? { chartSeries } : {}),
     fred,
+    ...(centralBankRates.length > 0 ? { centralBankRates } : {}),
+    ...(Object.keys(confirmedReleaseDates).length > 0 ? { confirmedReleaseDates } : {}),
     ...(vnMacroPulse ? { vnMacroPulse } : {}),
     updatedAt: now,
   };

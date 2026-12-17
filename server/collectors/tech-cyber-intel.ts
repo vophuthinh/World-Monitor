@@ -16,11 +16,12 @@ import type {
 import {
   DEFAULT_BROWSER_UA,
   NAMED_APP_UA,
+  fetchBytesWithTimeout,
   fetchJsonWithTimeout,
   fetchTextWithTimeout,
   sanitizeHttpUrl,
 } from '../lib/http';
-import { fetchFirstOrgEpssBatch } from '../lib/ioc-scanner';
+import { fetchFirstOrgEpssBatch, setCisaKevCatalogCache } from '../lib/ioc-scanner';
 import { globalViTranslator } from '../lib/translator';
 import { fetchHackerNewsTop } from '../realtime/news-stream';
 import {
@@ -40,9 +41,13 @@ import {
 } from './tech/release-comms';
 import { isBlocked, noteBlock, politeFetch } from './tech/polite-fetch';
 import {
+  AWS_STATUS_DATA_URL,
+  AWS_STATUS_PAGE_URL,
   AZURE_STATUS_PAGE_URL,
   AZURE_STATUS_RSS_URL,
   CISA_KEV_JSON_URL,
+  GCP_STATUS_INCIDENTS_URL,
+  GCP_STATUS_PAGE_URL,
   GITHUB_CRITICAL_ADVISORIES_URL,
   GITHUB_MALWARE_ADVISORIES_URL,
   GITHUB_TRENDING_DAILY_URL,
@@ -56,42 +61,70 @@ import {
   type TechFeedDefinition,
 } from './tech/feeds';
 import {
+  ARXIV_CRYPTO_SEC_URL,
   type CisaKevPayload,
+  type GoogleCloudIncidentEntry,
+  HF_TRENDING_MODELS_URL,
   type HuggingFaceDailyPaperEntry,
   NCA_VIETNAM_SOURCE_NAME,
   type NcaVietnamArticleEntry,
+  OPENROUTER_MODELS_URL,
+  PHISHSTATS_VN_URL,
   type RansomwareLiveVictim,
   type RawGitHubSecurityAdvisory,
+  type RawHfTrendingModelEntry,
+  type RawOpenRouterModelEntry,
+  type RawPhishStatsEntry,
   type StatuspageSummaryPayload,
   buildNcaVietnamArticleUrl,
+  defangPhishingUrl,
+  normalizeAwsStatusData,
   normalizeAzureStatusRss,
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
+  normalizeGoogleCloudStatus,
+  normalizeHfTrendingModels,
   normalizeHuggingFaceDailyPapers,
   normalizeNcaVietnamArticles,
+  normalizeOpenRouterModels,
+  normalizePhishStatsVnAlerts,
   normalizeRansomwareLiveVictims,
   normalizeStatuspageSummary,
   parseGitHubTrendingHtml,
 } from './tech/normalizers';
 
 export {
+  ARXIV_CRYPTO_SEC_URL,
   type CisaKevPayload,
+  type GoogleCloudIncidentEntry,
+  HF_TRENDING_MODELS_URL,
   type HuggingFaceDailyPaperEntry,
   NCA_VIETNAM_SOURCE_NAME,
   NCA_VN_EVENTS_JSON_URL,
   NCA_VN_NEWS_JSON_URL,
   type NcaVietnamArticleEntry,
+  OPENROUTER_MODELS_URL,
+  PHISHSTATS_VN_URL,
   type RansomwareLiveVictim,
   type RawGitHubSecurityAdvisory,
+  type RawHfTrendingModelEntry,
+  type RawOpenRouterModelEntry,
+  type RawPhishStatsEntry,
   type StatuspageSummaryPayload,
   TECH_CYBER_FEEDS,
   type TechFeedDefinition,
   buildNcaVietnamArticleUrl,
+  defangPhishingUrl,
+  normalizeAwsStatusData,
   normalizeAzureStatusRss,
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
+  normalizeGoogleCloudStatus,
+  normalizeHfTrendingModels,
   normalizeHuggingFaceDailyPapers,
   normalizeNcaVietnamArticles,
+  normalizeOpenRouterModels,
+  normalizePhishStatsVnAlerts,
   normalizeRansomwareLiveVictims,
   normalizeStatuspageSummary,
   parseGitHubTrendingHtml,
@@ -240,7 +273,6 @@ export function parseTechFeedXml(
   const rawEntries = parsed?.rss?.channel?.item ?? parsed?.feed?.entry ?? [];
   const entries = Array.isArray(rawEntries) ? rawEntries : rawEntries ? [rawEntries] : [];
   const isGoogleSiteFeed = feed.url.includes('news.google.com/rss/');
-  const isReleaseFeed = feed.subCategory === 'github_release' || feed.name.startsWith('Release · ');
   const scanPool = entries.slice(0, scanCap);
 
   const out: TechCyberItem[] = [];
@@ -288,16 +320,12 @@ export function parseTechFeedXml(
     const cveMatch = /\b(CVE-\d{4}-\d{4,7})\b/i.exec(title);
     const loc = matchGeoLocation(title);
     const mitreTtps = detectMitreTechniques(title);
-    const releaseLabel = feed.name.replace('Release · ', '');
-    const displayTitle =
-      isReleaseFeed && !title.toLowerCase().includes(releaseLabel.toLowerCase())
-        ? `${releaseLabel} phát hành phiên bản ${title}`
-        : title;
+    const displayTitle = title;
 
     const resolvedMsPillar =
       feed.msOrigin === 'community' &&
-      feed.msPillar === 'data_bizapps' &&
-      /\b(copilot studio|m365 agents|declarative agents?|agent 365|agent hooks|ai agents?)\b/i.test(displayTitle)
+        feed.msPillar === 'data_bizapps' &&
+        /\b(copilot studio|m365 agents|declarative agents?|agent 365|agent hooks|ai agents?)\b/i.test(displayTitle)
         ? 'ai_copilot'
         : feed.msPillar;
 
@@ -305,7 +333,7 @@ export function parseTechFeedXml(
       id: `tech:${feed.name}:${url}`,
       title: displayTitle,
       titleVi:
-        feed.subCategory === 'vn_tech' || isReleaseFeed || /tapchianninhmang\.vn/i.test(feed.url)
+        feed.subCategory === 'vn_tech' || /tapchianninhmang\.vn/i.test(feed.url)
           ? displayTitle
           : undefined,
       excerpt: feedExcerpt(entry),
@@ -397,6 +425,52 @@ const STRUCTURED_CVE_SOURCES = new Set([
   'GitHub Security Advisories',
   'MSRC Security Updates',
 ]);
+
+export function buildCisaKevLookupMap(
+  payload: CisaKevPayload | null | undefined,
+): Map<string, boolean> {
+  const map = new Map<string, boolean>();
+  const list = payload?.vulnerabilities;
+  if (!Array.isArray(list)) return map;
+  for (const entry of list) {
+    const cveId = String(entry?.cveID ?? '').trim().toUpperCase();
+    if (!cveId.startsWith('CVE-')) continue;
+    const isRansomware =
+      String(entry?.knownRansomwareCampaignUse ?? '').trim().toLowerCase() === 'known';
+    map.set(cveId, isRansomware);
+  }
+  return map;
+}
+
+export function annotateItemsWithCisaKev(
+  items: TechCyberItem[],
+  kevMap: ReadonlyMap<string, boolean>,
+): void {
+  if (kevMap.size === 0) return;
+  for (const item of items) {
+    const candidates = new Set<string>();
+    if (item.cveId) candidates.add(item.cveId.trim().toUpperCase());
+    for (const m of item.title.matchAll(/\b(CVE-\d{4}-\d{4,7})\b/gi)) {
+      if (m[1]) candidates.add(m[1].toUpperCase());
+    }
+    let matchedCve: string | undefined;
+    let isRansomware = false;
+    for (const cve of candidates) {
+      if (kevMap.has(cve)) {
+        matchedCve ??= cve;
+        if (kevMap.get(cve)) isRansomware = true;
+      }
+    }
+    if (matchedCve) {
+      if (!item.cveId) item.cveId = matchedCve;
+      item.inCisaKev = true;
+      item.kevRansomwareUse = isRansomware;
+      if (isRansomware || item.subCategory === 'cyber') {
+        item.severity = 'critical';
+      }
+    }
+  }
+}
 
 export function mergeBalancedTechItems(
   items: readonly TechCyberItem[],
@@ -521,9 +595,9 @@ const GENERAL_PRESS_RE =
   /^(GenK|Dân Trí|Tuổi Trẻ|Thanh Niên|VietnamPlus|VnExpress|Tạp chí Tia Sáng|BBC |Nature |Wired$|The Verge$|The Verge · Microsoft$|Neowin · Microsoft$|Microsoft tại Việt Nam$|Ars Technica)/;
 const TECH_KEYWORD_RE = new RegExp(
   '(?<![\\p{L}\\p{N}])(trí tuệ nhân tạo|machine learning|chatbot|llm|gpt[\\w.-]*|openai|anthropic|claude|gemini|google|microsoft|nvidia|apple|meta|samsung|tsmc|' +
-    'robots?|chips?|bán dẫn|semiconductors?|phần mềm|software|mã nguồn|open source|lập trình|developers?|api|thuật toán|algorithms?|mô hình ngôn ngữ|' +
-    'an ninh mạng|bảo mật|mã độc|hacker|hacked|hack|cyber\\w*|security|privacy|lừa đảo|malware|ransomware|encryption|mã hóa|' +
-    'dữ liệu|data|cloud|đám mây|internet|5g|6g|smartphones?|điện thoại|iphone|android|windows|linux|ứng dụng|apps?|chuyển đổi số|công nghệ|technology|tech|lượng tử|quantum)(?![\\p{L}\\p{N}])',
+  'robots?|chips?|bán dẫn|semiconductors?|phần mềm|software|mã nguồn|open source|lập trình|developers?|api|thuật toán|algorithms?|mô hình ngôn ngữ|' +
+  'an ninh mạng|bảo mật|mã độc|hacker|hacked|hack|cyber\\w*|security|privacy|lừa đảo|malware|ransomware|encryption|mã hóa|' +
+  'dữ liệu|data|cloud|đám mây|internet|5g|6g|smartphones?|điện thoại|iphone|android|windows|linux|ứng dụng|apps?|chuyển đổi số|công nghệ|technology|tech|lượng tử|quantum)(?![\\p{L}\\p{N}])',
   'iu',
 );
 
@@ -545,6 +619,7 @@ const needsRelevanceJudging = (item: {
   item.subCategory !== 'quantum' && // Chuyên đề lượng tử: nguồn đã chọn đúng chủ đề.
   item.subCategory !== 'vn_tech' && // Nguồn Việt: chỉ lọc quảng cáo, theo yêu cầu người dùng.
   item.source !== NCA_VIETNAM_SOURCE_NAME &&
+  item.source !== 'arXiv · Crypto & Security' &&
   !item.source.startsWith('Tạp chí An ninh mạng') &&
   (item.subCategory !== 'microsoft' || GENERAL_PRESS_RE.test(item.source));
 
@@ -593,6 +668,9 @@ async function loadTechFeed(definition: TechFeedDefinition, now: number): Promis
   return parseTechFeedXml(text, feed, now);
 }
 
+/** A model list from a failing source is shown for at most this long before it is dropped. */
+const MODEL_LIST_MAX_AGE_MS = 24 * 3_600_000;
+
 export async function fetchTechCyberIntelligence(
   previous?: TechCyberSnapshot | null,
 ): Promise<TechCyberSnapshot> {
@@ -613,6 +691,12 @@ export async function fetchTechCyberIntelligence(
     ghWeeklyRepos,
     statusResults,
     azureStatusResult,
+    gcpStatusResult,
+    awsStatusResult,
+    openRouterPayload,
+    hfTrendingPayload,
+    phishStatsPayload,
+    arxivCrItems,
   ] = await Promise.all([
     mapWithConcurrency(TECH_CYBER_FEEDS, 14, (feed) =>
       feed.subCategory === 'microsoft'
@@ -678,6 +762,55 @@ export async function fetchTechCyberIntelligence(
     })
       .then(({ text }) => normalizeAzureStatusRss(text, AZURE_STATUS_PAGE_URL))
       .catch(() => null),
+    fetchJsonWithTimeout<unknown>(GCP_STATUS_INCIDENTS_URL, {
+      timeoutMs: 5_000,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+    })
+      .then((payload) => normalizeGoogleCloudStatus(payload, GCP_STATUS_PAGE_URL))
+      .catch(() => null),
+    fetchBytesWithTimeout(AWS_STATUS_DATA_URL, {
+      timeoutMs: 6_000,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    })
+      .then(({ bytes }) => normalizeAwsStatusData(bytes, AWS_STATUS_PAGE_URL))
+      .catch(() => null),
+    fetchJsonWithTimeout<unknown>(OPENROUTER_MODELS_URL, {
+      timeoutMs: 7_500,
+      retries: 0,
+      maxBytes: 15 * 1024 * 1024,
+      userAgent: NAMED_APP_UA,
+    }).catch(() => null),
+    fetchJsonWithTimeout<unknown>(HF_TRENDING_MODELS_URL, {
+      timeoutMs: 6_500,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+    }).catch(() => null),
+    fetchJsonWithTimeout<unknown>(PHISHSTATS_VN_URL, {
+      timeoutMs: 6_500,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+    }).catch(() => null),
+    fetchTextWithTimeout(ARXIV_CRYPTO_SEC_URL, {
+      timeoutMs: 7_500,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+      headers: { Accept: 'application/atom+xml, application/xml, text/xml, */*' },
+    })
+      .then(({ text }) =>
+        parseTechFeedXml(
+          text,
+          {
+            name: 'arXiv · Crypto & Security',
+            url: ARXIV_CRYPTO_SEC_URL,
+            subCategory: 'cyber',
+            maxItems: 6,
+          },
+          now,
+        ),
+      )
+      .catch(() => []),
   ]);
 
   let activeSourceCount = 0;
@@ -691,11 +824,17 @@ export async function fetchTechCyberIntelligence(
   }
 
   if (kevResult) {
+    setCisaKevCatalogCache(kevResult, now);
     const kevItems = normalizeCisaKevCatalog(kevResult, now);
     if (kevItems.length > 0) {
       activeSourceCount += 1;
       rawItems.push(...kevItems);
     }
+  }
+
+  if (arxivCrItems.length > 0) {
+    activeSourceCount += 1;
+    rawItems.push(...arxivCrItems);
   }
 
   if (nvdItems.length > 0) {
@@ -758,7 +897,25 @@ export async function fetchTechCyberIntelligence(
     }
   }
 
-  if (rawItems.length === 0 && ghDailyRepos.length === 0 && ghWeeklyRepos.length === 0) {
+  const freshFrontierModels = openRouterPayload ? normalizeOpenRouterModels(openRouterPayload) : [];
+  const freshHfTrendingModels = hfTrendingPayload
+    ? normalizeHfTrendingModels(hfTrendingPayload, now)
+    : [];
+  const freshVnPhishingAlerts = phishStatsPayload
+    ? normalizePhishStatsVnAlerts(phishStatsPayload, now)
+    : [];
+  if (freshFrontierModels.length > 0) activeSourceCount += 1;
+  if (freshHfTrendingModels.length > 0) activeSourceCount += 1;
+  if (freshVnPhishingAlerts.length > 0) activeSourceCount += 1;
+
+  if (
+    rawItems.length === 0 &&
+    ghDailyRepos.length === 0 &&
+    ghWeeklyRepos.length === 0 &&
+    freshFrontierModels.length === 0 &&
+    freshHfTrendingModels.length === 0 &&
+    freshVnPhishingAlerts.length === 0
+  ) {
     throw new Error('All Tech/AI/Cyber intelligence feeds timed out');
   }
 
@@ -777,6 +934,16 @@ export async function fetchTechCyberIntelligence(
     4,
     480,
   );
+
+  const kevMap = buildCisaKevLookupMap(kevResult);
+  if (kevMap.size === 0 && previous?.items?.length) {
+    for (const prevItem of previous.items) {
+      if (prevItem.inCisaKev && prevItem.cveId) {
+        kevMap.set(prevItem.cveId.trim().toUpperCase(), Boolean(prevItem.kevRansomwareUse));
+      }
+    }
+  }
+  annotateItemsWithCisaKev(balanced, kevMap);
 
   // Batch-enrich all visible CVEs with FIRST.org EPSS 30-day exploitation probability in 1 single call
   const cveIds = balanced.map((i) => i.cveId).filter((id): id is string => Boolean(id));
@@ -843,6 +1010,29 @@ export async function fetchTechCyberIntelligence(
       infraStatus.push(sRes.value);
     }
   }
+  if (gcpStatusResult) {
+    infraStatus.push(gcpStatusResult);
+  }
+  if (awsStatusResult) {
+    infraStatus.push(awsStatusResult);
+  }
+
+  const carryList = <T,>(fresh: T[], prev: T[] | undefined, prevAt: number | undefined) =>
+    fresh.length > 0
+      ? { list: fresh, at: now }
+      : prev && prev.length > 0 && now - (prevAt ?? 0) < MODEL_LIST_MAX_AGE_MS
+        ? { list: prev, at: prevAt as number }
+        : { list: fresh, at: undefined };
+  const frontier = carryList(freshFrontierModels, previous?.frontierModels, previous?.frontierModelsAt ?? previous?.updatedAt);
+  const hfTrending = carryList(freshHfTrendingModels, previous?.hfTrendingModels, previous?.hfTrendingModelsAt ?? previous?.updatedAt);
+  const frontierModels = frontier.list;
+  const hfTrendingModels = hfTrending.list;
+  const vnPhishingAlerts =
+    freshVnPhishingAlerts.length > 0
+      ? freshVnPhishingAlerts
+      : previous?.vnPhishingAlerts && previous.vnPhishingAlerts.length > 0
+        ? previous.vnPhishingAlerts
+        : undefined;
 
   return {
     items: enrichedItems,
@@ -851,6 +1041,11 @@ export async function fetchTechCyberIntelligence(
       daily: enrichedDaily,
       weekly: enrichedWeekly,
     },
+    frontierModels,
+    hfTrendingModels,
+    ...(frontier.at ? { frontierModelsAt: frontier.at } : {}),
+    ...(hfTrending.at ? { hfTrendingModelsAt: hfTrending.at } : {}),
+    ...(vnPhishingAlerts ? { vnPhishingAlerts } : {}),
     activeSourceCount,
     updatedAt: now,
   };

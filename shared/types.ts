@@ -17,6 +17,7 @@ export type SeverityLevel = 'low' | 'medium' | 'high' | 'critical' | 'info';
 
 export type CollectorId =
   | 'maritime-vessels'
+  | 'imf-portwatch'
   | 'cyber-threats'
   | 'gps-outages'
   | 'cloudflare-radar'
@@ -165,6 +166,31 @@ export interface CloudflareRadarTopDomain {
   category?: string;
 }
 
+export interface IodaOutageEvent {
+  id: string;
+  location: string;
+  locationName: string;
+  datasource: string;
+  startTime: number;
+  durationSec: number;
+  score: number;
+}
+
+export interface IodaVietnamTelemetry {
+  bgpPrefixes?: number;
+  bgpDeltaPct?: number;
+  activeSlash24s?: number;
+  slash24DeltaPct?: number;
+  medianLatencyMs?: number;
+  p90LatencyMs?: number;
+  packetLossPct?: number;
+  googleSearchRatioPct?: number;
+  googleTrafficAlert?: boolean;
+  events: IodaOutageEvent[];
+  updatedAt: number;
+  retained?: boolean;
+}
+
 export interface CloudflareRadarSnapshot {
   configured: boolean;
   outages: CloudflareRadarOutageItem[];
@@ -173,6 +199,7 @@ export interface CloudflareRadarSnapshot {
   bgpLeaks: CloudflareRadarBgpLeakItem[];
   vnTelemetry: CloudflareRadarVnTelemetry | null;
   vnTopDomains: CloudflareRadarTopDomain[];
+  iodaVn?: IodaVietnamTelemetry;
   updatedAt: number;
   retained?: boolean;
 }
@@ -242,6 +269,23 @@ export interface Vn30StockQuote {
   retained?: boolean;
 }
 
+export type FredMacroSource = 'FRED' | 'NY Fed' | 'US Treasury' | 'BIS';
+
+export type CentralBankCode = 'US' | 'XM' | 'CN' | 'JP' | 'GB';
+
+export interface CentralBankPolicyRate {
+  code: CentralBankCode;
+  bank: string;
+  countryVi: string;
+  ratePct: number;
+  prevRatePct?: number;
+  changeBps?: number;
+  date: string;
+  source: 'BIS';
+  updatedAt: number;
+  retained?: boolean;
+}
+
 export interface FredMacroMetric {
   id: string;
   label: string;
@@ -260,7 +304,7 @@ export interface FredMacroMetric {
   avg12Observations?: number;
   trendSlope?: number;
   alertBadge?: string;
-  source?: string;
+  source?: FredMacroSource;
   fetchedAt?: number;
   retained?: boolean;
   sparkline: number[];
@@ -360,9 +404,51 @@ export interface HoseBreadth {
   newLow52w: number;
 }
 
+export type VnStockExchangeId = 'HOSE' | 'HNX' | 'UPCOM';
+
+export type VnDerivativeAlias = 'VN30F1M' | 'VN30F2M' | 'VN30F1Q' | 'VN30F2Q';
+
+export interface VnDerivativeContract {
+  alias: VnDerivativeAlias;
+  contractCode: string;
+  underlyingSymbol: 'VN30';
+  lastTradingDate: string;
+  daysToExpiry: number;
+  matchedPrice?: number;
+  refPrice?: number;
+  changePct?: number;
+  basisPts?: number;
+  basisPct?: number;
+  openInterest?: number;
+  volume?: number;
+  foreignBuyContracts?: number;
+  foreignSellContracts?: number;
+  foreignNetContracts?: number;
+}
+
+export interface VnDerivativesSnapshot {
+  vn30Spot?: number;
+  vn30ChangePct?: number;
+  contracts: VnDerivativeContract[];
+}
+
+export interface VnExtraExchangeSummary {
+  exchange: 'HNX' | 'UPCOM';
+  indexValue?: number;
+  changePct?: number;
+  totalValueBillionVnd?: number;
+  advances?: number;
+  declines?: number;
+  unchanged?: number;
+  ceiling?: number;
+  floor?: number;
+  foreignNetBillionVnd?: number;
+}
+
 export interface VnScreenerStock {
   symbol: string;
   name: string;
+  exchange?: VnStockExchangeId;
   sector?: string;
   priceThousandVnd: number;
   changePercent: number | null;
@@ -399,6 +485,8 @@ export interface HoseMicrostructureSnapshot {
   topForeignNetSell: HoseForeignFlowLeader[];
   sectorFlows: HoseSectorFlowItem[];
   screenerStocks?: VnScreenerStock[];
+  derivatives?: VnDerivativesSnapshot;
+  extraExchanges?: VnExtraExchangeSummary[];
   breadth?: HoseBreadth;
   observedAt?: number;
   updatedAt: number;
@@ -565,12 +653,12 @@ export interface LeadingCompassSignal {
   id: string;
   label: string;
   category:
-    | 'liquidity'
-    | 'credit_rates'
-    | 'cycle_tech'
-    | 'recession_watch'
-    | 'market_trend'
-    | 'valuation_breadth';
+  | 'liquidity'
+  | 'credit_rates'
+  | 'cycle_tech'
+  | 'recession_watch'
+  | 'market_trend'
+  | 'valuation_breadth';
   valueDisplay: string;
   subtext: string;
   signalBadge: string;
@@ -598,7 +686,13 @@ export type VietnamMacroPulseFieldKey =
   | 'tradeBalanceBillionUsd'
   | 'ytdTradeBalanceBillionUsd'
   | 'vcbSellUsdVnd'
-  | 'sp500PeRatio';
+  | 'sp500PeRatio'
+  | 'iipYoyPct'
+  | 'disbursedFdiBillionUsd'
+  | 'registeredFdiBillionUsd'
+  | 'depositRate12mPct'
+  | 'systemDepositGrowthPct'
+  | 'internationalVisitorsThousand';
 
 export interface MacroFieldMeta {
   source: string;
@@ -611,7 +705,7 @@ export interface VietnamLiveMacroPulse {
   vn10yYieldPct?: number;
   /** VND overnight interbank rate. */
   interbankRatePct?: number;
-  /** Longer-tenor interbank figure, shown for reference and never scored. */
+  /** Longer-tenor (e.g. 1W WiChart / TE) interbank figure, shown for reference and never scored. */
   interbankTermRatePct?: number;
   sbvPolicyRatePct?: number;
   monthlyCpiPct?: number;
@@ -627,6 +721,18 @@ export interface VietnamLiveMacroPulse {
   ytdTradeBalanceBillionUsd?: number;
   vcbSellUsdVnd?: number;
   sp500PeRatio?: number;
+  /** Monthly Index of Industrial Production (IIP) YoY growth (%). */
+  iipYoyPct?: number;
+  /** Monthly realized/disbursed FDI ($B). */
+  disbursedFdiBillionUsd?: number;
+  /** Monthly total registered FDI ($B). */
+  registeredFdiBillionUsd?: number;
+  /** 12–13M commercial bank deposit rate across major JSBs (%). */
+  depositRate12mPct?: number;
+  /** YoY banking system deposit growth (%). */
+  systemDepositGrowthPct?: number;
+  /** Monthly international visitor arrivals (thousand persons). */
+  internationalVisitorsThousand?: number;
   fieldMeta?: Partial<Record<VietnamMacroPulseFieldKey, MacroFieldMeta>>;
   updatedAt: number;
 }
@@ -694,6 +800,16 @@ export interface DataCrossCheck {
   stale?: boolean;
 }
 
+export interface UsCrudeInventoryPulse {
+  period: string;
+  commercialMbbl: number;
+  changeMbbl?: number;
+  sprMbbl?: number;
+  sprChangeMbbl?: number;
+  updatedAt: number;
+  retained?: boolean;
+}
+
 export interface MarketSnapshot {
   crossChecks?: DataCrossCheck[];
   quotes: MarketQuote[];
@@ -702,11 +818,14 @@ export interface MarketSnapshot {
   macro: MacroCountryIndicator[];
   vnGold?: VnGoldQuote[];
   vnFuel?: VnFuelQuote[];
+  usCrudeInventory?: UsCrudeInventoryPulse;
   vn30?: Vn30StockQuote[];
   hoseMicrostructure?: HoseMicrostructureSnapshot;
   cryptoDerivatives?: CryptoDerivativesSnapshot;
   chartSeries?: MarketChartSeries[];
   fred?: FredMacroMetric[];
+  centralBankRates?: CentralBankPolicyRate[];
+  confirmedReleaseDates?: Record<string, string>;
   vnMacroPulse?: VietnamLiveMacroPulse;
   expiredMacroNotices?: { vn: ExpiredMacroMetricNotice[]; us: ExpiredMacroMetricNotice[] };
   updatedAt: number;
@@ -773,6 +892,42 @@ export interface VietnamWeatherAlert {
   url: string;
 }
 
+export interface VietnamHydropowerReservoir {
+  id: string;
+  name: string;
+  region: string;
+  syncedAtLabel?: string;
+  observedLabel: string;
+  waterLevelM?: number;
+  normalLevelM?: number;
+  deadLevelM?: number;
+  usefulStoragePct?: number;
+  inflowM3s?: number;
+  totalDischargeM3s?: number;
+  spillwayDischargeM3s?: number;
+  turbineDischargeM3s?: number;
+  deepGatesOpen?: number;
+  surfaceGatesOpen?: number;
+  isSpilling: boolean;
+}
+
+export type MetarFlightCategory = 'VFR' | 'MVFR' | 'IFR' | 'LIFR' | 'UNKNOWN';
+
+export interface VietnamAirportMetar {
+  icaoId: string;
+  name: string;
+  flightCategory: MetarFlightCategory;
+  tempC?: number;
+  dewpointC?: number;
+  windDirDeg?: number;
+  windSpeedKt?: number;
+  windGustKt?: number;
+  visibility?: string;
+  altimeterHpa?: number;
+  observedAt?: number;
+  rawOb: string;
+}
+
 export interface VietnamEnvSnapshot {
   locations: VietnamEnvLocation[];
   riverDischarge?: Array<{
@@ -781,6 +936,10 @@ export interface VietnamEnvSnapshot {
     longitude: number;
     forecast: Array<{ date: string; dischargeM3s: number }>;
   }>;
+  reservoirs?: VietnamHydropowerReservoir[];
+  reservoirsRetained?: boolean;
+  airports?: VietnamAirportMetar[];
+  airportsRetained?: boolean;
   alerts?: VietnamWeatherAlert[];
   maxSeaGustKmh: number;
   maxWaveHeightM?: number;
@@ -828,10 +987,19 @@ export interface AiSitrepBullet {
   text: string;
 }
 
+export interface AiSitrepForecastOutlook {
+  horizon: string;
+  domain: string;
+  prediction: string;
+  confidencePct?: number;
+  triggerToWatch?: string;
+}
+
 export interface AiSitrepSnapshot {
   format?: 'daily-v2';
   headline: string;
   bullets: AiSitrepBullet[];
+  forecastOutlooks?: AiSitrepForecastOutlook[];
   provider: 'groq-lpu' | 'gemini' | 'deterministic';
   model: string;
   latencyMs: number;
@@ -913,6 +1081,8 @@ export interface HptCtDomainEntry {
   reasons: string[];
   issuer?: string;
   loggedAt?: string;
+  dnsActive?: boolean;
+  resolvedIp?: string;
 }
 
 export interface HptBrandRadarSummary {
@@ -924,6 +1094,10 @@ export interface HptBrandRadarSummary {
   retained?: boolean;
   /** Some queries failed, so absence of a finding proves nothing. */
   partial?: boolean;
+  /** crt.sh queries that answered, out of those sent; the first (`%.hpt.vn`) is the one that must answer. */
+  queriesOk?: number;
+  queriesTotal?: number;
+  primaryOk?: boolean;
 }
 
 export interface HptCompanyIntelSnapshot {
@@ -984,7 +1158,7 @@ export type AiForecastTheme = 'agi' | 'labs' | 'compute' | 'money' | 'other';
 /** One AI-related prediction market. `prob` is the leading outcome's price (0..1); multi-outcome events name it in `leader`. */
 export interface AiForecastItem {
   id: string;
-  source: 'polymarket' | 'manifold';
+  source: 'polymarket' | 'manifold' | 'kalshi' | 'metaculus';
   title: string;
   titleVi?: string;
   theme: AiForecastTheme;
@@ -1065,7 +1239,7 @@ export interface GoogleTrendsSnapshot {
   updatedAt: number;
 }
 
-export type WorldAttentionSource = 'wikipedia-en' | 'wikipedia-vi' | 'gdelt' | 'mastodon';
+export type WorldAttentionSource = 'wikipedia-en' | 'wikipedia-vi' | 'gdelt' | 'mastodon' | 'bluesky';
 
 export interface WorldAttentionItem {
   id: string;
@@ -1090,7 +1264,38 @@ export type NewsStreamSource =
   | 'rss'
   | 'wikimedia'
   | 'hackernews'
+  | 'bluesky'
   | 'reddit';
+
+export type VnSectorId =
+  | 'banking'
+  | 'securities'
+  | 'real_estate'
+  | 'industrial_parks'
+  | 'steel_materials'
+  | 'oil_gas'
+  | 'power_utilities'
+  | 'ports_logistics'
+  | 'tech_telecom'
+  | 'retail_consumer'
+  | 'export_agri';
+
+export type MacroImpactTag =
+  | 'rates'
+  | 'fx'
+  | 'cpi_fuel'
+  | 'trade_tariff'
+  | 'cyber_breach'
+  | 'policy_reg'
+  | 'semi_ai'
+  | 'geopolitics';
+
+export type StoryLifecyclePhase =
+  | 'emerging'
+  | 'accelerating'
+  | 'peaking'
+  | 'resurgent'
+  | 'steady';
 
 export interface NewsItem {
   id: string;
@@ -1107,12 +1312,21 @@ export interface NewsItem {
   matchedLocation?: string;
   corroborationCount?: number;
   corroboratedSources?: string[];
+  tickers?: string[];
+  sectors?: VnSectorId[];
+  sentimentScore?: number;
+  impactTags?: MacroImpactTag[];
+  firstSeenAt?: number;
+  lastCorroboratedAt?: number;
+  velocityPerHour?: number;
+  lifecycle?: StoryLifecyclePhase;
 }
 
 export interface NewsStreamStats {
   wikimediaConnected: boolean;
   wikimediaCount: number;
   hnCount: number;
+  blueskyCount?: number;
   redditCount: number;
   rssCount: number;
 }
@@ -1157,6 +1371,8 @@ export interface TechCyberItem {
   cveId?: string;
   cvssScore?: number;
   epssPercent?: number;
+  inCisaKev?: boolean;
+  kevRansomwareUse?: boolean;
   mitreTtps?: MitreTechniqueTag[];
   publishedAt: number;
   url: string;
@@ -1167,11 +1383,27 @@ export interface TechCyberItem {
   corroboratedSources?: string[];
 }
 
+export interface IocPhishStatsMatch {
+  url: string;
+  defangedUrl: string;
+  ip?: string;
+  score?: number;
+  date?: string;
+  title?: string;
+}
+
+export interface IocPackageAdvisory {
+  id: string;
+  cveId?: string;
+  summary: string;
+  severity?: string;
+}
+
 export interface IocLookupResult {
-  kind: 'ip' | 'cve';
+  kind: 'ip' | 'cve' | 'domain' | 'package';
   query: string;
   riskLevel: SeverityLevel;
-  // IP fields (Shodan InternetDB + Geo/ASN + GreyNoise Community)
+  // IP / Domain fields (Shodan InternetDB + Geo/ASN + GreyNoise Community + DNS + PhishStats + URLhaus)
   ports?: number[];
   vulns?: string[];
   cpes?: string[];
@@ -1186,7 +1418,12 @@ export interface IocLookupResult {
   greynoiseActorName?: string;
   greynoiseLastSeen?: string;
   greynoiseUrl?: string;
-  // CVE fields (NIST NVD 2.0 + FIRST.org EPSS)
+  resolvedIps?: string[];
+  phishStatsCount?: number;
+  phishStatsMatches?: IocPhishStatsMatch[];
+  urlhausStatus?: string;
+  urlhausUrlCount?: number;
+  // CVE fields (NIST NVD 2.0 + FIRST.org EPSS + CISA KEV)
   cvssScore?: number;
   cvssSeverity?: string;
   epssPercent?: number;
@@ -1195,6 +1432,15 @@ export interface IocLookupResult {
   description?: string;
   descriptionVi?: string;
   publishedAt?: string;
+  inCisaKev?: boolean;
+  kevDateAdded?: string;
+  kevRansomwareUse?: string;
+  // OSS Package fields (Google OSV.dev + deps.dev)
+  packageEcosystem?: string;
+  packageName?: string;
+  latestVersion?: string;
+  vulnCount?: number;
+  packageAdvisories?: IocPackageAdvisory[];
   referenceUrl: string;
 }
 
@@ -1226,6 +1472,41 @@ export interface GitHubTrendingRepo {
   url: string;
 }
 
+export interface OpenRouterModelItem {
+  id: string;
+  name: string;
+  provider: string;
+  contextLength?: number;
+  promptUsdPer1M: number;
+  completionUsdPer1M: number;
+  isOpenWeight: boolean;
+  createdAt: number;
+  url: string;
+}
+
+export interface HfTrendingModelItem {
+  id: string;
+  likes: number;
+  trendingScore: number;
+  downloads: number;
+  pipelineTag?: string;
+  libraryName?: string;
+  createdAt: number;
+  url: string;
+}
+
+export interface VnPhishingAlertItem {
+  id: string;
+  hostname: string;
+  defangedUrl: string;
+  ip?: string;
+  countryCode?: string;
+  isp?: string;
+  score?: number;
+  title?: string;
+  detectedAt: number;
+}
+
 export interface TechCyberSnapshot {
   items: TechCyberItem[];
   infraStatus: TechInfraStatus[];
@@ -1233,6 +1514,12 @@ export interface TechCyberSnapshot {
     daily: GitHubTrendingRepo[];
     weekly: GitHubTrendingRepo[];
   };
+  frontierModels?: OpenRouterModelItem[];
+  hfTrendingModels?: HfTrendingModelItem[];
+  /** When each model list was last fetched live; a carried-over list keeps its old time so it can expire. */
+  frontierModelsAt?: number;
+  hfTrendingModelsAt?: number;
+  vnPhishingAlerts?: VnPhishingAlertItem[];
   activeSourceCount: number;
   updatedAt: number;
 }
@@ -1242,6 +1529,7 @@ export type LegalDocType =
   | 'nghi_dinh'
   | 'luat_qh'
   | 'quyet_dinh_tt'
+  | 'du_thao'
   | 'phan_tich';
 
 export type LegalRelationKind = 'amends' | 'replaces' | 'repeals' | 'guides' | 'consolidates';
@@ -1278,6 +1566,9 @@ export interface PolicyLegalItem {
   effectiveDate?: string;
   effectiveStatus?: LegalEffectiveStatus;
   isEffectiveWatch?: boolean;
+  commentDeadline?: number;
+  commentDeadlineLabel?: string;
+  summary?: string;
   legalRelations?: PolicyLegalRelation[];
   publishedAt: number;
   url: string;
@@ -1339,6 +1630,72 @@ export interface MarketCatalystEvent {
   impactNote: string;
   urgency: 'imminent' | 'soon' | 'scheduled';
   estimated?: boolean;
+  scheduleSource?: string;
+}
+
+export type StrategicCorridorId = 'hormuz' | 'east-sea' | 'red-sea' | 'taiwan' | 'malacca';
+
+export interface PortWatchChokepointStat {
+  portId: string;
+  portName: string;
+  nameVi: string;
+  corridorId?: StrategicCorridorId;
+  role: 'corridor' | 'gateway' | 'benchmark';
+  latestDate: string;
+  latestTotal: number;
+  latestTanker: number;
+  latestContainer: number;
+  latestDryBulk?: number;
+  latestCapacityDwt: number;
+  avg7dTotal: number;
+  baseline30dTotal?: number;
+  transitDeltaPct?: number;
+}
+
+export interface PortWatchVietnamPortStat {
+  portId: string;
+  portName: string;
+  nameVi: string;
+  latestDate: string;
+  portCalls7d: number;
+  containerCalls7d: number;
+  tankerCalls7d: number;
+  importTons7d: number;
+  exportTons7d: number;
+  totalTradeTons7d: number;
+  volumeDeltaPct?: number;
+}
+
+export interface VietnamPortTradeNowcast {
+  asOfDate: string;
+  portCount: number;
+  portCalls7d: number;
+  importTons7d: number;
+  exportTons7d: number;
+  totalTradeTons7d: number;
+  netExportTons7d: number;
+  tradeDeltaPct?: number;
+}
+
+export interface PortWatchDisruptionItem {
+  id: string;
+  eventType: string;
+  eventName: string;
+  alertLevel: 'RED' | 'ORANGE' | 'GREEN' | 'INFO';
+  country?: string;
+  fromDate: number;
+  toDate: number | null;
+  severityText?: string;
+  affectedPorts: number;
+}
+
+export interface PortWatchSnapshot {
+  chokepoints: PortWatchChokepointStat[];
+  vnPorts: PortWatchVietnamPortStat[];
+  vnTradeNowcast: VietnamPortTradeNowcast | null;
+  disruptions: PortWatchDisruptionItem[];
+  updatedAt: number;
+  retained?: boolean;
 }
 
 export interface ChokepointMarketImpact {
@@ -1352,9 +1709,311 @@ export interface ChokepointMarketImpact {
   statusLabel: string;
   seaCount: number;
   conflictCount: number;
+  dailyTransits?: number;
+  dailyTankers?: number;
+  dailyContainers?: number;
+  dailyCapacityDwt?: number;
+  transitDeltaPct?: number;
+  portWatchAsOf?: string;
+  capeRerouteDeltaPct?: number;
   polymarketNote?: string;
   commodityImpact: string;
   vnStockImpact: string;
+}
+
+export type ForecastVerificationDomain =
+  | 'vn_gdp'
+  | 'vn_cpi'
+  | 'vn_exports'
+  | 'vn_market_5d'
+  | 'corridor_72h'
+  | 'cyber_7d'
+  | 'prediction_polymarket'
+  | 'prediction_kalshi'
+  | 'prediction_manifold'
+  | 'prediction_metaculus';
+
+export interface SectorSignalPulse {
+  sector: VnSectorId;
+  mentionCount24h: number;
+  mentionZScore: number;
+  netSentiment: number;
+  topTickers: string[];
+  emergingStories: number;
+}
+
+export interface PredictionShiftItem {
+  id: string;
+  source: 'polymarket' | 'kalshi' | 'manifold' | 'metaculus';
+  title: string;
+  titleVi?: string;
+  currentProbPct: number;
+  delta6hPct?: number;
+  delta24hPct?: number;
+  url?: string;
+}
+
+export interface WorkstationDelta24h {
+  vnIndexChangePct?: number;
+  usdVndChangePct?: number;
+  compassScoreDelta?: number;
+  vnMacroScoreDelta?: number;
+  portWatchTradeDeltaPct?: number;
+  spillingDamCount: number;
+  newlySpillingDams: string[];
+  activeKevCount: number;
+  emergingStoryCount: number;
+}
+
+export interface WorkstationSignalSnapshot {
+  updatedAt: number;
+  bucketCount: number;
+  sectorPulses: SectorSignalPulse[];
+  impactTagZScores: Partial<Record<MacroImpactTag, number>>;
+  predictionShifts: PredictionShiftItem[];
+  delta24h: WorkstationDelta24h;
+}
+
+export interface ForecastDomainAccuracy {
+  domain: ForecastVerificationDomain;
+  kind: 'continuous' | 'probability';
+  evaluatedCount: number;
+  pendingCount: number;
+  modelMae?: number;
+  baselineMae?: number;
+  beatsBaseline?: boolean;
+  brierScore?: number;
+  baselineBrier?: number;
+  hitRatePct?: number;
+  lastEvaluatedAt?: number;
+}
+
+export interface ForecastVerificationSummary {
+  updatedAt: number;
+  totalRecorded: number;
+  totalEvaluated: number;
+  byDomain: Partial<Record<ForecastVerificationDomain, ForecastDomainAccuracy>>;
+}
+
+export type VietnamExportNowcastRegime =
+  | 'MỞ RỘNG XUẤT KHẨU'
+  | 'ỔN ĐỊNH'
+  | 'GIẢM TỐC ĐƠN HÀNG'
+  | 'GIÁN ĐOẠN HÀNG HẢI';
+
+export interface VietnamExportNowcastPort {
+  portId: string;
+  nameVi: string;
+  exportTons7d: number;
+  volumeDeltaPct?: number;
+}
+
+export interface VietnamExportNowcast {
+  momentumPct: number;
+  bandMinPct: number;
+  bandMaxPct: number;
+  regimeLabel: VietnamExportNowcastRegime;
+  topPorts: VietnamExportNowcastPort[];
+  asOfDate?: string;
+}
+
+export interface VietnamBridgeDriver {
+  id: string;
+  target: 'cpi' | 'gdp' | 'exports';
+  label: string;
+  impactPp: number;
+  direction: 'up' | 'down' | 'neutral';
+  source: string;
+}
+
+export interface VietnamCpiEnsemble {
+  indicator: 'cpi';
+  latestPeriod: string;
+  targetPeriod: string;
+  latestValue: number;
+  bridgedFromLiveMacro: boolean;
+  bridgeSource?: string;
+  suppressedReason?: string;
+  model1_persistence?: number;
+  model2_physical_news_bridge?: number;
+  model3_financial_rates?: number;
+  mean?: number;
+  min?: number;
+  max?: number;
+  probAboveTargetPct?: number;
+  targetCeilingPct: number;
+  holdoutMae?: number;
+  baselineMae?: number;
+  evaluationCount?: number;
+  beatsBaseline: boolean;
+  components: {
+    fuelImpulsePp: number;
+    fxPassThroughPp: number;
+    newsSupplyShockPp: number;
+    financialRatesPp: number;
+  };
+  ledgerAccuracy?: ForecastDomainAccuracy;
+}
+
+export interface VietnamGdpEnsemble {
+  indicator: 'gdp';
+  latestPeriod: string;
+  targetPeriod: string;
+  latestValue: number;
+  bridgedFromLiveMacro: boolean;
+  bridgeSource?: string;
+  suppressedReason?: string;
+  model1_persistence?: number;
+  model2_physical_trade_bridge?: number;
+  model3_financial_conditions?: number;
+  mean?: number;
+  min?: number;
+  max?: number;
+  probAbove65Pct?: number;
+  holdoutMae?: number;
+  baselineMae?: number;
+  evaluationCount?: number;
+  beatsBaseline: boolean;
+  components: {
+    portTradePp: number;
+    industryFdiPp: number;
+    hydropowerPp: number;
+    tariffNewsPp: number;
+    financialConditionsPp: number;
+  };
+  ledgerAccuracy?: ForecastDomainAccuracy;
+}
+
+export type VnBacktestPreset =
+  | 'breakout_20d'
+  | 'rsi_oversold'
+  | 'ema20_50_cross'
+  | 'volume_catalyst_surge';
+
+export type NewsFlowRegime =
+  | 'confirmed_catalyst'
+  | 'contrarian_absorption'
+  | 'news_exhaustion'
+  | 'stealth_squeeze';
+
+export type VnMarketAlphaStance =
+  | 'bullish_confirmed'
+  | 'absorption_accumulate'
+  | 'exhaustion_trap'
+  | 'defensive_distribution'
+  | 'neutral';
+
+export interface VnNewsAlphaEvidence {
+  title: string;
+  url: string;
+  source: string;
+  corroborationCount: number;
+  kind?: 'news' | 'filing' | 'tender';
+  publishedAt?: number;
+}
+
+export interface VnMarketAlphaVerification {
+  evaluatedCount: number;
+  pendingCount: number;
+  modelMae?: number;
+  baselineMae?: number;
+  hitRatePct?: number;
+  beatsBaseline?: boolean;
+}
+
+export interface VnMarketAlphaOutlook {
+  pressureScore: number;
+  stance: VnMarketAlphaStance;
+  stanceLabel: string;
+  horizonLabel: '5 phiên (T+5)';
+  derivativesNote: string;
+  activeBuyPct?: number;
+  foreignNetBillionVnd?: number;
+  vn30f1mBasisPts?: number;
+  vn30f1mBasisPct?: number;
+  vn30f1mForeignNetContracts?: number;
+  vn30f1mDaysToExpiry?: number;
+  newsNetSentiment24h: number;
+  newsMentionCount24h: number;
+  emergingStoryCount24h: number;
+  verification?: VnMarketAlphaVerification;
+}
+
+export interface VnSectorAlphaCard {
+  sector: VnSectorId;
+  sectorLabel: string;
+  regime: NewsFlowRegime;
+  regimeLabel: string;
+  signalStrength: number;
+  mentionCount24h: number;
+  mentionZScore: number;
+  netSentiment: number;
+  foreignNetBillionVnd: number;
+  activeBuyPct?: number;
+  flowScore?: number;
+  changePct?: number;
+  tickers: string[];
+  evidence: VnNewsAlphaEvidence[];
+}
+
+export interface VnStockAlphaSignal {
+  symbol: string;
+  name: string;
+  exchange?: VnStockExchangeId;
+  sector?: VnSectorId;
+  sectorLabel?: string;
+  isVn30?: boolean;
+  regime: NewsFlowRegime;
+  regimeLabel: string;
+  signalStrength: number;
+  mentionCount24h: number;
+  mentionZScore: number;
+  netSentiment: number;
+  hasPositiveFilingOrTender?: boolean;
+  foreignNetBillionVnd: number;
+  activeBuyPct?: number;
+  flowScore?: number;
+  changePct?: number | null;
+  priceThousandVnd?: number;
+  tickers: string[];
+  evidence: VnNewsAlphaEvidence[];
+}
+
+export type SymbolChartEventKind =
+  | 'filing'
+  | 'tender'
+  | 'positive_news'
+  | 'negative_news'
+  | 'neutral_news';
+
+export interface SymbolChartEventPin {
+  barDate: string;
+  eventDateIct: string;
+  symbol: string;
+  kind: SymbolChartEventKind;
+  badgeLabel: string;
+  leadTitle: string;
+  leadUrl: string;
+  leadSource: string;
+  sentimentScore: number;
+  corroborationCount: number;
+  eventCount: number;
+}
+
+export interface VnNewsAlphaForecard {
+  generatedAt: number;
+  marketOutlook: VnMarketAlphaOutlook;
+  sectorCards: VnSectorAlphaCard[];
+  stockSignals: VnStockAlphaSignal[];
+}
+
+export interface VietnamMacroBridgeForecard {
+  generatedAt: number;
+  cpiEnsemble: VietnamCpiEnsemble;
+  gdpEnsemble: VietnamGdpEnsemble;
+  exportNowcast: VietnamExportNowcast | null;
+  drivers: VietnamBridgeDriver[];
+  evidenceNews: NewsItem[];
 }
 
 export interface LiveDynamicLayers {
@@ -1386,8 +2045,11 @@ export interface BootstrapResponse {
   techEvents?: TechEventsSnapshot;
   aiBubble?: AiBubbleSnapshot;
   aiForecasts?: AiForecastsSnapshot;
+  portWatch?: PortWatchSnapshot;
   aiSitrep?: AiSitrepSnapshot;
   regimeHistory?: RegimeHistoryPoint[];
+  signalIntel?: WorkstationSignalSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
 }
 
 export interface LiveFastResponse {
@@ -1403,6 +2065,8 @@ export interface LiveFastResponse {
   hoseMicrostructure?: HoseMicrostructureSnapshot;
   cryptoDerivatives?: CryptoDerivativesSnapshot;
   fred: FredMacroMetric[];
+  centralBankRates?: CentralBankPolicyRate[];
+  confirmedReleaseDates?: Record<string, string>;
   crossChecks?: DataCrossCheck[];
   vnMacroPulse?: VietnamLiveMacroPulse;
   expiredMacroNotices?: { vn: ExpiredMacroMetricNotice[]; us: ExpiredMacroMetricNotice[] };
@@ -1411,6 +2075,8 @@ export interface LiveFastResponse {
   spaceWeather?: SpaceWeatherSnapshot;
   cloudflareRadar?: CloudflareRadarSnapshot;
   health: SourceHealth[];
+  signalIntel?: WorkstationSignalSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
 }
 
 export interface VnLiveStockTick {
@@ -1449,49 +2115,49 @@ export interface BreakingAlertItem {
 
 export type RealtimeServerEvent =
   | {
-      type: 'connected';
-      serverTime: number;
-      aisStreamConfigured: boolean;
-    }
+    type: 'connected';
+    serverTime: number;
+    aisStreamConfigured: boolean;
+  }
   | {
-      type: 'vn_tick';
-      tick: VnLiveTick;
-      ts: number;
-    }
+    type: 'vn_tick';
+    tick: VnLiveTick;
+    ts: number;
+  }
   | {
-      type: 'price_tick';
-      ticks: LivePriceTick[];
-      ts: number;
-    }
+    type: 'price_tick';
+    ticks: LivePriceTick[];
+    ts: number;
+  }
   | {
-      type: 'vessels_update';
-      vessels: GeoPointFeature[];
-      ts: number;
-    }
+    type: 'vessels_update';
+    vessels: GeoPointFeature[];
+    ts: number;
+  }
   | {
-      type: 'collector_sync';
-      collectorId: CollectorId;
-      health: SourceHealth[];
-      ts: number;
-    }
+    type: 'collector_sync';
+    collectorId: CollectorId;
+    health: SourceHealth[];
+    ts: number;
+  }
   | {
-      type: 'breaking_alert';
-      alert: BreakingAlertItem;
-    }
+    type: 'breaking_alert';
+    alert: BreakingAlertItem;
+  }
   | {
-      type: 'news_prepend';
-      items: NewsItem[];
-      stats: NewsStreamStats;
-      ts: number;
-    }
+    type: 'news_prepend';
+    items: NewsItem[];
+    stats: NewsStreamStats;
+    ts: number;
+  }
   | {
-      type: 'polymarket_update';
-      predictions: PredictionItem[];
-      flashedIds?: Record<string, 'up' | 'down'>;
-      ts: number;
-    }
+    type: 'polymarket_update';
+    predictions: PredictionItem[];
+    flashedIds?: Record<string, 'up' | 'down'>;
+    ts: number;
+  }
   | {
-      type: 'google_trends_update';
-      googleTrends: GoogleTrendsSnapshot;
-      ts: number;
-    };
+    type: 'google_trends_update';
+    googleTrends: GoogleTrendsSnapshot;
+    ts: number;
+  };

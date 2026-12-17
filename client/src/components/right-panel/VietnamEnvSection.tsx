@@ -1,18 +1,27 @@
 import { useMemo, useState } from 'react';
 import { describeEnsemble, type EnsembleAgreement } from '../../lib/ensemble-format';
 import {
+  AirplaneTilt,
   ArrowsClockwise,
   ArrowSquareOut,
   CloudRain,
   CloudSun,
   Drop,
+  Lightning,
   Sun,
   Warning,
   Waves,
   Wind,
 } from '@phosphor-icons/react';
 import { AQI_BADGE_STYLE, VN_ENV_DISPLAY_ORDER, formatRelativeTime } from './shared';
-import type { CollectorId, VietnamEnvEnsemble, VietnamEnvLocation, VietnamEnvSnapshot } from '@shared/types';
+import type {
+  CollectorId,
+  MetarFlightCategory,
+  VietnamEnvEnsemble,
+  VietnamEnvLocation,
+  VietnamEnvSnapshot,
+  VietnamHydropowerReservoir,
+} from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
 import { WeatherConditionIcon } from '../ui/TacticalIcons';
 
@@ -48,6 +57,31 @@ const SOUTH_HIGHLANDS_MEKONG_IDS = new Set([
   'vn-cantho',
   'vn-camau',
 ]);
+
+const STRATEGIC_DAM_RANK: ReadonlyArray<string> = [
+  'sơn la',
+  'hòa bình',
+  'hoà bình',
+  'lai châu',
+  'tuyên quang',
+  'thác bà',
+  'bản vẽ',
+  'trị an',
+];
+
+const METAR_FLIGHT_CAT_STYLE: Record<MetarFlightCategory, { label: string; cls: string }> = {
+  VFR: { label: 'VFR', cls: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300' },
+  MVFR: { label: 'MVFR', cls: 'border-sky-500/45 bg-sky-500/15 text-sky-200' },
+  IFR: { label: 'IFR', cls: 'border-amber-500/50 bg-amber-500/20 text-amber-200' },
+  LIFR: { label: 'LIFR', cls: 'border-rose-500/55 bg-rose-500/20 text-rose-200' },
+  UNKNOWN: { label: 'METAR', cls: 'border-slate-700 bg-slate-800/80 text-slate-300' },
+};
+
+function strategicDamPriority(dam: VietnamHydropowerReservoir): number {
+  const low = dam.name.normalize('NFC').toLowerCase();
+  const idx = STRATEGIC_DAM_RANK.findIndex((target) => low.includes(target));
+  return idx >= 0 ? idx : 999;
+}
 
 function EnsembleLine({ ensemble }: { ensemble: VietnamEnvEnsemble }) {
   const { summary, agreement, tooltip } = describeEnsemble(ensemble);
@@ -85,6 +119,39 @@ export function VietnamEnvSection({
   refreshingIds?: ReadonlySet<string>;
 }) {
   const [regionTab, setRegionTab] = useState<WeatherRegionTab>('featured');
+  const [showAllReservoirs, setShowAllReservoirs] = useState(false);
+
+  const reservoirSummary = useMemo(() => {
+    const list = vietnamEnv.reservoirs ?? [];
+    if (list.length === 0) return null;
+    const withStorage = list.filter((d) => typeof d.usefulStoragePct === 'number');
+    const avgUsefulStoragePct =
+      withStorage.length > 0
+        ? withStorage.reduce((sum, d) => sum + (d.usefulStoragePct ?? 0), 0) / withStorage.length
+        : undefined;
+    const spillingDams = list.filter((d) => d.isSpilling);
+
+    const sorted = [...list].sort((a, b) => {
+      if (a.isSpilling !== b.isSpilling) return a.isSpilling ? -1 : 1;
+      if (a.isSpilling && b.isSpilling) {
+        return (b.spillwayDischargeM3s ?? 0) - (a.spillwayDischargeM3s ?? 0);
+      }
+      const rankDiff = strategicDamPriority(a) - strategicDamPriority(b);
+      if (rankDiff !== 0) return rankDiff;
+      return (b.totalDischargeM3s ?? 0) - (a.totalDischargeM3s ?? 0);
+    });
+
+    const compact = sorted.filter((d) => d.isSpilling || strategicDamPriority(d) < 999);
+    const compactRows = compact.length > 0 ? compact.slice(0, Math.max(8, spillingDams.length)) : sorted.slice(0, 7);
+
+    return {
+      total: list.length,
+      spillingCount: spillingDams.length,
+      avgUsefulStoragePct,
+      sorted,
+      compactRows,
+    };
+  }, [vietnamEnv.reservoirs]);
 
   const sortedLocations = useMemo(
     () =>
@@ -145,7 +212,7 @@ export function VietnamEnvSection({
 
       {/* Quick Weather Summary Strip */}
       {sortedLocations.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-xs">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-md bg-slate-900/70 px-2.5 py-1.5 font-mono text-xs">
           <span className={`inline-flex items-center gap-1 ${wetCount > 0 ? 'font-semibold text-sky-300' : 'text-emerald-300'}`}>
             {wetCount > 0 ? (
               <>
@@ -349,6 +416,175 @@ export function VietnamEnvSection({
       <p className="mt-1.5 text-xs text-slate-400">
         Open-Meteo · cập nhật {new Date(vietnamEnv.updatedAt).toLocaleString('vi-VN')} · dữ liệu mô hình tham khảo, không thay cảnh báo chính thức.
       </p>
+
+      {/* International Airports Aviation METAR Strip */}
+      {vietnamEnv.airports && vietnamEnv.airports.length > 0 && (
+        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 p-2.5 text-xs text-slate-300">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-100">
+              <AirplaneTilt size={13} weight="fill" className="text-sky-400" />
+              <span>Khí tượng Sân bay Quốc tế VN (METAR)</span>
+            </span>
+            <span className="font-mono text-xs text-slate-400">
+              NOAA AWC{vietnamEnv.airportsRetained ? ' · Lưu đệm' : ''}
+            </span>
+          </div>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-xs">
+            {vietnamEnv.airports.map((ap) => {
+              const catStyle = METAR_FLIGHT_CAT_STYLE[ap.flightCategory] ?? METAR_FLIGHT_CAT_STYLE.UNKNOWN;
+              const windText =
+                ap.windSpeedKt !== undefined
+                  ? `${ap.windDirDeg !== undefined ? `${String(ap.windDirDeg).padStart(3, '0')}°/` : ''}${ap.windSpeedKt}${ap.windGustKt ? `G${ap.windGustKt}` : ''}kt`
+                  : null;
+              return (
+                <li
+                  key={ap.icaoId}
+                  title={ap.rawOb}
+                  className="flex min-w-[148px] flex-1 flex-col justify-between rounded border border-slate-800/85 bg-[#0a1220] px-2 py-1.5 tabular-nums"
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="font-bold text-slate-100">{ap.icaoId}</span>
+                    <span className={`rounded border px-1 py-0.5 text-[11px] font-bold leading-none ${catStyle.cls}`}>
+                      {catStyle.label}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 truncate font-sans text-xs text-slate-400">{ap.name}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-300">
+                    {ap.tempC !== undefined && <span className="font-semibold text-cyan-300">{ap.tempC}°C</span>}
+                    {windText && <span>{windText}</span>}
+                    {ap.altimeterHpa !== undefined && (
+                      <span className="text-slate-400">{Math.round(ap.altimeterHpa)} hPa</span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {/* EVN Hydropower Reservoirs Live Telemetry */}
+      {reservoirSummary && (
+        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 p-2.5 text-xs text-slate-300">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-100">
+              <Lightning size={13} weight="fill" className="text-amber-400" />
+              <span>Hồ chứa Thủy điện EVN</span>
+              {vietnamEnv.reservoirsRetained && (
+                <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 font-mono text-[11px] text-amber-200">
+                  Lưu đệm
+                </span>
+              )}
+            </span>
+            <a
+              href="https://hochuathuydien.evn.com.vn"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-0.5 font-mono text-xs text-slate-400 hover:text-cyan-300"
+            >
+              <span>evn.com.vn</span>
+              <ArrowSquareOut size={11} aria-hidden="true" className="shrink-0" />
+            </a>
+          </div>
+
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded border border-slate-800/80 bg-[#0a1220] px-2 py-1.5 font-mono text-xs tabular-nums">
+            <span className="text-slate-200">
+              <strong>{reservoirSummary.total}</strong> hồ quan trắc
+            </span>
+            {reservoirSummary.avgUsefulStoragePct !== undefined && (
+              <span className="text-slate-300">
+                · Tích nước hữu ích TB{' '}
+                <strong className="text-cyan-300">{reservoirSummary.avgUsefulStoragePct.toFixed(1)}%</strong>
+              </span>
+            )}
+            {reservoirSummary.spillingCount > 0 ? (
+              <span className="inline-flex items-center gap-1 rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.5 font-bold text-rose-200">
+                <Warning size={11} weight="fill" />
+                <span>{reservoirSummary.spillingCount} hồ đang xả tràn</span>
+              </span>
+            ) : (
+              <span className="rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 text-emerald-300">
+                0 hồ xả tràn
+              </span>
+            )}
+          </div>
+
+          <div className="mt-1.5 overflow-x-auto">
+            <table className="w-full border-collapse text-left font-mono text-xs tabular-nums">
+              <thead>
+                <tr className="border-b border-slate-800 text-[11px] text-slate-400">
+                  <th className="py-1 pr-2 font-medium">Hồ / Khu vực</th>
+                  <th className="px-1.5 py-1 text-right font-medium">Htl / Hdbt (m)</th>
+                  <th className="px-1.5 py-1 text-right font-medium">Q đến</th>
+                  <th className="py-1 pl-1.5 text-right font-medium">ΣQ xả / Tràn</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {(showAllReservoirs ? reservoirSummary.sorted : reservoirSummary.compactRows).map((dam) => {
+                  const openGates = (dam.deepGatesOpen ?? 0) + (dam.surfaceGatesOpen ?? 0);
+                  return (
+                    <tr
+                      key={dam.id}
+                      className={dam.isSpilling ? 'bg-rose-950/25 text-rose-100' : 'text-slate-200'}
+                    >
+                      <td className="py-1.5 pr-2 font-sans">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="font-semibold">{dam.name}</span>
+                          {dam.isSpilling && (
+                            <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1 py-0.2 font-mono text-[11px] font-bold text-rose-200">
+                              {openGates > 0 ? `XẢ ${openGates} CỬA` : 'XẢ TRÀN'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-400">{dam.region}</div>
+                      </td>
+                      <td className="px-1.5 py-1.5 text-right">
+                        <div>
+                          {dam.waterLevelM !== undefined ? dam.waterLevelM.toFixed(2) : '—'}
+                          {dam.normalLevelM !== undefined ? `/${dam.normalLevelM}` : ''}
+                        </div>
+                        {dam.usefulStoragePct !== undefined && (
+                          <div className="text-[11px] text-cyan-300">{dam.usefulStoragePct}%</div>
+                        )}
+                      </td>
+                      <td className="px-1.5 py-1.5 text-right text-slate-300">
+                        {dam.inflowM3s !== undefined ? Math.round(dam.inflowM3s).toLocaleString('vi-VN') : '—'}
+                      </td>
+                      <td className="py-1.5 pl-1.5 text-right">
+                        <div>
+                          {dam.totalDischargeM3s !== undefined
+                            ? Math.round(dam.totalDischargeM3s).toLocaleString('vi-VN')
+                            : '—'}
+                        </div>
+                        {(dam.spillwayDischargeM3s ?? 0) > 0 && (
+                          <div className="text-[11px] font-semibold text-rose-300">
+                            Qxt {Math.round(dam.spillwayDischargeM3s ?? 0).toLocaleString('vi-VN')}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {reservoirSummary.total > reservoirSummary.compactRows.length && (
+            <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
+              <button
+                type="button"
+                onClick={() => setShowAllReservoirs((v) => !v)}
+                className="font-medium text-cyan-300 hover:text-cyan-200"
+              >
+                {showAllReservoirs
+                  ? 'Thu gọn bảng hồ trọng điểm'
+                  : `Xem tất cả ${reservoirSummary.total} hồ thủy điện`}
+              </button>
+              <span className="font-mono text-xs tabular-nums">Đơn vị lưu lượng: m³/s</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Clean River Discharge Cards */}
       {vietnamEnv.riverDischarge && vietnamEnv.riverDischarge.length > 0 ? (

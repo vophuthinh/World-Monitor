@@ -8,6 +8,7 @@ const GDELT_GKG_ZIP_MAX_BYTES = 30 * 1024 * 1024;
 const WIKI_FEATURED = (lang: 'en' | 'vi', d: Date) =>
   `https://api.wikimedia.org/feed/v1/wikipedia/${lang}/featured/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCDate()).padStart(2, '0')}`;
 const MASTODON_TAGS = 'https://mastodon.social/api/v1/trends/tags?limit=12';
+const BLUESKY_TRENDS = 'https://public.api.bsky.app/xrpc/app.bsky.unspecced.getTrends?limit=10';
 
 const fmt = (n: number) => n.toLocaleString('vi-VN');
 const logScore = (value: number, max: number) => Math.log10(value + 1) / Math.log10(max + 1);
@@ -116,6 +117,55 @@ export function parseMastodonTags(json: unknown, limit = 8): WorldAttentionItem[
   }));
 }
 
+interface BlueskyTrendRaw {
+  topic?: string;
+  displayName?: string;
+  description?: string;
+  link?: string;
+  postCount?: number;
+}
+
+export function parseBlueskyTrends(json: unknown, limit = 8): WorldAttentionItem[] {
+  const trends = Array.isArray((json as { trends?: unknown[] })?.trends)
+    ? ((json as { trends: BlueskyTrendRaw[] }).trends)
+    : [];
+  const rows = trends
+    .map((t) => {
+      const term = (t.displayName ?? '').trim();
+      const postCount = Number(t.postCount ?? 0);
+      const rawLink = typeof t.link === 'string' ? t.link.trim() : '';
+      let safeUrl: string | undefined;
+      if (!rawLink && term) {
+        safeUrl = sanitizeHttpUrl(`https://bsky.app/search?q=${encodeURIComponent(term)}`);
+      } else if (/^https?:\/\//i.test(rawLink)) {
+        safeUrl = sanitizeHttpUrl(rawLink);
+      } else if (rawLink.startsWith('/') && !rawLink.startsWith('//')) {
+        safeUrl = sanitizeHttpUrl(`https://bsky.app${rawLink}`);
+      }
+      const desc = (t.description ?? '').trim();
+      return { t, term, desc, safeUrl, postCount };
+    })
+    .filter(
+      ({ term, desc, safeUrl, postCount }) =>
+        term.length > 0 &&
+        !WIKI_ADULT_RE.test(`${term} ${desc}`) &&
+        safeUrl?.startsWith('https://') &&
+        Number.isFinite(postCount) &&
+        postCount > 0,
+    )
+    .sort((a, b) => b.postCount - a.postCount)
+    .slice(0, limit);
+  const max = Math.max(1, ...rows.map((r) => r.postCount));
+  return rows.map(({ t, term, desc, safeUrl, postCount }) => ({
+    id: `bluesky:${(t.topic ?? '').trim() || term.toLowerCase()}`,
+    term,
+    source: 'bluesky' as const,
+    score: logScore(postCount, max),
+    url: safeUrl!,
+    note: `${fmt(postCount)} bài đăng${desc ? `: ${desc}` : ''}`,
+  }));
+}
+
 /** Wikipedia publishes a day's totals with a lag, so walk back a few days until one exists. */
 async function fetchWikipediaTop(lang: 'en' | 'vi'): Promise<WorldAttentionItem[]> {
   for (let back = 1; back <= 4; back += 1) {
@@ -140,13 +190,20 @@ export async function fetchWorldAttention(
   const get = (url: string) => fetchJsonWithTimeout<unknown>(url, { timeoutMs: 8_000, retries: 1, userAgent: APP_UA });
   const prevBySource = (src: WorldAttentionItem['source']) =>
     (previous?.items ?? []).filter((item) => item.source === src);
-  const [wikiEn, wikiVi, gdelt, mastodon] = await Promise.allSettled([
+  const [wikiEn, wikiVi, gdelt, mastodon, bluesky] = await Promise.allSettled([
     fetchWikipediaTop('en'),
     fetchWikipediaTop('vi'),
     fetchGdeltPersons(),
     get(MASTODON_TAGS).then((j) => parseMastodonTags(j)),
+    fetchJsonWithTimeout<unknown>(BLUESKY_TRENDS, {
+      timeoutMs: 8_000,
+      retries: 0,
+      userAgent: APP_UA,
+    })
+      .then((j) => parseBlueskyTrends(j))
+      .catch(() => []),
   ]);
-  const freshCount = [wikiEn, wikiVi, gdelt, mastodon].filter(
+  const freshCount = [wikiEn, wikiVi, gdelt, mastodon, bluesky].filter(
     (r) => r.status === 'fulfilled' && r.value.length > 0,
   ).length;
   if (freshCount === 0) throw new Error('World attention sources all failed');
@@ -159,6 +216,7 @@ export async function fetchWorldAttention(
     ...resolveOrRetain(wikiVi, 'wikipedia-vi'),
     ...resolveOrRetain(gdelt, 'gdelt'),
     ...resolveOrRetain(mastodon, 'mastodon'),
+    ...resolveOrRetain(bluesky, 'bluesky'),
   ];
   return { items, updatedAt: Date.now() };
 }

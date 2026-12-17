@@ -112,6 +112,7 @@ const PILLAR_DOC_CODES = new Set(['57-NQ/TW', '59-NQ/TW', '66-NQ/TW', '68-NQ/TW'
 function isPrimaryLegalRegistrySource(source: string): boolean {
   return (
     source === 'Hệ thống Văn bản Chính phủ' ||
+    source === 'Cổng Dự thảo Chính phủ' ||
     source === 'Bộ Khoa học & Công nghệ (mst.gov.vn)' ||
     source.startsWith('Công báo Chính phủ') ||
     source === 'Thư Viện Pháp Luật' ||
@@ -123,6 +124,7 @@ function scorePolicyItemAuthority(item: PolicyLegalItem): number {
   let score = 0;
   if (item.source === 'Hệ thống Văn bản Chính phủ') score += 50;
   else if (item.source === 'Bộ Khoa học & Công nghệ (mst.gov.vn)') score += 45;
+  else if (item.source === 'Cổng Dự thảo Chính phủ') score += 40;
   else if (item.source.startsWith('Công báo Chính phủ')) score += 35;
   else if (item.source === 'LuatVietnam (Văn bản mới)' || item.source === 'Thư Viện Pháp Luật') {
     score += 25;
@@ -182,6 +184,9 @@ export function deduplicatePolicyLegalItems(items: readonly PolicyLegalItem[]): 
       effectiveDate: winner.effectiveDate ?? runnerUp.effectiveDate,
       effectiveStatus: winner.effectiveStatus ?? runnerUp.effectiveStatus,
       isEffectiveWatch: winner.isEffectiveWatch || runnerUp.isEffectiveWatch || undefined,
+      commentDeadline: winner.commentDeadline ?? runnerUp.commentDeadline,
+      commentDeadlineLabel: winner.commentDeadlineLabel ?? runnerUp.commentDeadlineLabel,
+      summary: winner.summary ?? runnerUp.summary,
       issuingBody: winner.issuingBody ?? runnerUp.issuingBody,
       signer: winner.signer ?? runnerUp.signer,
       legalRelations:

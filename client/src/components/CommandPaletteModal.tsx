@@ -134,7 +134,7 @@ export function CommandPaletteModal({
       {
         id: 'tab-cyber',
         group: 'Chuyên mục chính',
-        label: 'Mở tab AI & ML (An ninh mạng, CERT, CVE EPSS & Tra cứu IOC)',
+        label: 'Mở tab Công nghệ & Cyber (AI, An ninh mạng, CERT, CVE EPSS & Tra cứu IOC)',
         hint: 'Tab 2',
         keywords: 'ai ml cyber an ninh mang cve ioc shodan greynoise',
         run: () => onSelectTab('techCyber'),

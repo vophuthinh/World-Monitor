@@ -1,3 +1,5 @@
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import type { HptCompanyItem, HptSentiment } from '@shared/types';
 import { setBounded } from '../../lib/bounded-map';
 import { callGroqChatCompletion } from '../../lib/groq-intel';
@@ -7,6 +9,9 @@ export interface ParsedHptAiVerdict {
   sentiment: HptSentiment;
   summary: string;
 }
+
+const HPT_AI_CACHE_MAX = 500;
+const VALID_HPT_SENTIMENTS = new Set<string>(['positive', 'negative', 'neutral']);
 
 export function parseGroqHptSentimentBatch(rawText: string): Map<number, ParsedHptAiVerdict> {
   const map = new Map<number, ParsedHptAiVerdict>();
@@ -30,16 +35,92 @@ export function parseGroqHptSentimentBatch(rawText: string): Map<number, ParsedH
 
 export const aiHptCache = new Map<string, ParsedHptAiVerdict>();
 
+let cacheFilePath: string | null = null;
+let tmpSeq = 0;
+
+function isValidVerdict(raw: unknown): raw is ParsedHptAiVerdict {
+  if (!raw || typeof raw !== 'object') return false;
+  const candidate = raw as Record<string, unknown>;
+  return (
+    typeof candidate.isHpt === 'boolean' &&
+    typeof candidate.sentiment === 'string' &&
+    VALID_HPT_SENTIMENTS.has(candidate.sentiment) &&
+    typeof candidate.summary === 'string'
+  );
+}
+
+export function loadHptAiCache(cacheDir: string): void {
+  cacheFilePath = resolve(cacheDir, 'hpt-ai-sentiment.json');
+  aiHptCache.clear();
+  try {
+    const parsed = JSON.parse(readFileSync(cacheFilePath, 'utf8')) as unknown;
+    const entries: Array<[string, unknown]> = Array.isArray(parsed)
+      ? parsed.filter(
+          (row): row is [string, unknown] =>
+            Array.isArray(row) && typeof row[0] === 'string' && row[0].length > 0,
+        )
+      : parsed && typeof parsed === 'object' && Array.isArray((parsed as { entries?: unknown }).entries)
+        ? ((parsed as { entries: unknown[] }).entries.filter(
+            (row): row is [string, unknown] =>
+              Array.isArray(row) && typeof row[0] === 'string' && row[0].length > 0,
+          ))
+        : [];
+    for (const [id, verdict] of entries) {
+      if (isValidVerdict(verdict)) {
+        setBounded(
+          aiHptCache,
+          id,
+          {
+            isHpt: verdict.isHpt,
+            sentiment: verdict.sentiment,
+            summary: verdict.summary,
+          },
+          HPT_AI_CACHE_MAX,
+        );
+      }
+    }
+  } catch {
+    // Missing or unreadable cache file: start fresh in RAM and persist on next AI enrichment.
+  }
+}
+
+export function saveHptAiCache(): void {
+  if (!cacheFilePath) return;
+  try {
+    mkdirSync(dirname(cacheFilePath), { recursive: true });
+    const rows = [...aiHptCache.entries()].slice(-HPT_AI_CACHE_MAX);
+    const tmp = `${cacheFilePath}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
+    writeFileSync(tmp, JSON.stringify(rows), 'utf8');
+    renameSync(tmp, cacheFilePath);
+  } catch {
+    // Ignore transient filesystem errors; RAM cache remains usable.
+  }
+}
+
+export function resetHptAiCacheForTest(): void {
+  aiHptCache.clear();
+  cacheFilePath = null;
+}
+
 export async function maybeEnrichHptWithGroqSentiment(items: HptCompanyItem[]): Promise<{
   items: HptCompanyItem[];
   aiEnabled: boolean;
 }> {
   const hasKey = Boolean(process.env.GROQ_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim());
-  if (!hasKey || items.length === 0) {
+  if ((!hasKey && aiHptCache.size === 0) || items.length === 0) {
     return { items, aiEnabled: false };
   }
 
-  const uncached = items.filter((i) => !aiHptCache.has(i.id)).slice(0, 8);
+  const uncached = hasKey
+    ? items
+        .filter(
+          (i) =>
+            !aiHptCache.has(i.id) &&
+            (i.source !== 'World Bank Procurement VN' || /\bhpt\b/i.test(i.title)),
+        )
+        .slice(0, 8)
+    : [];
+
   if (uncached.length > 0) {
     const numbered = uncached.map((it, idx) => `${idx} | [${it.source}] ${it.title}`).join('\n');
     const llm = await callGroqChatCompletion(
@@ -59,11 +140,16 @@ export async function maybeEnrichHptWithGroqSentiment(items: HptCompanyItem[]): 
 
     if (llm) {
       const parsed = parseGroqHptSentimentBatch(llm.text);
+      let mutated = false;
       for (const [idx, verdict] of parsed.entries()) {
         const target = uncached[idx];
         if (target) {
-          setBounded(aiHptCache, target.id, verdict, 500);
+          setBounded(aiHptCache, target.id, verdict, HPT_AI_CACHE_MAX);
+          mutated = true;
         }
+      }
+      if (mutated) {
+        saveHptAiCache();
       }
     }
   }
@@ -75,7 +161,11 @@ export async function maybeEnrichHptWithGroqSentiment(items: HptCompanyItem[]): 
       filtered.push(item);
       continue;
     }
-    if (!cached.isHpt && item.source !== 'HNX / UBCKNN (qua CafeF)') {
+    if (
+      !cached.isHpt &&
+      item.source !== 'HNX / UBCKNN (qua CafeF)' &&
+      item.source !== 'World Bank Procurement VN'
+    ) {
       continue;
     }
     filtered.push({
@@ -86,10 +176,9 @@ export async function maybeEnrichHptWithGroqSentiment(items: HptCompanyItem[]): 
     });
   }
 
-  return { items: filtered, aiEnabled: true };
+  return { items: filtered, aiEnabled: hasKey };
 }
 
 // ============================================================================
 // 4. Live HPT UPCoM Stock + Simplize Fundamentals + Independent Multi-Source Collector
 // ============================================================================
-

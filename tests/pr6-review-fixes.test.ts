@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getHptCtBrandRadar, resetCtBrandRadarCacheForTest } from '../server/collectors/hpt/ct-radar';
+import { getHptCtBrandRadar, resetCtBrandRadarCacheForTest, setCtRetryDelayForTest } from '../server/collectors/hpt/ct-radar';
 import { scoreBrandDomainCandidate } from '../shared/domain-phishing-radar';
 import { matchThreatActorProfile } from '../shared/registries/misp-galaxy-profiles';
 import { buildVietnamLegalGraph } from '../shared/vn-legal-network';
@@ -10,6 +10,7 @@ describe('PR #6 review fixes', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     resetCtBrandRadarCacheForTest();
+    setCtRetryDelayForTest(8_000);
   });
 
   it('does not block on crt.sh and marks a scan with failed queries as partial', async () => {
@@ -21,6 +22,7 @@ describe('PR #6 review fixes', () => {
           : new Response('bad gateway', { status: 502 }),
       ),
     );
+    setCtRetryDelayForTest(0); // failed queries are retried after a pause
     expect(getHptCtBrandRadar(1_000_000)).toBeUndefined();
     await vi.waitFor(() => expect(getHptCtBrandRadar(1_000_001)?.partial).toBe(true));
     expect(getHptCtBrandRadar(1_000_002)?.retained).toBeFalsy();

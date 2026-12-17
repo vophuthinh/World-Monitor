@@ -249,6 +249,107 @@ export function parseCafeFHptDisclosuresHtml(
   return out;
 }
 
+export const WORLD_BANK_VN_PROCUREMENT_URL =
+  'https://search.worldbank.org/api/v2/procnotices?format=json&qterm=Viet+Nam&rows=25';
+
+const WB_VIETNAM_MATCH_RE =
+  /\b(viet ?nam|việt nam|hanoi|hà nội|ho chi minh|da nang|can tho|vinh long|mekong|binh duong|hai phong)\b/i;
+
+const WB_ICT_CYBER_MATCH_RE =
+  /\b(hpt|information technology|cyber|security|software|digital|ict|cloud|data ?cent(?:er|re)|network|core banking|erp|system integration|database|server|microsoft|soc|siem|e-gov|ai)\b/i;
+
+export interface WorldBankProcNoticeRow {
+  id?: string | number;
+  notice_type?: string | null;
+  noticedate?: string | null;
+  submission_deadline_date?: string | null;
+  countryshortname?: string | null;
+  project_name?: string | null;
+  bid_description?: string | null;
+  procuring_agency?: string | null;
+  supp_name?: string | null;
+  url?: string | null;
+}
+
+export function normalizeWorldBankVnIctTenders(
+  payload: unknown,
+  _fallbackNow = Date.now(),
+): HptCompanyItem[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const rawNotices = (payload as { procnotices?: unknown }).procnotices;
+  const rows: WorldBankProcNoticeRow[] = Array.isArray(rawNotices)
+    ? (rawNotices as WorldBankProcNoticeRow[])
+    : rawNotices && typeof rawNotices === 'object'
+      ? (Object.values(rawNotices) as WorldBankProcNoticeRow[])
+      : [];
+  if (rows.length === 0) return [];
+
+  const seenUrls = new Set<string>();
+  const out: HptCompanyItem[] = [];
+
+  for (const n of rows) {
+    if (!n || typeof n !== 'object') continue;
+    const country = decodeHtmlEntities(String(n.countryshortname ?? '').trim());
+    const projectName = decodeHtmlEntities(
+      String(n.project_name ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    const bidDesc = decodeHtmlEntities(
+      String(n.bid_description ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    const agency = decodeHtmlEntities(
+      String(n.procuring_agency ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    const supplier = decodeHtmlEntities(
+      String(n.supp_name ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    const noticeType = decodeHtmlEntities(String(n.notice_type ?? '').trim());
+
+    const vnText = `${country} ${projectName} ${bidDesc}`;
+    const ictText = `${vnText} ${agency} ${supplier}`;
+    if (!WB_VIETNAM_MATCH_RE.test(vnText) || !WB_ICT_CYBER_MATCH_RE.test(ictText)) {
+      continue;
+    }
+
+    const rawId = n.id !== undefined && n.id !== null ? String(n.id).trim() : '';
+    const url =
+      sanitizeHttpUrl(n.url) ||
+      (rawId
+        ? `https://projects.worldbank.org/en/projects-operations/procurement-detail/${encodeURIComponent(rawId)}`
+        : '');
+    if (!url || seenUrls.has(url)) continue;
+
+    const coreTitle = bidDesc || projectName;
+    if (!coreTitle) continue;
+    seenUrls.add(url);
+
+    const fullTitle =
+      bidDesc && projectName && !bidDesc.toLowerCase().includes(projectName.toLowerCase())
+        ? `${noticeType ? `[${noticeType}] ` : ''}${bidDesc} — ${projectName}`
+        : `${noticeType ? `[${noticeType}] ` : ''}${coreTitle}`;
+    const title = fullTitle.length > 210 ? clampSocialPostTitle(fullTitle, 200) : fullTitle;
+
+    const parsedDate = n.noticedate ? Date.parse(String(n.noticedate)) : Number.NaN;
+    const publishedAt = Number.isFinite(parsedDate) ? parsedDate : 0;
+    const isHptAward = /\bhpt\b/i.test(ictText) && /contract award/i.test(noticeType);
+
+    out.push({
+      id: `hpt-wb:${rawId || url}`,
+      title,
+      category: 'bidding_project',
+      badge: 'THẦU WB · CNTT VN',
+      source: 'World Bank Procurement VN',
+      publishedAt,
+      ...(publishedAt === 0 ? { dateLabel: 'Không rõ ngày' } : {}),
+      url,
+      sentiment: isHptAward ? 'positive' : 'neutral',
+    });
+
+    if (out.length >= 12) break;
+  }
+
+  return out;
+}
+
 export function parseBaoMoiHptSearchHtml(html: string, fallbackNow = Date.now()): HptCompanyItem[] {
   if (!html) return [];
   const matches = [
@@ -257,26 +358,72 @@ export function parseBaoMoiHptSearchHtml(html: string, fallbackNow = Date.now())
     ),
   ];
 
-  const seenUrls = new Set<string>();
-  const out: HptCompanyItem[] = [];
+  interface RawBaoMoiAnchorGroup {
+    fullUrl: string;
+    title: string;
+    firstIndex: number;
+  }
+
+  const groups: RawBaoMoiAnchorGroup[] = [];
+  const groupByUrl = new Map<string, RawBaoMoiAnchorGroup>();
 
   for (const m of matches) {
     const fullUrl = sanitizeHttpUrl(m[1], 'https://baomoi.com');
-    if (!fullUrl || seenUrls.has(fullUrl)) continue;
-    seenUrls.add(fullUrl);
+    if (!fullUrl || groupByUrl.has(fullUrl)) continue;
+    const group: RawBaoMoiAnchorGroup = {
+      fullUrl,
+      title: decodeHtmlEntities(m[2]),
+      firstIndex: m.index ?? 0,
+    };
+    groupByUrl.set(fullUrl, group);
+    groups.push(group);
+  }
 
-    const title = decodeHtmlEntities(m[2]);
-    if (!isAuthenticHptMention(title, '', fullUrl)) continue;
+  const out: HptCompanyItem[] = [];
+  const minValidEpochMs = 946_684_800_000; // 2000-01-01T00:00:00Z
 
-    const classified = classifyHptExternalItem(title, 'Báo Mới', fullUrl, 'press_social');
+  for (let i = 0; i < groups.length; i += 1) {
+    const curr = groups[i];
+    if (!isAuthenticHptMention(curr.title, '', curr.fullUrl)) continue;
+
+    const nextStart = groups[i + 1]?.firstIndex ?? html.length;
+    let forwardSlice = html.slice(curr.firstIndex, Math.min(nextStart, curr.firstIndex + 2_200));
+    const closeCardMatch = /<\/(?:article|li)>/i.exec(forwardSlice);
+    if (closeCardMatch) {
+      forwardSlice = forwardSlice.slice(0, closeCardMatch.index);
+    }
+
+    let timeMatch = /<time\b[^>]*\bdatetime=["']([^"']+)["']/i.exec(forwardSlice);
+    if (!timeMatch) {
+      const prevStart = i > 0 ? groups[i - 1].firstIndex : 0;
+      const lookbackSlice = html.slice(Math.max(prevStart, curr.firstIndex - 320), curr.firstIndex);
+      const lastBlockClose = Math.max(
+        lookbackSlice.lastIndexOf('</div>'),
+        lookbackSlice.lastIndexOf('</article>'),
+        lookbackSlice.lastIndexOf('</li>'),
+      );
+      const sameBlockPrefix =
+        lastBlockClose >= 0 ? lookbackSlice.slice(lastBlockClose) : lookbackSlice;
+      timeMatch = /<time\b[^>]*\bdatetime=["']([^"']+)["']/i.exec(sameBlockPrefix);
+    }
+
+    const rawDt = timeMatch?.[1]?.trim() ?? '';
+    const parsedTs = rawDt ? Date.parse(rawDt) : Number.NaN;
+    const hasValidDate =
+      Number.isFinite(parsedTs) &&
+      parsedTs > minValidEpochMs &&
+      parsedTs <= fallbackNow + 86_400_000;
+
+    const classified = classifyHptExternalItem(curr.title, 'Báo Mới', curr.fullUrl, 'press_social');
     out.push({
-      id: `hpt-bm:${fullUrl}`,
-      title,
+      id: `hpt-bm:${curr.fullUrl}`,
+      title: curr.title,
       category: classified.category,
       badge: classified.badge,
       source: 'Báo Mới',
-      publishedAt: fallbackNow - out.length * 7_200_000,
-      url: fullUrl,
+      publishedAt: hasValidDate ? Math.min(parsedTs, fallbackNow) : fallbackNow - 30 * 86_400_000,
+      ...(hasValidDate ? {} : { dateLabel: 'Không rõ ngày' }),
+      url: curr.fullUrl,
       sentiment: classified.sentiment,
     });
 
@@ -381,10 +528,12 @@ export function parseHptExternalRss(
       String(entry?.source?.['#text'] ?? entry?.source ?? ''),
     ).trim();
     const parts = fullTitle.split(/\s+-\s+/);
-    const publisher =
+    // Bing's News:Source arrives entity-encoded ("B&#225;o Đấu thầu"); the title-suffix and <source> paths are already decoded.
+    const publisher = decodeHtmlEntities(
       parts.length >= 2 && parts[parts.length - 1].length <= 42
         ? parts[parts.length - 1].trim()
-        : rssSourceTag || String(entry?.['News:Source'] ?? feed.name);
+        : rssSourceTag || String(entry?.['News:Source'] ?? feed.name),
+    );
     if (/hpt\.vn/i.test(publisher)) continue;
 
     const cleanTitle =

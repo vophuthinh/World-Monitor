@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { collectExpiredMacroNotices } from '@shared/macro-health';
+import { buildVietnamMacroBridgeForecard } from '@shared/macro/vietnam-bridge-nowcast';
 import { resolveFreshVessels } from '@shared/maritime-freshness';
 import type {
   AiBubbleSnapshot,
@@ -15,6 +16,7 @@ import type {
   AiSitrepSnapshot,
   BootstrapResponse,
   CloudflareRadarSnapshot,
+  ForecastVerificationSummary,
   GeoPointFeature,
   GoogleTrendsSnapshot,
   TechEventsSnapshot,
@@ -26,17 +28,19 @@ import type {
   NewsItem,
   NewsStreamStats,
   PolicyLegalSnapshot,
+  PortWatchSnapshot,
   PredictionItem,
   RealtimeServerEvent,
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
   VietnamEnvSnapshot,
+  WorkstationSignalSnapshot,
 } from '@shared/types';
 import type { CollectorScheduler } from './cache/scheduler';
 import { sanitizeSourceError } from './cache/snapshot-store';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
 import { fetchVnStockChartSeries, isValidVnStockSymbol } from './collectors/markets/vn-stock-chart';
-import { fetchVietnamForecasts } from './collectors/vietnam-forecast';
+import { fetchVietnamForecasts, syncVietnamBridgeWithLedger } from './collectors/vietnam-forecast';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
 import {
@@ -47,7 +51,9 @@ import {
 import { lookupLiveIocOrCve } from './lib/ioc-scanner';
 import { buildMarketingBrief } from './lib/marketing-brief';
 import { setBounded } from './lib/bounded-map';
+import type { ForecastVerificationLedger } from './lib/forecast-ledger';
 import type { RegimeHistoryLedger } from './lib/regime-ledger';
+import type { SignalHistoryLedger } from './lib/signal-ledger';
 import { RealtimeHub, encodeSseEventFrame } from './realtime/hub';
 
 /** Cap on simultaneous live (SSE) connections; the API has no login, so anyone on the network can open one. */
@@ -152,6 +158,10 @@ export function createApp(
     getUnifiedNews?: () => NewsItem[];
     getNewsStreamStats?: () => NewsStreamStats;
     regimeLedger?: RegimeHistoryLedger;
+    signalLedger?: SignalHistoryLedger;
+    forecastLedger?: ForecastVerificationLedger;
+    getSignalIntel?: () => WorkstationSignalSnapshot | undefined;
+    getForecastVerification?: () => ForecastVerificationSummary | undefined;
   } = {},
 ): Hono {
   const app = new Hono();
@@ -313,6 +323,65 @@ export function createApp(
   const vietnamForecastBuckets = new Map<string, number[]>();
   let vietnamForecastFailedAt = 0;
   const VIETNAM_FORECAST_FAIL_COOLDOWN_MS = 10_000;
+
+  // The bridge is the same for a minute; recomputing it per request also rewrote the ledger on every hit.
+  const VIETNAM_BRIDGE_TTL_MS = 60_000;
+  let vietnamBridgeMemo:
+    | { base: Awaited<ReturnType<typeof fetchVietnamForecasts>>; at: number; payload: unknown }
+    | undefined;
+
+  const buildVietnamForecastPayload = (
+    base: Awaited<ReturnType<typeof fetchVietnamForecasts>>,
+    now: number,
+  ) => {
+    if (vietnamBridgeMemo && vietnamBridgeMemo.base === base && now - vietnamBridgeMemo.at < VIETNAM_BRIDGE_TTL_MS) {
+      return vietnamBridgeMemo.payload as ReturnType<typeof computeVietnamForecastPayload>;
+    }
+    const payload = computeVietnamForecastPayload(base, now);
+    vietnamBridgeMemo = { base, at: now, payload };
+    return payload;
+  };
+
+  const computeVietnamForecastPayload = (
+    base: Awaited<ReturnType<typeof fetchVietnamForecasts>>,
+    now: number,
+  ) => {
+    const rawMarkets = getRetainedMarketSnapshot(store, now);
+    const portWatchSnap = (() => {
+      const snap = store.get<PortWatchSnapshot>('imf-portwatch', now);
+      if (!snap) return undefined;
+      const h = store.getHealth('imf-portwatch', now);
+      return h?.status === 'stale' || h?.status === 'error' ? { ...snap, retained: true } : snap;
+    })();
+    const vietnamEnv = store.get<VietnamEnvSnapshot>('vietnam-env', now) ?? undefined;
+    const liveUnifiedNews = options.getUnifiedNews?.();
+    const resolvedNews =
+      liveUnifiedNews && liveUnifiedNews.length > 0
+        ? liveUnifiedNews
+        : (store.get<NewsItem[]>('rss-news', now) ?? []);
+    const signalIntel = options.getSignalIntel?.() ?? options.signalLedger?.getLatestSnapshot();
+    const verification =
+      options.getForecastVerification?.() ?? options.forecastLedger?.getSummary(now);
+    const predictions = store.get<PredictionItem[]>('polymarket', now) ?? [];
+
+    const rawForecard = buildVietnamMacroBridgeForecard({
+      now,
+      baseForecasts: base.forecasts,
+      markets: rawMarkets,
+      portWatch: portWatchSnap,
+      vietnamEnv,
+      news: resolvedNews,
+      signalIntel,
+      verification,
+      predictions,
+    });
+    const bridgeForecard = syncVietnamBridgeWithLedger(rawForecard, options.forecastLedger, now);
+    return {
+      ...base,
+      bridgeForecard,
+    };
+  };
+
   app.get('/api/vietnam-forecast', async (c) => {
     const now = Date.now();
     const clientIp = clientIpOf(c);
@@ -332,7 +401,7 @@ export function createApp(
       currentMonth === cachedMonth;
 
     if (isFresh && vietnamForecastCache) {
-      return c.json(vietnamForecastCache);
+      return c.json(buildVietnamForecastPayload(vietnamForecastCache, now));
     }
 
     if (
@@ -340,7 +409,7 @@ export function createApp(
       now - vietnamForecastFailedAt < VIETNAM_FORECAST_FAIL_COOLDOWN_MS
     ) {
       if (vietnamForecastCache) {
-        return c.json(vietnamForecastCache);
+        return c.json(buildVietnamForecastPayload(vietnamForecastCache, now));
       }
       return c.json({ error: 'Không thể tải dữ liệu dự báo Việt Nam từ World Bank' }, 503);
     }
@@ -353,12 +422,12 @@ export function createApp(
       } finally {
         vietnamForecastRequest = undefined;
       }
-      return c.json(vietnamForecastCache);
+      return c.json(buildVietnamForecastPayload(vietnamForecastCache, Date.now()));
     } catch (error) {
       vietnamForecastFailedAt = Date.now();
       console.error('[vietnam-forecast]', sanitizeSourceError(error));
       if (vietnamForecastCache) {
-        return c.json(vietnamForecastCache);
+        return c.json(buildVietnamForecastPayload(vietnamForecastCache, now));
       }
       return c.json({ error: 'Không thể tải dữ liệu dự báo Việt Nam từ World Bank' }, 503);
     }
@@ -385,6 +454,9 @@ export function createApp(
     if (!q) {
       return c.json({ error: 'Thiếu tham số q (IP hoặc mã CVE)' }, 400);
     }
+    if (q.length > 512) {
+      return c.json({ error: 'Tham số truy vấn IOC quá dài (tối đa 512 ký tự)' }, 400);
+    }
     const now = Date.now();
     const clientIp = clientIpOf(c);
     const recent = (iocLookupBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
@@ -408,7 +480,7 @@ export function createApp(
   app.get('/api/vn-stock-chart', async (c) => {
     const symbol = (c.req.query('symbol') ?? '').trim().toUpperCase();
     if (!isValidVnStockSymbol(symbol)) {
-      return c.json({ error: 'Mã cổ phiếu không hợp lệ (ví dụ: FPT, VCB, HPG, HPT)' }, 400);
+      return c.json({ error: 'Mã chứng khoán/phái sinh không hợp lệ (ví dụ: FPT, VCB, HPG, HPT, VN30F1M)' }, 400);
     }
     const now = Date.now();
     const clientIp = clientIpOf(c);
@@ -618,6 +690,10 @@ export function createApp(
         ...(rawMarkets?.cryptoDerivatives ? { cryptoDerivatives: rawMarkets.cryptoDerivatives } : {}),
         ...(rawMarkets?.chartSeries ? { chartSeries: rawMarkets.chartSeries } : {}),
         fred: rawMarkets?.fred ?? [],
+        ...(rawMarkets?.centralBankRates ? { centralBankRates: rawMarkets.centralBankRates } : {}),
+        ...(rawMarkets?.confirmedReleaseDates
+          ? { confirmedReleaseDates: rawMarkets.confirmedReleaseDates }
+          : {}),
         ...(rawMarkets?.vnMacroPulse ? { vnMacroPulse: rawMarkets.vnMacroPulse } : {}),
         ...(rawMarkets?.crossChecks ? { crossChecks: rawMarkets.crossChecks } : {}),
         ...(expiredMacroNotices ? { expiredMacroNotices } : {}),
@@ -644,10 +720,25 @@ export function createApp(
       techEvents: store.get<TechEventsSnapshot>('tech-events', now) ?? undefined,
       aiBubble: store.get<AiBubbleSnapshot>('ai-bubble', now) ?? undefined,
       aiForecasts: store.get<AiForecastsSnapshot>('ai-forecasts', now) ?? undefined,
+      portWatch: (() => {
+        const snap = store.get<PortWatchSnapshot>('imf-portwatch', now);
+        if (!snap) return undefined;
+        const h = store.getHealth('imf-portwatch', now);
+        return h?.status === 'stale' || h?.status === 'error' ? { ...snap, retained: true } : snap;
+      })(),
       aiSitrep: store.get<AiSitrepSnapshot>('ai-sitrep', now) ?? undefined,
       regimeHistory: options.regimeLedger
         ? options.regimeLedger.getHistory()
         : undefined,
+      ...(() => {
+        const signalIntel = options.getSignalIntel?.() ?? options.signalLedger?.getLatestSnapshot();
+        const forecastVerification =
+          options.getForecastVerification?.() ?? options.forecastLedger?.getSummary(now);
+        return {
+          ...(signalIntel ? { signalIntel } : {}),
+          ...(forecastVerification ? { forecastVerification } : {}),
+        };
+      })(),
     };
 
     return c.json(payload);
@@ -680,6 +771,10 @@ export function createApp(
       ...(rawMarkets?.hoseMicrostructure ? { hoseMicrostructure: rawMarkets.hoseMicrostructure } : {}),
       ...(rawMarkets?.cryptoDerivatives ? { cryptoDerivatives: rawMarkets.cryptoDerivatives } : {}),
       fred: rawMarkets?.fred ?? [],
+      ...(rawMarkets?.centralBankRates ? { centralBankRates: rawMarkets.centralBankRates } : {}),
+      ...(rawMarkets?.confirmedReleaseDates
+        ? { confirmedReleaseDates: rawMarkets.confirmedReleaseDates }
+        : {}),
       ...(rawMarkets?.vnMacroPulse ? { vnMacroPulse: rawMarkets.vnMacroPulse } : {}),
       ...(rawMarkets?.crossChecks ? { crossChecks: rawMarkets.crossChecks } : {}),
       ...(expiredMacroNotices ? { expiredMacroNotices } : {}),
@@ -693,6 +788,15 @@ export function createApp(
         return h?.status === 'stale' || h?.status === 'error' ? { ...snap, retained: true } : snap;
       })(),
       health: store.getAllHealth(now),
+      ...(() => {
+        const signalIntel = options.getSignalIntel?.() ?? options.signalLedger?.getLatestSnapshot();
+        const forecastVerification =
+          options.getForecastVerification?.() ?? options.forecastLedger?.getSummary(now);
+        return {
+          ...(signalIntel ? { signalIntel } : {}),
+          ...(forecastVerification ? { forecastVerification } : {}),
+        };
+      })(),
     };
 
     return c.json(payload);

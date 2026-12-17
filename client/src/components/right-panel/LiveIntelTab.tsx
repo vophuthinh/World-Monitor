@@ -10,20 +10,26 @@ import {
 import type {
   AiAskResponse,
   AiSitrepSnapshot,
+  CloudflareRadarSnapshot,
   CollectorId,
   GeoPointFeature,
   GoogleTrendGeo,
   GoogleTrendsSnapshot,
   TechEventsSnapshot,
   AiForecastsSnapshot,
+  ForecastVerificationSummary,
+  MarketSnapshot,
   WorldAttentionSnapshot,
   NewsItem,
+  PortWatchSnapshot,
   PredictionItem,
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
   VietnamEnvSnapshot,
+  WorkstationSignalSnapshot,
 } from '@shared/types';
 import { AiSitrepCopilotSection } from './AiSitrepCopilotSection';
+import { CorridorEscalationForecardSection } from './CorridorEscalationForecardSection';
 import { TheaterPostureSection } from './TheaterPostureSection';
 import type { ResolvedCloudWord } from '@shared/keyword-cloud';
 import { KeywordCloudSection } from './KeywordCloudSection';
@@ -35,6 +41,7 @@ import { TechEventsSection } from './TechEventsSection';
 import { AiForecastsSection } from './AiForecastsSection';
 import { IntelFeedsSection } from './IntelFeedsSection';
 import { PolymarketSection } from './PolymarketSection';
+import { RegionalHazardsSection } from './RegionalHazardsSection';
 import { ReserveSpace } from './shared';
 import { VietnamEnvSection } from './VietnamEnvSection';
 import { safeHref } from '../../lib/safe-href';
@@ -47,6 +54,23 @@ const LazyNewsByCountrySection = lazy(() =>
   import('./NewsByCountrySection').then((m) => ({ default: m.NewsByCountrySection })),
 );
 
+export function countActiveGpsBgpOutages(items?: readonly GeoPointFeature[]): number {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  let count = 0;
+  for (const item of items) {
+    if (!item) continue;
+    if (
+      item.category === 'bgp_watch' ||
+      item.meta?.status === 'NOMINAL' ||
+      item.severity === 'info'
+    ) {
+      continue;
+    }
+    count += 1;
+  }
+  return count;
+}
+
 export interface LiveIntelTabProps {
   predictions: PredictionItem[];
   googleTrends?: GoogleTrendsSnapshot;
@@ -55,13 +79,24 @@ export interface LiveIntelTabProps {
   techCyber?: TechCyberSnapshot;
   techEvents?: TechEventsSnapshot;
   aiForecasts?: AiForecastsSnapshot;
+  portWatch?: PortWatchSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
+  cloudflareRadar?: CloudflareRadarSnapshot;
   aiSitrep?: AiSitrepSnapshot;
+  vnIndexPrice?: number;
+  usdVndPrice?: number;
+  compassScore?: number;
+  vnMacroScore?: number;
+  markets?: MarketSnapshot;
+  signalIntel?: WorkstationSignalSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
   vessels: GeoPointFeature[];
   geopolitics: GeoPointFeature[];
   cyberThreats: GeoPointFeature[];
   gpsOutages?: GeoPointFeature[];
+  earthquakes?: GeoPointFeature[];
+  natural?: GeoPointFeature[];
   predictionFlashes: Record<string, FlashDirection>;
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
@@ -70,6 +105,7 @@ export interface LiveIntelTabProps {
   onJumpToTechCyber: (opts: { query?: string; scanIoc?: string }) => void;
   onJumpToNews: (query: string) => void;
   onJumpToPolicy?: (query: string) => void;
+  onOpenStockChart?: (symbol: string) => void;
 }
 
 export const LiveIntelTab = memo(function LiveIntelTab({
@@ -80,13 +116,24 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   techCyber,
   techEvents,
   aiForecasts,
+  portWatch,
   vietnamEnv,
   spaceWeather,
+  cloudflareRadar,
   aiSitrep,
+  vnIndexPrice,
+  usdVndPrice,
+  compassScore,
+  vnMacroScore,
+  markets,
+  signalIntel,
+  forecastVerification,
   vessels,
   geopolitics,
   cyberThreats,
   gpsOutages,
+  earthquakes,
+  natural,
   predictionFlashes,
   refreshingIds,
   onForceRefresh,
@@ -94,7 +141,8 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   translateVi,
   onJumpToTechCyber,
   onJumpToNews,
-  onJumpToPolicy,
+  onJumpToPolicy: _onJumpToPolicy,
+  onOpenStockChart,
 }: LiveIntelTabProps) {
   const [intelTopic, setIntelTopic] = useState<IntelTopicId | 'c2_ioc'>('cyber');
   const [trendGeo, setTrendGeo] = useState<GoogleTrendGeo>('VN');
@@ -189,8 +237,8 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   const techItems = techCyber?.items ?? [];
 
   const theaterPostures = useMemo(
-    () => computeTheaterPostures({ vessels, geopolitics, cyberThreats }),
-    [vessels, geopolitics, cyberThreats],
+    () => computeTheaterPostures({ vessels, geopolitics, cyberThreats, portWatch }),
+    [vessels, geopolitics, cyberThreats, portWatch],
   );
 
   const ciiScores = useMemo(
@@ -253,7 +301,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       }));
     };
     const attention = (source: string[]) => (attentionItems ?? []).filter((i) => source.includes(i.source));
-    // One colour per source (reusing existing kinds, see KIND_LABEL): Google, Wikipedia, GDELT, Mastodon.
+    // One colour per source (reusing existing kinds, see KIND_LABEL): Google, Wikipedia, GDELT, Mastodon, Bluesky.
     // Google Trends Vietnam and world share a colour and are told apart by a small tag next to the word.
     return [
       ...group(trendCandidates(vnTrends, 'VN'), 'news', 6),
@@ -261,6 +309,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       ...group(attention(['wikipedia-en', 'wikipedia-vi']), 'tech', 5),
       ...group(attention(['gdelt']), 'policy', 4),
       ...group(attention(['mastodon']), 'trend', 4),
+      ...group(attention(['bluesky']), 'bluesky', 4),
     ].sort((a, b) => b.weight - a.weight);
   }, [vnTrends, worldTrends, attentionItems, translateVi]);
 
@@ -269,6 +318,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
   }, []);
 
+  const activeGpsOutagesCount = useMemo(() => countActiveGpsBgpOutages(gpsOutages), [gpsOutages]);
   const top5HotPolymarket = useMemo(() => selectTopHotPolymarket(predictions, 5), [predictions]);
 
   const activeGoogleTrends = useMemo(
@@ -315,9 +365,29 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         <AiSitrepCopilotSection effectiveSitrep={effectiveSitrep} sitrepRefreshing={sitrepRefreshing} sitrepError={sitrepError} refreshAiSitrep={refreshAiSitrep} askInput={askInput} setAskInput={setAskInput} askLoading={askLoading} askError={askError} askReply={askReply} setAskReply={setAskReply} submitAiQuestion={submitAiQuestion} />
       </div>
 
-      {/* 1. AI Strategic Theater Posture (6 Operational Theaters) */}
-      <div id="intel-region" className="scroll-mt-3">
-        <TheaterPostureSection theaterPostures={theaterPostures} />
+      {/* 1. 72h Corridor & Hazard Escalation Forecard + AI Strategic Theater Posture */}
+      <div id="intel-region" className="space-y-3 scroll-mt-3">
+        <CorridorEscalationForecardSection
+          news={news}
+          portWatch={portWatch}
+          predictions={predictions}
+          signalIntel={signalIntel}
+          geopolitics={geopolitics}
+          earthquakes={earthquakes}
+          natural={natural}
+          gpsOutages={gpsOutages}
+          vietnamEnv={vietnamEnv}
+          cloudflareRadar={cloudflareRadar}
+          forecastVerification={forecastVerification}
+          translateVi={translateVi}
+          onOpenStockChart={onOpenStockChart}
+        />
+        <TheaterPostureSection
+          theaterPostures={theaterPostures}
+          portWatch={portWatch}
+          onForceRefresh={onForceRefresh}
+          refreshingIds={refreshingIds}
+        />
       </div>
 
       {/* 1b. News grouped by watched countries + Vietnam Marine Weather & NCHMF Storm Alerts */}
@@ -336,12 +406,20 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           refreshingIds={refreshingIds}
         />
       )}
+      {((earthquakes && earthquakes.length > 0) || (natural && natural.length > 0)) && (
+        <RegionalHazardsSection
+          earthquakes={earthquakes}
+          natural={natural}
+          onForceRefresh={onForceRefresh}
+          refreshingIds={refreshingIds}
+        />
+      )}
       {spaceWeather && (
         <div className="perf-section-deferred">
           <Suspense fallback={null}>
             <LazySpaceWeatherSection
               spaceWeather={spaceWeather}
-              gpsOutagesCount={gpsOutages?.length ?? 0}
+              gpsOutagesCount={activeGpsOutagesCount}
               onForceRefresh={onForceRefresh}
               refreshingIds={refreshingIds}
             />
@@ -375,7 +453,14 @@ export const LiveIntelTab = memo(function LiveIntelTab({
 
       {/* 2b. Dự báo AI & AGI: prediction markets + analysis, next to Polymarket's general board */}
       <div className="perf-section-deferred">
-        <AiForecastsSection aiForecasts={aiForecasts} translateVi={translateVi} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
+        <AiForecastsSection
+          aiForecasts={aiForecasts}
+          forecastVerification={forecastVerification}
+          frontierModels={techCyber?.frontierModels}
+          translateVi={translateVi}
+          onForceRefresh={onForceRefresh}
+          refreshingIds={refreshingIds}
+        />
       </div>
 
       {/* 3. Google Trends Realtime */}

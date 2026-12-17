@@ -2,10 +2,14 @@ import { detectMitreTechniques } from '@shared/intelligence';
 import type {
   GitHubTrendingPeriod,
   GitHubTrendingRepo,
+  HfTrendingModelItem,
   InfraStatusLevel,
+  OpenRouterModelItem,
   TechCyberItem,
   TechInfraStatus,
+  VnPhishingAlertItem,
 } from '@shared/types';
+import { decodeHttpBytes, sanitizeHttpUrl } from '../../lib/http';
 import { decodeHtmlEntities } from '../news/dedup';
 import { matchGeoLocation } from '../news/feeds';
 
@@ -51,6 +55,8 @@ export function normalizeCisaKevCatalog(
       subCategory: 'cyber',
       severity: isRansomware ? 'critical' : 'high',
       cveId,
+      inCisaKev: true,
+      kevRansomwareUse: isRansomware,
       ...(mitreTtps.length > 0 ? { mitreTtps } : {}),
       publishedAt,
       url: `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(cveId)}`,
@@ -124,6 +130,98 @@ export function normalizeAzureStatusRss(
     name: 'Azure',
     level: outageTitle ? 'outage' : 'degraded',
     description: outageTitle ?? activeTitles[0],
+    url: pageUrl,
+  };
+}
+
+export interface GoogleCloudIncidentEntry {
+  id?: string;
+  begin?: string;
+  end?: string | null;
+  external_desc?: string;
+  severity?: string;
+  service_name?: string;
+}
+
+export function normalizeGoogleCloudStatus(
+  payload: unknown,
+  pageUrl = 'https://status.cloud.google.com/',
+): TechInfraStatus {
+  if (!Array.isArray(payload)) {
+    throw new Error('Invalid Google Cloud incidents JSON payload');
+  }
+
+  const active = (payload as GoogleCloudIncidentEntry[]).filter(
+    (inc) => inc && typeof inc === 'object' && !inc.end,
+  );
+  if (active.length === 0) {
+    return {
+      name: 'Google Cloud',
+      level: 'operational',
+      description: 'Operational',
+      url: pageUrl,
+    };
+  }
+
+  const highIncident = active.find(
+    (inc) => String(inc.severity ?? '').trim().toLowerCase() === 'high',
+  );
+  const lead = highIncident ?? active[0];
+  const level: InfraStatusLevel = highIncident ? 'outage' : 'degraded';
+  const svc = String(lead.service_name ?? '').trim();
+  const desc = decodeHtmlEntities(String(lead.external_desc ?? '').trim());
+  const description =
+    [svc, desc].filter(Boolean).join(': ').slice(0, 180) ||
+    (highIncident ? 'Major Outage' : 'Service Disruption');
+
+  return {
+    name: 'Google Cloud',
+    level,
+    description,
+    url: pageUrl,
+  };
+}
+
+export function normalizeAwsStatusData(
+  rawInput: Uint8Array | string | unknown,
+  pageUrl = 'https://health.aws.amazon.com/health/status',
+): TechInfraStatus {
+  let parsed: unknown = rawInput;
+  if (rawInput instanceof Uint8Array) {
+    const text = decodeHttpBytes(rawInput).trim();
+    parsed = JSON.parse(text);
+  } else if (typeof rawInput === 'string') {
+    parsed = JSON.parse(rawInput.replace(/^\uFEFF/, '').trim());
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Invalid AWS status data payload');
+  }
+
+  const currentList: unknown[] = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray((parsed as { current?: unknown[] }).current)
+      ? (parsed as { current: unknown[] }).current
+      : [];
+
+  if (currentList.length === 0) {
+    return {
+      name: 'AWS',
+      level: 'operational',
+      description: 'Operational',
+      url: pageUrl,
+    };
+  }
+
+  const lead = (currentList[0] ?? {}) as Record<string, unknown>;
+  const svc = String(lead.service_name ?? lead.service ?? '').trim();
+  const summary = decodeHtmlEntities(String(lead.summary ?? lead.description ?? '').trim());
+  const description = [svc, summary].filter(Boolean).join(': ').slice(0, 180) || 'Degraded Service';
+
+  return {
+    name: 'AWS',
+    level: 'degraded',
+    description,
     url: pageUrl,
   };
 }
@@ -531,6 +629,241 @@ export function normalizeNcaVietnamArticles(
             matchedLocation: loc.name,
           }
         : {}),
+    });
+
+    if (out.length >= maxItems) break;
+  }
+
+  return out;
+}
+
+export const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
+export const HF_TRENDING_MODELS_URL = 'https://huggingface.co/api/models?sort=trendingScore&limit=12';
+
+export interface RawOpenRouterModelEntry {
+  id?: string;
+  name?: string;
+  created?: number | string;
+  context_length?: number | null;
+  pricing?: {
+    prompt?: string | number | null;
+    completion?: string | number | null;
+  } | null;
+  is_open_weight?: boolean | null;
+}
+
+export function normalizeOpenRouterModels(
+  payload: unknown,
+  maxModels = 12,
+): OpenRouterModelItem[] {
+  const rawList: unknown[] = Array.isArray(payload)
+    ? payload
+    : Array.isArray((payload as { data?: unknown[] } | null)?.data)
+      ? (payload as { data: unknown[] }).data
+      : [];
+  if (rawList.length === 0) return [];
+
+  const candidates: OpenRouterModelItem[] = [];
+  const seenIds = new Set<string>();
+
+  for (const raw of rawList) {
+    const row = raw as RawOpenRouterModelEntry;
+    const id = String(row?.id ?? '').trim();
+    if (
+      !id ||
+      seenIds.has(id) ||
+      id.startsWith('openrouter/') ||
+      id.includes(':') ||
+      id.includes('..') ||
+      !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._/-]+$/.test(id)
+    ) {
+      continue;
+    }
+
+    const createdSec = typeof row?.created === 'number' ? row.created : Number(row?.created);
+    if (!Number.isFinite(createdSec) || createdSec <= 0) continue;
+
+    const rawPrompt = Number.parseFloat(String(row?.pricing?.prompt ?? ''));
+    const rawCompletion = Number.parseFloat(String(row?.pricing?.completion ?? ''));
+    if (
+      !Number.isFinite(rawPrompt) ||
+      !Number.isFinite(rawCompletion) ||
+      rawPrompt < 0 ||
+      rawCompletion < 0
+    ) {
+      continue;
+    }
+
+    const url = sanitizeHttpUrl(`https://openrouter.ai/${id}`);
+    if (!url) continue;
+
+    seenIds.add(id);
+    const provider = id.split('/')[0];
+    const cleanName = decodeHtmlEntities(String(row?.name ?? '').trim())
+      .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const ctx = typeof row?.context_length === 'number' ? row.context_length : Number.NaN;
+
+    candidates.push({
+      id,
+      name: cleanName || id,
+      provider,
+      ...(Number.isFinite(ctx) && ctx > 0 ? { contextLength: Math.round(ctx) } : {}),
+      promptUsdPer1M: Number((rawPrompt * 1_000_000).toFixed(2)),
+      completionUsdPer1M: Number((rawCompletion * 1_000_000).toFixed(2)),
+      isOpenWeight: Boolean(row?.is_open_weight),
+      createdAt: Math.round(createdSec * 1000),
+      url,
+    });
+  }
+
+  return candidates.toSorted((a, b) => b.createdAt - a.createdAt).slice(0, maxModels);
+}
+
+export interface RawHfTrendingModelEntry {
+  id?: string;
+  likes?: number | string;
+  trendingScore?: number | string;
+  downloads?: number | string;
+  pipeline_tag?: string | null;
+  createdAt?: string | null;
+  library_name?: string | null;
+}
+
+export function normalizeHfTrendingModels(
+  payload: unknown,
+  fallbackNow = Date.now(),
+  maxModels = 12,
+): HfTrendingModelItem[] {
+  if (!Array.isArray(payload)) return [];
+
+  const candidates: HfTrendingModelItem[] = [];
+  const seenIds = new Set<string>();
+
+  for (const raw of payload) {
+    const row = raw as RawHfTrendingModelEntry;
+    const id = String(row?.id ?? '').trim();
+    if (
+      !id ||
+      seenIds.has(id) ||
+      id.includes('..') ||
+      !/^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?$/.test(id)
+    ) {
+      continue;
+    }
+
+    const url = sanitizeHttpUrl(`https://huggingface.co/${id}`);
+    if (!url) continue;
+
+    seenIds.add(id);
+    const pipelineTag =
+      typeof row?.pipeline_tag === 'string' && row.pipeline_tag.trim()
+        ? row.pipeline_tag.trim()
+        : undefined;
+    const libraryName =
+      typeof row?.library_name === 'string' && row.library_name.trim()
+        ? row.library_name.trim()
+        : undefined;
+    const parsedTs =
+      typeof row?.createdAt === 'string' && row.createdAt ? Date.parse(row.createdAt) : Number.NaN;
+
+    candidates.push({
+      id,
+      likes: Math.max(0, Math.round(Number(row?.likes) || 0)),
+      trendingScore: Math.max(0, Math.round(Number(row?.trendingScore) || 0)),
+      downloads: Math.max(0, Math.round(Number(row?.downloads) || 0)),
+      ...(pipelineTag ? { pipelineTag } : {}),
+      ...(libraryName ? { libraryName } : {}),
+      createdAt: Number.isFinite(parsedTs) ? parsedTs : fallbackNow,
+      url,
+    });
+  }
+
+  return candidates.toSorted((a, b) => b.trendingScore - a.trendingScore).slice(0, maxModels);
+}
+
+export const PHISHSTATS_VN_URL =
+  'https://phishstats.info:2096/api/phishing?_where=(url,like,~.vn~)&_sort=-id&_size=12';
+
+export const ARXIV_CRYPTO_SEC_URL =
+  'http://export.arxiv.org/api/query?search_query=cat:cs.CR&sortBy=submittedDate&sortOrder=descending&max_results=6';
+
+export interface RawPhishStatsEntry {
+  id?: number | string;
+  url?: string | null;
+  ip?: string | null;
+  countrycode?: string | null;
+  isp?: string | null;
+  score?: number | string | null;
+  date?: string | null;
+  title?: string | null;
+}
+
+export function defangPhishingUrl(rawUrl: string): string {
+  return rawUrl
+    .trim()
+    .replace(/^https:\/\//i, 'hxxps://')
+    .replace(/^http:\/\//i, 'hxxp://')
+    .replace(/\./g, '[.]');
+}
+
+export function normalizePhishStatsVnAlerts(
+  payload: unknown,
+  fallbackNow = Date.now(),
+  maxItems = 12,
+): VnPhishingAlertItem[] {
+  if (!Array.isArray(payload)) return [];
+
+  const seenDefanged = new Set<string>();
+  const out: VnPhishingAlertItem[] = [];
+
+  for (const raw of payload) {
+    if (!raw || typeof raw !== 'object') continue;
+    const row = raw as RawPhishStatsEntry;
+    const cleanUrl = sanitizeHttpUrl(row.url);
+    if (!cleanUrl) continue;
+
+    let hostname = '';
+    try {
+      hostname = new URL(cleanUrl).hostname.toLowerCase().replace(/\.$/, '');
+    } catch {
+      continue;
+    }
+    if (!hostname) continue;
+
+    const defangedUrl = defangPhishingUrl(cleanUrl);
+    if (seenDefanged.has(defangedUrl)) continue;
+    seenDefanged.add(defangedUrl);
+
+    const rawScore = Number(row.score);
+    const score =
+      row.score !== null && row.score !== undefined && row.score !== '' && Number.isFinite(rawScore)
+        ? Number(rawScore.toFixed(1))
+        : undefined;
+    const parsedTs = typeof row.date === 'string' && row.date ? Date.parse(row.date) : Number.NaN;
+    const detectedAt = Number.isFinite(parsedTs) ? parsedTs : fallbackNow;
+    const ip = typeof row.ip === 'string' && row.ip.trim() ? row.ip.trim() : undefined;
+    const countryCode =
+      typeof row.countrycode === 'string' && row.countrycode.trim()
+        ? row.countrycode.trim().toUpperCase()
+        : undefined;
+    const isp = typeof row.isp === 'string' && row.isp.trim() ? row.isp.trim() : undefined;
+    const title =
+      typeof row.title === 'string' && row.title.trim()
+        ? decodeHtmlEntities(row.title.trim()).slice(0, 140)
+        : undefined;
+
+    out.push({
+      id: `phishstats:${row.id ?? hostname}:${out.length}`,
+      hostname,
+      defangedUrl,
+      ...(ip ? { ip } : {}),
+      ...(countryCode ? { countryCode } : {}),
+      ...(isp ? { isp } : {}),
+      ...(score !== undefined ? { score } : {}),
+      ...(title ? { title } : {}),
+      detectedAt,
     });
 
     if (out.length >= maxItems) break;

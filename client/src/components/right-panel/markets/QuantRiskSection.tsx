@@ -17,7 +17,7 @@ export function QuantRiskSection({ report }: { report: QuantRiskReport }) {
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <h3 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
           <ShieldWarning size={13} className="shrink-0 text-cyan-400" weight="duotone" />
-          <span>QUẢN TRỊ RỦI RO ĐỊNH LƯỢNG · DRAWDOWN &amp; TƯƠNG QUAN</span>
+          <span>QUẢN TRỊ RỦI RO · MỨC SỤT GIẢM &amp; TƯƠNG QUAN</span>
         </h3>
       </div>
 
@@ -100,7 +100,7 @@ export function QuantRiskSection({ report }: { report: QuantRiskReport }) {
         <div className="mt-2.5">
           <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-300">
             <Pulse size={12} className="text-cyan-400" />
-            <span>Tương quan trượt 60 phiên (Pearson r)</span>
+            <span>Tương quan trượt 60 phiên (hệ số r, từ −1 đến +1)</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {correlations.map((c) => (

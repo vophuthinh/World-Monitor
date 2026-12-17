@@ -19,11 +19,14 @@ import type {
   CloudflareRadarSnapshot,
   CloudflareRadarTopDomain,
   CloudflareRadarVnTelemetry,
+  IodaOutageEvent,
+  IodaVietnamTelemetry,
 } from '@shared/types';
 import { NAMED_APP_UA, fetchJsonWithTimeout, sanitizeHttpUrl } from '../lib/http';
 import { globalViTranslator } from '../lib/translator';
 
 const RADAR_BASE = 'https://api.cloudflare.com/client/v4/radar';
+const IODA_BASE = 'https://api.ioda.inetintel.cc.gatech.edu/v2';
 
 const ASEAN_OR_VN_CODES = new Set([
   'VN',
@@ -483,6 +486,209 @@ export function normalizeRadarTopDomains(rawResult: unknown): CloudflareRadarTop
   return out.sort((a, b) => a.rank - b.rank).slice(0, 10);
 }
 
+function extractNumericSeries(values: unknown): { latest: number; deltaPct?: number } | null {
+  if (!Array.isArray(values)) return null;
+  const nums = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  if (nums.length === 0) return null;
+  const earliest = nums[0];
+  const latest = nums[nums.length - 1];
+  const deltaPct =
+    nums.length >= 2 && earliest > 0
+      ? Number((((latest - earliest) / earliest) * 100).toFixed(2))
+      : undefined;
+  return { latest, ...(deltaPct !== undefined ? { deltaPct } : {}) };
+}
+
+function unwrapLatestAggValues(node: unknown): Record<string, unknown> | null {
+  if (!node) return null;
+  if (Array.isArray(node)) {
+    for (let i = node.length - 1; i >= 0; i -= 1) {
+      const found = unwrapLatestAggValues(node[i]);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (typeof node === 'object') {
+    const rec = node as Record<string, unknown>;
+    if (rec.agg_values && typeof rec.agg_values === 'object' && !Array.isArray(rec.agg_values)) {
+      return rec.agg_values as Record<string, unknown>;
+    }
+  }
+  return null;
+}
+
+function roundFiniteNonNeg(raw: unknown, decimals = 1): number | undefined {
+  if (raw === null || raw === undefined || raw === '') return undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return undefined;
+  const factor = 10 ** decimals;
+  return Math.round(n * factor) / factor;
+}
+
+export function normalizeIodaOutageEvents(rawPayload: unknown): IodaOutageEvent[] {
+  const list = Array.isArray((rawPayload as { data?: unknown })?.data)
+    ? ((rawPayload as { data: unknown[] }).data)
+    : Array.isArray(rawPayload)
+      ? rawPayload
+      : [];
+  const out: IodaOutageEvent[] = [];
+  for (const row of list) {
+    if (!row || typeof row !== 'object') continue;
+    const rec = row as Record<string, any>;
+    const startRaw = Number(rec.start);
+    if (!Number.isFinite(startRaw) || startRaw <= 0) continue;
+    const startTime = startRaw < 1e12 ? startRaw * 1000 : startRaw;
+    const durationSec = Math.max(0, Math.round(Number(rec.duration) || 0));
+    const score = Math.round((Number(rec.score) || 0) * 10) / 10;
+    const datasource = String(rec.datasource ?? 'overall').trim() || 'overall';
+    const location = String(rec.location ?? 'country/VN').trim() || 'country/VN';
+    const rawLocName = String(rec.location_name ?? rec.locationName ?? 'Việt Nam').trim();
+    const locationName =
+      rawLocName.toLowerCase() === 'vietnam'
+        ? 'Việt Nam'
+        : sanitizeSeaSovereigntyText(rawLocName || 'Việt Nam');
+    const id = String(rec.id ?? `${datasource}:${startRaw}`).trim();
+
+    out.push({
+      id,
+      location,
+      locationName,
+      datasource,
+      startTime,
+      durationSec,
+      score,
+    });
+  }
+  return out.sort((a, b) => b.startTime - a.startTime).slice(0, 8);
+}
+
+export function normalizeIodaVietnamTelemetry(
+  signalsPayload: unknown,
+  eventsPayload: unknown,
+  now = Date.now(),
+): IodaVietnamTelemetry | null {
+  const rawData = (signalsPayload as { data?: unknown })?.data;
+  const seriesList: Array<Record<string, any>> = Array.isArray(rawData)
+    ? rawData
+        .flatMap((entry) => (Array.isArray(entry) ? entry : [entry]))
+        .filter((x): x is Record<string, any> => Boolean(x && typeof x === 'object'))
+    : [];
+
+  let bgpPrefixes: number | undefined;
+  let bgpDeltaPct: number | undefined;
+  let activeSlash24s: number | undefined;
+  let slash24DeltaPct: number | undefined;
+  let medianLatencyMs: number | undefined;
+  let p90LatencyMs: number | undefined;
+  let packetLossPct: number | undefined;
+  let googleSearchRatioPct: number | undefined;
+  let googleTrafficAlert: boolean | undefined;
+
+  for (const series of seriesList) {
+    const ds = String(series.datasource ?? '').trim();
+    if (ds === 'bgp') {
+      const parsed = extractNumericSeries(series.values);
+      if (parsed) {
+        bgpPrefixes = Math.round(parsed.latest);
+        bgpDeltaPct = parsed.deltaPct;
+      }
+    } else if (ds === 'ping-slash24') {
+      const parsed = extractNumericSeries(series.values);
+      if (parsed) {
+        activeSlash24s = Math.round(parsed.latest);
+        slash24DeltaPct = parsed.deltaPct;
+      }
+    } else if (ds === 'ping-slash24-latency') {
+      const agg = unwrapLatestAggValues(series.values);
+      if (agg) {
+        medianLatencyMs = roundFiniteNonNeg(agg.median_latency, 1);
+        p90LatencyMs = roundFiniteNonNeg(agg.p90_latency, 1);
+      }
+    } else if (ds === 'ping-slash24-loss') {
+      const agg = unwrapLatestAggValues(series.values);
+      if (agg) {
+        packetLossPct = roundFiniteNonNeg(agg.loss_pct, 1);
+      }
+    } else if (ds === 'gtr-sarima') {
+      const agg = unwrapLatestAggValues(series.values);
+      if (agg) {
+        const observed = Number(agg.observed);
+        const predicted = Number(agg.predicted);
+        const threshold = Number(agg.threshold);
+        if (Number.isFinite(observed) && Number.isFinite(predicted) && predicted > 0) {
+          googleSearchRatioPct = Number(((observed / predicted) * 100).toFixed(1));
+          googleTrafficAlert = Number.isFinite(threshold) ? observed < threshold : false;
+        }
+      }
+    }
+  }
+
+  const events = normalizeIodaOutageEvents(eventsPayload);
+  const hasSignal =
+    bgpPrefixes !== undefined ||
+    activeSlash24s !== undefined ||
+    medianLatencyMs !== undefined ||
+    packetLossPct !== undefined ||
+    googleSearchRatioPct !== undefined;
+  const hasEvents = events.length > 0;
+
+  if (!hasSignal && !hasEvents) {
+    return null;
+  }
+
+  return {
+    ...(bgpPrefixes !== undefined ? { bgpPrefixes } : {}),
+    ...(bgpDeltaPct !== undefined ? { bgpDeltaPct } : {}),
+    ...(activeSlash24s !== undefined ? { activeSlash24s } : {}),
+    ...(slash24DeltaPct !== undefined ? { slash24DeltaPct } : {}),
+    ...(medianLatencyMs !== undefined ? { medianLatencyMs } : {}),
+    ...(p90LatencyMs !== undefined ? { p90LatencyMs } : {}),
+    ...(packetLossPct !== undefined ? { packetLossPct } : {}),
+    ...(googleSearchRatioPct !== undefined ? { googleSearchRatioPct } : {}),
+    ...(googleTrafficAlert !== undefined ? { googleTrafficAlert } : {}),
+    events,
+    updatedAt: now,
+  };
+}
+
+async function fetchIodaVietnamTelemetry(
+  now: number,
+  previousIoda?: IodaVietnamTelemetry,
+): Promise<IodaVietnamTelemetry | undefined> {
+  const untilSec = Math.floor(now / 1000);
+  const fromSec = untilSec - 14_400;
+  const eventsFromSec = untilSec - 7 * 86_400;
+
+  const [signalsPayload, eventsPayload] = await Promise.all([
+    fetchJsonWithTimeout<unknown>(
+      `${IODA_BASE}/signals/raw/country/VN?from=${fromSec}&until=${untilSec}`,
+      {
+        timeoutMs: 6_500,
+        retries: 0,
+        userAgent: NAMED_APP_UA,
+      },
+    ).catch(() => null),
+    fetchJsonWithTimeout<unknown>(
+      `${IODA_BASE}/outages/events?entityType=country&entityCode=VN&from=${eventsFromSec}&until=${untilSec}&limit=8`,
+      {
+        timeoutMs: 6_500,
+        retries: 0,
+        userAgent: NAMED_APP_UA,
+      },
+    ).catch(() => null),
+  ]);
+
+  const fresh = normalizeIodaVietnamTelemetry(signalsPayload, eventsPayload, now);
+  if (fresh) return fresh;
+  if (previousIoda) {
+    return {
+      ...previousIoda,
+      retained: true,
+    };
+  }
+  return undefined;
+}
+
 async function fetchRadarEndpoint(pathWithQuery: string, token: string): Promise<unknown> {
   const payload = await fetchJsonWithTimeout<CloudflareEnvelope<unknown>>(
     `${RADAR_BASE}/${pathWithQuery}`,
@@ -508,8 +714,9 @@ export async function fetchCloudflareRadar(
   const now = Date.now();
   const token = process.env.CLOUDFLARE_API_TOKEN?.trim();
 
-  // Keyless out-of-the-box mode: succeed cleanly without throwing when token is not configured
+  // Keyless out-of-the-box mode: fetch Georgia Tech CAIDA IODA v2 Vietnam internet telemetry even without CLOUDFLARE_API_TOKEN
   if (!token) {
+    const iodaVn = await fetchIodaVietnamTelemetry(now, previous?.iodaVn);
     return {
       configured: false,
       outages: [],
@@ -518,34 +725,41 @@ export async function fetchCloudflareRadar(
       bgpLeaks: [],
       vnTelemetry: null,
       vnTopDomains: [],
+      ...(iodaVn ? { iodaVn } : {}),
       updatedAt: now,
     };
   }
 
   const [
-    outagesRes,
-    anomaliesRes,
-    hijacksVnRes,
-    hijacksGlobalRes,
-    leaksRes,
-    l7OriginsVnRes,
-    l7IndustriesVnRes,
-    l3ProtoVnRes,
-    botClassVnRes,
-    aiBotsVnRes,
-    topDomainsVnRes,
-  ] = await Promise.allSettled([
-    fetchRadarEndpoint('annotations/outages?limit=12&dateRange=30d&format=json', token),
-    fetchRadarEndpoint('traffic_anomalies?limit=10&dateRange=7d&format=json', token),
-    fetchRadarEndpoint('bgp/hijacks/events?per_page=8&dateRange=30d&location=VN&format=json', token),
-    fetchRadarEndpoint('bgp/hijacks/events?per_page=8&dateRange=7d&minConfidence=8&format=json', token),
-    fetchRadarEndpoint('bgp/leaks/events?per_page=6&dateRange=7d&format=json', token),
-    fetchRadarEndpoint('attacks/layer7/top/locations/origin?location=VN&limit=6&dateRange=7d&format=json', token),
-    fetchRadarEndpoint('attacks/layer7/top/industry?location=VN&limit=5&dateRange=7d&format=json', token),
-    fetchRadarEndpoint('attacks/layer3/summary/protocol?location=VN&dateRange=7d&format=json', token),
-    fetchRadarEndpoint('http/summary/bot_class?location=VN&dateRange=7d&format=json', token),
-    fetchRadarEndpoint('ai/bots/summary/user_agent?location=VN&dateRange=7d&format=json', token),
-    fetchRadarEndpoint('ranking/top?location=VN&limit=10&format=json', token),
+    iodaVn,
+    [
+      outagesRes,
+      anomaliesRes,
+      hijacksVnRes,
+      hijacksGlobalRes,
+      leaksRes,
+      l7OriginsVnRes,
+      l7IndustriesVnRes,
+      l3ProtoVnRes,
+      botClassVnRes,
+      aiBotsVnRes,
+      topDomainsVnRes,
+    ],
+  ] = await Promise.all([
+    fetchIodaVietnamTelemetry(now, previous?.iodaVn),
+    Promise.allSettled([
+      fetchRadarEndpoint('annotations/outages?limit=12&dateRange=30d&format=json', token),
+      fetchRadarEndpoint('traffic_anomalies?limit=10&dateRange=7d&format=json', token),
+      fetchRadarEndpoint('bgp/hijacks/events?per_page=8&dateRange=30d&location=VN&format=json', token),
+      fetchRadarEndpoint('bgp/hijacks/events?per_page=8&dateRange=7d&minConfidence=8&format=json', token),
+      fetchRadarEndpoint('bgp/leaks/events?per_page=6&dateRange=7d&format=json', token),
+      fetchRadarEndpoint('attacks/layer7/top/locations/origin?location=VN&limit=6&dateRange=7d&format=json', token),
+      fetchRadarEndpoint('attacks/layer7/top/industry?location=VN&limit=5&dateRange=7d&format=json', token),
+      fetchRadarEndpoint('attacks/layer3/summary/protocol?location=VN&dateRange=7d&format=json', token),
+      fetchRadarEndpoint('http/summary/bot_class?location=VN&dateRange=7d&format=json', token),
+      fetchRadarEndpoint('ai/bots/summary/user_agent?location=VN&dateRange=7d&format=json', token),
+      fetchRadarEndpoint('ranking/top?location=VN&limit=10&format=json', token),
+    ]),
   ]);
 
   const allResults = [
@@ -627,6 +841,7 @@ export async function fetchCloudflareRadar(
     bgpLeaks,
     vnTelemetry,
     vnTopDomains,
+    ...(iodaVn ? { iodaVn } : {}),
     updatedAt: now,
   };
 }

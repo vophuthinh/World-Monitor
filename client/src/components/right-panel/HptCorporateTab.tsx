@@ -17,11 +17,16 @@ import {
   SquaresFour,
 } from '@phosphor-icons/react';
 import type {
+  CloudflareRadarSnapshot,
   CollectorId,
   HptCompanyIntelSnapshot,
   HptItemCategory,
   HptSentiment,
+  MarketSnapshot,
+  PolicyLegalSnapshot,
+  TechCyberSnapshot,
 } from '@shared/types';
+import { HptExecutiveForecardSection } from './HptExecutiveForecardSection';
 import { MiniSparkline, renderInlineMarkdown } from './shared';
 import { safeHref } from '../../lib/safe-href';
 
@@ -34,6 +39,10 @@ const dayKeyOfItem = (item: { publishedAt: number; dateLabel?: string }) =>
 
 export interface HptCorporateTabProps {
   hptIntel?: HptCompanyIntelSnapshot;
+  policyLegal?: PolicyLegalSnapshot;
+  techCyber?: TechCyberSnapshot;
+  cloudflareRadar?: CloudflareRadarSnapshot;
+  markets?: MarketSnapshot;
   sourceStale?: boolean;
   sentimentStats: { pos: number; neg: number; neu: number; total: number };
   refreshingIds?: ReadonlySet<string>;
@@ -43,6 +52,10 @@ export interface HptCorporateTabProps {
 
 const HptCorporateTab = memo(function HptCorporateTab({
   hptIntel,
+  policyLegal,
+  techCyber,
+  cloudflareRadar,
+  markets,
   sourceStale,
   sentimentStats,
   refreshingIds,
@@ -277,7 +290,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     <span>
                       Bảo vệ thương hiệu &amp; SSL CT Logs (hpt.vn)
                       {hptIntel.brandRadar.retained && <span className="text-amber-300"> · dữ liệu lưu từ lần quét trước</span>}
-                      {!hptIntel.brandRadar.retained && hptIntel.brandRadar.partial && <span className="text-amber-300"> · quét chưa đủ</span>}
+                      {!hptIntel.brandRadar.retained && hptIntel.brandRadar.partial && <span className="text-amber-300"> · quét {hptIntel.brandRadar.queriesOk != null ? `${hptIntel.brandRadar.queriesOk}/${hptIntel.brandRadar.queriesTotal}` : 'chưa đủ'}</span>}
                     </span>
                   </span>
                   <span
@@ -304,7 +317,22 @@ const HptCorporateTab = memo(function HptCorporateTab({
                         : hptIntel.brandRadar.suspiciousLookalikes.slice(0, 5)
                       ).map((entry) => (
                         <div key={entry.domain} className="flex flex-wrap items-center justify-between gap-1 text-slate-200">
-                          <span className="font-semibold text-amber-300">{entry.domain}</span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-amber-300">{entry.domain}</span>
+                            {entry.dnsActive !== undefined && (
+                              <span
+                                className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
+                                  entry.dnsActive
+                                    ? 'border-rose-500/55 bg-rose-500/20 text-rose-200'
+                                    : 'border-slate-700 bg-slate-800/80 text-slate-400'
+                                }`}
+                              >
+                                {entry.dnsActive
+                                  ? `DNS Hoạt động${entry.resolvedIp ? ` · ${entry.resolvedIp}` : ''}`
+                                  : 'Chưa trỏ IP'}
+                              </span>
+                            )}
+                          </div>
                           <span className="text-xs text-amber-200/90">
                             Rủi ro {entry.riskScore}/100 · {entry.reasons[0]}
                           </span>
@@ -325,7 +353,9 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     </div>
                   ) : hptIntel.brandRadar.partial ? (
                     <p className="text-amber-300">
-                      Chưa đủ dữ liệu để kết luận: một số truy vấn crt.sh lỗi hoặc quá hạn ({hptIntel.brandRadar.scannedCertCount} bản ghi CT đã đọc).
+                      {hptIntel.brandRadar.primaryOk === false
+                        ? `Chưa đủ dữ liệu để kết luận: truy vấn chính hpt.vn trên crt.sh lỗi (${hptIntel.brandRadar.scannedCertCount} bản ghi CT đã đọc). Sẽ thử lại sau 30 phút.`
+                        : `Đã đọc ${hptIntel.brandRadar.scannedCertCount} bản ghi CT${hptIntel.brandRadar.queriesOk != null ? ` từ ${hptIntel.brandRadar.queriesOk}/${hptIntel.brandRadar.queriesTotal} truy vấn crt.sh` : ''}, chưa thấy tên giả mạo. Các truy vấn tìm tên giống hpt.vn còn lại đang lỗi, sẽ thử lại sau 30 phút.`}
                     </p>
                   ) : (
                     <p className="text-emerald-300">
@@ -504,6 +534,15 @@ const HptCorporateTab = memo(function HptCorporateTab({
           {filteredHptItems.length} bài phù hợp trong {hptIntel?.items.length ?? 0} bài hiện có
         </p>
       </div>
+
+      <HptExecutiveForecardSection
+        hptIntel={hptIntel}
+        policyLegal={policyLegal}
+        techCyber={techCyber}
+        cloudflareRadar={cloudflareRadar}
+        markets={markets}
+        onOpenStockChart={onOpenStockChart}
+      />
 
       <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
         {filteredHptItems.length === 0 ? (

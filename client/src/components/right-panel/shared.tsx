@@ -74,6 +74,7 @@ export const TAG = {
 export function sourceBadgeStyle(item: NewsItem): string {
   if (item.source.startsWith('BBC ')) return TAG.red;
   if (item.streamSource === 'wikimedia') return TAG.sky;
+  if (item.streamSource === 'bluesky') return TAG.indigo;
   if (item.streamSource === 'reddit' || item.streamSource === 'hackernews') return TAG.orange;
   if (item.category === 'vietnam') return TAG.emerald;
   if (item.category === 'finance') return TAG.amber;
@@ -132,6 +133,7 @@ export function legalBadgeStyle(item: PolicyLegalItem): string {
   if (item.docType === 'nghi_dinh') return TAG.emerald;
   if (item.docType === 'luat_qh') return TAG.yellow;
   if (item.docType === 'quyet_dinh_tt') return TAG.sky;
+  if (item.docType === 'du_thao') return TAG.amber;
   return TAG.teal;
 }
 

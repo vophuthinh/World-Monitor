@@ -81,6 +81,31 @@ const COUNTRY_META: Record<string, CountryDisplayMeta> = {
     region: 'Eo biển Malacca',
     queries: ['Singapore'],
   },
+  TH: {
+    label: 'Thái Lan',
+    region: 'Đông Nam Á',
+    queries: ['Thái Lan', 'Thailand', 'Bangkok', 'Phuket', 'Chiang Mai'],
+  },
+  MY: {
+    label: 'Malaysia',
+    region: 'Eo biển Malacca / ASEAN',
+    queries: ['Malaysia', 'Kuala Lumpur', 'Putrajaya', 'Johor', 'Penang'],
+  },
+  ID: {
+    label: 'Indonesia',
+    region: 'Đông Nam Á / Hàng hải',
+    queries: ['Indonesia', 'Jakarta', 'Nusantara', 'Surabaya', 'Natuna'],
+  },
+  KH: {
+    label: 'Campuchia',
+    region: 'Tiểu vùng Mekong / ASEAN',
+    queries: ['Campuchia', 'Cambodia', 'Phnom Penh', 'Sihanoukville'],
+  },
+  LA: {
+    label: 'Lào',
+    region: 'Tiểu vùng Mekong / ASEAN',
+    queries: ['Lào', 'Laos', 'Vientiane', 'Viêng Chăn', 'Luang Prabang'],
+  },
 };
 
 const CII_BAND_LABEL_VI: Record<CiiBand, string> = {

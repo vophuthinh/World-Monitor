@@ -21,7 +21,19 @@ export type BriefItem = {
 const TECH_SUB_LABEL: Partial<Record<TechCyberItem['subCategory'], string>> = {
   vn_tech: 'Công nghệ VN',
   tech_infra: 'Chip & Hạ tầng',
+  quantum: 'Điện toán lượng tử',
+  github_release: 'Phát hành GitHub',
 };
+
+function isMicrosoftGithubRelease(item: TechCyberItem): boolean {
+  if (item.subCategory !== 'github_release') return false;
+  if (item.msPillar || item.msTopic) return true;
+  if (/github\.com\/(?:microsoft|azure|dotnet|powershell|typescript)\//i.test(item.url)) return true;
+  if (/\b(?:microsoft|ms\b|azure|copilot|dotnet|playwright|markitdown|graphrag|autogen)\b/i.test(item.source)) {
+    return true;
+  }
+  return false;
+}
 
 function cleanHttpUrl(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
@@ -63,7 +75,11 @@ function mapTechItem(item: TechCyberItem, bucket: 'cyber' | 'ai' | 'microsoft' |
           ...(item.mitreTtps ?? []).map((t) => `${t.id} ${t.name}`),
         ])
       : bucket === 'microsoft'
-        ? compactFacts([item.msPillar, item.msTopic])
+        ? compactFacts([
+            item.msPillar,
+            item.msTopic,
+            item.subCategory === 'github_release' ? TECH_SUB_LABEL.github_release : undefined,
+          ])
         : compactFacts([TECH_SUB_LABEL[item.subCategory], item.severity]);
 
   return {
@@ -95,20 +111,29 @@ export function buildMarketingBrief(
 
   const ai = sortRecent(
     techItems
-      .filter((i) => i.subCategory === 'ai')
+      .filter(
+        (i) =>
+          i.subCategory === 'ai' ||
+          (i.subCategory === 'github_release' && !isMicrosoftGithubRelease(i)),
+      )
       .map((i) => mapTechItem(i, 'ai'))
       .filter((i): i is BriefItem => i !== null),
   );
 
   const microsoft = sortRecent(
     techItems
-      .filter((i) => i.subCategory === 'microsoft')
+      .filter((i) => i.subCategory === 'microsoft' || isMicrosoftGithubRelease(i))
       .map((i) => mapTechItem(i, 'microsoft'))
       .filter((i): i is BriefItem => i !== null),
   );
 
   const techFromCollector = techItems
-    .filter((i) => i.subCategory === 'vn_tech' || i.subCategory === 'tech_infra')
+    .filter(
+      (i) =>
+        i.subCategory === 'vn_tech' ||
+        i.subCategory === 'tech_infra' ||
+        i.subCategory === 'quantum',
+    )
     .map((i) => mapTechItem(i, 'tech'))
     .filter((i): i is BriefItem => i !== null);
 

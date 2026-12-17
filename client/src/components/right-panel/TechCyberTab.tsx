@@ -19,16 +19,19 @@ import type {
   AiBubbleSnapshot,
   CloudflareRadarSnapshot,
   CollectorId,
+  ForecastVerificationSummary,
   GeoPointFeature,
   IocLookupResult,
   MicrosoftTechPillar,
   TechCyberSnapshot,
   TechSubCategory,
 } from '@shared/types';
+import { CyberExploitForecardSection } from './CyberExploitForecardSection';
 import { IocCyberPanel } from './IocCyberPanel';
 import { CloudflareRadarSection } from './CloudflareRadarSection';
 import { GithubTrendingPanel } from './GithubTrendingPanel';
 import { AiBubbleSection } from './AiBubbleSection';
+import { AiModelsRadarPanel } from './AiModelsRadarPanel';
 import {
   MicrosoftTechPanel,
   type MsOriginFilter,
@@ -51,6 +54,7 @@ export interface TechCyberTabProps {
   aiBubble?: AiBubbleSnapshot;
   cyberThreats: GeoPointFeature[];
   cloudflareRadar?: CloudflareRadarSnapshot;
+  forecastVerification?: ForecastVerificationSummary;
   refreshingIds?: ReadonlySet<string>;
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   translateVi: boolean;
@@ -59,11 +63,14 @@ export interface TechCyberTabProps {
   onConsumeJump?: (seq: number) => void;
 }
 
+const MS_ALL_VIEW_CAP = 20;
+
 const TechCyberTab = memo(function TechCyberTab({
   techCyber,
   aiBubble,
   cyberThreats,
   cloudflareRadar,
+  forecastVerification,
   refreshingIds,
   onForceRefresh,
   translateVi,
@@ -86,6 +93,7 @@ const TechCyberTab = memo(function TechCyberTab({
   const [iocResult, setIocResult] = useState<IocLookupResult | null>(null);
 
   const iocAbortRef = useRef<AbortController | null>(null);
+  const iocPanelAnchorRef = useRef<HTMLDivElement | null>(null);
   const lastJumpSeqRef = useRef<number>(0);
   const deferredTechQuery = useDeferredValue(techQuery);
 
@@ -131,6 +139,20 @@ const TechCyberTab = memo(function TechCyberTab({
       }
     },
     [iocQuery],
+  );
+
+  const handleForecardScanIoc = useCallback(
+    (cveId: string) => {
+      setTechFilter('cyber');
+      setMsTopicFilter('all');
+      setMsPillarFilter('all');
+      setMsOriginFilter('all');
+      void runIocScan(cveId);
+      setTimeout(() => {
+        iocPanelAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      }, 0);
+    },
+    [runIocScan],
   );
 
   useEffect(() => {
@@ -226,8 +248,32 @@ const TechCyberTab = memo(function TechCyberTab({
     );
   }, [activeGhTrending, techSearchMatcher]);
 
+  const filteredFrontierModels = useMemo(() => {
+    const raw = techCyber?.frontierModels ?? [];
+    if (!techSearchMatcher) return raw;
+    return raw.filter((m) => techSearchMatcher(`${m.id} ${m.name} ${m.provider}`));
+  }, [techCyber?.frontierModels, techSearchMatcher]);
+
+  const filteredHfTrendingModels = useMemo(() => {
+    const raw = techCyber?.hfTrendingModels ?? [];
+    if (!techSearchMatcher) return raw;
+    return raw.filter((m) =>
+      techSearchMatcher(`${m.id} ${m.pipelineTag ?? ''} ${m.libraryName ?? ''}`),
+    );
+  }, [techCyber?.hfTrendingModels, techSearchMatcher]);
+
   const filteredTech = useMemo(() => {
+    // In the unfiltered "Tất cả" view Microsoft has ~4x the volume of AI, so only its newest items show; the Microsoft filter and search still reach all of them.
+    const capMicrosoft = techFilter === 'all' && !mitreFilter && !techSearchMatcher;
+    const msKept = new Set(
+      capMicrosoft
+        ? sortNewestFirst(techItems.filter((i) => i.subCategory === 'microsoft'), (x) => x.publishedAt)
+            .slice(0, MS_ALL_VIEW_CAP)
+            .map((i) => i.id)
+        : [],
+    );
     return techItems.filter((item) => {
+      if (capMicrosoft && item.subCategory === 'microsoft' && !msKept.has(item.id)) return false;
       if (techFilter !== 'all' && item.subCategory !== techFilter) return false;
       if (
         techFilter === 'microsoft' &&
@@ -443,16 +489,29 @@ const TechCyberTab = memo(function TechCyberTab({
       </div>
 
       <div className="intel-feed-list divide-y divide-slate-800/80 bg-[#0a1220]">
-        {cloudflareRadar?.configured &&
+        {(techFilter === 'all' || techFilter === 'cyber') && (
+          <CyberExploitForecardSection
+            techCyber={techCyber}
+            cloudflareRadar={cloudflareRadar}
+            forecastVerification={forecastVerification}
+            translateVi={translateVi}
+            onScanIoc={handleForecardScanIoc}
+          />
+        )}
+
+        {(cloudflareRadar?.configured || cloudflareRadar?.iodaVn) &&
           !mitreFilter &&
           !techQuery.trim() &&
-          techFilter === 'cyber' && (
+          (techFilter === 'all' || techFilter === 'cyber') && (
             <>
-              <CloudflareRadarSection
-                radar={cloudflareRadar}
-                variant="cyber"
-                translateVi={translateVi}
-              />
+              {techFilter === 'cyber' && cloudflareRadar.configured && (
+                <CloudflareRadarSection
+                  radar={cloudflareRadar}
+                  variant="cyber"
+                  hideIoda={Boolean(cloudflareRadar.iodaVn)}
+                  translateVi={translateVi}
+                />
+              )}
               <div className="border-b border-slate-800/80 px-3 py-2.5 empty:hidden">
                 <CloudflareRadarSection
                   radar={cloudflareRadar}
@@ -466,7 +525,20 @@ const TechCyberTab = memo(function TechCyberTab({
           )}
 
         {techFilter === 'cyber' && (
-          <IocCyberPanel cyberThreats={cyberThreats} iocQuery={iocQuery} setIocQuery={setIocQuery} iocLoading={iocLoading} iocError={iocError} iocResult={iocResult} setIocResult={setIocResult} runIocScan={runIocScan} translateVi={translateVi} />
+          <div ref={iocPanelAnchorRef}>
+            <IocCyberPanel
+              cyberThreats={cyberThreats}
+              vnPhishingAlerts={techCyber?.vnPhishingAlerts}
+              iocQuery={iocQuery}
+              setIocQuery={setIocQuery}
+              iocLoading={iocLoading}
+              iocError={iocError}
+              iocResult={iocResult}
+              setIocResult={setIocResult}
+              runIocScan={runIocScan}
+              translateVi={translateVi}
+            />
+          </div>
         )}
 
         {techFilter === 'microsoft' && (
@@ -491,6 +563,17 @@ const TechCyberTab = memo(function TechCyberTab({
             refreshingIds={refreshingIds}
           />
         )}
+
+        {(techFilter === 'all' || techFilter === 'ai') &&
+          !mitreFilter &&
+          (filteredFrontierModels.length > 0 || filteredHfTrendingModels.length > 0) && (
+            <AiModelsRadarPanel
+              frontierModels={filteredFrontierModels}
+              hfTrendingModels={filteredHfTrendingModels}
+              onForceRefresh={onForceRefresh}
+              refreshingIds={refreshingIds}
+            />
+          )}
 
         {techFilter === 'all' && !mitreFilter && !techQuery.trim() && ghTrendingDaily.length > 0 && (
           <div className="@container bg-slate-900/45 px-3 py-2.5">

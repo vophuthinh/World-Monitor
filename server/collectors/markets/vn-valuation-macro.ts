@@ -1,3 +1,5 @@
+import { isFreshVietnamMonthlyPeriod } from '@shared/macro/core';
+import { isFreshVietnamObservation } from '@shared/macro/observation-freshness';
 import type {
   MacroFieldMeta,
   VietnamLiveMacroPulse,
@@ -381,6 +383,7 @@ export function parseVietnamOfficialYtdContext(params: {
       if (Array.isArray(posts)) {
         let bestCpiScore = -1;
         let bestTradeMonths = 0;
+        let bestIipScore = -1;
 
         for (const post of posts) {
           const postYear = post.date ? Number(post.date.slice(0, 4)) : undefined;
@@ -458,6 +461,76 @@ export function parseVietnamOfficialYtdContext(params: {
               fetchedAt: ts,
               retained: false,
             };
+          }
+
+          const iipMonthlyMatches = [
+            ...plain.matchAll(
+              /chỉ\s+số\s+sản\s+xuất\s+(?:toàn\s+ngành\s+)?công\s+nghiệp(?:\s*\(IIP\))?\s+tháng\s+(1[0-2]|0?[1-9])(?:\s*(?:\/|năm)\s*(20\d{2}))?([\s\S]{0,180}?)(?:\.\s|;|$)/gi,
+            ),
+          ];
+          for (const im of iipMonthlyMatches) {
+            const mNum = Number(im[1]);
+            const statYear = im[2] ? Number(im[2]) : postYear;
+            if (!statYear || mNum < 1 || mNum > 12) continue;
+            const periodLabel = `T${mNum}/${statYear}`;
+            if (!isFreshVietnamMonthlyPeriod(periodLabel, ts)) continue;
+
+            const clause = im[3] ?? '';
+            const yoyExplicit = clause.match(/(tăng|giảm)\s+([0-9]+[.,][0-9]+)\s*%\s+so\s+với\s+cùng\s+kỳ/i);
+            const yoyDirect = !/so\s+với\s+(?:tháng|quý)\s+trước/i.test(clause)
+              ? clause.match(/(tăng|giảm)\s+([0-9]+[.,][0-9]+)\s*%/i)
+              : null;
+            const chosen = yoyExplicit ?? yoyDirect;
+            if (!chosen) continue;
+
+            const rawVal = Number(chosen[2].replace(',', '.'));
+            const signedVal = /giảm/i.test(chosen[1]) ? -rawVal : rawVal;
+            if (!Number.isFinite(signedVal) || signedVal < -40 || signedVal > 60) continue;
+
+            const score = statYear * 100 + mNum * 2 + 1;
+            if (score > bestIipScore) {
+              bestIipScore = score;
+              out.iipYoyPct = Number(signedVal.toFixed(2));
+              fieldMeta.iipYoyPct = {
+                source: 'Cục Thống kê (NSO)',
+                period: periodLabel,
+                fetchedAt: ts,
+                retained: false,
+              };
+            }
+          }
+
+          const iipCumMatches = [
+            ...plain.matchAll(
+              /chỉ\s+số\s+sản\s+xuất\s+(?:toàn\s+ngành\s+)?công\s+nghiệp(?:\s*\(IIP\))?\s+((?:1[0-2]|[2-9]|mười\s+hai|mười\s+một|mười|chín|tám|bảy|sáu|năm|bốn|ba|hai)\s+tháng|cả\s+năm)(?:\s+(?:đầu\s+)?năm\s+(20\d{2}))?([\s\S]{0,160}?)(?:\.\s|;|$)/gi,
+            ),
+          ];
+          for (const ic of iipCumMatches) {
+            const months = parseVietnameseMonthsPhrase(ic[1]);
+            const statYear = ic[2] ? Number(ic[2]) : postYear;
+            if (statYear !== targetStatYear || months < 2 || months > maxPublishedMonths) continue;
+            const clause = ic[3] ?? '';
+            const chosen =
+              clause.match(/(tăng|giảm)\s+([0-9]+[.,][0-9]+)\s*%\s+so\s+với\s+cùng\s+kỳ/i) ??
+              (!/so\s+với\s+(?:tháng|quý)\s+trước/i.test(clause)
+                ? clause.match(/(tăng|giảm)\s+([0-9]+[.,][0-9]+)\s*%/i)
+                : null);
+            if (!chosen) continue;
+            const rawVal = Number(chosen[2].replace(',', '.'));
+            const signedVal = /giảm/i.test(chosen[1]) ? -rawVal : rawVal;
+            if (!Number.isFinite(signedVal) || signedVal < -40 || signedVal > 60) continue;
+
+            const score = statYear * 100 + months * 2;
+            if (score > bestIipScore) {
+              bestIipScore = score;
+              out.iipYoyPct = Number(signedVal.toFixed(2));
+              fieldMeta.iipYoyPct = {
+                source: 'Cục Thống kê (NSO)',
+                period: `${months}T/${targetStatYear}`,
+                fetchedAt: ts,
+                retained: false,
+              };
+            }
           }
         }
       }
@@ -666,15 +739,41 @@ export async function fetchVietnamAndGlobalMacroPulse(now: number): Promise<Viet
   const spPe = parseSsgaIndexPe(spPeHtml, now);
   const sp500PeRatio = spPe?.pe;
   const overnight = overnightRes.status === 'fulfilled' ? parseOvernightRateRss(overnightRes.value.text, now) : undefined;
-  // SBV and WiChart publish dated figures, so they win over page scraping and headlines.
+  // SBV and WiChart publish dated figures, so they win over page scraping and headlines —
+  // except exact NSO IIP decimals and fresh NSO/TE quarterly GDP decimals outrank coarse WiChart 2-decimal ratios.
   const official = await officialPromise;
+  const officialEffective: Partial<VietnamLiveMacroPulse> = { ...official };
+  const officialMeta: Partial<Record<VietnamMacroPulseFieldKey, MacroFieldMeta>> = { ...(official.fieldMeta ?? {}) };
+
+  const hasFreshTeGdp =
+    vnParsed.quarterlyGdpPct !== undefined &&
+    isFreshVietnamObservation('quarterlyGdpPct', vnParsed.fieldMeta?.quarterlyGdpPct?.period, now);
+  if (hasFreshTeGdp) {
+    delete officialEffective.quarterlyGdpPct;
+    delete officialEffective.quarterlyGdpPrevPct;
+    delete officialMeta.quarterlyGdpPct;
+  }
+
+  const monthIdx = (period?: string): number => {
+    const m = period?.match(/^(?:T(\d{1,2})|(\d{1,2})T)\/(\d{4})$/);
+    return m ? Number(m[3]) * 12 + Number(m[1] ?? m[2]) : 0;
+  };
+  if (
+    ytdContext.iipYoyPct !== undefined &&
+    monthIdx(ytdContext.fieldMeta?.iipYoyPct?.period) >= monthIdx(officialMeta.iipYoyPct?.period)
+  ) {
+    delete officialEffective.iipYoyPct;
+    delete officialMeta.iipYoyPct;
+  }
+  delete officialEffective.fieldMeta;
+
   const mergedMeta: Partial<Record<VietnamMacroPulseFieldKey, MacroFieldMeta>> = {
     ...(vnParsed.fieldMeta ?? {}),
     ...(overnight
       ? { interbankRatePct: { source: 'Báo chí · thị trường LNH (RSS)', period: overnight.period, fetchedAt: now, retained: false } }
       : {}),
     ...(ytdContext.fieldMeta ?? {}),
-    ...official.fieldMeta,
+    ...officialMeta,
     ...(sp500PeRatio !== undefined
       ? { sp500PeRatio: { source: 'State Street SPY', period: spPe!.period, fetchedAt: now, retained: false } }
       : {}),
@@ -685,10 +784,19 @@ export async function fetchVietnamAndGlobalMacroPulse(now: number): Promise<Viet
     ...ytdContext,
     ...(overnight ? { interbankRatePct: overnight.ratePct } : {}),
     ...(sp500PeRatio !== undefined ? { sp500PeRatio } : {}),
-    ...official,
+    ...officialEffective,
     ...(Object.keys(mergedMeta).length > 0 ? { fieldMeta: mergedMeta } : {}),
     updatedAt: now,
   };
+  if (officialEffective.manufacturingPmi !== undefined && officialEffective.manufacturingPmiPrev === undefined) {
+    delete combined.manufacturingPmiPrev;
+  }
+  if (officialEffective.monthlyCpiPct !== undefined && officialEffective.monthlyCpiPrevPct === undefined) {
+    delete combined.monthlyCpiPrevPct;
+  }
+  if (officialEffective.quarterlyGdpPct !== undefined && officialEffective.quarterlyGdpPrevPct === undefined) {
+    delete combined.quarterlyGdpPrevPct;
+  }
 
   const hasDataFields = Object.keys(combined).some((k) => k !== 'updatedAt' && k !== 'fieldMeta');
   return hasDataFields ? combined : undefined;

@@ -12,7 +12,7 @@ import {
   type MacdResult,
   type PriceZone,
 } from 'vnstock-js/indicators';
-import type { MarketOhlcBar } from './types';
+import type { MarketOhlcBar, VnBacktestPreset } from './types';
 
 /** Vietnam statutory round-trip execution friction: ~0.15% buy + ~0.15% sell brokerage + 0.10% sell PIT (~0.35% conservative online tier). */
 export const VN_ROUNDTRIP_COST_PCT = 0.35;
@@ -20,7 +20,7 @@ export const VN_ROUNDTRIP_COST_PCT = 0.35;
 /** Vietnam HOSE/HNX/UPCoM T+2.5 settlement: shares bought on session T+0 cannot be sold until session T+2 afternoon (minimum 3 sessions counting entry day). */
 export const VN_MIN_SETTLEMENT_SESSIONS = 3;
 
-export type VnBacktestPreset = 'breakout_20d' | 'rsi_oversold' | 'ema20_50_cross';
+export type { VnBacktestPreset };
 
 export interface VnChartTechnicalAnalysis {
   bollinger: BollingerResult[];
@@ -214,7 +214,14 @@ export function runVnT25SignalBacktest(
   }
 
   const vBars = toVnstockBars(cleanBars);
-  const rsiSeries = preset === 'rsi_oversold' ? rsi(vBars, { period: 14 }) : [];
+  const rsiSeries =
+    preset === 'rsi_oversold' || preset === 'volume_catalyst_surge'
+      ? rsi(vBars, { period: 14 })
+      : [];
+  const volZSeries =
+    preset === 'volume_catalyst_surge' && cleanBars.length >= 21
+      ? volumeZScore(vBars, { period: 20 })
+      : [];
   const ema20 = preset === 'ema20_50_cross' ? ema(vBars, { period: 20 }) : [];
   const ema50 = preset === 'ema20_50_cross' ? ema(vBars, { period: 50 }) : [];
 
@@ -255,6 +262,23 @@ export function runVnT25SignalBacktest(
         Number.isFinite(c50) &&
         p20 <= p50 &&
         c20 > c50;
+    } else if (preset === 'volume_catalyst_surge' && cursor >= 20) {
+      let sumVol20 = 0;
+      for (let j = cursor - 20; j < cursor; j += 1) {
+        sumVol20 += vBars[j].volume;
+      }
+      const avgVol20 = sumVol20 / 20;
+      const curVol = vBars[cursor].volume;
+      const volZ = volZSeries[cursor]?.z ?? null;
+      const hasVolSurge =
+        avgVol20 > 0 &&
+        ((volZ !== null && Number.isFinite(volZ) && volZ >= 1.5) || curVol >= 1.8 * avgVol20);
+      const curBar = cleanBars[cursor];
+      const prevBar = cleanBars[cursor - 1];
+      const isBullishExpansion = curBar.close > curBar.open && curBar.close > prevBar.close;
+      const curR = rsiSeries[cursor]?.rsi ?? null;
+      const rsiNotOverbought = curR !== null && Number.isFinite(curR) && curR <= 76;
+      triggered = hasVolSurge && isBullishExpansion && rsiNotOverbought;
     }
 
     if (!triggered) {

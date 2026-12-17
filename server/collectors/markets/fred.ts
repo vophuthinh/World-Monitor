@@ -2,6 +2,7 @@ import type {
   FredMacroMetric,
 } from '@shared/types';
 import { NAMED_APP_UA, fetchJsonWithTimeout } from '../../lib/http';
+import { KEYLESS_BACKFILL_IDS, fetchKeylessUsMacroFallback } from './us-keyless-macro';
 
 export interface FredSeriesTarget {
   id: string;
@@ -375,9 +376,74 @@ export function normalizeFredObservationSeries(
   };
 }
 
+export interface FredReleaseDatesPayload {
+  release_dates?: Array<{
+    release_id?: number | string;
+    release_name?: string;
+    date?: string;
+  }>;
+}
+
+const FRED_RELEASE_ID_TO_CATALYST: Readonly<Record<number, string>> = {
+  10: 'us-cpi', // Consumer Price Index (BLS)
+  54: 'us-pce', // Personal Income and Outlays (BEA)
+  50: 'us-nfp', // Employment Situation (BLS Non-Farm Payrolls)
+  53: 'us-gdp', // Gross Domestic Product (BEA)
+};
+
+export function normalizeFredReleaseDates(
+  payload: FredReleaseDatesPayload | null | undefined,
+  todayIso: string,
+): Record<string, string> {
+  const rows = payload?.release_dates;
+  if (!Array.isArray(rows) || rows.length === 0) return {};
+
+  const out: Record<string, string> = {};
+  for (const row of rows) {
+    const releaseId = Number(row?.release_id);
+    const catalystId = Number.isInteger(releaseId)
+      ? FRED_RELEASE_ID_TO_CATALYST[releaseId]
+      : undefined;
+    if (!catalystId) continue;
+
+    const date = typeof row?.date === 'string' ? row.date.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const ms = Date.parse(`${date}T00:00:00Z`);
+    if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== date) continue;
+    if (date < todayIso) continue;
+
+    if (!out[catalystId] || date < out[catalystId]) {
+      out[catalystId] = date;
+    }
+  }
+  return out;
+}
+
+export async function fetchFredReleaseDates(
+  now = Date.now(),
+): Promise<Record<string, string>> {
+  const apiKey = process.env.FRED_API_KEY?.trim();
+  if (!apiKey) return {};
+
+  const todayIso = new Date(now).toISOString().slice(0, 10);
+  const vnTodayIso = new Date(now + 7 * 3_600_000).toISOString().slice(0, 10);
+  const minIso = todayIso < vnTodayIso ? todayIso : vnTodayIso;
+  const url = `https://api.stlouisfed.org/fred/releases/dates?api_key=${encodeURIComponent(apiKey)}&file_type=json&include_release_dates_with_no_data=true&realtime_start=${todayIso}`;
+
+  return fetchJsonWithTimeout<FredReleaseDatesPayload>(url, {
+    timeoutMs: 8_000,
+    retries: 0,
+    userAgent: NAMED_APP_UA,
+  })
+    .then((payload) => normalizeFredReleaseDates(payload, minIso))
+    .catch(() => ({}));
+}
+
 export async function fetchFredMacroMetrics(now = Date.now()): Promise<FredMacroMetric[]> {
   const apiKey = process.env.FRED_API_KEY?.trim();
-  if (!apiKey) return [];
+  if (!apiKey) {
+    return fetchKeylessUsMacroFallback(now);
+  }
 
   const out: FredMacroMetric[] = [];
   // Fetch in smooth batches of 9 to avoid upstream burst throttling
@@ -405,6 +471,19 @@ export async function fetchFredMacroMetrics(now = Date.now()): Promise<FredMacro
       }
     }
   }
+
+  const haveIds = new Set(out.map((m) => m.id));
+  const missingKeylessIds = new Set(KEYLESS_BACKFILL_IDS.filter((id) => !haveIds.has(id)));
+  if (missingKeylessIds.size > 0) {
+    const backfilled = await fetchKeylessUsMacroFallback(now, missingKeylessIds);
+    for (const item of backfilled) {
+      if (!haveIds.has(item.id)) {
+        haveIds.add(item.id);
+        out.push(item);
+      }
+    }
+  }
+
   return out;
 }
 

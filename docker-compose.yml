@@ -63,6 +63,13 @@ services:
       APIFY_API_TOKEN: ${APIFY_API_TOKEN:-}
       META_PAGE_ID: ${META_PAGE_ID:-}
       META_PAGE_ACCESS_TOKEN: ${META_PAGE_ACCESS_TOKEN:-}
+      # Optional enrichers: each feature stays off (or keyless) without its key.
+      EIA_API_KEY: ${EIA_API_KEY:-}
+      NVD_API_KEY: ${NVD_API_KEY:-}
+      URLHAUS_AUTH_KEY: ${URLHAUS_AUTH_KEY:-}
+      METACULUS_API_TOKEN: ${METACULUS_API_TOKEN:-}
+      # Set TRUST_PROXY=1 only behind a proxy that overwrites X-Forwarded-For.
+      TRUST_PROXY: ${TRUST_PROXY:-}
     volumes:
       - wm-cache:/app/.cache
     depends_on:

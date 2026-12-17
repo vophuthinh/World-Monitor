@@ -68,7 +68,7 @@ export function CryptoDerivativesSection({
               <Flame size={12} weight="duotone" className="text-amber-400" />
               Phái sinh Perpetual (Binance USDⓈ-M)
             </span>
-            <span className="text-slate-400">Funding · OI · L/S</span>
+            <span className="text-slate-400">Phí funding · Vị thế mở · Long/Short</span>
           </div>
           <table className="w-full text-left font-mono text-xs">
             <thead className="border-t border-slate-800 bg-slate-900/75 text-xs text-slate-400">

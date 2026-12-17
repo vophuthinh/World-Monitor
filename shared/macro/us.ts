@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import { US_MACRO_BENCHMARKS, clampScore, classifyMacroQuadrant, classifyRegime, computeVietnamEquityRiskPremium, extractPolymarketMacroInsight, resolveNyFedSpreadAndProb, smoothFactorScore, weightedMean } from './core';
 const DAILY_FRED_IDS = new Set([
+  'SOFR',
   'DGS10',
   'DGS2',
   'T10Y2Y',
@@ -85,7 +86,7 @@ export function buildUsGlobalMacroHealth(
       zScore: m.zScore,
       trendSlope: m.trendSlope,
       trendLabel: slopeStr,
-      periodLabel: DAILY_FRED_IDS.has(m.id) ? m.date : m.date.slice(0, 7),
+      periodLabel: DAILY_FRED_IDS.has(m.id) || m.source === 'NY Fed' ? m.date : m.date.slice(0, 7),
       sourceLabel: m.source ?? 'FRED',
       retained: Boolean(m.retained),
       fetchedAt: m.fetchedAt,
@@ -131,7 +132,7 @@ export function buildUsGlobalMacroHealth(
       deltaVsBenchmark: Number((usErp.erpPct - erpBench).toFixed(2)),
       trendLabel: `E/P ${usErp.earningsYieldPct}% − TP 10Y ${us10y.value.toFixed(2)}%`,
       periodLabel: us10y.date,
-      sourceLabel: `${sp500PeMeta?.source ?? 'State Street SPY'} · FRED`,
+      sourceLabel: `${sp500PeMeta?.source ?? 'State Street SPY'} · ${us10y.source ?? 'FRED'}`,
       retained: Boolean(us10y.retained || sp500PeMeta?.retained),
       fetchedAt: sp500PeMeta?.fetchedAt ?? us10y.fetchedAt,
       status: usErp.erpPct >= erpBench ? 'good' : usErp.erpPct >= 0 ? 'watch' : 'warn',
@@ -302,10 +303,14 @@ export function buildUsGlobalMacroHealth(
     { id: 'monetary', title: '3. LÃI SUẤT FED · VIỆC LÀM & ĐỊNH GIÁ ERP MỸ', score: monetaryScore, metrics: monetaryMetrics },
   ];
 
+  const hasFredSource = fred.some((m) => !m.source || m.source === 'FRED');
+
   return {
     id: 'US',
     title: 'Hoa Kỳ / Toàn cầu (US)',
-    subtitle: 'St. Louis Fed (FRED) · Core PCE · Polymarket FOMC · Định giá ERP',
+    subtitle: hasFredSource
+      ? 'St. Louis Fed (FRED) · Core PCE · Polymarket FOMC · Định giá ERP'
+      : 'NY Fed · US Treasury · Polymarket FOMC · Định giá ERP',
     compositeScore,
     ...(classified ? { regime: classified.regime } : {}),
     regimeLabel: classified?.label ?? 'CHƯA ĐỦ DỮ LIỆU',

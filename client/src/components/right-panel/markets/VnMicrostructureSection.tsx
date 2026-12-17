@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { ArrowsLeftRight, Bank, ChartBar, Pulse } from '@phosphor-icons/react';
+import { ArrowsLeftRight, Bank, ChartBar, ChartLineUp, Pulse, WarningCircle } from '@phosphor-icons/react';
 import { evaluateVnIndexOneilHealth } from '@shared/vn-stock-quant';
-import type { HoseMicrostructureSnapshot, MarketOhlcBar } from '@shared/types';
+import type { HoseMicrostructureSnapshot, MarketOhlcBar, VnDerivativeContract } from '@shared/types';
 
 function formatSignedBillion(val: number, digits = 1): string {
   const abs = Math.abs(val).toLocaleString('vi-VN', {
@@ -11,6 +11,26 @@ function formatSignedBillion(val: number, digits = 1): string {
   if (val > 0) return `+${abs}`;
   if (val < 0) return `-${abs}`;
   return '0';
+}
+
+function formatFuturesPrice(price?: number): string {
+  if (price === undefined || !Number.isFinite(price) || price <= 0) return '—';
+  return Number.isInteger(Math.round(price * 100) / 10) ? price.toFixed(1) : price.toFixed(2);
+}
+
+function formatSignedContracts(count?: number): string {
+  if (count === undefined || !Number.isFinite(count)) return '—';
+  const abs = Math.abs(Math.round(count)).toLocaleString('vi-VN');
+  if (count > 0) return `+${abs} HĐ`;
+  if (count < 0) return `-${abs} HĐ`;
+  return '0 HĐ';
+}
+
+function formatDerivativeBasis(contract: VnDerivativeContract): string {
+  if (contract.basisPts === undefined || contract.basisPct === undefined) return '—';
+  const signPts = contract.basisPts > 0 ? '+' : '';
+  const signPct = contract.basisPct > 0 ? '+' : '';
+  return `${signPts}${contract.basisPts.toFixed(2)} đ · ${signPct}${contract.basisPct.toFixed(2)}%`;
 }
 
 export function VnMicrostructureSection({
@@ -177,6 +197,211 @@ export function VnMicrostructureSection({
             Giá đóng cửa điều chỉnh {hose.breadth.symbols} mã HOSE, phiên{' '}
             {hose.breadth.asOf.split('-').reverse().join('/')} (VNDirect).
           </p>
+        </div>
+      )}
+
+      {/* Phái sinh VN30 (KRX) & Sàn HNX / UPCoM */}
+      {((hose.derivatives?.contracts.length ?? 0) > 0 || (hose.extraExchanges?.length ?? 0) > 0) && (
+        <div className="mt-2.5 space-y-2 rounded-md border border-slate-800 bg-slate-900/55 p-2.5">
+          {(hose.derivatives?.contracts.length ?? 0) > 0 && (
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono text-xs">
+                <span className="inline-flex items-center gap-1 font-semibold text-cyan-200">
+                  <ChartLineUp size={12} weight="duotone" className="shrink-0 text-cyan-400" />
+                  <span>PHÁI SINH VN30 (KRX)</span>
+                </span>
+                {hose.derivatives?.vn30Spot !== undefined && (
+                  <span className="text-slate-300 tabular-nums">
+                    VN30 cơ sở: <strong className="text-slate-100">{hose.derivatives.vn30Spot.toFixed(2)}</strong>
+                    {hose.derivatives.vn30ChangePct !== undefined && (
+                      <span
+                        className={`ml-1 font-semibold ${
+                          hose.derivatives.vn30ChangePct >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                        }`}
+                      >
+                        ({hose.derivatives.vn30ChangePct >= 0 ? '+' : ''}
+                        {hose.derivatives.vn30ChangePct.toFixed(2)}%)
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {hose.derivatives!.contracts.slice(0, 2).map((contract) => {
+                  const hasBasis = contract.basisPts !== undefined && contract.basisPct !== undefined;
+                  const basisPositive = (contract.basisPts ?? 0) > 0;
+                  const basisNegative = (contract.basisPts ?? 0) < 0;
+                  const fNet = contract.foreignNetContracts;
+                  return (
+                    <div
+                      key={contract.alias}
+                      className="min-w-0 rounded-md border border-slate-800 bg-[#0a1220] px-2.5 py-2 font-mono text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <button
+                          type="button"
+                          data-derivative-alias={contract.alias}
+                          onClick={() => onPickSymbol?.(contract.alias)}
+                          title={`Bấm để mở biểu đồ nến ${contract.alias} (${contract.contractCode})`}
+                          className="inline-flex items-baseline gap-1.5 text-left transition hover:text-cyan-300"
+                        >
+                          <span className="font-bold text-slate-100 underline decoration-cyan-500/60 underline-offset-2">
+                            {contract.alias}
+                          </span>
+                          <span className="text-[11px] text-slate-400">{contract.contractCode}</span>
+                        </button>
+
+                        {contract.daysToExpiry <= 3 && (
+                          <span className="inline-flex items-center gap-0.5 rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-200">
+                            <WarningCircle size={11} weight="duotone" className="shrink-0" />
+                            <span>
+                              {contract.daysToExpiry === 0
+                                ? 'Đáo hạn hôm nay · Đảo HĐ'
+                                : `Đáo hạn ${contract.daysToExpiry}N · Đảo HĐ`}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-1 flex items-baseline justify-between gap-1.5 tabular-nums">
+                        <span className="text-sm font-bold text-slate-100">
+                          {formatFuturesPrice(contract.matchedPrice)}
+                          {contract.matchedPrice === undefined && contract.refPrice !== undefined && (
+                            <span className="ml-1 text-xs font-normal text-slate-400">
+                              (TC {formatFuturesPrice(contract.refPrice)})
+                            </span>
+                          )}
+                        </span>
+                        {contract.changePct !== undefined && (
+                          <span
+                            className={`font-semibold ${
+                              contract.changePct >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                            }`}
+                          >
+                            {contract.changePct >= 0 ? '+' : ''}
+                            {contract.changePct.toFixed(2)}%
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-1 flex items-center justify-between gap-1 text-[11px] tabular-nums">
+                        <span className="text-slate-400">Chênh lệch phái sinh:</span>
+                        <span
+                          className={
+                            !hasBasis
+                              ? 'text-slate-500'
+                              : basisPositive
+                                ? 'font-semibold text-emerald-300'
+                                : basisNegative
+                                  ? 'font-semibold text-rose-300'
+                                  : 'text-slate-300'
+                          }
+                        >
+                          {formatDerivativeBasis(contract)}
+                        </span>
+                      </div>
+
+                      <div className="mt-0.5 flex items-center justify-between gap-1 text-[11px] tabular-nums">
+                        <span className="text-slate-400">
+                          OI:{' '}
+                          <strong className="text-slate-200">
+                            {contract.openInterest !== undefined
+                              ? `${contract.openInterest.toLocaleString('vi-VN')} HĐ`
+                              : '—'}
+                          </strong>
+                        </span>
+                        <span className="text-slate-400">
+                          Ngoại:{' '}
+                          <strong
+                            className={
+                              fNet === undefined
+                                ? 'text-slate-500'
+                                : fNet > 0
+                                  ? 'text-emerald-300'
+                                  : fNet < 0
+                                    ? 'text-rose-300'
+                                    : 'text-slate-300'
+                            }
+                          >
+                            {formatSignedContracts(fNet)}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {(hose.extraExchanges?.length ?? 0) > 0 && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {hose.extraExchanges!.map((ex) => {
+                const label = ex.exchange === 'HNX' ? 'HNX-Index' : 'UPCoM-Index';
+                const up = (ex.changePct ?? 0) >= 0;
+                const fNet = ex.foreignNetBillionVnd;
+                return (
+                  <div
+                    key={ex.exchange}
+                    className="min-w-0 rounded-md border border-slate-800 bg-[#0a1220] px-2.5 py-2 font-mono text-xs"
+                  >
+                    <div className="flex items-baseline justify-between gap-1.5 tabular-nums">
+                      <span className="font-semibold text-slate-300">{label}</span>
+                      <span className="font-bold text-slate-100">
+                        {ex.indexValue !== undefined ? ex.indexValue.toFixed(2) : '—'}
+                        {ex.changePct !== undefined && (
+                          <span
+                            className={`ml-1 font-semibold ${
+                              up ? 'text-emerald-300' : 'text-rose-300'
+                            }`}
+                          >
+                            {up ? '+' : ''}
+                            {ex.changePct.toFixed(2)}%
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400 tabular-nums">
+                      <span>
+                        GTGD:{' '}
+                        <strong className="text-cyan-300">
+                          {ex.totalValueBillionVnd !== undefined
+                            ? `${ex.totalValueBillionVnd.toFixed(1)} tỷ ₫`
+                            : '—'}
+                        </strong>
+                      </span>
+                      <span>
+                        {ex.advances !== undefined && ex.declines !== undefined ? (
+                          <>
+                            <span className="text-emerald-300">+{ex.advances}</span>
+                            <span className="text-slate-500"> / </span>
+                            <span className="text-rose-300">-{ex.declines}</span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </span>
+                      <span>
+                        Ngoại:{' '}
+                        <strong
+                          className={
+                            fNet === undefined
+                              ? 'text-slate-500'
+                              : fNet >= 0
+                                ? 'text-emerald-300'
+                                : 'text-rose-300'
+                          }
+                        >
+                          {fNet !== undefined ? `${formatSignedBillion(fNet, 1)} tỷ` : '—'}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

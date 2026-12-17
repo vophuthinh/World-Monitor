@@ -18,6 +18,7 @@ import type {
   MarketSnapshot,
   NewsItem,
   PolicyLegalSnapshot,
+  PortWatchSnapshot,
   PredictionItem,
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
@@ -36,8 +37,10 @@ import { fetchAiBubble } from './collectors/ai-bubble';
 import { fetchAiForecasts } from './collectors/ai-forecasts';
 import { fetchWorldAttention } from './collectors/world-attention';
 import { fetchHptCompanyIntelligence } from './collectors/hpt-company-intel';
+import { loadHptAiCache } from './collectors/hpt/ai';
 import { fetchWorldBankMacro } from './collectors/macro-worldbank';
 import { MaritimeVesselStreamManager } from './collectors/maritime-vessels';
+import { fetchImfPortWatch } from './collectors/portwatch';
 import { fetchMarketsAndCrypto, getRetainedMarketSnapshot } from './collectors/markets-crypto';
 import { fetchNaturalEvents } from './collectors/natural-events';
 import { isRelevantNews } from './collectors/news/dedup';
@@ -51,8 +54,12 @@ import { loadVerdicts } from './lib/news-verdicts';
 import { loadGroqUsage } from './lib/groq-budget';
 import { loadHostPauses } from './lib/http';
 import { loadPoliteFetch } from './collectors/tech/polite-fetch';
+import { ForecastVerificationLedger } from './lib/forecast-ledger';
+import { settleLedgerOutcomes } from './lib/outcome-resolver';
 import { RegimeHistoryLedger } from './lib/regime-ledger';
+import { SignalHistoryLedger } from './lib/signal-ledger';
 import { TelegramAlertEngine } from './lib/telegram-alerter';
+import { MorningDigest } from './lib/telegram-digest';
 import { BinanceRealtimeStream } from './realtime/binance-stream';
 import { VnLiveStream } from './realtime/vn-live-stream';
 import { RealtimeHub } from './realtime/hub';
@@ -77,12 +84,16 @@ const CACHE_DIR = resolve(process.cwd(), '.cache');
 export function buildProductionRuntime(cacheDir = CACHE_DIR) {
   const store = new SnapshotStore(cacheDir);
   loadVerdicts(cacheDir);
+  loadHptAiCache(cacheDir);
   loadGroqUsage(cacheDir);
   loadPoliteFetch(cacheDir);
   loadHostPauses(cacheDir);
   const hub = new RealtimeHub();
   const regimeLedger = new RegimeHistoryLedger(cacheDir);
+  const signalLedger = new SignalHistoryLedger(cacheDir);
+  const forecastLedger = new ForecastVerificationLedger(cacheDir);
   const telegramAlerter = new TelegramAlertEngine(cacheDir);
+  const morningDigest = new MorningDigest(cacheDir, telegramAlerter);
   const vesselManager = new MaritimeVesselStreamManager(hub, process.env.AISSTREAM_API_KEY);
   const newsStream = new UnifiedNewsStreamService(hub, store);
   const polymarketStream = new PolymarketRealtimeStream(hub, store);
@@ -126,7 +137,32 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
       regimeLedger.recordSnapshot(rawMarkets, macro, preds, now);
     }
 
+    if (
+      id === 'rss-news' ||
+      id === 'markets-crypto' ||
+      id === 'polymarket' ||
+      id === 'ai-forecasts' ||
+      id === 'tech-cyber' ||
+      id === 'vietnam-env' ||
+      id === 'imf-portwatch'
+    ) {
+      const unified = newsStream.getUnifiedNews();
+      const resolvedNews =
+        unified.length > 0 ? unified : (store.get<NewsItem[]>('rss-news', now) ?? []);
+      signalLedger.ingestStoreSnapshot(store, resolvedNews, regimeLedger, now);
+      forecastLedger.evaluateStoreOutcomes(store, now);
+      try {
+        forecastLedger.evaluateStoreCorridors(store, resolvedNews, now);
+        forecastLedger.evaluateStoreCyber(store, now);
+      } catch (error) {
+        console.warn('[forecast-ledger] corridor', error instanceof Error ? error.message : String(error));
+      }
+    }
+
     void telegramAlerter.evaluateCollectorUpdate(id, store);
+    if (id === 'ai-sitrep') {
+      void morningDigest.evaluate(store).catch((err) => console.error('[telegram] morning digest failed:', err instanceof Error ? err.message : String(err)));
+    }
 
     hub.publish({
       type: 'collector_sync',
@@ -146,6 +182,15 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     retainMs: 60 * 60_000,
     countItems: (items) => items.length,
     fetcher: () => vesselManager.fetchSnapshot(),
+  });
+
+  scheduler.registerCollector<PortWatchSnapshot>({
+    id: 'imf-portwatch',
+    label: 'Hàng hải & Cảng biển IMF PortWatch (28 Eo biển · 10 Cảng VN · 2h)',
+    intervalMs: 2 * 3_600_000,
+    retainMs: 72 * 3_600_000,
+    countItems: (snap) => snap.chokepoints.length + snap.vnPorts.length + snap.disruptions.length,
+    fetcher: (prev) => fetchImfPortWatch(prev),
   });
 
   scheduler.registerCollector({
@@ -169,14 +214,14 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
   scheduler.registerCollector<CloudflareRadarSnapshot>({
     id: 'cloudflare-radar',
     label: process.env.CLOUDFLARE_API_TOKEN?.trim()
-      ? 'Cloudflare Radar (Đứt cáp · BGP · DDoS & AI Bot VN · 10p)'
-      : 'Cloudflare Radar (Tùy chọn CLOUDFLARE_API_TOKEN · 10p)',
+      ? 'Cloudflare Radar + CAIDA IODA VN (Đứt cáp · BGP · Độ trễ · DDoS · 10p)'
+      : 'CAIDA IODA VN + Cloudflare Radar (Định tuyến BGP · Độ trễ · Keyless · 10p)',
     intervalMs: 600_000,
     retainMs: 6 * 3_600_000,
     countItems: (snap) =>
-      snap.configured
+      (snap.configured
         ? snap.outages.length + snap.anomalies.length + snap.bgpHijacks.length + snap.vnTopDomains.length
-        : 0,
+        : 0) + (snap.iodaVn ? 1 + (snap.iodaVn.events?.length ?? 0) : 0),
     fetcher: (prev) => fetchCloudflareRadar(prev),
   });
 
@@ -265,7 +310,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector<WorldAttentionSnapshot>({
     id: 'world-attention',
-    label: 'World Attention (Wikipedia · GDELT · Mastodon · 30p)',
+    label: 'World Attention (Wikipedia · GDELT · Mastodon · Bluesky · 30p)',
     intervalMs: 1_800_000,
     retainMs: 6 * 3_600_000,
     countItems: (snap) => snap.items.length,
@@ -274,7 +319,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector({
     id: 'rss-news',
-    label: 'News Stream (RSS + Wiki SSE + Reddit · 4p)',
+    label: 'News Stream (RSS + Wiki SSE + HN + Bluesky + Reddit · 4p)',
     intervalMs: 240_000,
     retainMs: 6 * 3_600_000,
     countItems: (items) => Math.max(items.length, newsStream.getUnifiedNews().length),
@@ -283,11 +328,14 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector<TechCyberSnapshot>({
     id: 'tech-cyber',
-    label: 'AI · GitHub Trending & Releases · Cyber NVD/KEV (5p)',
+    label: 'AI · GitHub Trending · Cyber NVD/KEV (5p)',
     intervalMs: 300_000,
     retainMs: 8 * 3_600_000,
     countItems: (snap) =>
-      snap.items.length + (snap.githubTrending?.daily.length ?? 0),
+      snap.items.length +
+      (snap.githubTrending?.daily.length ?? 0) +
+      (snap.frontierModels?.length ?? 0) +
+      (snap.hfTrendingModels?.length ?? 0),
     fetcher: (prev) => fetchTechCyberIntelligence(prev),
   });
 
@@ -329,7 +377,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector<AiForecastsSnapshot>({
     id: 'ai-forecasts',
-    label: 'Dự báo AI (Polymarket · Manifold · AI Investment Brief · 15p)',
+    label: 'Dự báo AI (Polymarket · Kalshi · Manifold · Brief · 15p)',
     intervalMs: 900_000,
     retainMs: 12 * 3_600_000,
     countItems: (snap) => snap.markets.length + snap.briefs.length,
@@ -359,6 +407,8 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     vesselManager,
     newsStream,
     regimeLedger,
+    signalLedger,
+    forecastLedger,
     telegramAlerter,
   };
 }
@@ -374,9 +424,24 @@ async function main(): Promise<void> {
     vesselManager,
     newsStream,
     regimeLedger,
+    signalLedger,
+    forecastLedger,
   } = buildProductionRuntime();
   await store.hydrateFromDisk();
+  signalLedger.ingestStoreSnapshot(
+    store,
+    store.get<NewsItem[]>('rss-news') ?? [],
+    regimeLedger,
+  );
+  forecastLedger.evaluateStoreOutcomes(store);
   scheduler.startAll({ runImmediately: true });
+  // Outcomes come from the sources that publish them (Manifold, CISA KEV, PortWatch), a few times a day.
+  const settleOutcomes = () =>
+    void settleLedgerOutcomes(forecastLedger).catch((error) =>
+      console.warn('[forecast-ledger] settle', error instanceof Error ? error.message : String(error)),
+    );
+  setTimeout(settleOutcomes, 60_000).unref();
+  setInterval(settleOutcomes, 6 * 3_600_000).unref();
   // Dead-man switch (e.g. healthchecks.io): the outside service alerts when these pings stop.
   const heartbeatUrl = process.env.HEARTBEAT_URL?.trim();
   if (heartbeatUrl) {
@@ -407,6 +472,10 @@ async function main(): Promise<void> {
     getUnifiedNews: () => newsStream.getUnifiedNews(),
     getNewsStreamStats: () => newsStream.getStats(),
     regimeLedger,
+    signalLedger,
+    forecastLedger,
+    getSignalIntel: () => signalLedger.getLatestSnapshot(),
+    getForecastVerification: () => forecastLedger.getSummary(),
   });
 
   const clientDistDir = resolve(process.cwd(), 'dist/client');
@@ -452,6 +521,8 @@ async function main(): Promise<void> {
     vesselManager.stop();
     newsStream.stop();
     scheduler.stopAll();
+    signalLedger.flush();
+    forecastLedger.flush();
     server.close(() => process.exit(0));
   };
   process.on('SIGINT', shutdown);
