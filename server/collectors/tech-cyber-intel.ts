@@ -63,11 +63,15 @@ import {
 import {
   type CisaKevPayload,
   type GoogleCloudIncidentEntry,
+  HF_TRENDING_MODELS_URL,
   type HuggingFaceDailyPaperEntry,
   NCA_VIETNAM_SOURCE_NAME,
   type NcaVietnamArticleEntry,
+  OPENROUTER_MODELS_URL,
   type RansomwareLiveVictim,
   type RawGitHubSecurityAdvisory,
+  type RawHfTrendingModelEntry,
+  type RawOpenRouterModelEntry,
   type StatuspageSummaryPayload,
   buildNcaVietnamArticleUrl,
   normalizeAwsStatusData,
@@ -75,8 +79,10 @@ import {
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
   normalizeGoogleCloudStatus,
+  normalizeHfTrendingModels,
   normalizeHuggingFaceDailyPapers,
   normalizeNcaVietnamArticles,
+  normalizeOpenRouterModels,
   normalizeRansomwareLiveVictims,
   normalizeStatuspageSummary,
   parseGitHubTrendingHtml,
@@ -85,13 +91,17 @@ import {
 export {
   type CisaKevPayload,
   type GoogleCloudIncidentEntry,
+  HF_TRENDING_MODELS_URL,
   type HuggingFaceDailyPaperEntry,
   NCA_VIETNAM_SOURCE_NAME,
   NCA_VN_EVENTS_JSON_URL,
   NCA_VN_NEWS_JSON_URL,
   type NcaVietnamArticleEntry,
+  OPENROUTER_MODELS_URL,
   type RansomwareLiveVictim,
   type RawGitHubSecurityAdvisory,
+  type RawHfTrendingModelEntry,
+  type RawOpenRouterModelEntry,
   type StatuspageSummaryPayload,
   TECH_CYBER_FEEDS,
   type TechFeedDefinition,
@@ -101,8 +111,10 @@ export {
   normalizeCisaKevCatalog,
   normalizeGitHubSecurityAdvisories,
   normalizeGoogleCloudStatus,
+  normalizeHfTrendingModels,
   normalizeHuggingFaceDailyPapers,
   normalizeNcaVietnamArticles,
+  normalizeOpenRouterModels,
   normalizeRansomwareLiveVictims,
   normalizeStatuspageSummary,
   parseGitHubTrendingHtml,
@@ -626,6 +638,8 @@ export async function fetchTechCyberIntelligence(
     azureStatusResult,
     gcpStatusResult,
     awsStatusResult,
+    openRouterPayload,
+    hfTrendingPayload,
   ] = await Promise.all([
     mapWithConcurrency(TECH_CYBER_FEEDS, 14, (feed) =>
       feed.subCategory === 'microsoft'
@@ -705,6 +719,17 @@ export async function fetchTechCyberIntelligence(
     })
       .then(({ bytes }) => normalizeAwsStatusData(bytes, AWS_STATUS_PAGE_URL))
       .catch(() => null),
+    fetchJsonWithTimeout<unknown>(OPENROUTER_MODELS_URL, {
+      timeoutMs: 7_500,
+      retries: 0,
+      maxBytes: 15 * 1024 * 1024,
+      userAgent: NAMED_APP_UA,
+    }).catch(() => null),
+    fetchJsonWithTimeout<unknown>(HF_TRENDING_MODELS_URL, {
+      timeoutMs: 6_500,
+      retries: 0,
+      userAgent: NAMED_APP_UA,
+    }).catch(() => null),
   ]);
 
   let activeSourceCount = 0;
@@ -785,7 +810,20 @@ export async function fetchTechCyberIntelligence(
     }
   }
 
-  if (rawItems.length === 0 && ghDailyRepos.length === 0 && ghWeeklyRepos.length === 0) {
+  const freshFrontierModels = openRouterPayload ? normalizeOpenRouterModels(openRouterPayload) : [];
+  const freshHfTrendingModels = hfTrendingPayload
+    ? normalizeHfTrendingModels(hfTrendingPayload, now)
+    : [];
+  if (freshFrontierModels.length > 0) activeSourceCount += 1;
+  if (freshHfTrendingModels.length > 0) activeSourceCount += 1;
+
+  if (
+    rawItems.length === 0 &&
+    ghDailyRepos.length === 0 &&
+    ghWeeklyRepos.length === 0 &&
+    freshFrontierModels.length === 0 &&
+    freshHfTrendingModels.length === 0
+  ) {
     throw new Error('All Tech/AI/Cyber intelligence feeds timed out');
   }
 
@@ -877,6 +915,19 @@ export async function fetchTechCyberIntelligence(
     infraStatus.push(awsStatusResult);
   }
 
+  const frontierModels =
+    freshFrontierModels.length > 0
+      ? freshFrontierModels
+      : previous?.frontierModels && previous.frontierModels.length > 0
+        ? previous.frontierModels
+        : freshFrontierModels;
+  const hfTrendingModels =
+    freshHfTrendingModels.length > 0
+      ? freshHfTrendingModels
+      : previous?.hfTrendingModels && previous.hfTrendingModels.length > 0
+        ? previous.hfTrendingModels
+        : freshHfTrendingModels;
+
   return {
     items: enrichedItems,
     infraStatus,
@@ -884,6 +935,8 @@ export async function fetchTechCyberIntelligence(
       daily: enrichedDaily,
       weekly: enrichedWeekly,
     },
+    frontierModels,
+    hfTrendingModels,
     activeSourceCount,
     updatedAt: now,
   };

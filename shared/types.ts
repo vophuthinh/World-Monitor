@@ -1132,7 +1132,7 @@ export type AiForecastTheme = 'agi' | 'labs' | 'compute' | 'money' | 'other';
 /** One AI-related prediction market. `prob` is the leading outcome's price (0..1); multi-outcome events name it in `leader`. */
 export interface AiForecastItem {
   id: string;
-  source: 'polymarket' | 'manifold';
+  source: 'polymarket' | 'manifold' | 'kalshi' | 'metaculus';
   title: string;
   titleVi?: string;
   theme: AiForecastTheme;
@@ -1374,6 +1374,29 @@ export interface GitHubTrendingRepo {
   url: string;
 }
 
+export interface OpenRouterModelItem {
+  id: string;
+  name: string;
+  provider: string;
+  contextLength?: number;
+  promptUsdPer1M: number;
+  completionUsdPer1M: number;
+  isOpenWeight: boolean;
+  createdAt: number;
+  url: string;
+}
+
+export interface HfTrendingModelItem {
+  id: string;
+  likes: number;
+  trendingScore: number;
+  downloads: number;
+  pipelineTag?: string;
+  libraryName?: string;
+  createdAt: number;
+  url: string;
+}
+
 export interface TechCyberSnapshot {
   items: TechCyberItem[];
   infraStatus: TechInfraStatus[];
@@ -1381,6 +1404,8 @@ export interface TechCyberSnapshot {
     daily: GitHubTrendingRepo[];
     weekly: GitHubTrendingRepo[];
   };
+  frontierModels?: OpenRouterModelItem[];
+  hfTrendingModels?: HfTrendingModelItem[];
   activeSourceCount: number;
   updatedAt: number;
 }

@@ -2,9 +2,10 @@ import { memo, useState } from 'react';
 import { ArrowsClockwise, ArrowSquareOut, CaretDown, Newspaper, Sparkle } from '@phosphor-icons/react';
 import type { AiForecastItem, AiForecastsSnapshot, CollectorId } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
-import { formatCompactUsd, formatRelativeTime, probabilityTone } from './shared';
+import { TAG, formatCompactUsd, formatRelativeTime, probabilityTone } from './shared';
 
 type Scope = 'all' | 'agi' | 'labs' | 'infra';
+type VenueFilter = 'all' | AiForecastItem['source'];
 
 // Order mirrors how a viewer thinks: when AGI arrives, who leads the race, what it costs and who pays for it.
 const SCOPES: Record<Scope, { label: string; match: (m: AiForecastItem) => boolean }> = {
@@ -14,7 +15,27 @@ const SCOPES: Record<Scope, { label: string; match: (m: AiForecastItem) => boole
   infra: { label: 'Hạ tầng & vốn', match: (m) => m.theme === 'compute' || m.theme === 'money' },
 };
 
-const SOURCE_LABEL: Record<AiForecastItem['source'], string> = { polymarket: 'Polymarket', manifold: 'Manifold' };
+const SOURCE_LABEL: Record<AiForecastItem['source'], string> = {
+  polymarket: 'Polymarket',
+  kalshi: 'Kalshi · CFTC',
+  manifold: 'Manifold',
+  metaculus: 'Metaculus',
+};
+
+const SOURCE_BADGE_STYLE: Record<AiForecastItem['source'], string> = {
+  polymarket: TAG.sky,
+  kalshi: TAG.emerald,
+  manifold: TAG.indigo,
+  metaculus: TAG.amber,
+};
+
+const VENUES: readonly { id: VenueFilter; label: string }[] = [
+  { id: 'all', label: 'Mọi sàn' },
+  { id: 'polymarket', label: 'Polymarket' },
+  { id: 'kalshi', label: 'Kalshi · CFTC' },
+  { id: 'manifold', label: 'Manifold' },
+  { id: 'metaculus', label: 'Metaculus' },
+];
 const COLLAPSED_COUNT = 6;
 const BRIEF_COUNT = 3;
 const dateFmt = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -51,9 +72,18 @@ function MarketRow({ m, translateVi }: { m: AiForecastItem; translateVi: boolean
               {m.leader ? 'Dẫn đầu: ' : 'Khả năng xảy ra'}
               {m.leader && <span className="font-medium text-slate-200">{m.leader}</span>}
             </span>
-            <span className="rounded border border-slate-700 bg-slate-900/70 px-1.5 py-px text-[11px]">{SOURCE_LABEL[m.source]}</span>
-            {m.source === 'polymarket' && m.volume24h ? <span className="font-mono tabular-nums">Giao dịch 24h {formatCompactUsd(m.volume24h)}</span> : null}
-            {m.source === 'manifold' && m.traders ? <span className="font-mono tabular-nums">{m.traders} người tham gia</span> : null}
+            <span className={`rounded px-1.5 py-px text-[11px] font-medium ${SOURCE_BADGE_STYLE[m.source]}`}>
+              {SOURCE_LABEL[m.source]}
+            </span>
+            {(m.source === 'polymarket' || m.source === 'kalshi') && m.volume24h ? (
+              <span className="font-mono tabular-nums">Giao dịch 24h {formatCompactUsd(m.volume24h)}</span>
+            ) : null}
+            {m.source === 'manifold' && m.traders ? (
+              <span className="font-mono tabular-nums">{m.traders} người tham gia</span>
+            ) : null}
+            {m.source === 'metaculus' && m.traders ? (
+              <span className="font-mono tabular-nums">{m.traders} dự báo viên</span>
+            ) : null}
             {m.closesAt ? <span>đến {dateFmt.format(m.closesAt)}</span> : null}
           </div>
         </div>
@@ -75,9 +105,15 @@ export const AiForecastsSection = memo(function AiForecastsSection({
   refreshingIds?: ReadonlySet<string>;
 }) {
   const [scope, setScope] = useState<Scope>('all');
+  const [venue, setVenue] = useState<VenueFilter>('all');
   const [expanded, setExpanded] = useState(false);
   const markets = aiForecasts?.markets ?? [];
-  const items = sortFor(scope, markets.filter(SCOPES[scope].match));
+  const scopeMarkets = markets.filter(SCOPES[scope].match);
+  const venueMarkets = venue === 'all' ? markets : markets.filter((m) => m.source === venue);
+  const items = sortFor(
+    scope,
+    scopeMarkets.filter((m) => venue === 'all' || m.source === venue),
+  );
   const shown = expanded ? items : items.slice(0, COLLAPSED_COUNT);
   const briefs = (aiForecasts?.briefs ?? []).slice(0, BRIEF_COUNT);
 
@@ -117,9 +153,36 @@ export const AiForecastsSection = memo(function AiForecastsSection({
                 : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
             }`}
           >
-            {SCOPES[s].label} ({markets.filter(SCOPES[s].match).length})
+            {SCOPES[s].label} ({venueMarkets.filter(SCOPES[s].match).length})
           </button>
         ))}
+      </div>
+
+      <div className="mt-1.5 flex flex-wrap gap-1" role="group" aria-label="Lọc sàn dự báo AI">
+        {VENUES.map((v) => {
+          const count =
+            v.id === 'all'
+              ? scopeMarkets.length
+              : scopeMarkets.filter((m) => m.source === v.id).length;
+          return (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={venue === v.id}
+              onClick={() => {
+                setVenue(v.id);
+                setExpanded(false);
+              }}
+              className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${
+                venue === v.id
+                  ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/55 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {v.label} ({count})
+            </button>
+          );
+        })}
       </div>
 
       {shown.length === 0 ? (
@@ -177,7 +240,7 @@ export const AiForecastsSection = memo(function AiForecastsSection({
         <a href="https://theagiclock.com/" target="_blank" rel="noopener noreferrer" className="text-cyan-300 hover:text-cyan-200">
           The AGI Clock
         </a>{' '}
-        (xem trên trang gốc). Nguồn: Polymarket · Manifold · Exponential View
+        (xem trên trang gốc). Nguồn: Polymarket · Kalshi (CFTC) · Manifold · Metaculus · Exponential View
         {aiForecasts?.updatedAt ? ` · cập nhật ${formatRelativeTime(aiForecasts.updatedAt)}` : ''}.
       </p>
     </section>

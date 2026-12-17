@@ -2,11 +2,13 @@ import { detectMitreTechniques } from '@shared/intelligence';
 import type {
   GitHubTrendingPeriod,
   GitHubTrendingRepo,
+  HfTrendingModelItem,
   InfraStatusLevel,
+  OpenRouterModelItem,
   TechCyberItem,
   TechInfraStatus,
 } from '@shared/types';
-import { decodeHttpBytes } from '../../lib/http';
+import { decodeHttpBytes, sanitizeHttpUrl } from '../../lib/http';
 import { decodeHtmlEntities } from '../news/dedup';
 import { matchGeoLocation } from '../news/feeds';
 
@@ -630,4 +632,150 @@ export function normalizeNcaVietnamArticles(
   }
 
   return out;
+}
+
+export const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
+export const HF_TRENDING_MODELS_URL = 'https://huggingface.co/api/models?sort=trendingScore&limit=12';
+
+export interface RawOpenRouterModelEntry {
+  id?: string;
+  name?: string;
+  created?: number | string;
+  context_length?: number | null;
+  pricing?: {
+    prompt?: string | number | null;
+    completion?: string | number | null;
+  } | null;
+  is_open_weight?: boolean | null;
+}
+
+export function normalizeOpenRouterModels(
+  payload: unknown,
+  maxModels = 12,
+): OpenRouterModelItem[] {
+  const rawList: unknown[] = Array.isArray(payload)
+    ? payload
+    : Array.isArray((payload as { data?: unknown[] } | null)?.data)
+      ? (payload as { data: unknown[] }).data
+      : [];
+  if (rawList.length === 0) return [];
+
+  const candidates: OpenRouterModelItem[] = [];
+  const seenIds = new Set<string>();
+
+  for (const raw of rawList) {
+    const row = raw as RawOpenRouterModelEntry;
+    const id = String(row?.id ?? '').trim();
+    if (
+      !id ||
+      seenIds.has(id) ||
+      id.startsWith('openrouter/') ||
+      id.includes(':') ||
+      id.includes('..') ||
+      !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._/-]+$/.test(id)
+    ) {
+      continue;
+    }
+
+    const createdSec = typeof row?.created === 'number' ? row.created : Number(row?.created);
+    if (!Number.isFinite(createdSec) || createdSec <= 0) continue;
+
+    const rawPrompt = Number.parseFloat(String(row?.pricing?.prompt ?? ''));
+    const rawCompletion = Number.parseFloat(String(row?.pricing?.completion ?? ''));
+    if (
+      !Number.isFinite(rawPrompt) ||
+      !Number.isFinite(rawCompletion) ||
+      rawPrompt < 0 ||
+      rawCompletion < 0
+    ) {
+      continue;
+    }
+
+    const url = sanitizeHttpUrl(`https://openrouter.ai/${id}`);
+    if (!url) continue;
+
+    seenIds.add(id);
+    const provider = id.split('/')[0];
+    const cleanName = decodeHtmlEntities(String(row?.name ?? '').trim())
+      .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const ctx = typeof row?.context_length === 'number' ? row.context_length : Number.NaN;
+
+    candidates.push({
+      id,
+      name: cleanName || id,
+      provider,
+      ...(Number.isFinite(ctx) && ctx > 0 ? { contextLength: Math.round(ctx) } : {}),
+      promptUsdPer1M: Number((rawPrompt * 1_000_000).toFixed(2)),
+      completionUsdPer1M: Number((rawCompletion * 1_000_000).toFixed(2)),
+      isOpenWeight: Boolean(row?.is_open_weight),
+      createdAt: Math.round(createdSec * 1000),
+      url,
+    });
+  }
+
+  return candidates.toSorted((a, b) => b.createdAt - a.createdAt).slice(0, maxModels);
+}
+
+export interface RawHfTrendingModelEntry {
+  id?: string;
+  likes?: number | string;
+  trendingScore?: number | string;
+  downloads?: number | string;
+  pipeline_tag?: string | null;
+  createdAt?: string | null;
+  library_name?: string | null;
+}
+
+export function normalizeHfTrendingModels(
+  payload: unknown,
+  fallbackNow = Date.now(),
+  maxModels = 12,
+): HfTrendingModelItem[] {
+  if (!Array.isArray(payload)) return [];
+
+  const candidates: HfTrendingModelItem[] = [];
+  const seenIds = new Set<string>();
+
+  for (const raw of payload) {
+    const row = raw as RawHfTrendingModelEntry;
+    const id = String(row?.id ?? '').trim();
+    if (
+      !id ||
+      seenIds.has(id) ||
+      id.includes('..') ||
+      !/^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?$/.test(id)
+    ) {
+      continue;
+    }
+
+    const url = sanitizeHttpUrl(`https://huggingface.co/${id}`);
+    if (!url) continue;
+
+    seenIds.add(id);
+    const pipelineTag =
+      typeof row?.pipeline_tag === 'string' && row.pipeline_tag.trim()
+        ? row.pipeline_tag.trim()
+        : undefined;
+    const libraryName =
+      typeof row?.library_name === 'string' && row.library_name.trim()
+        ? row.library_name.trim()
+        : undefined;
+    const parsedTs =
+      typeof row?.createdAt === 'string' && row.createdAt ? Date.parse(row.createdAt) : Number.NaN;
+
+    candidates.push({
+      id,
+      likes: Math.max(0, Math.round(Number(row?.likes) || 0)),
+      trendingScore: Math.max(0, Math.round(Number(row?.trendingScore) || 0)),
+      downloads: Math.max(0, Math.round(Number(row?.downloads) || 0)),
+      ...(pipelineTag ? { pipelineTag } : {}),
+      ...(libraryName ? { libraryName } : {}),
+      createdAt: Number.isFinite(parsedTs) ? parsedTs : fallbackNow,
+      url,
+    });
+  }
+
+  return candidates.toSorted((a, b) => b.trendingScore - a.trendingScore).slice(0, maxModels);
 }

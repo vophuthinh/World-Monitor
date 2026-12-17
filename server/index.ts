@@ -298,7 +298,10 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
     intervalMs: 300_000,
     retainMs: 8 * 3_600_000,
     countItems: (snap) =>
-      snap.items.length + (snap.githubTrending?.daily.length ?? 0),
+      snap.items.length +
+      (snap.githubTrending?.daily.length ?? 0) +
+      (snap.frontierModels?.length ?? 0) +
+      (snap.hfTrendingModels?.length ?? 0),
     fetcher: (prev) => fetchTechCyberIntelligence(prev),
   });
 
@@ -340,7 +343,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector<AiForecastsSnapshot>({
     id: 'ai-forecasts',
-    label: 'Dự báo AI (Polymarket · Manifold · AI Investment Brief · 15p)',
+    label: 'Dự báo AI (Polymarket · Kalshi · Manifold · Brief · 15p)',
     intervalMs: 900_000,
     retainMs: 12 * 3_600_000,
     countItems: (snap) => snap.markets.length + snap.briefs.length,

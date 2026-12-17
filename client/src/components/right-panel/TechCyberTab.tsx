@@ -29,6 +29,7 @@ import { IocCyberPanel } from './IocCyberPanel';
 import { CloudflareRadarSection } from './CloudflareRadarSection';
 import { GithubTrendingPanel } from './GithubTrendingPanel';
 import { AiBubbleSection } from './AiBubbleSection';
+import { AiModelsRadarPanel } from './AiModelsRadarPanel';
 import {
   MicrosoftTechPanel,
   type MsOriginFilter,
@@ -225,6 +226,20 @@ const TechCyberTab = memo(function TechCyberTab({
       ),
     );
   }, [activeGhTrending, techSearchMatcher]);
+
+  const filteredFrontierModels = useMemo(() => {
+    const raw = techCyber?.frontierModels ?? [];
+    if (!techSearchMatcher) return raw;
+    return raw.filter((m) => techSearchMatcher(`${m.id} ${m.name} ${m.provider}`));
+  }, [techCyber?.frontierModels, techSearchMatcher]);
+
+  const filteredHfTrendingModels = useMemo(() => {
+    const raw = techCyber?.hfTrendingModels ?? [];
+    if (!techSearchMatcher) return raw;
+    return raw.filter((m) =>
+      techSearchMatcher(`${m.id} ${m.pipelineTag ?? ''} ${m.libraryName ?? ''}`),
+    );
+  }, [techCyber?.hfTrendingModels, techSearchMatcher]);
 
   const filteredTech = useMemo(() => {
     return techItems.filter((item) => {
@@ -494,6 +509,17 @@ const TechCyberTab = memo(function TechCyberTab({
             refreshingIds={refreshingIds}
           />
         )}
+
+        {(techFilter === 'all' || techFilter === 'ai') &&
+          !mitreFilter &&
+          (filteredFrontierModels.length > 0 || filteredHfTrendingModels.length > 0) && (
+            <AiModelsRadarPanel
+              frontierModels={filteredFrontierModels}
+              hfTrendingModels={filteredHfTrendingModels}
+              onForceRefresh={onForceRefresh}
+              refreshingIds={refreshingIds}
+            />
+          )}
 
         {techFilter === 'all' && !mitreFilter && !techQuery.trim() && ghTrendingDaily.length > 0 && (
           <div className="@container bg-slate-900/45 px-3 py-2.5">
