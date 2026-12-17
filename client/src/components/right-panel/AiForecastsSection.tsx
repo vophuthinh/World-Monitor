@@ -178,7 +178,7 @@ export const AiForecastsSection = memo(function AiForecastsSection({
               <span>Đồng thuận &amp; Chênh giá Đa Sàn (Polymarket × Kalshi × Manifold × Metaculus)</span>
             </div>
             {consensus.tokenPricing && (
-              <span className="rounded border border-slate-700/90 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
+              <span className="rounded border border-slate-700/90 bg-[#0a1220] px-1.5 py-0.5 font-mono text-[11px] text-slate-300 tabular-nums">
                 OpenRouter trung vị: ${consensus.tokenPricing.medianPromptUsdPer1M} / $
                 {consensus.tokenPricing.medianCompletionUsdPer1M} · 1M tok
               </span>
@@ -186,7 +186,7 @@ export const AiForecastsSection = memo(function AiForecastsSection({
           </div>
 
           {consensus.venueAccuracy.length > 0 && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1 font-mono text-[10px]">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1 font-mono text-[11px]">
               {consensus.venueAccuracy.map((acc) => (
                 <span
                   key={acc.source}
@@ -221,7 +221,7 @@ export const AiForecastsSection = memo(function AiForecastsSection({
                           Đồng thuận {cluster.consensusPct}%
                         </span>
                         <span
-                          className={`rounded border px-1.5 py-px text-[10px] font-semibold ${
+                          className={`rounded border px-1.5 py-px text-[11px] font-semibold ${
                             cluster.highDivergence
                               ? 'border-amber-500/50 bg-amber-500/18 text-amber-200'
                               : 'border-slate-700 bg-slate-800/80 text-slate-300'
@@ -238,7 +238,7 @@ export const AiForecastsSection = memo(function AiForecastsSection({
                           href={safeHref(q.url)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={`inline-flex items-center gap-1 rounded px-1.5 py-px font-mono text-[10px] font-medium transition hover:opacity-90 ${
+                          className={`inline-flex items-center gap-1 rounded px-1.5 py-px font-mono text-[11px] font-medium transition hover:opacity-90 ${
                             SOURCE_BADGE_STYLE[q.source]
                           }`}
                         >

@@ -631,8 +631,8 @@ const TOPIC_RE = word(
     'trí tuệ nhân tạo|bán dẫn|chip|an ninh mạng|tấn công mạng|mã độc|lừa đảo trực tuyến|chuyển đổi số|hpt|semiconductors?|cyber\\w*|hack\\w*|ransomware|malware|data breach|vulnerabilit\\w*|openai|nvidia|' +
     // Infrastructure and energy
     'giá điện|sân bay|cao tốc|đường sắt|metro|power prices?|airports?|railways?|' +
-    // Health and serious crime
-    'vắc xin|vaccines?|ung thư|cancer|virus|ma túy|tội phạm|khởi tố|truy nã|drug trafficking|arrest(ed|s)?|' +
+    // Health and serious crime (routine local prosecutions such as "khởi tố" are not a topic by themselves)
+    'vắc xin|vaccines?|ung thư|cancer|virus|ma túy|tội phạm|drug trafficking|arrest(ed|s)?|' +
     // More tech and security terms
     'llm|jailbreaks?|ssh|encryption|mã hóa|post-quantum|pqc|claude|anthropic|gemini|gpt[\\w.-]*|linux|security|' +
     // Disasters and health emergencies

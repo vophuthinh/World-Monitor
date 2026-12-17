@@ -99,7 +99,7 @@ function MarketVerificationBadge({ verification }: { verification?: VnMarketAlph
     const good = verification.beatsBaseline !== false;
     return (
       <span
-        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums ${
+        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums ${
           good
             ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
             : 'border-amber-500/40 bg-amber-500/12 text-amber-200'
@@ -115,7 +115,7 @@ function MarketVerificationBadge({ verification }: { verification?: VnMarketAlph
   }
   if (verification.pendingCount > 0) {
     return (
-      <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 tabular-nums">
+      <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
         <span>Sổ cái T+5: chờ đối chiếu {verification.pendingCount} kỳ</span>
       </span>
     );
@@ -143,7 +143,7 @@ function EvidenceList({ evidence }: { evidence: readonly VnNewsAlphaEvidence[] }
               <Newspaper size={12} weight="duotone" aria-hidden="true" className="mt-0.5 shrink-0 text-cyan-300" />
             )}
             <div className="min-w-0 flex-1">
-              <span className="mr-1 rounded border border-slate-700/90 bg-slate-900 px-1 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
+              <span className="mr-1 rounded border border-slate-700/90 bg-slate-900 px-1 py-0.5 font-mono text-[11px] text-slate-300 tabular-nums">
                 {kindBadge}
               </span>
               {href ? (
@@ -158,7 +158,7 @@ function EvidenceList({ evidence }: { evidence: readonly VnNewsAlphaEvidence[] }
               ) : (
                 <span className="text-slate-200">{ev.title}</span>
               )}
-              <span className="ml-1 font-mono text-[10px] text-slate-400">({ev.source})</span>
+              <span className="ml-1 font-mono text-[11px] text-slate-400">({ev.source})</span>
             </div>
           </li>
         );
@@ -224,13 +224,13 @@ export function VnNewsAlphaForecardSection({
 
     return (
       <section
-        aria-label="Tóm tắt Forecard xung lực tin tức và dòng tiền 5 phiên"
+        aria-label="Tóm tắt dự báo xung lực tin tức và dòng tiền 5 phiên"
         className="rounded-lg border border-slate-800 bg-[#0a1220] px-3 py-2 text-xs text-slate-200"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-cyan-300">
             <Pulse size={13} weight="duotone" aria-hidden="true" className="shrink-0" />
-            <span>FORECARD CỔ PHIẾU VN · TIN TỨC × DÒNG TIỀN ({marketOutlook.horizonLabel})</span>
+            <span>DỰ BÁO CỔ PHIẾU VN · TIN TỨC × DÒNG TIỀN ({marketOutlook.horizonLabel})</span>
           </div>
           {onOpenFullForecard && (
             <button
@@ -251,7 +251,7 @@ export function VnNewsAlphaForecardSection({
               Áp lực {marketOutlook.pressureScore}/100
             </span>
             <span
-              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${stanceBadgeTone(
+              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold ${stanceBadgeTone(
                 marketOutlook.stance,
               )}`}
             >
@@ -276,7 +276,7 @@ export function VnNewsAlphaForecardSection({
               >
                 <RegimeIcon regime={sig.regime} />
                 <span>{sig.symbol}</span>
-                <span className="text-[10px] opacity-85">· {sig.regimeLabel.split(' · ')[0]}</span>
+                <span className="text-[11px] opacity-85">· {sig.regimeLabel.split(' · ')[0]}</span>
               </button>
             ))}
             {topStocks.length === 0 &&
@@ -299,17 +299,17 @@ export function VnNewsAlphaForecardSection({
 
   return (
     <section
-      aria-label="Forecard xung lực tin tức và dòng tiền 5 phiên"
+      aria-label="Dự báo xung lực tin tức và dòng tiền 5 phiên"
       className="rounded-lg border border-slate-800 bg-[#0a1220] p-3 text-xs text-slate-200"
     >
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-100 sm:text-sm">
           <Pulse size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
-          <span>FORECARD · XUNG LỰC TIN TỨC × DÒNG TIỀN 5 PHIÊN (T+5)</span>
+          <span>DỰ BÁO · TIN TỨC × DÒNG TIỀN 5 PHIÊN (T+5)</span>
         </h2>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded border border-cyan-500/35 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-200">
+          <span className="rounded border border-cyan-500/35 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200">
             Khung: {marketOutlook.horizonLabel}
           </span>
           <MarketVerificationBadge verification={marketOutlook.verification} />
@@ -437,9 +437,9 @@ export function VnNewsAlphaForecardSection({
             </strong>
           </div>
           {marketOutlook.vn30f1mDaysToExpiry !== undefined && marketOutlook.vn30f1mDaysToExpiry <= 3 && (
-            <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+            <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-200">
               <WarningCircle size={11} weight="duotone" aria-hidden="true" />
-              <span>Đáo hạn gần · Cảnh giác nhiễu Basis</span>
+              <span>Đáo hạn gần · Cảnh giác nhiễu chênh lệch giá phái sinh</span>
             </span>
           )}
         </div>
@@ -452,7 +452,7 @@ export function VnNewsAlphaForecardSection({
             <h3 className="font-mono text-[11px] font-semibold tracking-wider text-slate-300">
               MA TRẬN PHÂN KỲ NGÀNH (TIN TỨC × VI CẤU TRÚC)
             </h3>
-            <span className="font-mono text-[10px] text-slate-400">{sectorCards.length} ngành phát tín hiệu</span>
+            <span className="font-mono text-[11px] text-slate-400">{sectorCards.length} ngành phát tín hiệu</span>
           </div>
           <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
             {sectorCards.map((card) => (
@@ -463,7 +463,7 @@ export function VnNewsAlphaForecardSection({
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="font-semibold text-slate-100">{card.sectorLabel}</span>
                   <span
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${regimeBadgeTone(
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${regimeBadgeTone(
                       card.regime,
                     )}`}
                   >
@@ -544,7 +544,7 @@ export function VnNewsAlphaForecardSection({
             <h3 className="font-mono text-[11px] font-semibold tracking-wider text-slate-300">
               TÍN HIỆU CỔ PHIẾU ĐỘT BIẾN (TOP {stockSignals.length})
             </h3>
-            <span className="font-mono text-[10px] text-slate-400">Bấm mã để soi nến &amp; ghim sự kiện</span>
+            <span className="font-mono text-[11px] text-slate-400">Bấm mã để soi nến &amp; ghim sự kiện</span>
           </div>
           <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
             {stockSignals.map((sig) => (
@@ -564,7 +564,7 @@ export function VnNewsAlphaForecardSection({
                       {sig.symbol}
                     </button>
                     {sig.exchange && (
-                      <span className="font-mono text-[10px] text-slate-400">{sig.exchange}</span>
+                      <span className="font-mono text-[11px] text-slate-400">{sig.exchange}</span>
                     )}
                     {sig.sectorLabel && (
                       <span className="truncate text-[11px] text-slate-400">· {sig.sectorLabel}</span>
@@ -572,7 +572,7 @@ export function VnNewsAlphaForecardSection({
                   </div>
 
                   <span
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${regimeBadgeTone(
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${regimeBadgeTone(
                       sig.regime,
                     )}`}
                   >

@@ -1094,6 +1094,10 @@ export interface HptBrandRadarSummary {
   retained?: boolean;
   /** Some queries failed, so absence of a finding proves nothing. */
   partial?: boolean;
+  /** crt.sh queries that answered, out of those sent; the first (`%.hpt.vn`) is the one that must answer. */
+  queriesOk?: number;
+  queriesTotal?: number;
+  primaryOk?: boolean;
 }
 
 export interface HptCompanyIntelSnapshot {
@@ -1512,6 +1516,9 @@ export interface TechCyberSnapshot {
   };
   frontierModels?: OpenRouterModelItem[];
   hfTrendingModels?: HfTrendingModelItem[];
+  /** When each model list was last fetched live; a carried-over list keeps its old time so it can expire. */
+  frontierModelsAt?: number;
+  hfTrendingModelsAt?: number;
   vnPhishingAlerts?: VnPhishingAlertItem[];
   activeSourceCount: number;
   updatedAt: number;

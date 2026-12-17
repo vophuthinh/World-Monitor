@@ -6,6 +6,8 @@ import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout } from '../../lib/http';
 
 const CT_CACHE_TTL_MS = 6 * 3_600_000; // Polite 6h cadence for public crt.sh logs
 const CT_TIMEOUT_MS = 40_000;
+const CT_QUERY_ATTEMPTS = 2;
+let retryDelayMs = 8_000;
 export const CERTSTREAM_WS_URL = 'wss://certstream.calidog.io';
 const CERTSTREAM_SAMPLE_MS = 2_000;
 const CERTSTREAM_BUFFER_MAX = 300;
@@ -41,6 +43,10 @@ export interface CtBrandRadarOptions {
 let cachedRadar: HptBrandRadarSummary | null = null;
 let lastAttemptMs = 0;
 let certStreamBuffer: RawCtLogCertificate[] = [];
+
+export function setCtRetryDelayForTest(ms: number): void {
+  retryDelayMs = ms;
+}
 
 export function resetCtBrandRadarCacheForTest(): void {
   cachedRadar = null;
@@ -283,19 +289,26 @@ export async function fetchHptCtBrandRadar(
   // One at a time: crt.sh is slow (10-30s a query) and answers 502 under load.
   const rows: RawCtLogCertificate[] = [];
   let succeeded = 0;
-  for (const { url, maxRows } of CT_QUERIES) {
-    try {
-      const value = await fetchJsonWithTimeout<RawCtLogCertificate[]>(url, {
-        timeoutMs: CT_TIMEOUT_MS,
-        retries: 0,
-        maxBytes: 25 * 1024 * 1024,
-        userAgent: DEFAULT_BROWSER_UA,
-      });
-      if (!Array.isArray(value)) continue;
-      succeeded += 1;
-      rows.push(...value.slice(0, maxRows));
-    } catch {
-      // counted as a failed query below
+  let primaryOk = false;
+  for (const [index, { url, maxRows }] of CT_QUERIES.entries()) {
+    // crt.sh often answers 404/502 or stalls under load and works a few seconds later: try each query twice.
+    for (let attempt = 0; attempt < CT_QUERY_ATTEMPTS; attempt += 1) {
+      if (attempt > 0) await new Promise((r) => setTimeout(r, retryDelayMs));
+      try {
+        const value = await fetchJsonWithTimeout<RawCtLogCertificate[]>(url, {
+          timeoutMs: CT_TIMEOUT_MS,
+          retries: 0,
+          maxBytes: 25 * 1024 * 1024,
+          userAgent: DEFAULT_BROWSER_UA,
+        });
+        if (!Array.isArray(value)) continue;
+        succeeded += 1;
+        if (index === 0) primaryOk = true;
+        rows.push(...value.slice(0, maxRows));
+        break;
+      } catch {
+        // retried, then counted as a failed query below
+      }
     }
   }
 
@@ -334,6 +347,9 @@ export async function fetchHptCtBrandRadar(
     scannedCertCount: combinedRows.length,
     updatedAt: now,
     partial,
+    queriesOk: succeeded,
+    queriesTotal: CT_QUERIES.length,
+    primaryOk,
   };
   cachedRadar = next;
   return next;

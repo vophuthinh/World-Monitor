@@ -93,3 +93,9 @@ it('stops judging once the 3-hour allowance is spent', async () => {
   expect(fetchMock).not.toHaveBeenCalled();
   resetGroqUsage();
 });
+
+it('drops routine local prosecutions but keeps ones tied to a real topic', () => {
+  expect(news('Khởi tố 3 bị can hành hung CSGT khi bị kiểm tra nồng độ cồn')).toBe(false);
+  expect(news('Khởi tố lãnh đạo ngân hàng vì lừa đảo trái phiếu')).toBe(true);
+  expect(news('Triệt phá đường dây buôn bán ma túy xuyên quốc gia')).toBe(true);
+});

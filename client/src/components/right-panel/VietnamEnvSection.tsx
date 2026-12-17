@@ -212,7 +212,7 @@ export function VietnamEnvSection({
 
       {/* Quick Weather Summary Strip */}
       {sortedLocations.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 font-mono text-xs">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-md bg-slate-900/70 px-2.5 py-1.5 font-mono text-xs">
           <span className={`inline-flex items-center gap-1 ${wetCount > 0 ? 'font-semibold text-sky-300' : 'text-emerald-300'}`}>
             {wetCount > 0 ? (
               <>
@@ -448,7 +448,7 @@ export function VietnamEnvSection({
                       {catStyle.label}
                     </span>
                   </div>
-                  <div className="mt-0.5 truncate font-sans text-[11px] text-slate-400">{ap.name}</div>
+                  <div className="mt-0.5 truncate font-sans text-xs text-slate-400">{ap.name}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-300">
                     {ap.tempC !== undefined && <span className="font-semibold text-cyan-300">{ap.tempC}°C</span>}
                     {windText && <span>{windText}</span>}
@@ -471,7 +471,7 @@ export function VietnamEnvSection({
               <Lightning size={13} weight="fill" className="text-amber-400" />
               <span>Hồ chứa Thủy điện EVN</span>
               {vietnamEnv.reservoirsRetained && (
-                <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 font-mono text-[10px] text-amber-200">
+                <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 font-mono text-[11px] text-amber-200">
                   Lưu đệm
                 </span>
               )}
@@ -531,7 +531,7 @@ export function VietnamEnvSection({
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="font-semibold">{dam.name}</span>
                           {dam.isSpilling && (
-                            <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1 py-0.2 font-mono text-[10px] font-bold text-rose-200">
+                            <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1 py-0.2 font-mono text-[11px] font-bold text-rose-200">
                               {openGates > 0 ? `XẢ ${openGates} CỬA` : 'XẢ TRÀN'}
                             </span>
                           )}
@@ -580,7 +580,7 @@ export function VietnamEnvSection({
                   ? 'Thu gọn bảng hồ trọng điểm'
                   : `Xem tất cả ${reservoirSummary.total} hồ thủy điện`}
               </button>
-              <span className="font-mono text-[11px] tabular-nums">Đơn vị lưu lượng: m³/s</span>
+              <span className="font-mono text-xs tabular-nums">Đơn vị lưu lượng: m³/s</span>
             </div>
           )}
         </div>

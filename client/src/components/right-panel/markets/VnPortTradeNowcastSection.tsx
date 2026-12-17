@@ -43,7 +43,7 @@ export function VnPortTradeNowcastSection({
           {!embedded && (
             <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-100">
               <Anchor size={14} weight="duotone" className="shrink-0 text-cyan-400" />
-              <span>Nowcast XNK Cảng Biển Việt Nam (IMF PortWatch · 10 cảng)</span>
+              <span>Ước tính XNK Cảng Biển Việt Nam (IMF PortWatch · 10 cảng)</span>
             </h2>
           )}
           <p className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">

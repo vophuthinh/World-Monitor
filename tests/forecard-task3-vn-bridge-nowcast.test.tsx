@@ -737,7 +737,7 @@ describe('Task 3: Vietnam Macro Bridge Ensemble Nowcast (Forecard #1A)', () => {
 
       expect(container.textContent).toContain('GDP Thực Quý');
       expect(container.textContent).toContain('CPI Tháng');
-      expect(container.textContent).toContain('Nowcast Xuất khẩu 30N');
+      expect(container.textContent).toContain('Ước tính xuất khẩu 30 ngày');
       expect(container.textContent).toContain('XS CPI > 4,5%');
       expect(container.textContent).toContain('XS GDP ≥ 6,5%');
       expect(container.textContent).toContain('Động lực Nhân quả');
@@ -769,7 +769,7 @@ describe('Task 3: Vietnam Macro Bridge Ensemble Nowcast (Forecard #1A)', () => {
 
       expect(container.textContent).toContain('Dự báo GDP');
       expect(container.textContent).toContain('Dự báo CPI');
-      expect(container.textContent).toContain('Nowcast Xuất khẩu');
+      expect(container.textContent).toContain('Ước tính xuất khẩu');
 
       const jumpMacroBtn = container.querySelector(
         '[data-testid="forecard-jump-macro-risk"]',

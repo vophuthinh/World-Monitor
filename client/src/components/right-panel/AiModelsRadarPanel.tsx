@@ -86,7 +86,7 @@ export const AiModelsRadarPanel = memo(function AiModelsRadarPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
           <Sparkle size={13} weight="fill" aria-hidden="true" className="shrink-0 text-cyan-400" />
-          <span>Radar Mô hình AI Mới &amp; Open-Weight Trending · OpenRouter + HuggingFace Hub</span>
+          <span>Mô hình AI mới &amp; mô hình mở đang hot · OpenRouter + HuggingFace Hub</span>
         </h3>
 
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Chọn nguồn mô hình AI">
@@ -137,7 +137,7 @@ export const AiModelsRadarPanel = memo(function AiModelsRadarPanel({
             <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
                 <Cpu size={12} weight="duotone" aria-hidden="true" className="text-sky-300" />
-                <span>Frontier Releases &amp; Giá Token (OpenRouter)</span>
+                <span>Mô hình AI mới ra &amp; giá theo token (OpenRouter)</span>
               </span>
               <a
                 href="https://openrouter.ai/models"

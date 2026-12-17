@@ -30,7 +30,6 @@ import type {
 } from '@shared/types';
 import { AiSitrepCopilotSection } from './AiSitrepCopilotSection';
 import { CorridorEscalationForecardSection } from './CorridorEscalationForecardSection';
-import { DeltaBriefingSection } from './DeltaBriefingSection';
 import { TheaterPostureSection } from './TheaterPostureSection';
 import type { ResolvedCloudWord } from '@shared/keyword-cloud';
 import { KeywordCloudSection } from './KeywordCloudSection';
@@ -43,7 +42,6 @@ import { AiForecastsSection } from './AiForecastsSection';
 import { IntelFeedsSection } from './IntelFeedsSection';
 import { PolymarketSection } from './PolymarketSection';
 import { RegionalHazardsSection } from './RegionalHazardsSection';
-import { CloudflareRadarSection } from './CloudflareRadarSection';
 import { ReserveSpace } from './shared';
 import { VietnamEnvSection } from './VietnamEnvSection';
 import { safeHref } from '../../lib/safe-href';
@@ -351,21 +349,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           <a onClick={(e) => handleSectionJump(e, 'intel-feeds')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-teal-300 hover:border-teal-500/45 hover:text-teal-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
         </nav>
       </header>
-      <DeltaBriefingSection
-        vnIndex={vnIndexPrice}
-        usdVnd={usdVndPrice}
-        compassScore={compassScore}
-        vnMacroScore={vnMacroScore}
-        markets={markets}
-        vietnamEnv={vietnamEnv}
-        techCyber={techCyber}
-        portWatch={portWatch}
-        signalIntel={signalIntel}
-        predictions={predictions}
-        news={news}
-        translateVi={translateVi}
-        onJumpToTechCyber={onJumpToTechCyber}
-      />
       <LeadStoriesSection news={news} translateVi={translateVi} loading={news.length === 0} />
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}
 
@@ -441,17 +424,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
               refreshingIds={refreshingIds}
             />
           </Suspense>
-        </div>
-      )}
-      {cloudflareRadar && (cloudflareRadar.configured || cloudflareRadar.iodaVn) && (
-        <div className="perf-section-deferred">
-          <CloudflareRadarSection
-            radar={cloudflareRadar}
-            variant="intel"
-            translateVi={translateVi}
-            onForceRefresh={onForceRefresh}
-            refreshingIds={refreshingIds}
-          />
         </div>
       )}
 

@@ -335,7 +335,7 @@ describe('Institutional Market Analysis Upgrades (vnstock HOSE Flow, QuantStats 
     expect(container.textContent).toContain('ĐỒ THỊ TƯƠNG TÁC');
     expect(container.textContent).toContain('DÒNG TIỀN KHỐI NGOẠI · THANH KHOẢN & SÓNG NGÀNH HOSE');
     expect(container.textContent).toContain('+158,3 tỷ ₫');
-    expect(container.textContent).toContain('QUẢN TRỊ RỦI RO ĐỊNH LƯỢNG');
+    expect(container.textContent).toContain('QUẢN TRỊ RỦI RO · MỨC SỤT GIẢM');
     expect(container.textContent).toContain('THANH KHOẢN STABLECOIN TOÀN CẦU');
     expect(container.textContent).toContain('$190.50B');
   });

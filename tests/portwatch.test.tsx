@@ -688,7 +688,7 @@ describe('IMF PortWatch Collector & Chokepoint Disruption Fix', () => {
     expect(container.textContent).toContain('-41.7%');
     expect(container.textContent).toContain('Earthquake in Indonesia');
 
-    expect(container.textContent).toContain('Nowcast XNK Cảng Biển Việt Nam');
+    expect(container.textContent).toContain('Ước tính XNK Cảng Biển Việt Nam');
     expect(container.textContent).toContain('2026-12-12');
     expect(container.textContent).toContain('490');
     expect(container.textContent).toContain('+7.4%');
@@ -703,7 +703,7 @@ describe('IMF PortWatch Collector & Chokepoint Disruption Fix', () => {
     });
     expect(onRefresh).toHaveBeenCalledWith('imf-portwatch');
 
-    // Verify MarketsMacroTab 'Vĩ mô' workspace renders Nowcast XNK Cảng Biển Việt Nam & ChokepointImpactSection
+    // Verify MarketsMacroTab 'Vĩ mô' workspace renders Ước tính XNK Cảng Biển Việt Nam & ChokepointImpactSection
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
@@ -741,7 +741,7 @@ describe('IMF PortWatch Collector & Chokepoint Disruption Fix', () => {
     await act(async () => {
       macroWorkspaceBtn!.click();
     });
-    expect(container.textContent).toContain('Nowcast XNK Cảng Biển Việt Nam (IMF PortWatch · 10 cảng)');
+    expect(container.textContent).toContain('Ước tính XNK Cảng Biển Việt Nam (IMF PortWatch · 10 cảng)');
     expect(container.textContent).toContain('ĐIỂM NGHẼN EO BIỂN');
     expect(container.textContent).toContain('198 tàu/ngày');
   });

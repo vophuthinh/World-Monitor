@@ -286,7 +286,7 @@ export function VnMicrostructureSection({
                       </div>
 
                       <div className="mt-1 flex items-center justify-between gap-1 text-[11px] tabular-nums">
-                        <span className="text-slate-400">Basis:</span>
+                        <span className="text-slate-400">Chênh lệch phái sinh:</span>
                         <span
                           className={
                             !hasBasis

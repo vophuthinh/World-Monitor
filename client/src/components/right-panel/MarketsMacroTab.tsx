@@ -690,7 +690,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           )}
 
           {portWatch?.vnTradeNowcast && (
-            <FoldedSection title="Nowcast XNK Cảng Biển Việt Nam (IMF PortWatch · 10 cảng)">
+            <FoldedSection title="Ước tính XNK Cảng Biển Việt Nam (IMF PortWatch · 10 cảng)">
               <VnPortTradeNowcastSection
                 portWatch={portWatch}
                 onForceRefresh={onForceRefresh}

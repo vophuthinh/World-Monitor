@@ -672,11 +672,11 @@ describe('Task 7 — Tin nóng Narrative Lifecycle UI, AI Sitrep 24h-7d Forecard
 
     // 1. Lifecycle filter pills exist with vector SVG icons (no raw OS emojis)
     const filterLabels = [
-      'Mọi vòng đời',
-      'Mới nổ',
-      'Đang lan',
-      'Đạt đỉnh · Bão hòa',
-      'Tái bùng phát',
+      'Tất cả',
+      'Mới xuất hiện',
+      'Đang lan rộng',
+      'Đã phổ biến',
+      'Nóng trở lại',
     ];
     for (const label of filterLabels) {
       const btn = [...container.querySelectorAll('button')].find((b) =>
@@ -688,10 +688,10 @@ describe('Task 7 — Tin nóng Narrative Lifecycle UI, AI Sitrep 24h-7d Forecard
 
     // 2. Per-article lifecycle & velocity badges
     const text = container.textContent ?? '';
-    expect(text).toContain('Mới nổ · 4.5 ng/giờ');
-    expect(text).toContain('Đang lan · 3.2 ng/giờ');
-    expect(text).toContain('Đạt đỉnh · Đã phản ánh');
-    expect(text).toContain('Tái bùng phát');
+    expect(text).toContain('Mới xuất hiện · 4.5 ng/giờ');
+    expect(text).toContain('Đang lan rộng · 3.2 ng/giờ');
+    expect(text).toContain('Đã phổ biến');
+    expect(text).toContain('Nóng trở lại');
 
     // 3. Per-article sentiment polarity pills (|sentimentScore| >= 0.35) & macro impact tag badges
     expect(text).toContain('Tiêu cực');
@@ -710,7 +710,7 @@ describe('Task 7 — Tin nóng Narrative Lifecycle UI, AI Sitrep 24h-7d Forecard
       a.textContent?.includes('Giá xăng dầu bán lẻ trong nước'),
     );
     expect(peakingArticle).toBeDefined();
-    expect(peakingArticle!.textContent).toContain('Đạt đỉnh · Đã phản ánh');
+    expect(peakingArticle!.textContent).toContain('Đã phổ biến');
     expect(peakingArticle!.textContent).not.toContain('Tích cực');
     expect(peakingArticle!.textContent).not.toContain('Tiêu cực');
 
@@ -733,19 +733,19 @@ describe('Task 7 — Tin nóng Narrative Lifecycle UI, AI Sitrep 24h-7d Forecard
       });
     };
 
-    await clickLifecycle('Mới nổ');
+    await clickLifecycle('Mới xuất hiện');
     expect(container.querySelectorAll('article')).toHaveLength(1);
     expect(container.querySelector('article')?.textContent).toContain('biểu thuế quan mới');
 
-    await clickLifecycle('Đang lan');
+    await clickLifecycle('Đang lan rộng');
     expect(container.querySelectorAll('article')).toHaveLength(1);
     expect(container.querySelector('article')?.textContent).toContain('trung tâm dữ liệu AI');
 
-    await clickLifecycle('Đạt đỉnh · Bão hòa');
+    await clickLifecycle('Đã phổ biến');
     expect(container.querySelectorAll('article')).toHaveLength(1);
     expect(container.querySelector('article')?.textContent).toContain('Giá xăng dầu bán lẻ');
 
-    await clickLifecycle('Tái bùng phát');
+    await clickLifecycle('Nóng trở lại');
     expect(container.querySelectorAll('article')).toHaveLength(1);
     expect(container.querySelector('article')?.textContent).toContain('chiến dịch tấn công mạng');
 
@@ -936,7 +936,7 @@ describe('Task 7 — Tin nóng Narrative Lifecycle UI, AI Sitrep 24h-7d Forecard
     );
   });
 
-  it('renders Triển vọng & Nhân quả Đa nguồn (24h – 7 Ngày) and forecast quick-ask chips in AiSitrepCopilotSection', async () => {
+  it('renders Dự báo 24h – 7 ngày and forecast quick-ask chips in AiSitrepCopilotSection', async () => {
     const submitAiQuestion = vi.fn(async () => {});
     const sitrep: AiSitrepSnapshot = {
       format: 'daily-v2',
@@ -1004,7 +1004,7 @@ describe('Task 7 — Tin nóng Narrative Lifecycle UI, AI Sitrep 24h-7d Forecard
     });
 
     const text = container.textContent ?? '';
-    expect(text).toContain('Triển vọng & Nhân quả Đa nguồn (24h – 7 Ngày)');
+    expect(text).toContain('Dự báo 24h – 7 ngày');
     expect(text).toContain('72h');
     expect(text).toContain('5 phiên');
     expect(text).toContain('7 ngày');

@@ -290,7 +290,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     <span>
                       Bảo vệ thương hiệu &amp; SSL CT Logs (hpt.vn)
                       {hptIntel.brandRadar.retained && <span className="text-amber-300"> · dữ liệu lưu từ lần quét trước</span>}
-                      {!hptIntel.brandRadar.retained && hptIntel.brandRadar.partial && <span className="text-amber-300"> · quét chưa đủ</span>}
+                      {!hptIntel.brandRadar.retained && hptIntel.brandRadar.partial && <span className="text-amber-300"> · quét {hptIntel.brandRadar.queriesOk != null ? `${hptIntel.brandRadar.queriesOk}/${hptIntel.brandRadar.queriesTotal}` : 'chưa đủ'}</span>}
                     </span>
                   </span>
                   <span
@@ -353,7 +353,9 @@ const HptCorporateTab = memo(function HptCorporateTab({
                     </div>
                   ) : hptIntel.brandRadar.partial ? (
                     <p className="text-amber-300">
-                      Chưa đủ dữ liệu để kết luận: một số truy vấn crt.sh lỗi hoặc quá hạn ({hptIntel.brandRadar.scannedCertCount} bản ghi CT đã đọc).
+                      {hptIntel.brandRadar.primaryOk === false
+                        ? `Chưa đủ dữ liệu để kết luận: truy vấn chính hpt.vn trên crt.sh lỗi (${hptIntel.brandRadar.scannedCertCount} bản ghi CT đã đọc). Sẽ thử lại sau 30 phút.`
+                        : `Đã đọc ${hptIntel.brandRadar.scannedCertCount} bản ghi CT${hptIntel.brandRadar.queriesOk != null ? ` từ ${hptIntel.brandRadar.queriesOk}/${hptIntel.brandRadar.queriesTotal} truy vấn crt.sh` : ''}, chưa thấy tên giả mạo. Các truy vấn tìm tên giống hpt.vn còn lại đang lỗi, sẽ thử lại sau 30 phút.`}
                     </p>
                   ) : (
                     <p className="text-emerald-300">

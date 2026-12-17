@@ -119,7 +119,7 @@ export function HptExecutiveForecardSection({
 
   return (
     <section
-      aria-label="Forecard nhu cầu dịch vụ đấu thầu HPT, sắc thái thanh khoản và bảo vệ thương hiệu"
+      aria-label="Dự báo nhu cầu dịch vụ đấu thầu HPT, sắc thái thanh khoản và bảo vệ thương hiệu"
       className="border-b border-slate-800/80 bg-slate-900/40 px-3 py-2.5"
     >
       <div className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
@@ -133,7 +133,7 @@ export function HptExecutiveForecardSection({
               className="shrink-0 text-cyan-300"
             />
             <h3 className="font-mono text-xs font-bold tracking-wide text-cyan-300">
-              FORECARD · XÚC TÁC CẦU CNTT/HSOC, SẮC THÁI &amp; THƯƠNG HIỆU HPT ({forecard.horizonLabel})
+              DỰ BÁO HPT · NHU CẦU DỊCH VỤ, TÂM LÝ THỊ TRƯỜNG &amp; THƯƠNG HIỆU ({forecard.horizonLabel})
             </h3>
           </div>
           <div className="flex items-center gap-1.5 font-mono text-xs tabular-nums">
@@ -155,12 +155,12 @@ export function HptExecutiveForecardSection({
         </div>
 
         {/* 1. Three Business-Line Demand Pillars */}
-        <div className="mt-2.5 grid gap-1.5 sm:grid-cols-3">
+        <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
           {demandPillars.map((pillar) => (
             <div
               key={pillar.id}
               data-hpt-pillar={pillar.id}
-              className="flex flex-col justify-between rounded-md border border-slate-800/95 bg-slate-900/65 p-2"
+              className="flex min-w-0 flex-col justify-between rounded-md border border-slate-800/95 bg-slate-900/65 p-2"
             >
               <div>
                 <div className="flex items-start justify-between gap-1.5">
@@ -175,7 +175,7 @@ export function HptExecutiveForecardSection({
 
                 <div className="mt-1 flex items-center gap-1.5">
                   <span
-                    className={`rounded border px-1.5 py-px font-mono text-[10px] font-semibold ${pillarBadgeStyle(
+                    className={`rounded border px-1.5 py-px font-mono text-[11px] font-semibold ${pillarBadgeStyle(
                       pillar.level,
                     )}`}
                   >
@@ -240,7 +240,7 @@ export function HptExecutiveForecardSection({
                 {mediaStockPulse.sentimentScore} ({mediaStockPulse.sentimentLabelVi})
               </span>
               {mediaStockPulse.aiVerifiedCount > 0 && (
-                <span className="inline-flex items-center gap-0.5 rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-px text-[10px] font-semibold text-cyan-200">
+                <span className="inline-flex items-center gap-0.5 rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-px text-[11px] font-semibold text-cyan-200">
                   <Sparkle size={10} weight="fill" aria-hidden="true" />
                   <span>AI xác thực {mediaStockPulse.aiVerifiedCount}</span>
                 </span>

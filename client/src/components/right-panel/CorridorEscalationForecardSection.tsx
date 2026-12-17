@@ -123,19 +123,19 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
 
   return (
     <section
-      aria-label="Forecard dự báo leo thang hành lang và thiên tai 72 giờ"
+      aria-label="Dự báo dự báo leo thang hành lang và thiên tai 72 giờ"
       className="rounded-lg border border-slate-800 bg-[#0a1220] p-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Compass size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
           <h3 className="font-mono text-xs font-bold tracking-wide text-cyan-300">
-            FORECARD · DỰ BÁO LEO THANG HÀNH LANG &amp; THIÊN TAI 72 GIỜ
+            DỰ BÁO · DỰ BÁO LEO THANG HÀNH LANG &amp; THIÊN TAI 72 GIỜ
           </h3>
         </div>
         {acc && acc.evaluatedCount > 0 && typeof acc.brierScore === 'number' ? (
           <span
-            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums ${
+            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums ${
               acc.beatsBaseline !== false
                 ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
                 : 'border-amber-500/40 bg-amber-500/12 text-amber-200'
@@ -147,7 +147,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
             </span>
           </span>
         ) : (
-          <span className="font-mono text-[11px] text-slate-400">Khung dự báo: 72h · 6 mặt trận</span>
+          <span className="font-mono text-xs text-slate-400">Khung dự báo: 72h · 6 mặt trận</span>
         )}
       </div>
 
@@ -170,7 +170,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
                     <h4 className="text-[13px] font-semibold leading-snug text-slate-100">
                       {corridor.nameVi}
                     </h4>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
                       <span
                         className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-semibold ${trajectoryBadgeStyle(
                           corridor.trajectory,
@@ -201,7 +201,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
                   </div>
                 </div>
 
-                <ul className="mt-2 space-y-0.5 text-[11px] leading-snug text-slate-300">
+                <ul className="mt-2 space-y-0.5 text-xs leading-snug text-slate-300">
                   {corridor.driversVi.map((driver) => (
                     <li key={driver} className="line-clamp-1">
                       • {driver}
@@ -209,14 +209,14 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
                   ))}
                 </ul>
 
-                <p className="mt-1.5 rounded border border-slate-800/90 bg-[#0a1220]/80 px-2 py-1.5 text-[11px] leading-snug text-slate-300">
+                <p className="mt-1.5 rounded border border-slate-800/90 bg-[#0a1220]/80 px-2 py-1.5 text-xs leading-snug text-slate-300">
                   <strong className="text-cyan-300">Tác động bậc 2 VN:</strong> {corridor.vietnamImpactVi}
                 </p>
               </div>
 
               <div className="mt-2 space-y-1.5 border-t border-slate-800/80 pt-1.5">
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="font-mono text-[10px] text-slate-400">Mã CK nhạy cảm:</span>
+                  <span className="font-mono text-[11px] text-slate-400">Mã CK nhạy cảm:</span>
                   {corridor.affectedTickers.map((ticker) => (
                     <button
                       key={ticker}
@@ -224,7 +224,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
                       data-ticker-chip={ticker}
                       onClick={() => onOpenStockChart?.(ticker)}
                       title={`Mở biểu đồ kỹ thuật cổ phiếu ${ticker} tại tab Thị trường`}
-                      className="inline-flex items-center gap-0.5 rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-200 transition hover:border-cyan-400 hover:bg-cyan-500/25"
+                      className="inline-flex items-center gap-0.5 rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 transition hover:border-cyan-400 hover:bg-cyan-500/25"
                     >
                       <ChartLineUp size={10} aria-hidden="true" />
                       <span>{ticker}</span>
@@ -239,7 +239,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
                       return (
                         <li
                           key={ev.id}
-                          className="flex items-start gap-1.5 text-[11px] leading-snug text-slate-300"
+                          className="flex items-start gap-1.5 text-xs leading-snug text-slate-300"
                         >
                           <Newspaper
                             size={12}
@@ -248,7 +248,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
                             className="mt-0.5 shrink-0 text-cyan-300"
                           />
                           <div className="min-w-0 flex-1">
-                            <span className="mr-1 rounded border border-slate-700/90 bg-slate-900 px-1 py-px font-mono text-[10px] text-slate-300 tabular-nums">
+                            <span className="mr-1 rounded border border-slate-700/90 bg-slate-900 px-1 py-px font-mono text-[11px] text-slate-300 tabular-nums">
                               {ev.corroborationCount} nguồn
                             </span>
                             {href ? (

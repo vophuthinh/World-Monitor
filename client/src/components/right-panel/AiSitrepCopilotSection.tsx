@@ -78,13 +78,13 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           </ul>
 
           {effectiveSitrep.forecastOutlooks && effectiveSitrep.forecastOutlooks.length > 0 && (
-            <div className="rounded-md border border-cyan-500/25 bg-slate-900/80 p-2.5">
+            <div className="rounded-md bg-slate-900/80 p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 pb-1.5">
                 <h3 className="flex items-center gap-1.5 text-xs font-semibold text-cyan-200">
                   <TrendUp size={13} weight="bold" aria-hidden="true" className="shrink-0 text-cyan-400" />
-                  <span>Triển vọng &amp; Nhân quả Đa nguồn (24h – 7 Ngày)</span>
+                  <span>Dự báo 24h – 7 ngày</span>
                 </h3>
-                <span className="font-mono text-[11px] text-slate-400">Forecard Synthesis</span>
+                <span className="font-mono text-[11px] text-slate-400">Tổng hợp dự báo</span>
               </div>
               <ul className="mt-2 space-y-2 text-xs leading-snug">
                 {effectiveSitrep.forecastOutlooks.map((outlook, idx) => (
@@ -92,7 +92,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
                     key={`${outlook.horizon}-${outlook.domain}-${idx}`}
                     className="rounded border border-slate-800/90 bg-[#0a1220]/80 p-2"
                   >
-                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
                       <span className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 font-semibold text-cyan-200">
                         {outlook.horizon}
                       </span>
@@ -101,7 +101,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
                       </span>
                       {typeof outlook.confidencePct === 'number' && Number.isFinite(outlook.confidencePct) && (
                         <span
-                          title="Chỉ số tổng hợp 0–100 từ Forecard, không phải xác suất đã hiệu chỉnh"
+                          title="Chỉ số tổng hợp 0–100 từ các dự báo, không phải xác suất đã hiệu chỉnh"
                           className={`rounded border px-1.5 py-0.5 font-semibold tabular-nums ${
                             outlook.confidencePct >= 70
                               ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
@@ -116,7 +116,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
                       {renderInlineMarkdown(outlook.prediction)}
                     </p>
                     {outlook.triggerToWatch && (
-                      <p className="mt-1 flex items-start gap-1 font-mono text-[11px] text-slate-400">
+                      <p className="mt-1 flex items-start gap-1 font-mono text-xs text-slate-400">
                         <Target size={12} weight="bold" aria-hidden="true" className="mt-0.5 shrink-0 text-cyan-400" />
                         <span>Theo dõi: {outlook.triggerToWatch}</span>
                       </p>

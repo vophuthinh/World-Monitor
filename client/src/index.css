@@ -157,9 +157,9 @@
   border-color: rgba(86, 110, 160, 0.32);
 }
 
-/* Dark theme: inner blocks get a faint neutral lift over the card, no saturated blue. */
+/* Dark theme: inner blocks sit recessed, darker than the card they are in, in the same navy (a light tint read as muddy grey). */
 :root:not([data-theme="light"]) :is([class*="bg-slate-900/"], .bg-slate-800, [class*="bg-slate-800/"]) {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: rgba(5, 9, 18, 0.45);
 }
 
 /* Arbitrary dark hex surfaces bypass the palette; map them onto the theme tokens. */
@@ -457,17 +457,17 @@ dialog.command-palette-dialog::backdrop {
   --color-slate-900: #e8edf3;
   --color-slate-950: #dfe5ec;
   --color-cyan-100: #164e63; --color-cyan-200: #164e63; --color-cyan-300: #0c6e87; --color-cyan-400: #0c6e87; --color-cyan-950: #cffafe;
-  --color-emerald-100: #065f46; --color-emerald-200: #065f46; --color-emerald-300: #046b4d; --color-emerald-400: #046b4d; --color-emerald-950: #d1fae5;
+  --color-emerald-100: #065f46; --color-emerald-200: #065f46; --color-emerald-300: #045a40; --color-emerald-400: #045a40; --color-emerald-950: #d1fae5;
   --color-lime-300: #3f6212; --color-lime-400: #3f6212;
   --color-sky-100: #075985; --color-sky-200: #075985; --color-sky-300: #0369a1; --color-sky-400: #0369a1; --color-sky-950: #e0f2fe;
   --color-violet-100: #5b21b6; --color-violet-200: #5b21b6; --color-violet-300: #6d28d9; --color-violet-400: #6d28d9; --color-violet-950: #ede9fe;
   --color-purple-100: #6b21a8; --color-purple-200: #6b21a8; --color-purple-300: #7e22ce; --color-purple-400: #7e22ce; --color-purple-950: #f3e8ff;
   --color-indigo-100: #3730a3; --color-indigo-200: #3730a3; --color-indigo-300: #4338ca; --color-indigo-400: #4338ca; --color-indigo-950: #e0e7ff;
   --color-fuchsia-100: #86198f; --color-fuchsia-200: #86198f; --color-fuchsia-300: #a21caf; --color-fuchsia-400: #a21caf; --color-fuchsia-950: #fae8ff;
-  --color-amber-100: #92400e; --color-amber-200: #92400e; --color-amber-300: #a8480a; --color-amber-400: #a8480a; --color-amber-950: #fef3c7;
+  --color-amber-100: #92400e; --color-amber-200: #92400e; --color-amber-300: #92400e; --color-amber-400: #a8480a; --color-amber-950: #fef3c7;
   --color-yellow-100: #854d0e; --color-yellow-200: #854d0e; --color-yellow-300: #946107; --color-yellow-400: #946107; --color-yellow-950: #fef9c3;
-  --color-orange-100: #9a3412; --color-orange-200: #9a3412; --color-orange-300: #c2410c; --color-orange-400: #c2410c; --color-orange-950: #ffedd5;
-  --color-rose-100: #9f1239; --color-rose-200: #9f1239; --color-rose-300: #b11239; --color-rose-400: #b11239; --color-rose-950: #ffe4e6;
+  --color-orange-100: #9a3412; --color-orange-200: #9a3412; --color-orange-300: #9a3412; --color-orange-400: #c2410c; --color-orange-950: #ffedd5;
+  --color-rose-100: #881337; --color-rose-200: #9f1239; --color-rose-300: #b11239; --color-rose-400: #b11239; --color-rose-950: #ffe4e6;
   --color-teal-100: #115e59; --color-teal-200: #115e59; --color-teal-300: #0f766e; --color-teal-400: #0f766e; --color-teal-950: #ccfbf1;
   --color-red-100: #991b1b; --color-red-200: #991b1b; --color-red-300: #b91c1c; --color-red-400: #b91c1c; --color-red-950: #fee2e2;
 }
@@ -479,6 +479,13 @@ dialog.command-palette-dialog::backdrop {
 
 :root[data-theme="light"] .intel-panel :is(.rounded-lg, .rounded-md).border:is([class^="bg-[#"], [class*=" bg-[#"]) {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 1px rgba(15, 23, 42, 0.04);
+}
+
+/* Light theme: nested boxes lose their border (no card inside a card), so the tint alone separates them from the near-white card.
+   Rounded boxes only: the outer section bands keep their own tone. */
+:root[data-theme="light"] .intel-panel :is([class*="bg-slate-900/"], .bg-slate-800, [class*="bg-slate-800/"]):is([class*="rounded"]):not([class*="hover:bg-slate"]) {
+  background-color: #eaf0f5;
+  border-color: #b6c3ce;
 }
 
 :root[data-theme="light"] [class*="from-[#"] {
@@ -881,4 +888,17 @@ dialog.command-palette-dialog::backdrop {
   margin-right: 0.125rem;
   border-radius: 9999px;
   background: var(--color-cyan-400);
+}
+
+/* Avoid a single word alone on the last line of a paragraph or list item (headlines from outside sources). */
+main :is(p, li) {
+  text-wrap: pretty;
+}
+
+/* Readability floor: the smallest text sizes (10-11.5px, about 190 uses) all render at 12px. */
+.text-\[10px\],
+.text-\[10\.5px\],
+.text-\[11px\],
+.text-\[11\.5px\] {
+  font-size: 12px;
 }

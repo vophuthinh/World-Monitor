@@ -237,7 +237,7 @@ export const DeltaBriefingSection = memo(function DeltaBriefingSection({
                 <div className="min-w-0 flex-1 leading-snug">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className={`rounded border px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums ${toneBadgeStyle(
+                      className={`rounded border px-1.5 py-px font-mono text-[11px] font-semibold tabular-nums ${toneBadgeStyle(
                         item.tone,
                       )}`}
                     >
@@ -247,7 +247,7 @@ export const DeltaBriefingSection = memo(function DeltaBriefingSection({
                       <button
                         type="button"
                         onClick={() => onJumpToTechCyber({ scanIoc: item.cveId })}
-                        className="rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-px font-mono text-[10px] font-semibold text-rose-200 transition hover:bg-rose-500/30"
+                        className="rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-px font-mono text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/30"
                       >
                         Quét {item.cveId}
                       </button>

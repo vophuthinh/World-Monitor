@@ -511,7 +511,7 @@ describe('Task 5B: 72h Corridor & Hazard Escalation Forecard (6 theaters + secon
       );
     });
 
-    expect(container.textContent).toContain('FORECARD · DỰ BÁO LEO THANG HÀNH LANG & THIÊN TAI 72 GIỜ');
+    expect(container.textContent).toContain('DỰ BÁO · DỰ BÁO LEO THANG HÀNH LANG & THIÊN TAI 72 GIỜ');
     expect(container.textContent).toContain('Biển Đông · Luzon – Hoàng Sa – Trường Sa');
     expect(container.textContent).toContain('Thủy văn Hồ chứa EVN & Hàng không Nội địa VN');
 
@@ -786,13 +786,13 @@ describe('Task 5C: CISA KEV Tagging + 7-Day Vietnam Cyber Exploit Forecard & 4-S
       );
     });
 
-    expect(container.textContent).toContain('FORECARD · NGUY CƠ KHAI THÁC LỖ HỔNG & AN NINH MẠNG VN 7 NGÀY');
+    expect(container.textContent).toContain('DỰ BÁO · NGUY CƠ KHAI THÁC LỖ HỔNG & AN NINH MẠNG VN 7 NGÀY');
     expect(/\p{Extended_Pictographic}/u.test(container.textContent ?? '')).toBe(false);
 
     // Switch to 'ai' -> Forecard hidden
     const aiBtn = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('AI & ML'));
     await act(async () => aiBtn!.click());
-    expect(container.textContent).not.toContain('FORECARD · NGUY CƠ KHAI THÁC LỖ HỔNG & AN NINH MẠNG VN 7 NGÀY');
+    expect(container.textContent).not.toContain('DỰ BÁO · NGUY CƠ KHAI THÁC LỖ HỔNG & AN NINH MẠNG VN 7 NGÀY');
 
     // Switch back to 'all', click CVE-2026-10001 chip inside Forecard -> triggers /api/ioc-lookup & populates IocCyberPanel
     const allBtn = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Tất cả'));
@@ -989,8 +989,8 @@ describe('Task 5D: Cross-Venue AI Forecast Consensus, Platform Brier Scores & Op
         </>,
       );
     });
-    expect(container.textContent).toContain('FORECARD · DỰ BÁO LEO THANG HÀNH LANG & THIÊN TAI 72 GIỜ');
-    expect(container.textContent).toContain('FORECARD · NGUY CƠ KHAI THÁC LỖ HỔNG & AN NINH MẠNG VN 7 NGÀY');
+    expect(container.textContent).toContain('DỰ BÁO · DỰ BÁO LEO THANG HÀNH LANG & THIÊN TAI 72 GIỜ');
+    expect(container.textContent).toContain('DỰ BÁO · NGUY CƠ KHAI THÁC LỖ HỔNG & AN NINH MẠNG VN 7 NGÀY');
   });
 
   it('detects de-escalating corridor trajectory and covers Palo Alto / VMware / Cisco / Ivanti / K8s / npm stacks', () => {

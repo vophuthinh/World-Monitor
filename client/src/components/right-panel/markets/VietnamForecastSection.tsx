@@ -106,7 +106,7 @@ function LedgerAccuracyBadge({ accuracy }: { accuracy?: ForecastDomainAccuracy }
     const good = accuracy.beatsBaseline !== false;
     return (
       <span
-        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums ${
+        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums ${
           good
             ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
             : 'border-amber-500/40 bg-amber-500/12 text-amber-200'
@@ -121,7 +121,7 @@ function LedgerAccuracyBadge({ accuracy }: { accuracy?: ForecastDomainAccuracy }
   }
   if (accuracy.pendingCount > 0) {
     return (
-      <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 tabular-nums">
+      <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
         <span>Sổ cái: chờ đối chiếu {accuracy.pendingCount} kỳ</span>
       </span>
     );
@@ -289,13 +289,13 @@ export function VietnamForecastSection({
 
     return (
       <section
-        aria-label="Tóm tắt Forecard dự báo vĩ mô Việt Nam"
+        aria-label="Tóm tắt dự báo dự báo vĩ mô Việt Nam"
         className="rounded-lg border border-slate-800 bg-[#0a1220] px-3 py-2 text-xs text-slate-200"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-cyan-300">
             <ChartLineUp size={13} weight="duotone" aria-hidden="true" className="shrink-0" />
-            <span>FORECARD VĨ MÔ VN · BRIDGE ENSEMBLE</span>
+            <span>DỰ BÁO VĨ MÔ VN · TỔNG HỢP 3 MÔ HÌNH</span>
           </div>
           {onOpenFullForecard && (
             <button
@@ -365,7 +365,7 @@ export function VietnamForecastSection({
 
           <div className="rounded border border-slate-800 bg-slate-900/60 px-2.5 py-1.5">
             <div className="flex items-center justify-between gap-1 text-[11px] text-slate-400">
-              <span className="font-medium text-slate-300">Nowcast Xuất khẩu</span>
+              <span className="font-medium text-slate-300">Ước tính xuất khẩu</span>
               <span className="font-mono">30N</span>
             </div>
             {exp ? (
@@ -377,7 +377,7 @@ export function VietnamForecastSection({
                 >
                   {formatSignedPct(exp.momentumPct)}
                 </span>
-                <span className="truncate text-[10px] font-semibold text-slate-300">
+                <span className="truncate text-[11px] font-semibold text-slate-300">
                   {exp.regimeLabel}
                 </span>
               </div>
@@ -395,7 +395,7 @@ export function VietnamForecastSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 font-mono font-semibold text-slate-100">
           <ChartLineUp size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
-          <span>FORECARD · DỰ BÁO KINH TẾ &amp; XUẤT KHẨU VIỆT NAM</span>
+          <span>DỰ BÁO KINH TẾ &amp; XUẤT KHẨU VIỆT NAM</span>
         </h2>
         <span className="font-mono text-[11px] text-slate-400">
           Tổ hợp 3 mô hình · Bắc cầu đa cảm biến
@@ -417,7 +417,7 @@ export function VietnamForecastSection({
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <h3 className="font-semibold text-slate-100">GDP Thực Quý</h3>
                 {forecard.gdpEnsemble.bridgedFromLiveMacro && (
-                  <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200">
+                  <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] text-cyan-200">
                     Bắc cầu {forecard.gdpEnsemble.bridgeSource ?? 'NSO'}
                   </span>
                 )}
@@ -474,7 +474,7 @@ export function VietnamForecastSection({
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <h3 className="font-semibold text-slate-100">CPI Tháng</h3>
                 {forecard.cpiEnsemble.bridgedFromLiveMacro && (
-                  <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200">
+                  <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] text-cyan-200">
                     Bắc cầu {forecard.cpiEnsemble.bridgeSource ?? 'NSO'}
                   </span>
                 )}
@@ -549,11 +549,11 @@ export function VietnamForecastSection({
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <h3 className="flex items-center gap-1 font-semibold text-slate-100">
                   <Boat size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />
-                  <span>Nowcast Xuất khẩu 30N</span>
+                  <span>Ước tính xuất khẩu 30 ngày</span>
                 </h3>
                 {forecard.exportNowcast && (
                   <span
-                    className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${exportRegimeTone(
+                    className={`rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold ${exportRegimeTone(
                       forecard.exportNowcast.regimeLabel,
                     )}`}
                   >
@@ -626,7 +626,7 @@ export function VietnamForecastSection({
                           <TrendDown size={12} aria-hidden="true" className={`shrink-0 ${toneClass}`} />
                         )}
                         <span className="truncate">{driver.label}</span>
-                        <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                        <span className="shrink-0 font-mono text-[11px] text-slate-500">
                           [{driver.source}]
                         </span>
                       </span>
@@ -666,7 +666,7 @@ export function VietnamForecastSection({
                       ) : (
                         <span className="min-w-0 flex-1 truncate text-slate-300">{headline}</span>
                       )}
-                      <span className="shrink-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
+                      <span className="shrink-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-300 tabular-nums">
                         {sourcesCount} nguồn
                       </span>
                     </li>

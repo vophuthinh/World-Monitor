@@ -47,7 +47,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
 
   return (
     <section
-      aria-label="Forecard tác động pháp lý và đường ống lập pháp 30 đến 90 ngày"
+      aria-label="Dự báo tác động pháp lý và đường ống lập pháp 30 đến 90 ngày"
       className="border-b border-slate-800/80 bg-slate-900/40 px-3 py-2.5"
     >
       <div className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
@@ -60,7 +60,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
               className="shrink-0 text-cyan-300"
             />
             <h3 className="font-mono text-xs font-bold tracking-wide text-cyan-300">
-              FORECARD · ĐỘ RUNG PHÁP LÝ &amp; ĐƯỜNG ỐNG LẬP PHÁP ({forecard.horizonLabel})
+              DỰ BÁO · ĐỘ RUNG PHÁP LÝ &amp; ĐƯỜNG ỐNG LẬP PHÁP ({forecard.horizonLabel})
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-300 tabular-nums">
@@ -108,7 +108,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
 
                   <div className="mt-1.5 flex flex-wrap items-center gap-1">
                     <span
-                      className={`rounded border px-1.5 py-px font-mono text-[10px] font-semibold ${pressureBadgeStyle(
+                      className={`rounded border px-1.5 py-px font-mono text-[11px] font-semibold ${pressureBadgeStyle(
                         dom.level,
                       )}`}
                     >
@@ -117,7 +117,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
                     {dom.pillarResolutions.map((nq) => (
                       <span
                         key={nq}
-                        className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1 py-px font-mono text-[10px] font-semibold text-cyan-200"
+                        className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1 py-px font-mono text-[11px] font-semibold text-cyan-200"
                       >
                         NQ {nq}
                       </span>
@@ -128,7 +128,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
                         data-policy-hpt-catalyst={dom.id}
                         onClick={() => onJumpToHpt?.()}
                         title="Xem tác động nhu cầu tuân thủ & giải pháp CNTT/HSOC tại chuyên mục HPT"
-                        className="inline-flex items-center gap-0.5 rounded border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-px font-mono text-[10px] font-semibold text-emerald-200 transition hover:border-emerald-400 hover:bg-emerald-500/28"
+                        className="inline-flex items-center gap-0.5 rounded border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-px font-mono text-[11px] font-semibold text-emerald-200 transition hover:border-emerald-400 hover:bg-emerald-500/28"
                       >
                         <Buildings size={10} weight="duotone" aria-hidden="true" />
                         <span>Xúc tác tuân thủ HPT</span>
@@ -141,7 +141,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
                   </p>
                 </div>
 
-                <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-slate-800/80 pt-1.5 font-mono text-[10px]">
+                <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-slate-800/80 pt-1.5 font-mono text-[11px]">
                   <span className="inline-flex items-center gap-0.5 text-slate-400">
                     <ChartLineUp size={10} aria-hidden="true" />
                     <span>Mã:</span>
@@ -172,7 +172,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
                 <ClockCountdown size={12} weight="bold" aria-hidden="true" className="text-amber-300" />
                 <span>Đếm ngược Góp ý &amp; Hiệu lực Thi hành gần nhất</span>
               </span>
-              <span className="font-mono text-[10px] text-slate-400">
+              <span className="font-mono text-[11px] text-slate-400">
                 Tối đa 4 mốc gần nhất
               </span>
             </div>
@@ -185,7 +185,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
                     className="flex items-center justify-between gap-2 rounded border border-slate-800/90 bg-slate-900/55 px-2 py-1.5 text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1 font-mono text-[10px]">
+                      <div className="flex flex-wrap items-center gap-1 font-mono text-[11px]">
                         <span
                           className={`rounded border px-1 py-px font-semibold ${
                             cd.kind === 'comment_deadline'
@@ -216,7 +216,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
                       <div className="text-xs font-bold text-amber-300">
                         Còn {cd.daysRemaining}N
                       </div>
-                      <div className="flex items-center justify-end gap-0.5 text-[10px] text-slate-400">
+                      <div className="flex items-center justify-end gap-0.5 text-[11px] text-slate-400">
                         <span>{cd.dateLabel}</span>
                         {href && <ArrowSquareOut size={10} aria-hidden="true" />}
                       </div>

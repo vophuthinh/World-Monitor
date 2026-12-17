@@ -479,7 +479,7 @@ describe('Cloudflare Radar API v4 Collector, Security Redaction & UI Panels', ()
     expect(countActiveGpsBgpOutages([nominalVnBgp, realGpsJam])).toBe(1);
   });
 
-  it('renders keyless CAIDA IODA on LiveIntelTab and suppresses false GPS/BGP warning when only nominal bgp:VN is present', async () => {
+  it('keeps CAIDA IODA off LiveIntelTab (it lives in the tech tab) and suppresses false GPS/BGP warning when only nominal bgp:VN is present', async () => {
     const nominalVnBgp = {
       id: 'bgp:VN',
       layer: 'gpsOutages' as const,
@@ -549,8 +549,7 @@ describe('Cloudflare Radar API v4 Collector, Security Redaction & UI Panels', ()
       await act(async () => {
         await new Promise((r) => setTimeout(r, 40));
       });
-      expect(container.textContent).toContain('CAIDA IODA');
-      expect(container.textContent).toContain('63,749');
+      expect(container.textContent).not.toContain('CAIDA IODA');
       expect(container.textContent).toContain('THỜI TIẾT KHÔNG GIAN & BÃO TỪ (NOAA SWPC)');
       expect(container.textContent).not.toContain('điểm nhiễu GPS/BGP ghi nhận');
       expect(container.textContent).toContain('điều kiện truyền sóng ngắn HF hàng hải và định vị vệ tinh GPS/GNSS bình thường');

@@ -334,7 +334,7 @@ describe('Slice 7: OpenRouter Frontier Models & HuggingFace Hub Trending Open-We
     });
 
     // Visible under 'all' filter
-    expect(container.textContent).toContain('Radar Mô hình AI Mới & Open-Weight Trending · OpenRouter + HuggingFace Hub');
+    expect(container.textContent).toContain('Mô hình AI mới & mô hình mở đang hot · OpenRouter + HuggingFace Hub');
     expect(container.textContent).toContain('Google: Lyria 4');
     expect(container.textContent).toContain('google');
     expect(container.textContent).toContain('Proprietary');
@@ -352,13 +352,13 @@ describe('Slice 7: OpenRouter Frontier Models & HuggingFace Hub Trending Open-We
     const aiBtn = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('AI & ML'));
     expect(aiBtn).toBeDefined();
     await act(async () => aiBtn!.click());
-    expect(container.textContent).toContain('Radar Mô hình AI Mới & Open-Weight Trending · OpenRouter + HuggingFace Hub');
+    expect(container.textContent).toContain('Mô hình AI mới & mô hình mở đang hot · OpenRouter + HuggingFace Hub');
 
     // Switch to 'cyber' filter -> hidden
     const cyberBtn = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Cyber · NVD'));
     expect(cyberBtn).toBeDefined();
     await act(async () => cyberBtn!.click());
-    expect(container.textContent).not.toContain('Radar Mô hình AI Mới & Open-Weight Trending · OpenRouter + HuggingFace Hub');
+    expect(container.textContent).not.toContain('Mô hình AI mới & mô hình mở đang hot · OpenRouter + HuggingFace Hub');
 
     // Standalone AiModelsRadarPanel tab toggle check
     await act(async () => {

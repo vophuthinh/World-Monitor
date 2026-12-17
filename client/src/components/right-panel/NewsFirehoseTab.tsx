@@ -84,7 +84,7 @@ function renderLifecycleBadge(item: NewsItem) {
         >
           <Sparkle size={10} weight="fill" aria-hidden="true" className="text-rose-300" />
           <span>
-            {hasVelocity ? `Mới nổ · ${item.velocityPerHour!.toFixed(1)} ng/giờ` : 'Mới nổ'}
+            {hasVelocity ? `Mới xuất hiện · ${item.velocityPerHour!.toFixed(1)} ng/giờ` : 'Mới xuất hiện'}
           </span>
         </span>
       );
@@ -96,7 +96,7 @@ function renderLifecycleBadge(item: NewsItem) {
         >
           <TrendUp size={10} weight="bold" aria-hidden="true" className="text-cyan-300" />
           <span>
-            {hasVelocity ? `Đang lan · ${item.velocityPerHour!.toFixed(1)} ng/giờ` : 'Đang lan'}
+            {hasVelocity ? `Đang lan rộng · ${item.velocityPerHour!.toFixed(1)} ng/giờ` : 'Đang lan rộng'}
           </span>
         </span>
       );
@@ -107,7 +107,7 @@ function renderLifecycleBadge(item: NewsItem) {
           className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/12 px-1.5 py-0.5 text-[11px] font-medium text-amber-200"
         >
           <Warning size={10} weight="fill" aria-hidden="true" className="text-amber-300" />
-          <span>Đạt đỉnh · Đã phản ánh</span>
+          <span>Đã phổ biến</span>
         </span>
       );
     case 'resurgent':
@@ -117,7 +117,7 @@ function renderLifecycleBadge(item: NewsItem) {
           className="inline-flex shrink-0 items-center gap-1 rounded border border-violet-500/45 bg-violet-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-violet-200"
         >
           <ClockCounterClockwise size={10} weight="bold" aria-hidden="true" className="text-violet-300" />
-          <span>Tái bùng phát</span>
+          <span>Nóng trở lại</span>
         </span>
       );
     default:
@@ -366,35 +366,35 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
             [
               {
                 id: 'all',
-                label: 'Mọi vòng đời',
+                label: 'Tất cả',
                 count: undefined,
                 icon: <Pulse size={12} weight="bold" aria-hidden="true" className="shrink-0 text-slate-300" />,
                 activeClass: 'border-cyan-500/55 bg-cyan-500/18 text-cyan-200',
               },
               {
                 id: 'emerging',
-                label: 'Mới nổ',
+                label: 'Mới xuất hiện',
                 count: lifecycleCounts.emerging,
                 icon: <Sparkle size={12} weight="fill" aria-hidden="true" className="shrink-0 text-rose-300" />,
                 activeClass: 'border-rose-500/55 bg-rose-500/18 text-rose-200',
               },
               {
                 id: 'accelerating',
-                label: 'Đang lan',
+                label: 'Đang lan rộng',
                 count: lifecycleCounts.accelerating,
                 icon: <TrendUp size={12} weight="bold" aria-hidden="true" className="shrink-0 text-cyan-300" />,
                 activeClass: 'border-cyan-500/55 bg-cyan-500/18 text-cyan-200',
               },
               {
                 id: 'peaking',
-                label: 'Đạt đỉnh · Bão hòa',
+                label: 'Đã phổ biến',
                 count: lifecycleCounts.peaking,
                 icon: <Warning size={12} weight="fill" aria-hidden="true" className="shrink-0 text-amber-300" />,
                 activeClass: 'border-amber-500/55 bg-amber-500/18 text-amber-200',
               },
               {
                 id: 'resurgent',
-                label: 'Tái bùng phát',
+                label: 'Nóng trở lại',
                 count: lifecycleCounts.resurgent,
                 icon: <ClockCounterClockwise size={12} weight="bold" aria-hidden="true" className="shrink-0 text-violet-300" />,
                 activeClass: 'border-violet-500/55 bg-violet-500/18 text-violet-200',

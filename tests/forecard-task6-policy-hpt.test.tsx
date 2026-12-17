@@ -503,7 +503,7 @@ describe('Task 6A: Chính sách Forecard #4 (30–90 Day Regulatory Impact & Leg
       );
     });
 
-    expect(container.textContent).toContain('FORECARD');
+    expect(container.textContent).toContain('DỰ BÁO ·');
     expect(container.textContent).toContain('30–90');
     expect(container.textContent).toContain('128/2026/NĐ-CP');
     expect(/\p{Extended_Pictographic}/u.test(container.textContent ?? '')).toBe(false);
@@ -844,7 +844,7 @@ describe('Task 6C: HPT Forecard #5 (3-Pillar Demand Catalyst, Sentiment-Liquidit
       );
     });
 
-    expect(container.textContent).toContain('FORECARD');
+    expect(container.textContent).toContain('DỰ BÁO HPT ·');
     expect(container.textContent).toContain('HSOC');
     expect(container.textContent).toContain('Microsoft');
     expect(container.textContent).toContain('hpt-portal-login.vn');

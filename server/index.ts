@@ -328,7 +328,7 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
 
   scheduler.registerCollector<TechCyberSnapshot>({
     id: 'tech-cyber',
-    label: 'AI · GitHub Trending & Releases · Cyber NVD/KEV (5p)',
+    label: 'AI · GitHub Trending · Cyber NVD/KEV (5p)',
     intervalMs: 300_000,
     retainMs: 8 * 3_600_000,
     countItems: (snap) =>

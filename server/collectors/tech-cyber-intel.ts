@@ -273,7 +273,6 @@ export function parseTechFeedXml(
   const rawEntries = parsed?.rss?.channel?.item ?? parsed?.feed?.entry ?? [];
   const entries = Array.isArray(rawEntries) ? rawEntries : rawEntries ? [rawEntries] : [];
   const isGoogleSiteFeed = feed.url.includes('news.google.com/rss/');
-  const isReleaseFeed = feed.subCategory === 'github_release' || feed.name.startsWith('Release · ');
   const scanPool = entries.slice(0, scanCap);
 
   const out: TechCyberItem[] = [];
@@ -321,11 +320,7 @@ export function parseTechFeedXml(
     const cveMatch = /\b(CVE-\d{4}-\d{4,7})\b/i.exec(title);
     const loc = matchGeoLocation(title);
     const mitreTtps = detectMitreTechniques(title);
-    const releaseLabel = feed.name.replace('Release · ', '');
-    const displayTitle =
-      isReleaseFeed && !title.toLowerCase().includes(releaseLabel.toLowerCase())
-        ? `${releaseLabel} phát hành phiên bản ${title}`
-        : title;
+    const displayTitle = title;
 
     const resolvedMsPillar =
       feed.msOrigin === 'community' &&
@@ -338,7 +333,7 @@ export function parseTechFeedXml(
       id: `tech:${feed.name}:${url}`,
       title: displayTitle,
       titleVi:
-        feed.subCategory === 'vn_tech' || isReleaseFeed || /tapchianninhmang\.vn/i.test(feed.url)
+        feed.subCategory === 'vn_tech' || /tapchianninhmang\.vn/i.test(feed.url)
           ? displayTitle
           : undefined,
       excerpt: feedExcerpt(entry),
@@ -672,6 +667,9 @@ async function loadTechFeed(definition: TechFeedDefinition, now: number): Promis
   });
   return parseTechFeedXml(text, feed, now);
 }
+
+/** A model list from a failing source is shown for at most this long before it is dropped. */
+const MODEL_LIST_MAX_AGE_MS = 24 * 3_600_000;
 
 export async function fetchTechCyberIntelligence(
   previous?: TechCyberSnapshot | null,
@@ -1019,18 +1017,16 @@ export async function fetchTechCyberIntelligence(
     infraStatus.push(awsStatusResult);
   }
 
-  const frontierModels =
-    freshFrontierModels.length > 0
-      ? freshFrontierModels
-      : previous?.frontierModels && previous.frontierModels.length > 0
-        ? previous.frontierModels
-        : freshFrontierModels;
-  const hfTrendingModels =
-    freshHfTrendingModels.length > 0
-      ? freshHfTrendingModels
-      : previous?.hfTrendingModels && previous.hfTrendingModels.length > 0
-        ? previous.hfTrendingModels
-        : freshHfTrendingModels;
+  const carryList = <T,>(fresh: T[], prev: T[] | undefined, prevAt: number | undefined) =>
+    fresh.length > 0
+      ? { list: fresh, at: now }
+      : prev && prev.length > 0 && now - (prevAt ?? 0) < MODEL_LIST_MAX_AGE_MS
+        ? { list: prev, at: prevAt as number }
+        : { list: fresh, at: undefined };
+  const frontier = carryList(freshFrontierModels, previous?.frontierModels, previous?.frontierModelsAt ?? previous?.updatedAt);
+  const hfTrending = carryList(freshHfTrendingModels, previous?.hfTrendingModels, previous?.hfTrendingModelsAt ?? previous?.updatedAt);
+  const frontierModels = frontier.list;
+  const hfTrendingModels = hfTrending.list;
   const vnPhishingAlerts =
     freshVnPhishingAlerts.length > 0
       ? freshVnPhishingAlerts
@@ -1047,6 +1043,8 @@ export async function fetchTechCyberIntelligence(
     },
     frontierModels,
     hfTrendingModels,
+    ...(frontier.at ? { frontierModelsAt: frontier.at } : {}),
+    ...(hfTrending.at ? { hfTrendingModelsAt: hfTrending.at } : {}),
     ...(vnPhishingAlerts ? { vnPhishingAlerts } : {}),
     activeSourceCount,
     updatedAt: now,

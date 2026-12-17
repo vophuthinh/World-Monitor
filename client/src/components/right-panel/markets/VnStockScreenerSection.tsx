@@ -235,7 +235,7 @@ export function VnStockScreenerSection({
                           {row.symbol}
                         </span>
                         {rowExchange !== 'HOSE' && (
-                          <span className="rounded border border-slate-700 bg-slate-900 px-1 py-px text-[10px] font-semibold text-cyan-300">
+                          <span className="rounded border border-slate-700 bg-slate-900 px-1 py-px text-[11px] font-semibold text-cyan-300">
                             {rowExchange === 'UPCOM' ? 'UPCoM' : rowExchange}
                           </span>
                         )}

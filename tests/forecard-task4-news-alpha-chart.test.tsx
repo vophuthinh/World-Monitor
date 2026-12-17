@@ -873,7 +873,7 @@ describe('Task 4: 5-Session News x Microstructure x VN30F1M Alpha Forecard, Char
 
       // 1. Overview workspace shows compact VnNewsAlphaForecardSection summary
       const compactCard = container.querySelector(
-        '[aria-label="Tóm tắt Forecard xung lực tin tức và dòng tiền 5 phiên"]',
+        '[aria-label="Tóm tắt dự báo xung lực tin tức và dòng tiền 5 phiên"]',
       );
       expect(compactCard).not.toBeNull();
       expect(compactCard?.textContent).toContain('T+5');
