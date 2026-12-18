@@ -53,6 +53,7 @@ import {
   GITHUB_TRENDING_DAILY_URL,
   GITHUB_TRENDING_WEEKLY_URL,
   HF_DAILY_PAPERS_URL,
+  SINA_TECH_ROLL_URL,
   INFRA_STATUS_TARGETS,
   NCA_VN_EVENTS_JSON_URL,
   NCA_VN_NEWS_JSON_URL,
@@ -645,6 +646,23 @@ function githubApiHeaders(): Record<string, string> {
   return { Accept: 'application/vnd.github+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
 }
 
+/** Sina roll JSON -> RSS XML, để đi qua parseTechFeedXml như mọi feed khác. */
+export function sinaRollJsonToRss(payload: unknown): string {
+  const rows = (payload as { result?: { data?: Array<Record<string, unknown>> } })?.result?.data;
+  const esc = (v: unknown) =>
+    String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const items = (Array.isArray(rows) ? rows : [])
+    .map((r) => {
+      const ts = Number(r.ctime) * 1000;
+      if (!r.title || !r.url || !Number.isFinite(ts)) return '';
+      return `<item><title>${esc(r.title)}</title><link>${esc(r.url)}</link>` +
+        `<pubDate>${new Date(ts).toUTCString()}</pubDate>` +
+        `<description>${esc(r.intro ?? r.summary)}</description></item>`;
+    })
+    .join('');
+  return `<rss version="2.0"><channel>${items}</channel></rss>`;
+}
+
 async function loadTechFeed(definition: TechFeedDefinition, now: number): Promise<TechCyberItem[]> {
   let feed = definition;
   if (feed.url === AZURE_UPDATES_MCP_URL) {
@@ -656,6 +674,14 @@ async function loadTechFeed(definition: TechFeedDefinition, now: number): Promis
       }
     }
     feed = { ...feed, url: AZURE_UPDATES_FALLBACK_URL };
+  }
+  if (feed.url === SINA_TECH_ROLL_URL) {
+    const json = await fetchJsonWithTimeout<unknown>(feed.url, {
+      timeoutMs: 15_000, // Sina answers in 2-8s from the server
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    });
+    return parseTechFeedXml(sinaRollJsonToRss(json), feed, now);
   }
   const { text } = await fetchTextWithTimeout(feed.url, {
     timeoutMs: 8_000,
