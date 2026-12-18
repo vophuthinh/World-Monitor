@@ -7,8 +7,9 @@ describe('sinaRollJsonToRss', () => {
   const payload = {
     result: {
       data: [
-        { title: 'A & B 新品', url: 'https://finance.sina.com.cn/x.shtml', ctime: '1797563406', intro: '摘要' },
-        { title: '', url: 'https://x', ctime: '1' },
+        { title: 'A & B 新品', url: 'https://finance.sina.com.cn/x.shtml', ctime: '1797563406', intro: '摘要', media_name: '新浪科技' },
+        { title: '五粮液', url: 'https://finance.sina.com.cn/y.shtml', ctime: '1797563406', media_name: '新浪财经' },
+        { title: '', url: 'https://x', ctime: '1', media_name: '新浪科技' },
       ],
     },
   };
