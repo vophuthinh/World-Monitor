@@ -36,6 +36,7 @@ import {
   Warning,
 } from '@phosphor-icons/react';
 import { CrossCheckNotice } from './CrossCheckNotice';
+import { ForecastTrackRecordSection } from './ForecastTrackRecordSection';
 import { InvestmentCompassSection } from './InvestmentCompassSection';
 import { ExpiredMacroNotices, MacroHealthSection } from './MacroHealthSection';
 import { CatalystCalendarSection } from './markets/CatalystCalendarSection';
@@ -485,6 +486,9 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           {investmentCompass && (
             <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
           )}
+          {forecastVerification && forecastVerification.totalRecorded > 0 && (
+            <ForecastTrackRecordSection verification={forecastVerification} />
+          )}
           {excludedRiskSeries > 0 && <p className="text-xs text-amber-300">Rủi ro định lượng: đã loại {excludedRiskSeries} chuỗi giá cũ hoặc không rõ thời điểm.</p>}
           {quantRiskReport && <QuantRiskSection report={quantRiskReport} />}
           {catalystCalendar.length > 0 && (
@@ -620,6 +624,9 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           {investmentCompass && (
             <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
           )}
+          {forecastVerification && forecastVerification.totalRecorded > 0 && (
+            <ForecastTrackRecordSection verification={forecastVerification} />
+          )}
 
           <VnMarketHeatmapSection
             vn30={markets.vn30}
@@ -653,6 +660,11 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
                 confirmedReleaseDates={markets.confirmedReleaseDates}
                 embedded
               />
+            </FoldedSection>
+          )}
+          {forecastVerification && forecastVerification.totalRecorded > 0 && (
+            <FoldedSection title="Bảng điểm minh bạch hậu kiểm dự báo (MAE & Brier)">
+              <ForecastTrackRecordSection verification={forecastVerification} embedded />
             </FoldedSection>
           )}
 

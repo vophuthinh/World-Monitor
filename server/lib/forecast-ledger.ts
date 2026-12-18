@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, resolve } from 'node:path';
 import type {
   AiForecastsSnapshot,
+  ForecastAuditRow,
+  ForecastCalibrationBin,
   ForecastDomainAccuracy,
   ForecastVerificationDomain,
   ForecastVerificationSummary,
@@ -703,11 +705,94 @@ export class ForecastVerificationLedger {
       }
     }
 
+    const calibrationSpecs: ReadonlyArray<{ label: string; minPct: number; maxPct: number }> = [
+      { label: '0–20%', minPct: 0, maxPct: 20 },
+      { label: '20–40%', minPct: 20, maxPct: 40 },
+      { label: '40–60%', minPct: 40, maxPct: 60 },
+      { label: '60–80%', minPct: 60, maxPct: 80 },
+      { label: '80–100%', minPct: 80, maxPct: 100 },
+    ];
+    const binAccum = calibrationSpecs.map(() => ({ count: 0, predSumPct: 0, actualSumPct: 0 }));
+    const evaluatedRows: ForecastAuditRow[] = [];
+    const pendingRows: ForecastAuditRow[] = [];
+
+    for (const r of this.records) {
+      const hasActual = typeof r.actual === 'number' && Number.isFinite(r.actual);
+      if (hasActual) {
+        const actual = r.actual!;
+        const modelError =
+          r.kind === 'probability'
+            ? round4((r.predicted - actual) ** 2)
+            : round4(Math.abs(r.predicted - actual));
+        const baselineError =
+          r.kind === 'probability'
+            ? round4((r.naiveBaseline - actual) ** 2)
+            : round4(Math.abs(r.naiveBaseline - actual));
+
+        if (r.kind === 'probability') {
+          const predPct = clamp(r.predicted * 100, 0, 100);
+          const idx = Math.min(4, Math.max(0, Math.floor(predPct === 100 ? 4 : predPct / 20)));
+          binAccum[idx]!.count += 1;
+          binAccum[idx]!.predSumPct += predPct;
+          binAccum[idx]!.actualSumPct += clamp(actual * 100, 0, 100);
+        }
+
+        evaluatedRows.push({
+          id: r.id,
+          domain: r.domain,
+          targetKey: r.targetKey,
+          label: r.label,
+          kind: r.kind,
+          issuedAt: r.issuedAt,
+          horizonAt: r.horizonAt,
+          ...(r.resolvedAt !== undefined ? { resolvedAt: r.resolvedAt } : {}),
+          predicted: r.predicted,
+          naiveBaseline: r.naiveBaseline,
+          actual,
+          modelError,
+          baselineError,
+          beatBaseline: modelError <= baselineError,
+        });
+      } else {
+        pendingRows.push({
+          id: r.id,
+          domain: r.domain,
+          targetKey: r.targetKey,
+          label: r.label,
+          kind: r.kind,
+          issuedAt: r.issuedAt,
+          horizonAt: r.horizonAt,
+          predicted: r.predicted,
+          naiveBaseline: r.naiveBaseline,
+        });
+      }
+    }
+
+    const calibrationBins: ForecastCalibrationBin[] = calibrationSpecs.map((spec, idx) => {
+      const acc = binAccum[idx]!;
+      return {
+        bucketLabel: spec.label,
+        minPct: spec.minPct,
+        maxPct: spec.maxPct,
+        count: acc.count,
+        avgPredictedPct: acc.count > 0 ? round1(acc.predSumPct / acc.count) : round1((spec.minPct + spec.maxPct) / 2),
+        actualHitRatePct: acc.count > 0 ? round1(acc.actualSumPct / acc.count) : 0,
+      };
+    });
+
+    evaluatedRows.sort(
+      (a, b) => (b.resolvedAt ?? b.horizonAt) - (a.resolvedAt ?? a.horizonAt) || b.issuedAt - a.issuedAt,
+    );
+    pendingRows.sort((a, b) => a.horizonAt - b.horizonAt || b.issuedAt - a.issuedAt);
+
     return {
       updatedAt: nowMs,
       totalRecorded: this.records.length,
       totalEvaluated,
       byDomain,
+      calibrationBins,
+      recentEvaluated: evaluatedRows.slice(0, 30),
+      upcomingPending: pendingRows.slice(0, 20),
     };
   }
 }

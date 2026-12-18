@@ -810,6 +810,111 @@ export interface UsCrudeInventoryPulse {
   retained?: boolean;
 }
 
+export type VietnamYieldTenorCode = '1Y' | '2Y' | '3Y' | '5Y' | '7Y' | '10Y' | '15Y' | '20Y';
+
+export interface VietnamYieldCurveTenor {
+  tenor: VietnamYieldTenorCode;
+  years: number;
+  parYieldPct?: number;
+  spotYieldPct: number;
+}
+
+export interface VietnamYieldCurveSnapshot {
+  tenors: VietnamYieldCurveTenor[];
+  y2Pct?: number;
+  y5Pct?: number;
+  y10Pct?: number;
+  y15Pct?: number;
+  slope10y2yBps?: number;
+  vn10yMinusUs10yBps?: number;
+  curveShape: 'normal' | 'flat' | 'inverted';
+  asOf?: string;
+  source: string;
+  updatedAt: number;
+  retained?: boolean;
+}
+
+export type SbvBandPosture = 'comfortable' | 'watch' | 'intervention_zone' | 'at_ceiling';
+
+export interface VietnamSbvFxBandSnapshot {
+  centralRateVnd: number;
+  ceilingVnd: number;
+  floorVnd: number;
+  bandPct: 5;
+  commercialSellVnd?: number;
+  marketUsdVnd?: number;
+  effectiveRateVnd?: number;
+  distanceToCeilingVnd?: number;
+  distanceToCeilingPct?: number;
+  upperBandUtilizationPct?: number;
+  posture: SbvBandPosture;
+  asOf?: string;
+  source: string;
+  updatedAt: number;
+  retained?: boolean;
+}
+
+export type VnCorporateActionKind =
+  | 'cash_dividend'
+  | 'stock_dividend'
+  | 'agm'
+  | 'issue_listing'
+  | 'other';
+
+export interface VnCorporateActionEvent {
+  id: string;
+  symbol: string;
+  kind: VnCorporateActionKind;
+  typeLabel: string;
+  note: string;
+  exRightDate?: string;
+  recordDate?: string;
+  executionDate?: string;
+  disclosureDate?: string;
+  cashVndPerShare?: number;
+  ratioLabel?: string;
+  isUpcoming: boolean;
+}
+
+export interface VnInsiderTransactionItem {
+  id: string;
+  symbol: string;
+  date: string;
+  action: 'buy' | 'sell' | 'other';
+  status: 'registered' | 'completed';
+  actorSummary: string;
+  title: string;
+  volumeShares?: number;
+  url?: string;
+}
+
+export interface VnQuarterlyFinancialBar {
+  periodLabel: string;
+  fiscalDate: string;
+  reportKind: 'quarter' | 'annual' | 'plan';
+  revenueBillionVnd?: number;
+  netProfitBillionVnd?: number;
+  revenueYoyPct?: number;
+  netProfitYoyPct?: number;
+}
+
+export interface VnMarketCorporateCalendar {
+  upcomingEvents: VnCorporateActionEvent[];
+  recentEvents: VnCorporateActionEvent[];
+  insiderDeals: VnInsiderTransactionItem[];
+  updatedAt: number;
+  retained?: boolean;
+}
+
+export interface VnSymbolCorporateIntel {
+  symbol: string;
+  events: VnCorporateActionEvent[];
+  insiderDeals: VnInsiderTransactionItem[];
+  financials: VnQuarterlyFinancialBar[];
+  financialMode: 'quarterly' | 'annual_and_plan' | 'none';
+  updatedAt: number;
+}
+
 export interface MarketSnapshot {
   crossChecks?: DataCrossCheck[];
   quotes: MarketQuote[];
@@ -819,6 +924,9 @@ export interface MarketSnapshot {
   vnGold?: VnGoldQuote[];
   vnFuel?: VnFuelQuote[];
   usCrudeInventory?: UsCrudeInventoryPulse;
+  vnYieldCurve?: VietnamYieldCurveSnapshot;
+  vnSbvFxBand?: VietnamSbvFxBandSnapshot;
+  vnCorporateCalendar?: VnMarketCorporateCalendar;
   vn30?: Vn30StockQuote[];
   hoseMicrostructure?: HoseMicrostructureSnapshot;
   cryptoDerivatives?: CryptoDerivativesSnapshot;
@@ -1588,6 +1696,43 @@ export interface PolicyLegalSnapshot {
   updatedAt: number;
 }
 
+export interface LegalClauseChangePoint {
+  scope: string;
+  beforeSummary: string;
+  afterSummary: string;
+}
+
+export interface LegalComplianceChecklistItem {
+  deadlineLabel: string;
+  action: string;
+  ownerRole: string;
+  priority: 'urgent' | 'high' | 'standard';
+}
+
+export interface LegalClauseImpactParentDoc {
+  code: string;
+  relationLabel: string;
+  clauseRef?: string;
+  matchedTitle?: string;
+  url: string;
+}
+
+export interface LegalClauseImpactAnalysis {
+  id: string;
+  docCode?: string;
+  title: string;
+  effectiveDate?: string;
+  daysUntilEffective?: number;
+  parentDocs: LegalClauseImpactParentDoc[];
+  coreChanges: LegalClauseChangePoint[];
+  affectedEntities: string[];
+  affectedTickers: string[];
+  complianceChecklist: LegalComplianceChecklistItem[];
+  provider: 'ai' | 'deterministic';
+  model: string;
+  generatedAt: number;
+}
+
 export type SourceHealthStatus = 'ok' | 'stale' | 'warming' | 'error';
 
 export interface SourceHealth {
@@ -1790,11 +1935,40 @@ export interface ForecastDomainAccuracy {
   lastEvaluatedAt?: number;
 }
 
+export interface ForecastCalibrationBin {
+  bucketLabel: string;
+  minPct: number;
+  maxPct: number;
+  count: number;
+  avgPredictedPct: number;
+  actualHitRatePct: number;
+}
+
+export interface ForecastAuditRow {
+  id: string;
+  domain: ForecastVerificationDomain;
+  targetKey: string;
+  label: string;
+  kind: 'continuous' | 'probability';
+  issuedAt: number;
+  horizonAt: number;
+  resolvedAt?: number;
+  predicted: number;
+  naiveBaseline: number;
+  actual?: number;
+  modelError?: number;
+  baselineError?: number;
+  beatBaseline?: boolean;
+}
+
 export interface ForecastVerificationSummary {
   updatedAt: number;
   totalRecorded: number;
   totalEvaluated: number;
   byDomain: Partial<Record<ForecastVerificationDomain, ForecastDomainAccuracy>>;
+  calibrationBins?: ForecastCalibrationBin[];
+  recentEvaluated?: ForecastAuditRow[];
+  upcomingPending?: ForecastAuditRow[];
 }
 
 export type VietnamExportNowcastRegime =
@@ -2063,6 +2237,9 @@ export interface LiveFastResponse {
   fearGreed: FearGreedSnapshot | null;
   vnGold: VnGoldQuote[];
   vnFuel?: VnFuelQuote[];
+  vnYieldCurve?: VietnamYieldCurveSnapshot;
+  vnSbvFxBand?: VietnamSbvFxBandSnapshot;
+  vnCorporateCalendar?: VnMarketCorporateCalendar;
   vn30: Vn30StockQuote[];
   hoseMicrostructure?: HoseMicrostructureSnapshot;
   cryptoDerivatives?: CryptoDerivativesSnapshot;
