@@ -163,7 +163,6 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'Crunchbase Startups', subCategory: 'tech_infra', url: 'https://news.crunchbase.com/feed/', maxItems: 3 },
   { name: 'Tech in Asia', subCategory: 'tech_infra', url: 'https://www.techinasia.com/feed', maxItems: 3 },
   { name: 'SCMP China Tech', subCategory: 'tech_infra', url: 'https://www.scmp.com/rss/36/feed', maxItems: 3 },
-  { name: 'TechNode', subCategory: 'tech_infra', url: 'https://technode.com/feed/', maxItems: 3 },
   { name: 'IT之家', subCategory: 'tech_infra', url: 'https://www.ithome.com/rss/', maxItems: 3 },
   { name: 'QbitAI 量子位', subCategory: 'ai', url: 'https://www.qbitai.com/feed', maxItems: 3 },
   { name: 'Sina Tech 新浪科技', subCategory: 'tech_infra', url: SINA_TECH_ROLL_URL, maxItems: 4 },

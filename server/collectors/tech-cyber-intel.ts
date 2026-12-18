@@ -677,7 +677,7 @@ async function loadTechFeed(definition: TechFeedDefinition, now: number): Promis
   }
   if (feed.url === SINA_TECH_ROLL_URL) {
     const json = await fetchJsonWithTimeout<unknown>(feed.url, {
-      timeoutMs: 8_000,
+      timeoutMs: 15_000, // Sina answers in 2-8s from the server
       retries: 0,
       userAgent: DEFAULT_BROWSER_UA,
     });
