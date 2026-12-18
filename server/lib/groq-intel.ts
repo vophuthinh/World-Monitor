@@ -56,6 +56,8 @@ const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 /** Free models on Requesty (cost 0 in its price list); shared with Groq models and ranked by quota used today; Gemini stays the last resort. They reason before answering. */
 const REQUESTY_CHAT_URL = 'https://router.requesty.ai/v1/chat/completions';
+/** Requesty allows about one request at a time on this account; a second one gets 429. */
+let requestyBusy = false;
 const REQUESTY_FREE_MODELS = ['google/gemma-4-31b-it', 'nvidia/nemotron-3.5-lightning-30b-a3b'] as const;
 
 export interface ChatMessage {
@@ -128,11 +130,15 @@ export async function callGroqChatCompletion(
     ...(groqKey ? (options.models ?? GROQ_MODEL_CHAIN).map((model) => ({ provider: 'groq-lpu' as const, model })) : []),
     ...(requestyKey ? REQUESTY_FREE_MODELS.map((model) => ({ provider: 'requesty' as const, model })) : []),
   ]
-    .filter((c) => canUseModel(c.model, estimate, share))
+    .filter((c) => canUseModel(c.model, estimate, share) && !(c.provider === 'requesty' && requestyBusy))
     // Spread the load: the model with the most free quota left goes first (stable, so ties keep the chain order).
     .sort((a, b) => tokensUsedToday(a.model) - tokensUsedToday(b.model));
 
   for (const { provider, model } of candidates) {
+    if (provider === 'requesty') {
+      if (requestyBusy) continue;
+      requestyBusy = true;
+    }
     const t0 = Date.now();
     try {
       const isGptOss = model.startsWith('openai/gpt-oss-');
@@ -157,7 +163,7 @@ export async function callGroqChatCompletion(
         signal: AbortSignal.timeout(provider === 'groq-lpu' ? timeoutMs : Math.max(timeoutMs, 15_000)),
       });
       if (!resp.ok) {
-        if (resp.status === 429) coolDownModel(model, Number(resp.headers.get('retry-after') ?? 60));
+        if (resp.status === 429) coolDownModel(model, Number(resp.headers.get('retry-after') ?? (provider === 'requesty' ? 10 : 60)));
         continue;
       }
       const json = (await resp.json()) as {
@@ -171,6 +177,8 @@ export async function callGroqChatCompletion(
       }
     } catch {
       // Fail over to the next candidate, then Gemini
+    } finally {
+      if (provider === 'requesty') requestyBusy = false;
     }
   }
 
