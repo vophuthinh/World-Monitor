@@ -646,12 +646,16 @@ function githubApiHeaders(): Record<string, string> {
   return { Accept: 'application/vnd.github+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
 }
 
+const SINA_TECH_MEDIA = new Set(['新浪科技', '新浪数码']);
+
 /** Sina roll JSON -> RSS XML, để đi qua parseTechFeedXml như mọi feed khác. */
 export function sinaRollJsonToRss(payload: unknown): string {
   const rows = (payload as { result?: { data?: Array<Record<string, unknown>> } })?.result?.data;
   const esc = (v: unknown) =>
     String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const items = (Array.isArray(rows) ? rows : [])
+    // lid=2515 mixes in finance (新浪财经, 酒业内参, 环球市场播报); media_name tells them apart.
+    .filter((r) => SINA_TECH_MEDIA.has(String(r.media_name)))
     .map((r) => {
       const ts = Number(r.ctime) * 1000;
       if (!r.title || !r.url || !Number.isFinite(ts)) return '';
