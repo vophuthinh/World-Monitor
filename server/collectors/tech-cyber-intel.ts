@@ -54,6 +54,7 @@ import {
   GITHUB_TRENDING_WEEKLY_URL,
   HF_DAILY_PAPERS_URL,
   SINA_TECH_ROLL_URL,
+  GENK_CHINA_URL,
   INFRA_STATUS_TARGETS,
   NCA_VN_EVENTS_JSON_URL,
   NCA_VN_NEWS_JSON_URL,
@@ -667,6 +668,32 @@ export function sinaRollJsonToRss(payload: unknown): string {
   return `<rss version="2.0"><channel>${items}</channel></rss>`;
 }
 
+/**
+ * Trang mục GenK (HTML) -> RSS XML. Giờ đăng nằm trong mã bài: ...<yyMMddHHmmss><3 số>.chn, giờ VN.
+ */
+export function genkCategoryHtmlToRss(html: string): string {
+  const seen = new Set<string>();
+  const items: string[] = [];
+  const decode = (v: string) =>
+    v.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  for (const tag of html.matchAll(/<a\s[^>]*>/g)) {
+    // Thứ tự thuộc tính và xuống dòng thay đổi giữa các thẻ, nên đọc href và title riêng.
+    const path = /\shref="(\/[a-z0-9-]+-\d{14,}\.chn)"/.exec(tag[0])?.[1];
+    const rawTitle = /\stitle="([^"]+)"/.exec(tag[0])?.[1];
+    if (!path || !rawTitle || seen.has(path)) continue;
+    seen.add(path);
+    const d = /(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\d{3}\.chn$/.exec(path);
+    const ts = d ? Date.parse(`20${d[1]}-${d[2]}-${d[3]}T${d[4]}:${d[5]}:${d[6]}+07:00`) : Number.NaN;
+    if (!Number.isFinite(ts)) continue;
+    items.push(
+      `<item><title>${esc(decode(rawTitle))}</title><link>https://genk.vn${path}</link>` +
+        `<pubDate>${new Date(ts).toUTCString()}</pubDate></item>`,
+    );
+  }
+  return `<rss version="2.0"><channel>${items.join('')}</channel></rss>`;
+}
+
 async function loadTechFeed(definition: TechFeedDefinition, now: number): Promise<TechCyberItem[]> {
   let feed = definition;
   if (feed.url === AZURE_UPDATES_MCP_URL) {
@@ -678,6 +705,14 @@ async function loadTechFeed(definition: TechFeedDefinition, now: number): Promis
       }
     }
     feed = { ...feed, url: AZURE_UPDATES_FALLBACK_URL };
+  }
+  if (feed.url === GENK_CHINA_URL) {
+    const { text } = await fetchTextWithTimeout(feed.url, {
+      timeoutMs: 8_000,
+      retries: 0,
+      userAgent: DEFAULT_BROWSER_UA,
+    });
+    return parseTechFeedXml(genkCategoryHtmlToRss(text), feed, now);
   }
   if (feed.url === SINA_TECH_ROLL_URL) {
     const json = await fetchJsonWithTimeout<unknown>(feed.url, {

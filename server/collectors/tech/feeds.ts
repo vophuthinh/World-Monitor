@@ -13,6 +13,9 @@ export const SINA_TECH_ROLL_URL =
 /** Instance RSSHub công cộng của bên thứ ba cho các trang TQ không mở RSS; chết thì chỉ mất các nguồn này, đổi URL ở đây. */
 const RSSHUB_URL = 'https://rsshub.rssforever.com';
 
+/** GenK không có RSS mục Trung Quốc; trang mục này là HTML, loadTechFeed đổi sang RSS rồi dùng lại parser. */
+export const GENK_CHINA_URL = 'https://genk.vn/trung-quoc.html';
+
 export interface TechFeedDefinition {
   name: string;
   subCategory: TechSubCategory;
@@ -221,6 +224,7 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'VnExpress AI', subCategory: 'vn_tech', url: 'https://vnexpress.net/rss/ai.rss', maxItems: 5 },
   { name: 'VnExpress KH-CN', subCategory: 'vn_tech', url: 'https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss', maxItems: 5 },
   { name: 'GenK', subCategory: 'vn_tech', url: 'https://genk.vn/rss/home.rss', maxItems: 5 },
+  { name: 'GenK Trung Quốc', subCategory: 'vn_tech', url: GENK_CHINA_URL, maxItems: 4 },
   { name: 'Tinh tế', subCategory: 'vn_tech', url: 'https://tinhte.vn/rss', maxItems: 5 },
   { name: 'VietnamPlus Công nghệ', subCategory: 'vn_tech', url: 'https://www.vietnamplus.vn/rss/congnghe-212.rss', maxItems: 5 },
   { name: 'Tuổi Trẻ Công nghệ', subCategory: 'vn_tech', url: 'https://tuoitre.vn/rss/nhip-song-so.rss', maxItems: 5 },
