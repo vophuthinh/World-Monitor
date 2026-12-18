@@ -62,6 +62,7 @@ import { VnNewsAlphaForecardSection } from './markets/VnNewsAlphaForecardSection
 import { CryptoDerivativesSection } from './markets/CryptoDerivativesSection';
 import { WhatIfStressSimulatorSection } from './markets/WhatIfStressSimulatorSection';
 import { VnYieldCurveAndSbvBandSection } from './markets/VnYieldCurveAndSbvBandSection';
+import { VnCorporateCalendarSection } from './markets/VnCorporateCalendarSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
 
 const LazyInteractiveChartSection = lazy(() =>
@@ -406,6 +407,12 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             onPickSymbol={handlePickVnStock}
           />
           {renderInteractiveChart()}
+          {markets.vnCorporateCalendar && (
+            <VnCorporateCalendarSection
+              calendar={markets.vnCorporateCalendar}
+              onPickSymbol={handlePickVnStock}
+            />
+          )}
           <VnMarketHeatmapSection
             vn30={markets.vn30}
             hose={markets.hoseMicrostructure}
@@ -792,6 +799,15 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           {(markets.vn30?.length ?? 0) > 0 && (
             <FoldedSection title="Cổ phiếu VN30">
               <Vn30Section markets={markets} onPickSymbol={handlePickVnStock} />
+            </FoldedSection>
+          )}
+          {markets.vnCorporateCalendar && (
+            <FoldedSection title="Lịch chốt quyền cổ tức (GDKHQ) & Giao dịch cổ đông nội bộ (169 mã & HPT)">
+              <VnCorporateCalendarSection
+                calendar={markets.vnCorporateCalendar}
+                onPickSymbol={handlePickVnStock}
+                embedded
+              />
             </FoldedSection>
           )}
 

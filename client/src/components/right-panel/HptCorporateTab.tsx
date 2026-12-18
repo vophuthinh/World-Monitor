@@ -27,6 +27,7 @@ import type {
   TechCyberSnapshot,
 } from '@shared/types';
 import { HptExecutiveForecardSection } from './HptExecutiveForecardSection';
+import { VnSymbolEarningsAndEventsPanel } from './markets/VnSymbolEarningsAndEventsPanel';
 import { MiniSparkline, renderInlineMarkdown } from './shared';
 import { safeHref } from '../../lib/safe-href';
 
@@ -273,6 +274,8 @@ const HptCorporateTab = memo(function HptCorporateTab({
               </div>
             </details>
           )}
+
+          <VnSymbolEarningsAndEventsPanel symbol="HPT" />
 
           {hptIntel?.brandRadar &&
             (hptIntel.brandRadar.verifiedAssets.length > 0 ||

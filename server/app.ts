@@ -40,6 +40,10 @@ import type { CollectorScheduler } from './cache/scheduler';
 import { sanitizeSourceError } from './cache/snapshot-store';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
 import { fetchVnStockChartSeries, isValidVnStockSymbol } from './collectors/markets/vn-stock-chart';
+import {
+  fetchVnSymbolCorporateIntel,
+  isValidVnEquitySymbol,
+} from './collectors/markets/vn-corporate-intel';
 import { fetchVietnamForecasts, syncVietnamBridgeWithLedger } from './collectors/vietnam-forecast';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
@@ -494,6 +498,27 @@ export function createApp(
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không thể tải biểu đồ cổ phiếu';
       return c.json({ error: msg }, msg.startsWith('Không tìm thấy') ? 404 : 502);
+    }
+  });
+
+  const vnStockIntelBuckets = new Map<string, number[]>();
+  app.get('/api/vn-stock-intel', async (c) => {
+    const symbol = (c.req.query('symbol') ?? '').trim().toUpperCase();
+    if (!isValidVnEquitySymbol(symbol)) {
+      return c.json({ error: 'Mã cổ phiếu Việt Nam không hợp lệ (ví dụ: FPT, VCB, HPG, HPT)' }, 400);
+    }
+    const now = Date.now();
+    const clientIp = clientIpOf(c);
+    const recent = (vnStockIntelBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= 30) {
+      return c.json({ error: 'Tra cứu BCTC & cổ tức quá nhanh, vui lòng đợi ít giây.' }, 429);
+    }
+    setBounded(vnStockIntelBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
+    try {
+      return c.json(await fetchVnSymbolCorporateIntel(symbol, now));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu BCTC & cổ tức';
+      return c.json({ error: msg }, 502);
     }
   });
 

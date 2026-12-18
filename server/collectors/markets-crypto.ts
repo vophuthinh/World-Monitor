@@ -24,6 +24,7 @@ import { fetchUsCrudeInventoryPulse } from './markets/eia-energy';
 import { fetchHoseMicrostructure } from './markets/vn-microstructure';
 import { fetchSimplizeVnIndexValuation, fetchVietnamAndGlobalMacroPulse } from './markets/vn-valuation-macro';
 import { fetchVietnamSbvFxBand, fetchVietnamYieldCurve } from './markets/vn-bond-fx-band';
+import { fetchVnMarketCorporateCalendar } from './markets/vn-corporate-intel';
 
 export * from './markets/crypto';
 export * from './markets/crypto-derivatives';
@@ -34,6 +35,7 @@ export * from './markets/eia-energy';
 export * from './markets/vn-microstructure';
 export * from './markets/vn-valuation-macro';
 export * from './markets/vn-bond-fx-band';
+export * from './markets/vn-corporate-intel';
 export * from './markets/fred';
 export * from './markets/us-keyless-macro';
 
@@ -788,6 +790,7 @@ export async function fetchMarketsAndCrypto(
     fredCalendarRes,
     eiaCrudeRes,
     vnYieldCurveRes,
+    vnCorpCalRes,
   ] = await Promise.allSettled([
     fetchCryptoQuotes(now),
     fetchJsonWithTimeout<FearGreedPayload>(FEAR_GREED_URL, {
@@ -812,6 +815,7 @@ export async function fetchMarketsAndCrypto(
     fetchFredReleaseDates(now),
     fetchUsCrudeInventoryPulse(now),
     fetchVietnamYieldCurve(now),
+    fetchVnMarketCorporateCalendar(now),
   ]);
 
   const crypto = cryptoRes.status === 'fulfilled'
@@ -1051,6 +1055,13 @@ export async function fetchMarketsAndCrypto(
       ? { ...previous.vnSbvFxBand, retained: true }
       : undefined;
 
+  const freshCorpCal = vnCorpCalRes.status === 'fulfilled' ? vnCorpCalRes.value : null;
+  const vnCorporateCalendar = freshCorpCal
+    ? { ...freshCorpCal, retained: false }
+    : previous?.vnCorporateCalendar && recent(previous.vnCorporateCalendar.updatedAt, 7 * 86_400_000)
+      ? { ...previous.vnCorporateCalendar, retained: true }
+      : undefined;
+
   const dailyUsdVnd = fxRes.status === 'fulfilled' ? fxRes.value.find((q) => q.symbol === 'USD/VND') : undefined;
   const crossChecks = await crossCheckMarketQuotes(quotes, now, dailyUsdVnd, vnMacroPulse?.sp500PeRatio).catch(() => []);
 
@@ -1119,6 +1130,7 @@ export async function fetchMarketsAndCrypto(
     ...(usCrudeInventory ? { usCrudeInventory } : {}),
     ...(vnYieldCurve ? { vnYieldCurve } : {}),
     ...(vnSbvFxBand ? { vnSbvFxBand } : {}),
+    ...(vnCorporateCalendar ? { vnCorporateCalendar } : {}),
     vn30,
     ...(hoseMicrostructure ? { hoseMicrostructure } : {}),
     ...(cryptoDerivatives ? { cryptoDerivatives } : {}),
