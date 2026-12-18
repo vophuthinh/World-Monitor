@@ -4,9 +4,12 @@ import {
   ArrowsClockwise,
   ArrowSquareOut,
   Atom,
+  Buildings,
+  CheckSquare,
   ClipboardText,
   ClockCountdown,
   FilePdf,
+  GitDiff,
   Graph,
   HourglassHigh,
   ListBullets,
@@ -19,6 +22,7 @@ import {
 } from '@phosphor-icons/react';
 import type {
   CollectorId,
+  LegalClauseImpactAnalysis,
   LegalDocType,
   LegalRelationKind,
   PolicyLegalItem,
@@ -102,10 +106,16 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   const [onDemandPolicyAi, setOnDemandPolicyAi] = useState<Record<string, string[]>>({});
   const [policyAiLoadingIds, setPolicyAiLoadingIds] = useState<Set<string>>(new Set());
   const [policyAiErrors, setPolicyAiErrors] = useState<Record<string, string>>({});
+  const [clauseImpacts, setClauseImpacts] = useState<Record<string, LegalClauseImpactAnalysis>>({});
+  const [clauseLoadingIds, setClauseLoadingIds] = useState<Set<string>>(new Set());
+  const [clauseOpenIds, setClauseOpenIds] = useState<Set<string>>(new Set());
+  const [clauseErrors, setClauseErrors] = useState<Record<string, string>>({});
+  const [checkedMilestones, setCheckedMilestones] = useState<Record<string, boolean>>({});
   const [visibleLimit, setVisibleLimit] = useState(25);
 
   const deferredLegalQuery = useDeferredValue(legalQuery);
   const summaryAbortMapRef = useRef(new Map<string, AbortController>());
+  const clauseAbortMapRef = useRef(new Map<string, AbortController>());
   const lastJumpSeqRef = useRef<number>(0);
 
   useEffect(() => {
@@ -124,9 +134,12 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
 
   useEffect(() => {
     const map = summaryAbortMapRef.current;
+    const clauseMap = clauseAbortMapRef.current;
     return () => {
       for (const ctrl of map.values()) ctrl.abort();
       map.clear();
+      for (const ctrl of clauseMap.values()) ctrl.abort();
+      clauseMap.clear();
     };
   }, []);
 
@@ -171,6 +184,63 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
       }
     }
   }, []);
+
+  const toggleOrRequestClauseImpact = useCallback(
+    async (doc: PolicyLegalItem) => {
+      if (clauseImpacts[doc.id]) {
+        setClauseOpenIds((prev) => {
+          const next = new Set(prev);
+          if (next.has(doc.id)) next.delete(doc.id);
+          else next.add(doc.id);
+          return next;
+        });
+        return;
+      }
+
+      clauseAbortMapRef.current.get(doc.id)?.abort();
+      const ctrl = new AbortController();
+      clauseAbortMapRef.current.set(doc.id, ctrl);
+      setClauseLoadingIds((prev) => new Set(prev).add(doc.id));
+      setClauseErrors((prev) => ({ ...prev, [doc.id]: '' }));
+
+      try {
+        const resp = await fetch('/api/policy-clause-impact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: doc.id }),
+          signal: ctrl.signal,
+        });
+        const j = (await resp.json()) as LegalClauseImpactAnalysis & { error?: string };
+        if (ctrl.signal.aborted) return;
+        if (resp.ok && Array.isArray(j.coreChanges) && Array.isArray(j.complianceChecklist)) {
+          setClauseImpacts((prev) => ({ ...prev, [doc.id]: j }));
+          setClauseOpenIds((prev) => new Set(prev).add(doc.id));
+        } else {
+          setClauseErrors((prev) => ({
+            ...prev,
+            [doc.id]: j.error || 'Không đối chiếu được điều khoản lúc này.',
+          }));
+        }
+      } catch {
+        if (!ctrl.signal.aborted) {
+          setClauseErrors((prev) => ({
+            ...prev,
+            [doc.id]: 'Không đối chiếu được điều khoản lúc này.',
+          }));
+        }
+      } finally {
+        if (clauseAbortMapRef.current.get(doc.id) === ctrl) {
+          clauseAbortMapRef.current.delete(doc.id);
+          setClauseLoadingIds((prev) => {
+            const next = new Set(prev);
+            next.delete(doc.id);
+            return next;
+          });
+        }
+      }
+    },
+    [clauseImpacts],
+  );
 
   const policyItems = policyLegal?.items ?? [];
 
@@ -515,6 +585,10 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
               const aiBullets =
                 onDemandPolicyAi[doc.id] ?? (doc.aiSummarized ? doc.highlights : null);
               const isSummarizing = policyAiLoadingIds.has(doc.id);
+              const clauseImpact = clauseImpacts[doc.id];
+              const isClauseOpen = Boolean(clauseImpact && clauseOpenIds.has(doc.id));
+              const isClauseLoading = clauseLoadingIds.has(doc.id);
+              const hasRelations = Boolean(doc.legalRelations && doc.legalRelations.length > 0);
 
               return (
                 <Fragment key={doc.id}>
@@ -654,11 +728,174 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                     <LegalValidity docCode={doc.docCode!} fallbackUrl={buildTimLuatLookupUrl(doc.docCode)} />
                   )}
 
+                  {isClauseOpen && clauseImpact && (
+                    <div className="mt-2 space-y-2.5 rounded-md border border-amber-500/40 bg-slate-900/80 p-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-800 pb-1.5 font-mono">
+                        <span className="inline-flex items-center gap-1 font-bold text-amber-300">
+                          <GitDiff size={13} weight="bold" aria-hidden="true" />
+                          <span>ĐIỂM THAY ĐỔI CỐT LÕI &amp; CHECKLIST TUÂN THỦ</span>
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {clauseImpact.provider === 'ai'
+                            ? `AI Pháp chế (${clauseImpact.model})`
+                            : 'Đối chiếu quy tắc pháp định'}
+                          {clauseImpact.daysUntilEffective !== undefined && clauseImpact.daysUntilEffective > 0
+                            ? ` · Còn ${clauseImpact.daysUntilEffective} ngày tới hiệu lực`
+                            : ''}
+                        </span>
+                      </div>
+
+                      {/* 1. Core Clause Changes (Before -> After) */}
+                      <div className="space-y-1.5">
+                        {clauseImpact.coreChanges.map((chg, cIdx) => (
+                          <div
+                            key={cIdx}
+                            className="rounded border border-slate-800 bg-[#0a1220] p-2 space-y-1"
+                          >
+                            <div className="font-mono text-[11px] font-bold text-cyan-300">
+                              {chg.scope}
+                            </div>
+                            <div className="text-[11px] text-slate-400">
+                              <strong className="text-slate-300">Trước sửa đổi:</strong> {chg.beforeSummary}
+                            </div>
+                            <div className="text-xs text-slate-100">
+                              <strong className="text-emerald-300">Quy định mới:</strong> {chg.afterSummary}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* 2. Affected Businesses & Clickable VN Tickers */}
+                      <div className="rounded border border-slate-800 bg-[#0a1220] p-2 space-y-1.5">
+                        <div className="flex items-center gap-1 font-mono text-[11px] font-bold text-slate-200">
+                          <Buildings size={12} className="text-cyan-400" aria-hidden="true" />
+                          <span>ĐỐI TƯỢNG DOANH NGHIỆP &amp; MÃ CỔ PHIẾU CHỊU ẢNH HƯỞNG</span>
+                        </div>
+                        <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-slate-300">
+                          {clauseImpact.affectedEntities.map((ent, eIdx) => (
+                            <li key={eIdx}>{ent}</li>
+                          ))}
+                        </ul>
+                        {clauseImpact.affectedTickers.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1 pt-0.5 font-mono">
+                            {clauseImpact.affectedTickers.map((sym) =>
+                              sym === 'HPT' && onJumpToHpt ? (
+                                <button
+                                  key={sym}
+                                  type="button"
+                                  onClick={onJumpToHpt}
+                                  className="rounded border border-amber-500/50 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-200 transition hover:bg-amber-500/30"
+                                >
+                                  HPT
+                                </button>
+                              ) : onOpenStockChart ? (
+                                <button
+                                  key={sym}
+                                  type="button"
+                                  onClick={() => onOpenStockChart(sym)}
+                                  className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 text-[11px] font-bold text-cyan-200 transition hover:bg-cyan-500/30"
+                                >
+                                  {sym}
+                                </button>
+                              ) : (
+                                <span
+                                  key={sym}
+                                  className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-200"
+                                >
+                                  {sym}
+                                </span>
+                              ),
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 3. Checkable Compliance Checklist */}
+                      <div className="rounded border border-slate-800 bg-[#0a1220] p-2 space-y-1.5">
+                        <div className="flex items-center gap-1 font-mono text-[11px] font-bold text-amber-200">
+                          <CheckSquare size={12} weight="duotone" aria-hidden="true" />
+                          <span>CHECKLIST TUÂN THỦ TRƯỚC MỐC HIỆU LỰC</span>
+                        </div>
+                        <ul className="space-y-1.5">
+                          {clauseImpact.complianceChecklist.map((step, sIdx) => {
+                            const checkKey = `${doc.id}:${sIdx}`;
+                            const isChecked = Boolean(checkedMilestones[checkKey]);
+                            return (
+                              <li key={checkKey}>
+                                <label className="flex cursor-pointer items-start gap-2 rounded border border-slate-800/80 bg-slate-900/50 px-2 py-1.5 transition hover:border-slate-700">
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() =>
+                                      setCheckedMilestones((prev) => ({
+                                        ...prev,
+                                        [checkKey]: !prev[checkKey],
+                                      }))
+                                    }
+                                    className="mt-0.5 accent-emerald-400"
+                                  />
+                                  <div className="min-w-0 flex-1 space-y-0.5">
+                                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                                      <span
+                                        className={`rounded border px-1 py-0.2 font-bold ${
+                                          step.priority === 'urgent'
+                                            ? 'border-rose-500/50 bg-rose-500/15 text-rose-200'
+                                            : step.priority === 'high'
+                                              ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
+                                              : 'border-slate-700 bg-slate-800 text-slate-300'
+                                        }`}
+                                      >
+                                        {step.deadlineLabel}
+                                      </span>
+                                      <span className="text-slate-400">{step.ownerRole}</span>
+                                    </div>
+                                    <p
+                                      className={`text-xs leading-snug ${
+                                        isChecked ? 'line-through text-slate-500' : 'text-slate-200'
+                                      }`}
+                                    >
+                                      {step.action}
+                                    </p>
+                                  </div>
+                                </label>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="truncate rounded border border-slate-800 bg-slate-900/70 px-1.5 py-0.5 font-mono text-xs text-slate-300">
                       {doc.sector}
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isClauseLoading}
+                        aria-expanded={isClauseOpen}
+                        onClick={() => void toggleOrRequestClauseImpact(doc)}
+                        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-semibold transition disabled:opacity-50 ${
+                          hasRelations || isEffectiveWatchDoc(doc)
+                            ? 'border-amber-500/55 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                            : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-amber-500/45 hover:text-amber-200'
+                        }`}
+                      >
+                        <GitDiff size={11} weight="bold" aria-hidden="true" />
+                        <span>
+                          {isClauseLoading
+                            ? 'Đang đối chiếu...'
+                            : isClauseOpen
+                              ? 'Ẩn Checklist'
+                              : 'Đối chiếu sửa đổi & Checklist'}
+                        </span>
+                      </button>
+                      {clauseErrors[doc.id] && (
+                        <span role="alert" className="text-xs text-rose-300">
+                          {clauseErrors[doc.id]}
+                        </span>
+                      )}
                       {!aiBullets && (
                         <button
                           type="button"

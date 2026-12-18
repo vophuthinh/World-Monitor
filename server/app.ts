@@ -46,6 +46,7 @@ import {
 } from './collectors/markets/vn-corporate-intel';
 import { fetchVietnamForecasts, syncVietnamBridgeWithLedger } from './collectors/vietnam-forecast';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
+import { analyzePolicyClauseImpact } from './collectors/legal/clause-impact';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
 import {
   answerMonitorQuestion,
@@ -174,6 +175,7 @@ export function createApp(
   let vietnamForecastRequest: ReturnType<typeof fetchVietnamForecasts> | undefined;
   let lastSitrepRefreshMs = 0;
   const policySummaryBuckets = new Map<string, number[]>();
+  const policyClauseBuckets = new Map<string, number[]>();
   const SITREP_COOLDOWN_MS = 20_000;
   /** One shared cooldown for every path that triggers an AI sitrep call. */
   const claimSitrep = (): { ok: boolean; retryAfterMs: number } => {
@@ -664,6 +666,45 @@ export function createApp(
       return c.json(
         { error: err instanceof Error ? err.message : 'Không thể tóm tắt văn bản bằng AI' },
         400,
+      );
+    }
+  });
+
+  app.post('/api/policy-clause-impact', async (c) => {
+    try {
+      const body = (await c.req.json()) as { id?: string };
+      if (typeof body?.id !== 'string' || !body.id || body.id.length > 2000) {
+        return c.json({ error: 'Thiếu mã văn bản cần đối chiếu sửa đổi' }, 400);
+      }
+
+      const now = Date.now();
+      const clientIp = clientIpOf(c);
+      const windowMs = 60_000;
+      const recent = (policyClauseBuckets.get(clientIp) ?? []).filter((t) => now - t < windowMs);
+      if (recent.length >= 10) {
+        policyClauseBuckets.set(clientIp, recent);
+        return c.json(
+          {
+            error: 'Đang đạt giới hạn phân tích điều khoản (tối đa 10 văn bản/phút), vui lòng thử lại sau ít giây.',
+            retryAfterMs: windowMs - (now - recent[0]!),
+          },
+          429,
+        );
+      }
+      setBounded(policyClauseBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
+
+      const currentPolicy = store.get<PolicyLegalSnapshot>('policy-legal');
+      const target = currentPolicy?.items.find((item) => item.id === body.id);
+      if (!currentPolicy || !target) {
+        return c.json({ error: 'Không tìm thấy văn bản trong phiên hiện tại' }, 404);
+      }
+
+      const impact = await analyzePolicyClauseImpact(target, currentPolicy.items, now);
+      return c.json(impact);
+    } catch (err) {
+      return c.json(
+        { error: err instanceof Error ? err.message : 'Không thể đối chiếu điều khoản lúc này' },
+        503,
       );
     }
   });
