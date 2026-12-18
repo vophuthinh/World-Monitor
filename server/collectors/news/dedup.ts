@@ -103,7 +103,11 @@ export function canonicalizeNewsUrl(rawUrl: string): string {
     const host = parsed.hostname.toLowerCase().replace(/^(?:www|m|amp)\./, '');
     const path = parsed.pathname.replace(/\/+$/, '') || '/';
     // Preserve item IDs for Hacker News / forum links where pathname alone is generic
-    const itemParam = parsed.searchParams.get('id') ?? parsed.searchParams.get('docid');
+    // YouTube watch links differ only by ?v=, so without it every video collapses into one.
+    const itemParam =
+      parsed.searchParams.get('id') ??
+      parsed.searchParams.get('docid') ??
+      (path === '/watch' ? parsed.searchParams.get('v') : null);
     return itemParam ? `${host}${path}?id=${itemParam}` : `${host}${path}`;
   } catch {
     return trimmed.split('?')[0].toLowerCase();

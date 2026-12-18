@@ -24,6 +24,8 @@ export interface TechFeedDefinition {
   msOrigin?: MicrosoftSourceOrigin;
   url: string;
   maxItems?: number;
+  /** Fetch timeout; default 8s. China hosts answer in 5-10s from the server. */
+  timeoutMs?: number;
 }
 
 /**
@@ -183,15 +185,15 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'Sina Tech 新浪科技', subCategory: 'tech_infra', url: SINA_TECH_ROLL_URL, maxItems: 4 },
   { name: 'Pandaily', subCategory: 'tech_infra', url: 'https://pandaily.com/feed/', maxItems: 3 },
   { name: '36氪', subCategory: 'tech_infra', url: 'https://www.36kr.com/feed-article', maxItems: 3 },
-  { name: 'OSChina 开源中国', subCategory: 'tech_infra', url: 'https://www.oschina.net/news/rss', maxItems: 2 },
+  { name: 'OSChina 开源中国', subCategory: 'tech_infra', url: 'https://www.oschina.net/news/rss', maxItems: 2, timeoutMs: 15_000 },
   { name: 'iThome Đài Loan', subCategory: 'tech_infra', url: 'https://www.ithome.com.tw/rss.xml', maxItems: 3 },
   { name: '36氪 快讯', subCategory: 'tech_infra', url: `${RSSHUB_URL}/36kr/newsflashes`, maxItems: 4 },
   { name: '虎嗅 Huxiu', subCategory: 'tech_infra', url: `${RSSHUB_URL}/huxiu/article`, maxItems: 3 },
   { name: '财新 Caixin', subCategory: 'tech_infra', url: `${RSSHUB_URL}/caixin/latest`, maxItems: 2 },
   { name: 'Sinocism', subCategory: 'tech_infra', url: 'https://www.sinocism.com/feed', maxItems: 2 },
   { name: 'ifanr 爱范儿', subCategory: 'tech_infra', url: 'https://www.ifanr.com/feed', maxItems: 3 },
-  { name: '雷峰网 Leiphone', subCategory: 'ai', url: 'https://www.leiphone.com/feed', maxItems: 3 },
-  { name: 'Solidot', subCategory: 'tech_infra', url: 'https://www.solidot.org/index.rss', maxItems: 3 },
+  { name: '雷峰网 Leiphone', subCategory: 'ai', url: 'https://www.leiphone.com/feed', maxItems: 3, timeoutMs: 15_000 },
+  { name: 'Solidot', subCategory: 'tech_infra', url: 'https://www.solidot.org/index.rss', maxItems: 3, timeoutMs: 15_000 },
   { name: '晚点 LatePost', subCategory: 'tech_infra', url: 'https://rsshub.liumingye.cn/latepost', maxItems: 3 },
   { name: 'DIGITIMES', subCategory: 'tech_infra', url: 'https://www.digitimes.com/rss/daily.xml', maxItems: 3 },
   { name: 'CnEVPost', subCategory: 'tech_infra', url: 'https://cnevpost.com/feed/', maxItems: 3 },
@@ -238,6 +240,16 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'GenK', subCategory: 'vn_tech', url: 'https://genk.vn/rss/home.rss', maxItems: 5 },
   { name: 'GenK Trung Quốc', subCategory: 'vn_tech', url: GENK_CHINA_URL, maxItems: 4 },
   { name: 'Quantrimang', subCategory: 'vn_tech', url: 'https://quantrimang.com/rss', maxItems: 3 },
+  { name: 'Tinh tế YouTube', subCategory: 'vn_tech', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCyQobySFx_h9oFwsBV0KGdg', maxItems: 3 },
+  { name: 'Two Minute Papers', subCategory: 'ai', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCbfYPyITQ-7l4upoX8nvctg', maxItems: 2 },
+  { name: 'AI Explained', subCategory: 'ai', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCNJ1Ymd5yFuUPtn21xtRbbw', maxItems: 2 },
+  { name: 'Matthew Berman', subCategory: 'ai', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCawZsQWqfGSbCI5yjkdVkTA', maxItems: 2 },
+  { name: 'Latent Space YouTube', subCategory: 'ai', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCxBcwypKK-W3GHd_RZ9FZrQ', maxItems: 2 },
+  { name: 'AI Engineer', subCategory: 'ai', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCLKPca3kwwd-B59HNr-_lvA', maxItems: 2 },
+  { name: 'Fireship', subCategory: 'tech_infra', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCsBjURrPoezykLs9EqgamOA', maxItems: 2 },
+  { name: 'Anthropic YouTube', subCategory: 'ai', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCrDwWp7EBBv4NwvScIpBDOA', maxItems: 2 },
+  { name: 'OpenAI YouTube', subCategory: 'ai', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCXZCJLdBC09xxGZ6gcdrc6A', maxItems: 2 },
+  { name: 'Google DeepMind YouTube', subCategory: 'ai', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCP7jMXSY2xbc3KCAE0MHQ-A', maxItems: 2 },
   { name: 'Tinh tế', subCategory: 'vn_tech', url: 'https://tinhte.vn/rss', maxItems: 5 },
   { name: 'VietnamPlus Công nghệ', subCategory: 'vn_tech', url: 'https://www.vietnamplus.vn/rss/congnghe-212.rss', maxItems: 5 },
   { name: 'Tuổi Trẻ Công nghệ', subCategory: 'vn_tech', url: 'https://tuoitre.vn/rss/nhip-song-so.rss', maxItems: 5 },
