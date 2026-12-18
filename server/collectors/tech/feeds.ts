@@ -6,6 +6,13 @@ import type {
   TechSubCategory,
 } from '@shared/types';
 
+/** JSON roll (không có RSS còn sống); lid=2515 là mục Công nghệ. loadTechFeed đổi sang RSS rồi dùng lại parser. */
+export const SINA_TECH_ROLL_URL =
+  'https://feed.mix.sina.com.cn/api/roll/get?pageid=153&lid=2515&num=15&page=1';
+
+/** Instance RSSHub công cộng của bên thứ ba cho các trang TQ không mở RSS; chết thì chỉ mất các nguồn này, đổi URL ở đây. */
+const RSSHUB_URL = 'https://rsshub.rssforever.com';
+
 export interface TechFeedDefinition {
   name: string;
   subCategory: TechSubCategory;
@@ -43,6 +50,13 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'NVIDIA Newsroom', subCategory: 'ai', url: 'https://nvidianews.nvidia.com/rss.xml', maxItems: 3 },
   { name: 'Simon Willison AI', subCategory: 'ai', url: 'https://simonwillison.net/atom/everything/', maxItems: 3 },
   { name: 'MarkTechPost AI', subCategory: 'ai', url: 'https://www.marktechpost.com/feed/', maxItems: 3 },
+  { name: 'Import AI', subCategory: 'ai', url: 'https://importai.substack.com/feed', maxItems: 2 },
+  { name: 'Interconnects', subCategory: 'ai', url: 'https://www.interconnects.ai/feed', maxItems: 2 },
+  { name: 'Ahead of AI', subCategory: 'ai', url: 'https://magazine.sebastianraschka.com/feed', maxItems: 2 },
+  { name: 'Latent Space', subCategory: 'ai', url: 'https://www.latent.space/feed', maxItems: 2 },
+  { name: 'The Information', subCategory: 'ai', url: 'https://www.theinformation.com/feed', maxItems: 3 },
+  { name: 'The Decoder', subCategory: 'ai', url: 'https://the-decoder.com/feed/', maxItems: 3 },
+  { name: 'TLDR AI', subCategory: 'ai', url: 'https://tldr.tech/api/rss/ai', maxItems: 2 },
   {
     name: 'ArXiv CS.AI & LLM',
     subCategory: 'ai',
@@ -132,6 +146,7 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'Ars Technica', subCategory: 'tech_infra', url: 'https://feeds.arstechnica.com/arstechnica/index', maxItems: 4 },
   { name: 'The Verge', subCategory: 'tech_infra', url: 'https://www.theverge.com/rss/index.xml', maxItems: 3 },
   { name: 'MIT Tech Review', subCategory: 'tech_infra', url: 'https://www.technologyreview.com/feed/', maxItems: 3 },
+  { name: 'IEEE Spectrum', subCategory: 'tech_infra', url: 'https://spectrum.ieee.org/feeds/feed.rss', maxItems: 3 },
   { name: 'Nature Technology', subCategory: 'tech_infra', url: 'https://www.nature.com/subjects/technology/nature.rss', maxItems: 3 },
   { name: 'TechCrunch', subCategory: 'tech_infra', url: 'https://techcrunch.com/feed/', maxItems: 3 },
   { name: 'Wired', subCategory: 'tech_infra', url: 'https://www.wired.com/feed/rss', maxItems: 3 },
@@ -147,6 +162,30 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'Product Hunt', subCategory: 'tech_infra', url: 'https://www.producthunt.com/feed', maxItems: 2 },
   { name: 'Crunchbase Startups', subCategory: 'tech_infra', url: 'https://news.crunchbase.com/feed/', maxItems: 3 },
   { name: 'Tech in Asia', subCategory: 'tech_infra', url: 'https://www.techinasia.com/feed', maxItems: 3 },
+  { name: 'SCMP China Tech', subCategory: 'tech_infra', url: 'https://www.scmp.com/rss/36/feed', maxItems: 3 },
+  { name: 'TechNode', subCategory: 'tech_infra', url: 'https://technode.com/feed/', maxItems: 3 },
+  { name: 'IT之家', subCategory: 'tech_infra', url: 'https://www.ithome.com/rss/', maxItems: 3 },
+  { name: 'QbitAI 量子位', subCategory: 'ai', url: 'https://www.qbitai.com/feed', maxItems: 3 },
+  { name: 'Sina Tech 新浪科技', subCategory: 'tech_infra', url: SINA_TECH_ROLL_URL, maxItems: 4 },
+  { name: 'Pandaily', subCategory: 'tech_infra', url: 'https://pandaily.com/feed/', maxItems: 3 },
+  { name: '36氪', subCategory: 'tech_infra', url: 'https://www.36kr.com/feed-article', maxItems: 3 },
+  { name: 'OSChina 开源中国', subCategory: 'tech_infra', url: 'https://www.oschina.net/news/rss', maxItems: 2 },
+  { name: 'iThome Đài Loan', subCategory: 'tech_infra', url: 'https://www.ithome.com.tw/rss.xml', maxItems: 3 },
+  { name: '36氪 快讯', subCategory: 'tech_infra', url: `${RSSHUB_URL}/36kr/newsflashes`, maxItems: 4 },
+  { name: '虎嗅 Huxiu', subCategory: 'tech_infra', url: `${RSSHUB_URL}/huxiu/article`, maxItems: 3 },
+  { name: '财新 Caixin', subCategory: 'tech_infra', url: `${RSSHUB_URL}/caixin/latest`, maxItems: 2 },
+  { name: 'Sinocism', subCategory: 'tech_infra', url: 'https://www.sinocism.com/feed', maxItems: 2 },
+  { name: 'ifanr 爱范儿', subCategory: 'tech_infra', url: 'https://www.ifanr.com/feed', maxItems: 3 },
+  { name: '雷峰网 Leiphone', subCategory: 'ai', url: 'https://www.leiphone.com/feed', maxItems: 3 },
+  { name: 'Solidot', subCategory: 'tech_infra', url: 'https://www.solidot.org/index.rss', maxItems: 3 },
+  { name: '晚点 LatePost', subCategory: 'tech_infra', url: 'https://rsshub.liumingye.cn/latepost', maxItems: 3 },
+  { name: 'DIGITIMES', subCategory: 'tech_infra', url: 'https://www.digitimes.com/rss/daily.xml', maxItems: 3 },
+  { name: 'CnEVPost', subCategory: 'tech_infra', url: 'https://cnevpost.com/feed/', maxItems: 3 },
+  { name: 'CarNewsChina', subCategory: 'tech_infra', url: 'https://carnewschina.com/feed/', maxItems: 2 },
+  { name: '钛媒体 TMTPost', subCategory: 'tech_infra', url: 'https://www.tmtpost.com/rss.xml', maxItems: 3 },
+  { name: 'ChinaTalk', subCategory: 'tech_infra', url: 'https://www.chinatalk.media/feed', maxItems: 2 },
+  { name: 'Tech Buzz China', subCategory: 'tech_infra', url: 'https://techbuzzchina.substack.com/feed', maxItems: 2 },
+  { name: 'Rest of World China', subCategory: 'tech_infra', url: 'https://restofworld.org/series/china/feed/', maxItems: 2 },
   { name: 'Rest of World Tech', subCategory: 'tech_infra', url: 'https://restofworld.org/feed/latest/', maxItems: 3 },
 
   // 3b. Quantum computing & quantum information (plain RSS, each checked 200 without keys)
@@ -183,6 +222,7 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'VnExpress AI', subCategory: 'vn_tech', url: 'https://vnexpress.net/rss/ai.rss', maxItems: 5 },
   { name: 'VnExpress KH-CN', subCategory: 'vn_tech', url: 'https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss', maxItems: 5 },
   { name: 'GenK', subCategory: 'vn_tech', url: 'https://genk.vn/rss/home.rss', maxItems: 5 },
+  { name: 'Tinh tế', subCategory: 'vn_tech', url: 'https://tinhte.vn/rss', maxItems: 5 },
   { name: 'VietnamPlus Công nghệ', subCategory: 'vn_tech', url: 'https://www.vietnamplus.vn/rss/congnghe-212.rss', maxItems: 5 },
   { name: 'Tuổi Trẻ Công nghệ', subCategory: 'vn_tech', url: 'https://tuoitre.vn/rss/nhip-song-so.rss', maxItems: 5 },
   { name: 'Thanh Niên Công nghệ', subCategory: 'vn_tech', url: 'https://thanhnien.vn/rss/cong-nghe.rss', maxItems: 5 },
