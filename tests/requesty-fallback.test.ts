@@ -31,17 +31,24 @@ describe('callGroqChatCompletion free fallback', () => {
 });
 
 describe('load spreading', () => {
-  it('sends the call to the model with the least tokens used today', async () => {
+  it('tries the Groq model with the least tokens used today first, Requesty only after Groq', async () => {
     const { recordUsage } = await import('../server/lib/groq-budget');
     vi.stubEnv('GROQ_API_KEY', 'gsk-test');
     vi.stubEnv('GEMINI_API_KEY', '');
     vi.stubEnv('REQUESTY_API_KEY', 'rqsty-test');
-    for (const m of ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']) recordUsage(m, 50_000);
-    const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify({ choices: [{ message: { content: 'Trả lời đủ dài để được chấp nhận.' } }] }), { status: 200 }),
-    );
+    recordUsage('qwen/qwen3.8-27b', 90_000);
+    recordUsage('openai/gpt-oss-120b', 50_000);
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const model = JSON.parse(String(init.body)).model;
+      return model === 'openai/gpt-oss-20b'
+        ? new Response('{}', { status: 500 })
+        : new Response(JSON.stringify({ choices: [{ message: { content: 'Trả lời đủ dài để được chấp nhận.' } }] }), { status: 200 });
+    });
     vi.stubGlobal('fetch', fetchMock);
     const r = await callGroqChatCompletion([{ role: 'user', content: 'hi' }]);
-    expect(r?.provider).toBe('requesty');
+    const order = fetchMock.mock.calls.map((c) => JSON.parse(String((c as unknown as [string, RequestInit])[1].body)).model);
+    expect(order[0]).toBe('openai/gpt-oss-20b');
+    expect(r?.model).toBe('openai/gpt-oss-120b');
+    expect(order.some((m) => m.startsWith('google/') || m.startsWith('nvidia/'))).toBe(false);
   });
 });

@@ -54,7 +54,7 @@ export const GROQ_MODEL_CHAIN = [
 
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
-/** Free models on Requesty (cost 0 in its price list); shared with Groq models and ranked by quota used today; Gemini stays the last resort. They reason before answering. */
+/** Free models on Requesty (cost 0 in its price list); last resort after the Groq models, before Gemini. They are slow (6-35s) because they reason before answering. */
 const REQUESTY_CHAT_URL = 'https://router.requesty.ai/v1/chat/completions';
 /** Requesty allows about one request at a time on this account; a second one gets 429. */
 let requestyBusy = false;
@@ -131,8 +131,13 @@ export async function callGroqChatCompletion(
     ...(requestyKey ? REQUESTY_FREE_MODELS.map((model) => ({ provider: 'requesty' as const, model })) : []),
   ]
     .filter((c) => canUseModel(c.model, estimate, share) && !(c.provider === 'requesty' && requestyBusy))
-    // Spread the load: the model with the most free quota left goes first (stable, so ties keep the chain order).
-    .sort((a, b) => tokensUsedToday(a.model) - tokensUsedToday(b.model));
+    // Spread the load: the model with the least used quota goes first. Requesty's free models take 6-35s, so they only
+    // run after every Groq model has failed or is spent.
+    .sort(
+      (a, b) =>
+        Number(a.provider === 'requesty') - Number(b.provider === 'requesty') ||
+        tokensUsedToday(a.model) - tokensUsedToday(b.model),
+    );
 
   for (const { provider, model } of candidates) {
     if (provider === 'requesty') {
@@ -160,7 +165,7 @@ export async function callGroqChatCompletion(
           Authorization: `Bearer ${provider === 'groq-lpu' ? groqKey : requestyKey}`,
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(provider === 'groq-lpu' ? timeoutMs : Math.max(timeoutMs, 15_000)),
+        signal: AbortSignal.timeout(provider === 'groq-lpu' ? timeoutMs : Math.max(timeoutMs, 45_000)),
       });
       if (!resp.ok) {
         if (resp.status === 429) coolDownModel(model, Number(resp.headers.get('retry-after') ?? (provider === 'requesty' ? 10 : 60)));
