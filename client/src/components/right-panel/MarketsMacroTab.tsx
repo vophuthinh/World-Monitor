@@ -61,6 +61,7 @@ import { VietnamForecastSection } from './markets/VietnamForecastSection';
 import { VnNewsAlphaForecardSection } from './markets/VnNewsAlphaForecardSection';
 import { CryptoDerivativesSection } from './markets/CryptoDerivativesSection';
 import { WhatIfStressSimulatorSection } from './markets/WhatIfStressSimulatorSection';
+import { VnYieldCurveAndSbvBandSection } from './markets/VnYieldCurveAndSbvBandSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
 
 const LazyInteractiveChartSection = lazy(() =>
@@ -436,6 +437,14 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {/* WORKSPACE 3: Domestic Gold, FX, Retail Fuel & Global Commodities */}
       {workspace === 'gold_fx' && (
         <div className="space-y-3 @5xl:columns-2 @5xl:gap-3 @5xl:*:break-inside-avoid">
+          {(markets.vnYieldCurve || markets.vnSbvFxBand) && (
+            <div className="@5xl:col-span-2">
+              <VnYieldCurveAndSbvBandSection
+                yieldCurve={markets.vnYieldCurve}
+                sbvBand={markets.vnSbvFxBand}
+              />
+            </div>
+          )}
           {(markets.vnGold?.length ?? 0) > 0 && (
             <SectionSurface>
               <VnGoldSection markets={markets} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
@@ -483,6 +492,12 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             predictions={predictions}
             onPickSymbol={handlePickVnStock}
           />
+          {(markets.vnYieldCurve || markets.vnSbvFxBand) && (
+            <VnYieldCurveAndSbvBandSection
+              yieldCurve={markets.vnYieldCurve}
+              sbvBand={markets.vnSbvFxBand}
+            />
+          )}
           {activeMacroReport && (
             <MacroHealthSection
               activeMacroReport={activeMacroReport}
@@ -620,6 +635,12 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             </div>
           )}
           <div className="space-y-3 @5xl:columns-2 @5xl:gap-3 @5xl:*:break-inside-avoid">
+          {(markets.vnYieldCurve || markets.vnSbvFxBand) && (
+            <VnYieldCurveAndSbvBandSection
+              yieldCurve={markets.vnYieldCurve}
+              sbvBand={markets.vnSbvFxBand}
+            />
+          )}
           {activeMacroReport && (
             <MacroHealthSection
               activeMacroReport={activeMacroReport}
@@ -747,6 +768,15 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             </FoldedSection>
           )}
 
+          {(markets.vnYieldCurve || markets.vnSbvFxBand) && (
+            <FoldedSection title="Đường cong lợi suất TPCP Việt Nam & Trần tỷ giá trung tâm NHNN (±5%)">
+              <VnYieldCurveAndSbvBandSection
+                yieldCurve={markets.vnYieldCurve}
+                sbvBand={markets.vnSbvFxBand}
+                embedded
+              />
+            </FoldedSection>
+          )}
           {(markets.vnGold?.length ?? 0) > 0 && (
             <FoldedSection title="Vàng trong nước">
               <VnGoldSection markets={markets} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />

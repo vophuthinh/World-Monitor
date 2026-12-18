@@ -685,6 +685,12 @@ export function createApp(
         macro,
         vnGold: rawMarkets?.vnGold ?? [],
         ...(rawMarkets?.vnFuel ? { vnFuel: rawMarkets.vnFuel } : {}),
+        ...(rawMarkets?.usCrudeInventory ? { usCrudeInventory: rawMarkets.usCrudeInventory } : {}),
+        ...(rawMarkets?.vnYieldCurve ? { vnYieldCurve: rawMarkets.vnYieldCurve } : {}),
+        ...(rawMarkets?.vnSbvFxBand ? { vnSbvFxBand: rawMarkets.vnSbvFxBand } : {}),
+        ...(rawMarkets?.vnCorporateCalendar
+          ? { vnCorporateCalendar: rawMarkets.vnCorporateCalendar }
+          : {}),
         vn30: rawMarkets?.vn30 ?? [],
         ...(rawMarkets?.hoseMicrostructure ? { hoseMicrostructure: rawMarkets.hoseMicrostructure } : {}),
         ...(rawMarkets?.cryptoDerivatives ? { cryptoDerivatives: rawMarkets.cryptoDerivatives } : {}),
@@ -767,6 +773,11 @@ export function createApp(
       fearGreed: rawMarkets?.fearGreed ?? null,
       vnGold: rawMarkets?.vnGold ?? [],
       ...(rawMarkets?.vnFuel ? { vnFuel: rawMarkets.vnFuel } : {}),
+      ...(rawMarkets?.vnYieldCurve ? { vnYieldCurve: rawMarkets.vnYieldCurve } : {}),
+      ...(rawMarkets?.vnSbvFxBand ? { vnSbvFxBand: rawMarkets.vnSbvFxBand } : {}),
+      ...(rawMarkets?.vnCorporateCalendar
+        ? { vnCorporateCalendar: rawMarkets.vnCorporateCalendar }
+        : {}),
       vn30: rawMarkets?.vn30 ?? [],
       ...(rawMarkets?.hoseMicrostructure ? { hoseMicrostructure: rawMarkets.hoseMicrostructure } : {}),
       ...(rawMarkets?.cryptoDerivatives ? { cryptoDerivatives: rawMarkets.cryptoDerivatives } : {}),
