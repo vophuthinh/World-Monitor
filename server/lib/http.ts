@@ -126,7 +126,8 @@ export function guardedLookup(
   });
 }
 
-const guardedAgent = new Agent({ connect: { lookup: guardedLookup } });
+// Node's default 250 ms per address is shorter than the RTT to China, so every attempt aborted.
+const guardedAgent = new Agent({ connect: { lookup: guardedLookup, autoSelectFamilyAttemptTimeout: 2_000 } });
 
 export function sanitizeHttpUrl(raw: unknown, baseOrigin?: string): string | undefined {
   if (typeof raw !== 'string') return undefined;
