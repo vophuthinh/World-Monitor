@@ -1002,7 +1002,7 @@ export interface AiSitrepSnapshot {
   headline: string;
   bullets: AiSitrepBullet[];
   forecastOutlooks?: AiSitrepForecastOutlook[];
-  provider: 'groq-lpu' | 'gemini' | 'deterministic';
+  provider: 'groq-lpu' | 'requesty' | 'gemini' | 'deterministic';
   model: string;
   latencyMs: number;
   generatedAt: number;
@@ -1011,7 +1011,7 @@ export interface AiSitrepSnapshot {
 export interface AiAskResponse {
   question: string;
   answer: string;
-  provider: 'groq-lpu' | 'gemini' | 'deterministic';
+  provider: 'groq-lpu' | 'requesty' | 'gemini' | 'deterministic';
   model: string;
   latencyMs: number;
   answeredAt: number;
