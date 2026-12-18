@@ -272,7 +272,7 @@ export function parseTechFeedXml(
   const isYouTubeFeed = feed.url.includes('youtube.com/feeds/videos.xml');
   const scanCap = isMsLearnSearchRss ? 60 : feed.subCategory === 'microsoft' ? limit + 8 : limit;
   const parsed = xmlParser.parse(truncateLargeRssOrAtomXml(xml, scanCap + 4)) as Record<string, any>;
-  const rawEntries = parsed?.rss?.channel?.item ?? parsed?.feed?.entry ?? [];
+  const rawEntries = parsed?.rss?.channel?.item ?? parsed?.feed?.entry ?? parsed?.['rdf:RDF']?.item ?? [];
   const entries = Array.isArray(rawEntries) ? rawEntries : rawEntries ? [rawEntries] : [];
   const isGoogleSiteFeed = feed.url.includes('news.google.com/rss/');
   const scanPool = entries.slice(0, scanCap);
@@ -303,7 +303,7 @@ export function parseTechFeedXml(
     const isVnDayFirstFeed =
       (feed.subCategory === 'vn_tech' || /[?&]hl=vi\b/i.test(feed.url)) &&
       !/tuoitre\.vn/i.test(feed.url);
-    const rawDate = cleanNodeText(entry?.pubDate ?? entry?.published ?? entry?.updated);
+    const rawDate = cleanNodeText(entry?.pubDate ?? entry?.published ?? entry?.updated ?? entry?.['dc:date']);
     const parsedTs = rawDate ? parseFeedDate(rawDate, { preferDayFirst: isVnDayFirstFeed }) : Number.NaN;
     if (isMsLearnSearchRss && !Number.isFinite(parsedTs)) continue;
     // Deduplicate companion "Video: <Same Title>" posts within MVP blogs so every slot holds a distinct topic

@@ -163,7 +163,6 @@ export const TECH_CYBER_FEEDS: readonly TechFeedDefinition[] = [
   { name: 'Lobsters Dev', subCategory: 'tech_infra', url: 'https://lobste.rs/rss', maxItems: 3 },
   { name: 'DEV Community', subCategory: 'tech_infra', url: 'https://dev.to/feed', maxItems: 2 },
   { name: 'Product Hunt', subCategory: 'tech_infra', url: 'https://www.producthunt.com/feed', maxItems: 2 },
-  { name: 'Hacker News (100+ điểm)', subCategory: 'tech_infra', url: 'https://hnrss.org/frontpage?points=100', maxItems: 3 },
   { name: 'Slashdot', subCategory: 'tech_infra', url: 'https://rss.slashdot.org/Slashdot/slashdotMain', maxItems: 2 },
   { name: 'Platformer', subCategory: 'tech_infra', url: 'https://www.platformer.news/rss/', maxItems: 2 },
   { name: '404 Media', subCategory: 'tech_infra', url: 'https://www.404media.co/rss/', maxItems: 2 },
