@@ -492,6 +492,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           <WhatIfStressSimulatorSection
             now={calendarNow}
             markets={markets}
+            baselineCompass={investmentCompass}
             portWatch={portWatch}
             vietnamEnv={vietnamEnv}
             news={news}
@@ -706,6 +707,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             <WhatIfStressSimulatorSection
               now={calendarNow}
               markets={markets}
+              baselineCompass={investmentCompass}
               portWatch={portWatch}
               vietnamEnv={vietnamEnv}
               news={news}

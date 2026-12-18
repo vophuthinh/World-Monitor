@@ -347,7 +347,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           <a onClick={(e) => handleSectionJump(e, 'intel-cloud')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-amber-300 hover:border-amber-500/45 hover:text-amber-200" href="#intel-cloud">Chủ đề nóng</a>
           <a onClick={(e) => handleSectionJump(e, 'intel-briefing')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-sky-300 hover:border-sky-500/45 hover:text-sky-200" href="#intel-briefing">Bản tin AI</a>
           <a onClick={(e) => handleSectionJump(e, 'intel-region')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-emerald-300 hover:border-emerald-500/45 hover:text-emerald-200" href="#intel-region">Khu vực &amp; thời tiết</a>
-          <a onClick={(e) => handleSectionJump(e, 'intel-track-record')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-cyan-300 hover:border-cyan-500/45 hover:text-cyan-200" href="#intel-track-record">Hậu kiểm dự báo</a>
           <a onClick={(e) => handleSectionJump(e, 'intel-feeds')} className="rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-teal-300 hover:border-teal-500/45 hover:text-teal-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
         </nav>
       </header>
@@ -362,9 +361,12 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         <KeywordCloudSection words={keywordCloud} onPick={handlePickCloudWord} loading={news.length === 0} />
       </div>
 
-      {/* 0. Groq LPU AI Executive Sitrep & Interactive "Ask Monitor" Copilot */}
-      <div id="intel-briefing" className="scroll-mt-3">
+      {/* 0. Groq LPU AI Executive Sitrep & Interactive "Ask Monitor" Copilot + Forecast Track-Record */}
+      <div id="intel-briefing" className="space-y-3 scroll-mt-3">
         <AiSitrepCopilotSection effectiveSitrep={effectiveSitrep} sitrepRefreshing={sitrepRefreshing} sitrepError={sitrepError} refreshAiSitrep={refreshAiSitrep} askInput={askInput} setAskInput={setAskInput} askLoading={askLoading} askError={askError} askReply={askReply} setAskReply={setAskReply} submitAiQuestion={submitAiQuestion} />
+        {forecastVerification && forecastVerification.totalRecorded > 0 && (
+          <ForecastTrackRecordSection verification={forecastVerification} />
+        )}
       </div>
 
       {/* 1. 72h Corridor & Hazard Escalation Forecard + AI Strategic Theater Posture */}
@@ -391,12 +393,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           refreshingIds={refreshingIds}
         />
       </div>
-
-      {forecastVerification && forecastVerification.totalRecorded > 0 && (
-        <div id="intel-track-record" className="scroll-mt-3">
-          <ForecastTrackRecordSection verification={forecastVerification} />
-        </div>
-      )}
 
       {/* 1b. News grouped by watched countries + Vietnam Marine Weather & NCHMF Storm Alerts */}
       <Suspense fallback={null}>

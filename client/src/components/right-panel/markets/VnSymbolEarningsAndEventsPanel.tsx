@@ -64,7 +64,13 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
       })
       .then((payload) => {
         if (ctrl.signal.aborted) return;
-        if (payload && payload.symbol === upper) {
+        if (
+          payload &&
+          payload.symbol === upper &&
+          Array.isArray(payload.financials) &&
+          Array.isArray(payload.events) &&
+          Array.isArray(payload.insiderDeals)
+        ) {
           clientSymbolIntelCache.set(upper, { at: Date.now(), data: payload });
           setIntel(payload);
         } else {

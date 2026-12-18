@@ -9,6 +9,7 @@ import {
   Warning,
 } from '@phosphor-icons/react';
 import type {
+  InvestmentCompassReport,
   MarketSnapshot,
   NewsItem,
   PortWatchSnapshot,
@@ -28,6 +29,7 @@ import {
 export interface WhatIfStressSimulatorSectionProps {
   now?: number;
   markets: MarketSnapshot;
+  baselineCompass?: InvestmentCompassReport | null;
   portWatch?: PortWatchSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
   news?: readonly NewsItem[];
@@ -46,6 +48,7 @@ function formatSigned(val: number, decimals = 2, suffix = ''): string {
 export const WhatIfStressSimulatorSection = memo(function WhatIfStressSimulatorSection({
   now,
   markets,
+  baselineCompass,
   portWatch,
   vietnamEnv,
   news,
@@ -54,7 +57,24 @@ export const WhatIfStressSimulatorSection = memo(function WhatIfStressSimulatorS
   onPickSymbol,
   embedded = false,
 }: WhatIfStressSimulatorSectionProps) {
-  const defaults = useMemo(() => buildDefaultWhatIfInputs(markets), [markets]);
+  const brentQuotePrice = markets.quotes.find((q) => q.symbol === 'Brent Crude')?.price;
+  const wtiQuotePrice = markets.quotes.find((q) => q.symbol === 'WTI Crude')?.price;
+  const usdVndQuotePrice = markets.quotes.find((q) => q.symbol === 'USD/VND')?.price;
+
+  // Ignore 1.5s BTC/ETH/PAXG streaming price ticks so macro simulation never re-runs unnecessarily
+  const defaults = useMemo(
+    () => buildDefaultWhatIfInputs(markets),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      markets.updatedAt,
+      markets.vnFuel,
+      markets.vnMacroPulse,
+      markets.vnSbvFxBand,
+      brentQuotePrice,
+      wtiQuotePrice,
+      usdVndQuotePrice,
+    ],
+  );
   const [activePresetId, setActivePresetId] = useState<string>('baseline');
   const [customInputs, setCustomInputs] = useState<WhatIfStressInputs | null>(null);
 
@@ -93,8 +113,30 @@ export const WhatIfStressSimulatorSection = memo(function WhatIfStressSimulatorS
         news,
         signalIntel,
         predictions,
+        ...(baselineCompass !== undefined
+          ? { precomputedBaselineCompass: baselineCompass }
+          : {}),
       }),
-    [effectiveInputs, now, markets, portWatch, vietnamEnv, news, signalIntel, predictions],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      effectiveInputs,
+      now,
+      markets.updatedAt,
+      markets.vnFuel,
+      markets.vnMacroPulse,
+      markets.vnSbvFxBand,
+      markets.fred,
+      markets.macro,
+      brentQuotePrice,
+      wtiQuotePrice,
+      usdVndQuotePrice,
+      baselineCompass,
+      portWatch,
+      vietnamEnv,
+      news,
+      signalIntel,
+      predictions,
+    ],
   );
 
   const wrapperClass = embedded

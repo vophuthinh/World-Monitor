@@ -1,4 +1,5 @@
 import type {
+  InvestmentCompassReport,
   InvestmentStance,
   MarketSnapshot,
   NewsItem,
@@ -78,6 +79,7 @@ export interface WhatIfSimulationContext {
   news?: readonly NewsItem[];
   signalIntel?: WorkstationSignalSnapshot | null;
   predictions?: readonly PredictionItem[];
+  precomputedBaselineCompass?: InvestmentCompassReport | null;
 }
 
 const CORRIDOR_META: Record<
@@ -440,7 +442,10 @@ export function runWhatIfMacroStressSimulation(
     signalIntel: ctx.signalIntel,
     predictions: ctx.predictions,
   });
-  const baselineCompass = evaluateInvestmentCompass(baseMarkets, ctx.predictions, now);
+  const baselineCompass =
+    ctx.precomputedBaselineCompass !== undefined
+      ? ctx.precomputedBaselineCompass
+      : evaluateInvestmentCompass(baseMarkets, ctx.predictions, now);
 
   if (!isStressed) {
     const groups = selectImpactedSectorsAndTickers({
