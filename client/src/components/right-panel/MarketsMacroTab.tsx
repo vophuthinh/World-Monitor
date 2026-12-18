@@ -60,6 +60,7 @@ import { QuantRiskSection } from './markets/QuantRiskSection';
 import { VietnamForecastSection } from './markets/VietnamForecastSection';
 import { VnNewsAlphaForecardSection } from './markets/VnNewsAlphaForecardSection';
 import { CryptoDerivativesSection } from './markets/CryptoDerivativesSection';
+import { WhatIfStressSimulatorSection } from './markets/WhatIfStressSimulatorSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
 
 const LazyInteractiveChartSection = lazy(() =>
@@ -144,6 +145,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   }, [jumpStockPayload, onConsumeStockJump]);
 
   const handlePickVnStock = useCallback((symbol: string) => {
+    setWorkspace((prev) => (prev === 'overview' || prev === 'vn_stocks' ? prev : 'vn_stocks'));
     setLocalTickerReq((prev) => ({ symbol, seq: (prev?.seq ?? 0) + 1 }));
     chartAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
   }, []);
@@ -471,6 +473,16 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             predictions={predictions}
             translateVi={translateVi}
           />
+          <WhatIfStressSimulatorSection
+            now={calendarNow}
+            markets={markets}
+            portWatch={portWatch}
+            vietnamEnv={vietnamEnv}
+            news={news}
+            signalIntel={signalIntel}
+            predictions={predictions}
+            onPickSymbol={handlePickVnStock}
+          />
           {activeMacroReport && (
             <MacroHealthSection
               activeMacroReport={activeMacroReport}
@@ -662,6 +674,19 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               />
             </FoldedSection>
           )}
+          <FoldedSection title="Bàn giả lập cú sốc What-If (Dầu Brent · Eo biển · Tỷ giá · Lãi suất)">
+            <WhatIfStressSimulatorSection
+              now={calendarNow}
+              markets={markets}
+              portWatch={portWatch}
+              vietnamEnv={vietnamEnv}
+              news={news}
+              signalIntel={signalIntel}
+              predictions={predictions}
+              onPickSymbol={handlePickVnStock}
+              embedded
+            />
+          </FoldedSection>
           {forecastVerification && forecastVerification.totalRecorded > 0 && (
             <FoldedSection title="Bảng điểm minh bạch hậu kiểm dự báo (MAE & Brier)">
               <ForecastTrackRecordSection verification={forecastVerification} embedded />
