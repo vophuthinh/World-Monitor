@@ -531,8 +531,8 @@ export function VietnamEnvSection({
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="font-semibold">{dam.name}</span>
                           {dam.isSpilling && (
-                            <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1 py-0.2 font-mono text-[11px] font-bold text-rose-200">
-                              {openGates > 0 ? `XẢ ${openGates} CỬA` : 'XẢ TRÀN'}
+                            <span className="whitespace-nowrap rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.5 font-sans text-xs font-semibold leading-none text-rose-200">
+                              {openGates > 0 ? `Xả ${openGates} cửa` : 'Xả tràn'}
                             </span>
                           )}
                         </div>
