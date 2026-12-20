@@ -1,7 +1,7 @@
 import type { HptItemCategory, HptSentiment } from '@shared/types';
 
 // HPT Tax Code & Headquarters (Khu Công nghệ cao TP.HCM — SHTP)
-export const HPT_TAX_CODE = '0301447436';
+export const HPT_TAX_CODE = '0301447426';
 export const HPT_HQ_LAT = 10.8411;
 export const HPT_HQ_LON = 106.8099;
 
@@ -13,7 +13,7 @@ export const CAFEF_HPT_EVENTS_URL =
 export const BAOMOI_HPT_SEARCH_URL =
   'https://baomoi.com/tim-kiem/C%C3%B4ng-ngh%E1%BB%87-Tin-h%E1%BB%8Dc-HPT.epi';
 export const REDDIT_HPT_SEARCH_URL =
-  'https://www.reddit.com/search.json?q=(%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22+OR+%22c%E1%BB%95+phi%E1%BA%BFu+HPT%22+OR+%22HSOC%22+OR+%220301447436%22)&sort=new&limit=20';
+  'https://www.reddit.com/search.json?q=(%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22+OR+%22c%E1%BB%95+phi%E1%BA%BFu+HPT%22+OR+%22HSOC%22+OR+%220301447426%22)&sort=new&limit=20';
 
 export interface ExternalRssFeedDef {
   name: string;
@@ -34,9 +34,9 @@ export const HPT_EXTERNAL_FEEDS: readonly ExternalRssFeedDef[] = [
     url: 'https://news.google.com/rss/search?q=%22HPT%22+(UPCOM+OR+%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc%22+OR+%22HPT+Vietnam%22)+when%3A14d&hl=vi&gl=VN&ceid=VN:vi',
   },
   {
-    name: 'Đấu thầu & Dự án (Báo Đấu thầu / MST 0301447436)',
+    name: 'Đấu thầu & Dự án (MuaSắmCông / Báo Đấu thầu / MST 0301447426)',
     defaultCategory: 'bidding_project',
-    url: 'https://news.google.com/rss/search?q=(%22HPT%22+OR+%220301447436%22)+(%22tr%C3%BAng+th%E1%BA%A7u%22+OR+%22g%C3%B3i+th%E1%BA%A7u%22+OR+%22%C4%91%E1%BA%A5u+th%E1%BA%A7u%22+OR+%22l%E1%BB%B1a+ch%E1%BB%8Dn+nh%C3%A0+th%E1%BA%A7u%22+OR+site:baodauthau.vn)+(%22c%C3%B4ng+ngh%E1%BB%87%22+OR+%22tin+h%E1%BB%8Dc%22+OR+%22ng%C3%A2n+h%C3%A0ng%22+OR+%22an+to%C3%A0n+th%C3%B4ng+tin%22)&hl=vi&gl=VN&ceid=VN:vi',
+    url: 'https://news.google.com/rss/search?q=(%22HPT%22+OR+%220301447426%22)+(%22tr%C3%BAng+th%E1%BA%A7u%22+OR+%22g%C3%B3i+th%E1%BA%A7u%22+OR+%22%C4%91%E1%BA%A5u+th%E1%BA%A7u%22+OR+%22l%E1%BB%B1a+ch%E1%BB%8Dn+nh%C3%A0+th%E1%BA%A7u%22+OR+site:baodauthau.vn+OR+site:muasamcong.mof.gov.vn)+(%22c%C3%B4ng+ngh%E1%BB%87%22+OR+%22tin+h%E1%BB%8Dc%22+OR+%22ng%C3%A2n+h%C3%A0ng%22+OR+%22an+to%C3%A0n+th%C3%B4ng+tin%22)&hl=vi&gl=VN&ceid=VN:vi',
   },
   {
     name: 'Báo CNTT · Chuyển đổi số · Hiệp hội VINASA/VNISA/NCA',
@@ -64,34 +64,34 @@ export const HPT_EXTERNAL_FEEDS: readonly ExternalRssFeedDef[] = [
     url: 'https://www.bing.com/news/search?q=%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22&format=rss&mkt=vi-VN',
   },
   {
-    name: 'Pháp lý · Thuế · Sở hữu trí tuệ (MST 0301447436)',
+    name: 'Pháp lý · Thuế · Sở hữu trí tuệ (MST 0301447426)',
     defaultCategory: 'press_social',
-    url: 'https://news.google.com/rss/search?q=(%220301447436%22+OR+%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22)+(%22thu%E1%BA%BF%22+OR+%22s%E1%BB%9F+h%E1%BB%AFu+tr%C3%AD+tu%E1%BB%87%22+OR+%22ch%E1%BB%A9ng+nh%E1%BA%ADn%22+OR+%22t%C3%B2a+%C3%A1n%22+OR+%22%C4%91%C4%83ng+k%C3%BD+kinh+doanh%22+OR+%22k%C3%BD+k%E1%BA%BFt%22)&hl=vi&gl=VN&ceid=VN:vi',
+    url: 'https://news.google.com/rss/search?q=(%220301447426%22+OR+%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22)+(%22thu%E1%BA%BF%22+OR+%22s%E1%BB%9F+h%E1%BB%AFu+tr%C3%AD+tu%E1%BB%87%22+OR+%22ch%E1%BB%A9ng+nh%E1%BA%ADn%22+OR+%22t%C3%B2a+%C3%A1n%22+OR+%22%C4%91%C4%83ng+k%C3%BD+kinh+doanh%22+OR+%22k%C3%BD+k%E1%BA%BFt%22)&hl=vi&gl=VN&ceid=VN:vi',
   },
   {
     name: 'Facebook Công khai (Bài đăng bên thứ ba nhắc HPT)',
     defaultCategory: 'press_social',
-    url: 'https://news.google.com/rss/search?q=site:facebook.com+-site:facebook.com/HPTVietnamCorp+-site:facebook.com/LifeAtHPT+(%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22+OR+%22HPT+Cyber+Security%22+OR+%22c%C3%B4ng+ty+HPT%22+OR+%22c%E1%BB%95+phi%E1%BA%BFu+HPT%22+OR+%22HPT+Vietnam%22+OR+%220301447436%22)&hl=vi&gl=VN&ceid=VN:vi',
+    url: 'https://news.google.com/rss/search?q=site:facebook.com+-site:facebook.com/HPTVietnamCorp+-site:facebook.com/LifeAtHPT+(%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22+OR+%22HPT+Cyber+Security%22+OR+%22c%C3%B4ng+ty+HPT%22+OR+%22c%E1%BB%95+phi%E1%BA%BFu+HPT%22+OR+%22HPT+Vietnam%22+OR+%220301447426%22)&hl=vi&gl=VN&ceid=VN:vi',
   },
   {
     name: 'VSDC · HNX UPCoM (Lưu ký, Cổ tức & Chốt quyền HPT)',
     defaultCategory: 'exchange_filing',
-    url: 'https://news.google.com/rss/search?q=(site:vsd.vn+OR+site:hnx.vn)+(%22HPT%22+OR+%220301447436%22)&hl=vi&gl=VN&ceid=VN:vi',
+    url: 'https://news.google.com/rss/search?q=(site:vsd.vn+OR+site:hnx.vn)+(%22HPT%22+OR+%220301447426%22)&hl=vi&gl=VN&ceid=VN:vi',
   },
   {
     name: 'Vietstock · FireAnt · 24hMoney · Tin nhanh Chứng khoán',
     defaultCategory: 'exchange_filing',
-    url: 'https://news.google.com/rss/search?q=(site:vietstock.vn+OR+site:fireant.vn+OR+site:24hmoney.vn+OR+site:stockbiz.vn+OR+site:tinnhanhchungkhoan.vn+OR+site:nguoiquansat.vn)+(%22HPT%22+OR+%220301447436%22)&hl=vi&gl=VN&ceid=VN:vi',
+    url: 'https://news.google.com/rss/search?q=(site:vietstock.vn+OR+site:fireant.vn+OR+site:24hmoney.vn+OR+site:stockbiz.vn+OR+site:tinnhanhchungkhoan.vn+OR+site:nguoiquansat.vn)+(%22HPT%22+OR+%220301447426%22)&hl=vi&gl=VN&ceid=VN:vi',
   },
   {
     name: 'Báo Đầu Tư · Công Thương · Diễn đàn Doanh nghiệp · NLĐ',
     defaultCategory: 'it_press_partner',
-    url: 'https://news.google.com/rss/search?q=(site:baodautu.vn+OR+site:congthuong.vn+OR+site:diendandoanhnghiep.vn+OR+site:nld.com.vn+OR+site:tienphong.vn+OR+site:sggp.org.vn)+(%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22+OR+%22c%E1%BB%95+phi%E1%BA%BFu+HPT%22+OR+%220301447436%22)&hl=vi&gl=VN&ceid=VN:vi',
+    url: 'https://news.google.com/rss/search?q=(site:baodautu.vn+OR+site:congthuong.vn+OR+site:diendandoanhnghiep.vn+OR+site:nld.com.vn+OR+site:tienphong.vn+OR+site:sggp.org.vn)+(%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22+OR+%22c%E1%BB%95+phi%E1%BA%BFu+HPT%22+OR+%220301447426%22)&hl=vi&gl=VN&ceid=VN:vi',
   },
   {
     name: 'Thời báo Ngân hàng · Tạp chí Tài chính (Khối NH & Tài chính)',
     defaultCategory: 'bidding_project',
-    url: 'https://news.google.com/rss/search?q=(site:thoibaonganhang.vn+OR+site:tapchitaichinh.vn+OR+site:thitruongtaichinhtiente.vn)+(%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22+OR+%22HSOC%22+OR+%220301447436%22)&hl=vi&gl=VN&ceid=VN:vi',
+    url: 'https://news.google.com/rss/search?q=(site:thoibaonganhang.vn+OR+site:tapchitaichinh.vn+OR+site:thitruongtaichinhtiente.vn)+(%22C%C3%B4ng+ngh%E1%BB%87+Tin+h%E1%BB%8Dc+HPT%22+OR+%22HSOC%22+OR+%220301447426%22)&hl=vi&gl=VN&ceid=VN:vi',
   },
 ];
 
@@ -110,7 +110,7 @@ export const DEFAULT_HPT_TELEGRAM_CHANNELS: readonly string[] = [
 // 1. Strict HPT Context Filter + Self-Website & Recruitment Exclusion
 // ============================================================================
 
-export const HPT_WORD_OR_TAX_RE = /\b(HPT|HSOC|0301447436)\b/i;
+export const HPT_WORD_OR_TAX_RE = /\b(HPT|HSOC|0301447426)\b/i;
 
 export const HPT_RECRUITMENT_DOMAIN_RE =
   /(topcv\.vn|itviec\.com|vietnamworks\.com|careerviet\.vn|careerbuilder\.vn|careerlink\.vn|vieclam24h\.vn|timviecnhanh\.com|jobsgo\.vn|glints\.com|1900\.com\.vn|ybox\.vn|devwork\.vn|topdev\.vn|linkedin\.com\/jobs|indeed\.com|glassdoor\.com)/i;
@@ -128,6 +128,7 @@ export const HPT_STATIC_DIRECTORY_URL_RE = new RegExp(
     '(?:thuvienphapluat\\.vn\\/ma-so-thue|masothue\\.com|hosocongty\\.vn|thongtindoanhnghiep\\.co|dauthau\\.info|vnr500\\.vn\\/thong-tin-doanh-nghiep)\\/',
     'linkedin\\.com\\/in\\/',
     'dauthau\\.asia\\/businesslistings\\/',
+    'dauthau\\.bid\\/to-chuc\\/',
     'bsc\\.com\\.vn\\/[^?#]*\\bHPT\\/?$',
     '^https?:\\/\\/(?:www\\.|m\\.|web\\.)?(?:facebook\\.com|fb\\.com)\\/(?!(?:story|permalink|photo|watch)\\.php\\b|watch\\/|share\\/)[^/?#]+\\/?$',
   ].join('|'),
@@ -141,7 +142,7 @@ export const HPT_FALSE_POSITIVE_NOISE_RE =
   /(?:\b(?:hải phòng tourist|hai phong tourist|hypertension|pulmonary|hyperparathyroidism|high[- ]pressure turbine|blade inspection|bệnh nhân|huyết áp|phẫu thuật|y khoa|clinical study)\b|hptvietnam\.vn|\bhpt[\s-]*(?:cons|trans|logistics|land|travel|pharma|express)\b|(?:công\s+ty|ctcp|tập\s+đoàn)\s+(?:cổ\s+phần\s+|cp\s+)?(?:đầu\s+tư|xây\s+dựng|xây\s+lắp|vận\s+tải|giao\s+nhận|du\s+lịch|bất\s+động\s+sản|địa\s+ốc)(?:\s+(?:và|&|thương\s+mại|dịch\s+vụ|phát\s+triển))*\s+hpt\b|nongsanxuatkhau|ai\s+x-ray|showroom\s+(?:công\s+nghệ\s+)?ai\s*(?:và|&)\s*tự\s+động\s+hóa|công\s+ty\s+tnhh[^.|]{0,90}\bhpt\b|^\s*\d{10}\s*-\s*công\s+ty\b|(?:hpt\s+vietnam(?:\s+corporation)?|công\s+nghệ\s+tin\s+học\s+hpt)'s\s+post\b|công\s+ty[^|.-]{0,45}\bhpt\s*-\s*trang\s+chủ\b|\bhồ\s+sơ\s+(?:lãnh\s+đạo|doanh\s+nghiệp)\b|\bthông\s+tin\s+cá\s+nhân\b[^|]{0,50}\bhpt\b|\bgiá\s+cổ\s+phiếu\s+(?:ctcp|công\s+ty)[^|]{0,50}\bhôm\s+nay\b|^hpt\s*:\s*ctcp\s+dịch\s+vụ\s+công\s+nghệ\s+tin\s+học\s+hpt(?:\s*-\s*hpt\s+vietnam\s+corporation)?\s*$|^công\s+ty\s+(?:cổ\s+phần|cp)\s+dịch\s+vụ\s+công\s+nghệ\s+tin\s+học\s+hpt\s*$|^cổ\s+phiếu\s+hpt\s*-\s*bsc\b|công\s+nghệ\s+tin\s+học\s+hpt\s*-\s*hà\s+nội\s*-\s*hnx\b)/i;
 
 export const HPT_VALID_CONTEXT_RE =
-  /(0301447436|hpt\s+cyber|công nghệ|tin học|hạ tầng|chuyển đổi số|tích hợp hệ thống|an toàn thông tin|an ninh mạng|hiệp hội an ninh mạng|\bnca\b|bảo mật|soc\b|erp\b|cyber|ai\b|trí tuệ nhân tạo|điện toán|cloud|lượng tử|microsoft|ibm|netapp|cisco|oracle|fortinet|vnpt|vinasa|vnisa|sao khuê|thái hà|thực tập|môi trường làm việc|review\s+về\s+(?:cty|công\s+ty)\s+hpt|cổ phiếu|mã hpt|hpt\s*:|upcom|hnx|hose|ubck|chứng khoán|cổ tức|chốt quyền|đkcc|phát hành|cổ đông|hđqt|hội đồng quản trị|đhđcđ|nghị quyết|báo cáo tài chính|quản trị công ty|lợi nhuận|doanh thu|đấu thầu|trúng thầu|gói thầu|nhà thầu|ngô vi đồng|đinh hà duy linh)/i;
+  /(0301447426|hpt\s+cyber|công nghệ|tin học|hạ tầng|chuyển đổi số|tích hợp hệ thống|an toàn thông tin|an ninh mạng|hiệp hội an ninh mạng|\bnca\b|bảo mật|soc\b|erp\b|cyber|ai\b|trí tuệ nhân tạo|điện toán|cloud|lượng tử|microsoft|ibm|netapp|cisco|oracle|fortinet|vnpt|vinasa|vnisa|sao khuê|thái hà|thực tập|môi trường làm việc|review\s+về\s+(?:cty|công\s+ty)\s+hpt|cổ phiếu|mã hpt|hpt\s*:|upcom|hnx|hose|ubck|chứng khoán|cổ tức|chốt quyền|đkcc|phát hành|cổ đông|hđqt|hội đồng quản trị|đhđcđ|nghị quyết|báo cáo tài chính|quản trị công ty|lợi nhuận|doanh thu|đấu thầu|trúng thầu|gói thầu|nhà thầu|ngô vi đồng|đinh hà duy linh)/i;
 
 // Direct URL patterns for official/self-owned HPT accounts across Facebook, LinkedIn (/posts, /pulse, /company), Threads, and TikTok
 export const HPT_SELF_SOCIAL_URL_RE = new RegExp(
@@ -283,9 +284,9 @@ export function isAuthenticHptMention(
   if (matchedCustom) return true;
 
   if (!HPT_WORD_OR_TAX_RE.test(combined)) return false;
-  // If matched via 'HSOC' alone without 'HPT' or tax code '0301447436', require Vietnamese language or Vietnam mention to block foreign 'HSOC' acronyms (e.g. UK roofing / student societies)
+  // If matched via 'HSOC' alone without 'HPT' or tax code '0301447426', require Vietnamese language or Vietnam mention to block foreign 'HSOC' acronyms (e.g. UK roofing / student societies)
   if (
-    !/\b(HPT|0301447436)\b/i.test(combined) &&
+    !/\b(HPT|0301447426)\b/i.test(combined) &&
     !/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]|việt\s*nam|vietnam/i.test(
       combined,
     )
@@ -305,8 +306,8 @@ export function classifyHptExternalItem(
   const lower = `${title} ${snippet}`.toLowerCase();
   const hay = `${lower} ${source.toLowerCase()} ${url.toLowerCase()}`;
 
-  // 1. Public Procurement & Bidding (muasamcong / Báo Đấu thầu / Bank & Ministry contracts)
-  if (/gói thầu|đấu thầu|trúng thầu|mời thầu|nhà thầu|baodauthau|muasamcong|0301447436/.test(hay)) {
+  // 1. Public Procurement & Bidding (muasamcong / DauThau.bid / Báo Đấu thầu / Bank & Ministry contracts)
+  if (/gói thầu|đấu thầu|trúng thầu|mời thầu|nhà thầu|baodauthau|muasamcong|dauthau\.bid|0301447426/.test(hay)) {
     const lostBid =
       /thắng hpt|vượt hpt|trượt thầu|bị loại|hủy thầu|kiến nghị/.test(lower);
     const wonBid = /hpt trúng|liên danh.*hpt.*trúng|ký kết|chọn hpt|trúng nhiều gói thầu/.test(lower);

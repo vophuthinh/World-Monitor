@@ -8,6 +8,7 @@ import { dchartObservationTime, type VndDchartPayload } from './markets/vn-gold-
 import { maybeEnrichHptWithGroqSentiment } from './hpt/ai';
 import { getOptionalApifySocialMentions } from './hpt/apify-social';
 import { getHptCtBrandRadar } from './hpt/ct-radar';
+import { fetchPublicProcurementIntel, isAuthoritativeProcurementItem } from './hpt/public-procurement';
 import { NCA_VN_EVENTS_JSON_URL, NCA_VN_NEWS_JSON_URL } from './tech/feeds';
 import { BAOMOI_HPT_SEARCH_URL, CAFEF_HPT_EVENTS_URL, CAFEF_HPT_NEWS_URL, DEFAULT_HPT_TELEGRAM_CHANNELS, HPT_EXTERNAL_FEEDS, HPT_FALSE_POSITIVE_NOISE_RE, HPT_HQ_LAT, HPT_HQ_LON, HPT_RECRUITMENT_DOMAIN_RE, HPT_RECRUITMENT_NOISE_RE, HPT_STATIC_DIRECTORY_URL_RE, HPT_TAX_CODE, REDDIT_HPT_SEARCH_URL, SIMPLIZE_HPT_SUMMARY_URL, areSameHptStory, isHptSelfSocialPost } from './hpt/config';
 import { GoogleCseSearchPayload, MetaGraphPostsPayload, RedditSearchPayload, SearxngSearchPayload, SerperSearchPayload, SimplizeSummaryPayload, WORLD_BANK_VN_PROCUREMENT_URL, enrichTopDisclosuresWithPdfLinks, normalizeSimplizeHptSummary, normalizeWorldBankVnIctTenders, parseBaoMoiHptSearchHtml, parseCafeFHptDisclosuresHtml, parseGoogleCseHptSearchJson, parseHptExternalRss, parseMetaPageMentionsJson, parseNcaHptMentionsJson, parseRedditHptSearchJson, parseSearxngHptSearchJson, parseSerperHptSearchJson, parseTelegramPublicChannelHtml } from './hpt/sources';
@@ -15,6 +16,7 @@ import { GoogleCseSearchPayload, MetaGraphPostsPayload, RedditSearchPayload, Sea
 export * from './hpt/config';
 export * from './hpt/sources';
 export * from './hpt/ai';
+export * from './hpt/public-procurement';
 
 /**
  * Simplize's HPT valuation is frozen at end-2023 (old price, old share count), so market cap, P/B and
@@ -66,7 +68,7 @@ async function fetchHptUpcomStockAndFundamentals(
   ]);
 
   const simplize =
-    simpRes.status === 'fulfilled' ? normalizeSimplizeHptSummary(simpRes.value) : { taxCode: HPT_TAX_CODE as '0301447436' };
+    simpRes.status === 'fulfilled' ? normalizeSimplizeHptSummary(simpRes.value) : { taxCode: HPT_TAX_CODE as '0301447426' };
   const ratios = await fetchVndRatios('HPT').catch(() => new Map<string, DataCrossCheckSide>());
   const fundamentals = simplize ? applyHptValuation(simplize, ratios, now) : simplize;
 
@@ -231,9 +233,9 @@ function flattenSerperSlots(state: SerperDiskCacheState, freshAfter?: number): H
 }
 
 const SERPER_HPT_QUERIES: readonly string[] = [
-  '(site:facebook.com OR site:linkedin.com/posts OR site:linkedin.com/pulse OR site:threads.net OR site:tiktok.com) -site:facebook.com/HPTVietnamCorp -site:facebook.com/LifeAtHPT -site:linkedin.com/posts/hpt-vietnam-corporation ("Công nghệ Tin học HPT" OR "HPT Cyber Security" OR "cổ phiếu HPT" OR "0301447436")',
-  '(site:fireant.vn/bai-viet OR site:f319.com OR site:f247.com OR site:voz.vn OR site:tinhte.vn OR site:spiderum.com) ("cổ phiếu HPT" OR "Công nghệ Tin học HPT" OR "0301447436")',
-  '(site:baodautu.vn OR site:congthuong.vn OR site:diendandoanhnghiep.vn OR site:thoibaonganhang.vn OR site:baodauthau.vn) ("Công nghệ Tin học HPT" OR "cổ phiếu HPT" OR "0301447436")',
+  '(site:facebook.com OR site:linkedin.com/posts OR site:linkedin.com/pulse OR site:threads.net OR site:tiktok.com) -site:facebook.com/HPTVietnamCorp -site:facebook.com/LifeAtHPT -site:linkedin.com/posts/hpt-vietnam-corporation ("Công nghệ Tin học HPT" OR "HPT Cyber Security" OR "cổ phiếu HPT" OR "0301447426")',
+  '(site:fireant.vn/bai-viet OR site:f319.com OR site:f247.com OR site:voz.vn OR site:tinhte.vn OR site:spiderum.com) ("cổ phiếu HPT" OR "Công nghệ Tin học HPT" OR "0301447426")',
+  '(site:baodautu.vn OR site:congthuong.vn OR site:diendandoanhnghiep.vn OR site:thoibaonganhang.vn OR site:baodauthau.vn OR site:muasamcong.mof.gov.vn) ("Công nghệ Tin học HPT" OR "cổ phiếu HPT" OR "0301447426")',
 ];
 
 async function fetchOptionalSerperMentions(now: number): Promise<OptionalSearchResult> {
@@ -318,7 +320,7 @@ const SEARXNG_HPT_QUERIES: readonly string[] = [
   'site:facebook.com "Công nghệ Tin học HPT" -site:facebook.com/HPTVietnamCorp -site:facebook.com/LifeAtHPT',
   SEARXNG_GENERAL_QUERY,
   '(site:fireant.vn/bai-viet OR site:f319.com OR site:f247.com OR site:voz.vn OR site:tinhte.vn) ("cổ phiếu HPT" OR "Công nghệ Tin học HPT")',
-  '(site:baodautu.vn OR site:congthuong.vn OR site:diendandoanhnghiep.vn OR site:thoibaonganhang.vn) ("Công nghệ Tin học HPT" OR "0301447436")',
+  '(site:baodautu.vn OR site:congthuong.vn OR site:diendandoanhnghiep.vn OR site:thoibaonganhang.vn) ("Công nghệ Tin học HPT" OR "0301447426")',
 ];
 
 function flattenCachedSearxngItems(freshAfter?: number): HptCompanyItem[] {
@@ -384,7 +386,7 @@ async function fetchOptionalGoogleCseSocial(now: number): Promise<OptionalSearch
   }
 
   const query =
-    '(site:facebook.com OR site:linkedin.com/posts OR site:linkedin.com/pulse OR site:threads.net OR site:tiktok.com) -site:facebook.com/HPTVietnamCorp -site:linkedin.com/posts/hpt-vietnam-corporation ("Công nghệ Tin học HPT" OR "HPT Cyber Security" OR "0301447436")';
+    '(site:facebook.com OR site:linkedin.com/posts OR site:linkedin.com/pulse OR site:threads.net OR site:tiktok.com) -site:facebook.com/HPTVietnamCorp -site:linkedin.com/posts/hpt-vietnam-corporation ("Công nghệ Tin học HPT" OR "HPT Cyber Security" OR "0301447426")';
   const url = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(apiKey)}&cx=${encodeURIComponent(cx)}&q=${encodeURIComponent(query)}&num=10&dateRestrict=m1`;
   lastGoogleCseFetchAt = now;
   try {
@@ -456,11 +458,13 @@ function scoreHptSourceAuthority(item: HptCompanyItem): number {
   let score = 0;
   if (item.category === 'exchange_filing' && item.source.includes('HNX')) score += 50;
   else if (item.category === 'exchange_filing') score += 30;
+  else if (isAuthoritativeProcurementItem(item)) score += 38;
   else if (item.category === 'bidding_project') score += 25;
   if (!isWrappedRedirectUrl(item.url)) score += 20;
   if (!isTruncatedTitle(item.title)) score += 10;
   if (item.dateLabel !== 'Không rõ ngày') score += 8;
   if (item.pdfUrl) score += 15;
+  if (item.muasamcongUrl) score += 10;
   if (!/báo\s+mới/i.test(item.source)) score += 4;
   return score;
 }
@@ -526,6 +530,9 @@ export function mergeDuplicateHptItems(existing: HptCompanyItem, incoming: HptCo
   const preserveRunnerUpAi = Boolean(runnerUp.aiVerified && !winner.aiVerified);
   const mergedAiSummary = winner.aiSummary || runnerUp.aiSummary;
 
+  const mergedTbmtCode = winner.tbmtCode ?? runnerUp.tbmtCode;
+  const mergedMuasamcongUrl = winner.muasamcongUrl ?? runnerUp.muasamcongUrl;
+
   return {
     ...winner,
     category: mergedCategory,
@@ -536,6 +543,8 @@ export function mergeDuplicateHptItems(existing: HptCompanyItem, incoming: HptCo
     publishedAt: bestPublishedAt,
     dateLabel: bestDateLabel,
     pdfUrl: winner.pdfUrl ?? runnerUp.pdfUrl,
+    ...(mergedTbmtCode ? { tbmtCode: mergedTbmtCode } : {}),
+    ...(mergedMuasamcongUrl ? { muasamcongUrl: mergedMuasamcongUrl } : {}),
     sentiment: preserveRunnerUpAi ? runnerUp.sentiment : winner.sentiment,
     ...(winner.aiVerified || runnerUp.aiVerified ? { aiVerified: true } : {}),
     ...(mergedAiSummary !== undefined ? { aiSummary: mergedAiSummary } : {}),
@@ -589,7 +598,7 @@ export async function fetchHptCompanyIntelligence(
   const tgChannels = resolvePublicTelegramChannels();
   const apifySocial = getOptionalApifySocialMentions(now);
 
-  const [stockRes, cfNewsRes, cfEventsRes, baoMoiRes, redditRes, wbProcRes, ncaNewsRes, ncaEventsRes, serperRes, searxngRes, cseRes, metaRes, ...restResults] =
+  const [stockRes, cfNewsRes, cfEventsRes, baoMoiRes, redditRes, wbProcRes, publicProcRes, ncaNewsRes, ncaEventsRes, serperRes, searxngRes, cseRes, metaRes, ...restResults] =
     await Promise.allSettled([
       fetchHptUpcomStockAndFundamentals(now),
       fetchTextWithTimeout(CAFEF_HPT_NEWS_URL, {
@@ -619,6 +628,7 @@ export async function fetchHptCompanyIntelligence(
         retries: 0,
         userAgent: NAMED_APP_UA,
       }),
+      fetchPublicProcurementIntel(now, previous?.publicProcurement),
       fetchJsonWithTimeout<unknown>(NCA_VN_NEWS_JSON_URL, {
         timeoutMs: 6_500,
         retries: 0,
@@ -693,6 +703,23 @@ export async function fetchHptCompanyIntelligence(
       sourceCount += 1;
       rawCollected.push(...items);
       freshCollected.push(...items);
+    }
+  }
+  const publicProcurement =
+    publicProcRes.status === 'fulfilled'
+      ? publicProcRes.value.summary
+      : previous?.publicProcurement
+        ? { ...previous.publicProcurement, retained: true }
+        : undefined;
+  if (publicProcRes.status === 'fulfilled') {
+    if (publicProcRes.value.freshSourceHit) {
+      sourceCount += 1;
+    }
+    if (publicProcRes.value.hptItems.length > 0) {
+      rawCollected.push(...publicProcRes.value.hptItems);
+    }
+    if (publicProcRes.value.freshHptItems.length > 0) {
+      freshCollected.push(...publicProcRes.value.freshHptItems);
     }
   }
   if (ncaNewsRes.status === 'fulfilled' || ncaEventsRes.status === 'fulfilled') {
@@ -774,6 +801,7 @@ export async function fetchHptCompanyIntelligence(
     itemsRetained,
     aiSentimentEnabled: enriched.aiEnabled,
     ...(brandRadar ? { brandRadar } : {}),
+    ...(publicProcurement ? { publicProcurement } : {}),
     updatedAt: now,
   };
 }

@@ -698,8 +698,8 @@ function formatSearxngSourceLabel(url: string, engines?: string[], engine?: stri
   return `${host} (${suffix})`;
 }
 
-// Require explicit 'HPT' or tax code '0301447436' in the article title OR decoded URL slug so SearXNG never pulls tangential executive quotes, peer-table PDFs, or unrelated tickers
-const SEARXNG_TITLE_OR_SLUG_HPT_RE = /\b(hpt|0301447436)\b/i;
+// Require explicit 'HPT' or tax code '0301447426' in the article title OR decoded URL slug so SearXNG never pulls tangential executive quotes, peer-table PDFs, or unrelated tickers
+const SEARXNG_TITLE_OR_SLUG_HPT_RE = /\b(hpt|0301447426)\b/i;
 
 function safeDecodeUrlForMatch(rawUrl: string): string {
   try {
@@ -988,7 +988,7 @@ const APIFY_HPT_OFFICIAL_NAME_RE =
   /\b(?:hpt\s+vietnam(?:\s+corporation)?|công\s+ty\s+(?:cổ\s+phần\s+|cp\s+)?(?:dịch\s+vụ\s+)?công\s+nghệ\s+tin\s+học\s+hpt|công\s+nghệ\s+tin\s+học\s+hpt|life\s+at\s+hpt|hpt\s+cyber\s*security|hsoc\s+vietnam|tuyển\s+dụng\s+hpt)\b/i;
 // Require an explicit HPT corporate/stock/cyber phrase so open social posts about e.g. "Tin học đại cương + Hoá phân tích (HPT)" never pass
 const APIFY_HPT_CORPORATE_ANCHOR_RE =
-  /(?:công\s+nghệ\s+tin\s+học\s+hpt|tin\s+học\s+hpt|dịch\s+vụ\s+cntt\s+hpt|(?:ctcp|công\s+ty|tập\s+đoàn|doanh\s+nghiệp|nhà\s+thầu|đối\s+tác)\s+(?:[^.,;\n]{0,40}\s+)?hpt\b|\bhpt\s+(?:vietnam|corp(?:oration)?|cyber(?:\s*security)?|jsc|upcom)\b|\b(?:cổ\s+phiếu|mã\s+ck|mã)\s+hpt\b|\bhsoc\b|\b0301447436\b|(?:ký\s+kết|hợp\s+tác|liên\s+danh|trúng\s+thầu|gói\s+thầu)[^.\n]{0,60}\bhpt\b|\bhpt\b[^.\n]{0,60}(?:ký\s+kết|hợp\s+tác|trúng\s+thầu))/i;
+  /(?:công\s+nghệ\s+tin\s+học\s+hpt|tin\s+học\s+hpt|dịch\s+vụ\s+cntt\s+hpt|(?:ctcp|công\s+ty|tập\s+đoàn|doanh\s+nghiệp|nhà\s+thầu|đối\s+tác)\s+(?:[^.,;\n]{0,40}\s+)?hpt\b|\bhpt\s+(?:vietnam|corp(?:oration)?|cyber(?:\s*security)?|jsc|upcom)\b|\b(?:cổ\s+phiếu|mã\s+ck|mã)\s+hpt\b|\bhsoc\b|\b0301447426\b|(?:ký\s+kết|hợp\s+tác|liên\s+danh|trúng\s+thầu|gói\s+thầu)[^.\n]{0,60}\bhpt\b|\bhpt\b[^.\n]{0,60}(?:ký\s+kết|hợp\s+tác|trúng\s+thầu))/i;
 
 function isApifyOfficialHptActor(actor: unknown): boolean {
   if (!actor) return false;

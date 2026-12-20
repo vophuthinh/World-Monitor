@@ -421,6 +421,7 @@ export function buildHptExecutiveForecard(
     (it) =>
       it.category === 'bidding_project' ||
       it.source === 'World Bank Procurement VN' ||
+      it.source === 'MuaSắmCông (Bộ Tài chính)' ||
       /đấu\s+thầu|trúng\s+thầu|gói\s+thầu|mời\s+thầu|muasamcong|world\s+bank/iu.test(
         `${it.title} ${it.source}`,
       ),
@@ -428,10 +429,21 @@ export function buildHptExecutiveForecard(
   if (tenderItems.length > 0) {
     const positiveTenders = tenderItems.filter((t) => t.sentiment === 'positive').length;
     siRaw += Math.min(48, tenderItems.length * 16 + positiveTenders * 6);
+    const mscCount = tenderItems.filter(
+      (t) =>
+        t.source.includes('MuaSắmCông') ||
+        Boolean(t.muasamcongUrl),
+    ).length;
     const wbCount = tenderItems.filter((t) => t.source === 'World Bank Procurement VN').length;
+    const srcBreakdown = [
+      mscCount > 0 ? `${mscCount} gói MuaSắmCông` : '',
+      wbCount > 0 ? `${wbCount} thông báo World Bank VN` : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
     siDrivers.push(
-      wbCount > 0
-        ? `${tenderItems.length} gói thầu CNTT/SI (gồm ${wbCount} thông báo World Bank VN)`
+      srcBreakdown
+        ? `${tenderItems.length} gói thầu CNTT/SI (${srcBreakdown})`
         : `${tenderItems.length} thông tin đấu thầu & triển khai tích hợp hệ thống`,
     );
     for (const t of tenderItems.slice(0, 2)) {
@@ -443,6 +455,25 @@ export function buildHptExecutiveForecard(
         kind: 'tender',
       });
     }
+  }
+
+  const openIctTenders = input.hptIntel?.publicProcurement?.openIctTenders ?? [];
+  const portalStats = input.hptIntel?.publicProcurement?.muasamcongStats ?? null;
+  if (openIctTenders.length > 0) {
+    siRaw += Math.min(14, openIctTenders.length * 3);
+    siDrivers.push(
+      `${openIctTenders.length} gói CNTT đang mời thầu trên MuaSắmCông${
+        portalStats?.totalBid ? ` (toàn hệ thống ${portalStats.totalBid.toLocaleString('en-US')} gói lũy kế)` : ''
+      }`,
+    );
+    const leadOpen = openIctTenders[0]!;
+    pushUniqueEvidence(siEvidence, {
+      id: `open-msc:${leadOpen.tbmtCode}`,
+      title: `[${leadOpen.tbmtCode}] ${leadOpen.title}`,
+      source: 'MuaSắmCông (Bộ Tài chính)',
+      url: leadOpen.muasamcongUrl,
+      kind: 'tender',
+    });
   }
 
   const siPolicies = policyItems.filter((p) =>
@@ -507,7 +538,7 @@ export function buildHptExecutiveForecard(
       driversVi:
         siDrivers.length > 0
           ? siDrivers
-          : ['Chưa ghi nhận gói thầu CNTT mới từ World Bank VN hoặc Báo Đấu Thầu'],
+          : ['Chưa ghi nhận gói thầu CNTT mới từ MuaSắmCông, World Bank VN hoặc Báo Đấu Thầu'],
       evidence: siEvidence,
     },
   ];

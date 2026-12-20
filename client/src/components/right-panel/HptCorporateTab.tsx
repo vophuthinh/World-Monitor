@@ -69,6 +69,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
   const [visibleLimit, setVisibleLimit] = useState(25);
   const [showAllVerifiedDomains, setShowAllVerifiedDomains] = useState(false);
   const [showAllLookalikes, setShowAllLookalikes] = useState(false);
+  const [showAllOpenTenders, setShowAllOpenTenders] = useState(false);
 
   const deferredHptQuery = useDeferredValue(hptQuery);
 
@@ -104,7 +105,10 @@ const HptCorporateTab = memo(function HptCorporateTab({
       ) {
         return false;
       }
-      if (matcher && !matcher(`${item.title} ${item.aiSummary ?? ''} ${item.source} ${item.badge}`)) {
+      if (
+        matcher &&
+        !matcher(`${item.title} ${item.tbmtCode ?? ''} ${item.aiSummary ?? ''} ${item.source} ${item.badge}`)
+      ) {
         return false;
       }
       return true;
@@ -124,7 +128,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
               Tin về HPT
             </h2>
             <span className="hidden font-mono text-xs text-slate-500 sm:inline">
-              MST 0301447436
+              MST 0301447426
             </span>
           </div>
 
@@ -400,11 +404,156 @@ const HptCorporateTab = memo(function HptCorporateTab({
               </details>
             )}
 
+          {hptIntel?.publicProcurement &&
+            (Boolean(hptIntel.publicProcurement.muasamcongStats) ||
+              hptIntel.publicProcurement.openIctTenders.length > 0) && (
+              <details className="border-t border-slate-800/85 pt-1.5 text-xs">
+                <summary className="flex cursor-pointer items-center justify-between gap-2 font-semibold text-slate-300">
+                  <span className="inline-flex items-center gap-1">
+                    <Buildings size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-300" />
+                    <span>
+                      Radar Đấu thầu Quốc gia (MuaSắmCông)
+                      {hptIntel.publicProcurement.retained && (
+                        <span className="text-amber-300"> · dữ liệu lưu từ chu kỳ trước</span>
+                      )}
+                    </span>
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 text-xs text-cyan-200 tabular-nums">
+                    {hptIntel.publicProcurement.openIctTenders.length > 0
+                      ? `${hptIntel.publicProcurement.openIctTenders.length} gói CNTT mở`
+                      : 'Thị trường thầu'}
+                  </span>
+                </summary>
+
+                <div className="mt-1.5 space-y-2 text-xs">
+                  {hptIntel.publicProcurement.muasamcongStats && (
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-emerald-500/25 bg-emerald-950/20 px-2 py-1.5 text-[11px] text-slate-300 tabular-nums">
+                      <span>
+                        <strong className="text-emerald-300">EGP Bộ Tài chính (lũy kế):</strong>{' '}
+                        {hptIntel.publicProcurement.muasamcongStats.totalBid !== undefined
+                          ? `${hptIntel.publicProcurement.muasamcongStats.totalBid.toLocaleString('en-US')} gói thầu`
+                          : '—'}
+                        {hptIntel.publicProcurement.muasamcongStats.totalValueBidDisplay
+                          ? ` · ${hptIntel.publicProcurement.muasamcongStats.totalValueBidDisplay}`
+                          : ''}
+                        {hptIntel.publicProcurement.muasamcongStats.onSchedulePct !== undefined
+                          ? ` · Đúng tiến độ ${hptIntel.publicProcurement.muasamcongStats.onSchedulePct}%`
+                          : ''}
+                      </span>
+                      {hptIntel.publicProcurement.muasamcongStats.totalViolateContractor !== undefined && (
+                        <span className="text-amber-200">
+                          Vi phạm: {hptIntel.publicProcurement.muasamcongStats.totalViolateContractor.toLocaleString('en-US')} NT
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-slate-400">
+                    <span className="flex flex-wrap items-center gap-1">
+                      <span>
+                        Nguồn: Hệ thống mạng đấu thầu quốc gia (Bộ Tài chính)
+                      </span>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <a
+                        href={safeHref(hptIntel.publicProcurement.muasamcongPortalUrl)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-0.5 rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                      >
+                        <span>Cổng MuaSắmCông</span>
+                        <ArrowSquareOut size={10} aria-hidden="true" />
+                      </a>
+                    </div>
+                  </div>
+
+                  {hptIntel.publicProcurement.openIctTenders.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="font-semibold text-slate-300">
+                        Gói thầu CNTT &amp; An toàn thông tin đang mời thầu:
+                      </div>
+                      <div className="divide-y divide-slate-800/80 rounded border border-slate-800 bg-[#0a1220]">
+                        {(showAllOpenTenders
+                          ? hptIntel.publicProcurement.openIctTenders
+                          : hptIntel.publicProcurement.openIctTenders.slice(0, 5)
+                        ).map((tender) => (
+                          <div key={tender.tbmtCode} className="space-y-1 px-2.5 py-2">
+                            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] tabular-nums">
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="rounded border border-slate-700 bg-slate-800/90 px-1 py-0.5 font-semibold text-cyan-200">
+                                  {tender.tbmtCode}
+                                </span>
+                                {tender.fitScore !== undefined && tender.fitScore >= 35 && (
+                                  <span
+                                    title={tender.fitReasons?.join(' · ')}
+                                    className={`rounded border px-1 py-0.5 font-semibold ${
+                                      tender.fitScore >= 60
+                                        ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                                        : 'border-cyan-500/40 bg-cyan-500/12 text-cyan-200'
+                                    }`}
+                                  >
+                                    {tender.fitScore >= 60 ? 'Phù hợp cao' : 'Phù hợp'} · {tender.fitScore}
+                                  </span>
+                                )}
+                                {tender.countdownLabel && (
+                                  <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 text-amber-200">
+                                    {tender.countdownLabel}
+                                  </span>
+                                )}
+                                {tender.bidFieldLabel && (
+                                  <span className="text-slate-400">{tender.bidFieldLabel}</span>
+                                )}
+                              </div>
+                              {tender.priceDisplay && (
+                                <span className="font-bold text-emerald-300">{tender.priceDisplay}</span>
+                              )}
+                            </div>
+
+                            <a
+                              href={safeHref(tender.muasamcongUrl)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block font-sans text-xs font-semibold leading-snug text-slate-100 hover:text-cyan-300"
+                            >
+                              {tender.title}
+                            </a>
+                            {tender.fitReasons && tender.fitReasons.length > 0 && (
+                              <div className="text-[11px] text-slate-400">{tender.fitReasons.join(' · ')}</div>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-slate-400">
+                              <span className="truncate">
+                                {[tender.procuringEntity, tender.location, tender.closingTimeLabel && `Đóng ${tender.closingTimeLabel}`]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      {hptIntel.publicProcurement.openIctTenders.length > 5 && (
+                        <button
+                          type="button"
+                          aria-expanded={showAllOpenTenders}
+                          onClick={() => setShowAllOpenTenders((v) => !v)}
+                          className="rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+                        >
+                          {showAllOpenTenders
+                            ? 'Thu gọn gói CNTT'
+                            : `+${hptIntel.publicProcurement.openIctTenders.length - 5} gói CNTT khác`}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </details>
+            )}
+
           <details className="border-t border-slate-800/80 pt-1.5 text-xs">
             <summary className="cursor-pointer font-semibold text-slate-300">Nguồn tra cứu gốc</summary>
             <div className="mt-1.5 flex flex-wrap items-center gap-1">
               {[
-                { label: 'MuaSắmCông (Thầu)', href: 'https://muasamcong.mpi.gov.vn/' },
+                { label: 'MuaSắmCông (Bộ Tài chính)', href: 'https://muasamcong.mof.gov.vn/' },
                 { label: 'Simplize HPT', href: 'https://simplize.vn/co-phieu/HPT' },
                 { label: 'Thuế GDT', href: 'https://tracuunnt.gdt.gov.vn/' },
                 { label: 'ĐKKD', href: 'https://dangkykinhdoanh.gov.vn/' },
@@ -625,6 +774,17 @@ const HptCorporateTab = memo(function HptCorporateTab({
                   <div className="mt-2 flex items-center justify-between gap-2 font-mono text-xs">
                     <span className="truncate text-slate-400">{item.source}</span>
                     <div className="flex shrink-0 items-center gap-1.5">
+                      {item.muasamcongUrl && (
+                        <a
+                          href={safeHref(item.muasamcongUrl)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-0.5 rounded border border-emerald-500/45 bg-emerald-600/15 px-1.5 py-0.5 font-semibold text-emerald-200 hover:bg-emerald-600/30"
+                        >
+                          <span>MuaSắmCông gốc</span>
+                          <ArrowSquareOut size={10} aria-hidden="true" />
+                        </a>
+                      )}
                       {item.pdfUrl && (
                         <a
                           href={safeHref(item.pdfUrl)}

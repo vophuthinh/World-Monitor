@@ -792,6 +792,7 @@ describe('Task 4: 5-Session News x Microstructure x VN30F1M Alpha Forecard, Char
 
   it('renders VnNewsAlphaForecardSection (overview compact & vn_stocks full), loads HPT candlestick pins from news + hptIntel, and switches to Xúc tác Vol + Giá backtest', async () => {
     const now = Date.parse('2026-12-17T07:00:00Z');
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now);
     const markets = makeEquityMarkets(now);
     const lastHptBarDate = markets.chartSeries!.find((s) => s.symbol === 'HPT')!.bars.at(-2)!.time;
     const pinTimestamp = Date.parse(`${lastHptBarDate}T03:00:00Z`);
@@ -928,6 +929,7 @@ describe('Task 4: 5-Session News x Microstructure x VN30F1M Alpha Forecard, Char
       const seriesCheck: MarketChartSeries[] = markets.chartSeries!;
       expect(seriesCheck.length).toBeGreaterThan(0);
     } finally {
+      nowSpy.mockRestore();
       await act(async () => {
         root.unmount();
       });

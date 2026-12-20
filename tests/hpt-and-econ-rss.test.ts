@@ -32,7 +32,7 @@ vi.mock('../server/collectors/hpt/ct-radar', () => ({
   getHptCtBrandRadar: (_now: number, previous?: unknown) => previous,
 }));
 
-describe('Economic RSS Feeds & Independent External HPT (UPCoM · MST 0301447436) Intelligence', () => {
+describe('Economic RSS Feeds & Independent External HPT (UPCoM · MST 0301447426) Intelligence', () => {
   it('includes Vietnam & International Economic RSS sources (CafeF, VnEconomy, Vietstock, CNBC Finance, Yahoo Finance, MarketWatch)', () => {
     const names = CURATED_RSS_FEEDS.map((f) => f.name).join(' | ');
     expect(names).toContain('CafeF');
@@ -103,7 +103,7 @@ describe('Economic RSS Feeds & Independent External HPT (UPCoM · MST 0301447436
       ),
     ).toBe(false);
 
-    // Must accept independent bidding, tax code 0301447436, IT trade press & partner news
+    // Must accept independent bidding, tax code 0301447426, IT trade press & partner news
     expect(
       isAuthenticHptMention(
         'HPT trúng nhiều gói thầu công nghệ giá trị lớn tại Vietcombank',
@@ -114,9 +114,9 @@ describe('Economic RSS Feeds & Independent External HPT (UPCoM · MST 0301447436
 
     expect(
       isAuthenticHptMention(
-        'Thông báo kết quả lựa chọn nhà thầu của MST 0301447436 gói hạ tầng lưu trữ',
+        'Thông báo kết quả lựa chọn nhà thầu của MST 0301447426 gói hạ tầng lưu trữ',
         '',
-        'https://muasamcong.mpi.gov.vn/web/guest',
+        'https://muasamcong.mof.gov.vn/web/guest',
       ),
     ).toBe(true);
   });
@@ -165,7 +165,7 @@ describe('Economic RSS Feeds & Independent External HPT (UPCoM · MST 0301447436
       },
     });
     expect(fund).not.toBeUndefined();
-    expect(fund?.taxCode).toBe('0301447436');
+    expect(fund?.taxCode).toBe('0301447426');
     expect(fund?.peRatio).toBe(3.98);
     expect(fund?.pbRatio).toBe(0.88);
     expect(fund?.marketCapBillionVnd).toBe(253.6);
