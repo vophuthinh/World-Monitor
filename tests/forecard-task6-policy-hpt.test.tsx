@@ -287,7 +287,7 @@ const SAMPLE_HPT_SNAPSHOT: HptCompanyIntelSnapshot = {
     priceKind: 'trade',
     sparkline: [17.5, 17.8, 18.1, 18.0, 18.6],
     fundamentals: {
-      taxCode: '0301447436',
+      taxCode: '0301447426',
       peRatio: 11.4,
       pbRatio: 1.28,
       marketCapBillionVnd: 332.5,

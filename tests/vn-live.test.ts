@@ -57,7 +57,7 @@ describe('live stream polling', () => {
 });
 
 describe('HPT valuation source', () => {
-  const simplize = { taxCode: '0301447436' as const, peRatio: 3.98, pbRatio: 0.88, marketCapBillionVnd: 253.6, ytdChangePct: 20.89 };
+  const simplize = { taxCode: '0301447426' as const, peRatio: 3.98, pbRatio: 0.88, marketCapBillionVnd: 253.6, ytdChangePct: 20.89 };
   const side = (value: number, asOf: string) => ({ value, source: 'VNDirect', asOf });
 
   it('takes market cap and P/B from VNDirect and drops a P/E computed long ago', () => {

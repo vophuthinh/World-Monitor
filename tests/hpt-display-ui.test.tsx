@@ -11,7 +11,7 @@ it('shows missing YTD as unknown and labels retained HPT data', async () => {
     stock: {
       symbol: 'HPT', exchange: 'UPCoM · HNX', companyName: 'HPT',
       priceThousandVnd: 10, changePercent: 0, volume: 0, sparkline: [],
-      fundamentals: { taxCode: '0301447436' }, hqLat: 0, hqLon: 0, updatedAt: 1,
+      fundamentals: { taxCode: '0301447426' }, hqLat: 0, hqLon: 0, updatedAt: 1,
     },
     stockRetained: true, itemsRetained: true, items: [],
     sourceCount: 0, aiSentimentEnabled: false, updatedAt: 1,
