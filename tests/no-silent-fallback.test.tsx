@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addReportedHptActual, fetchVnSymbolCorporateIntel } from '../server/collectors/markets/vn-corporate-intel';
+import { fetchVnSymbolCorporateIntel, hptAnnualBars, recentInsiderDeals, tidyCorporateEvents } from '../server/collectors/markets/vn-corporate-intel';
 import { SnapshotStore } from '../server/cache/snapshot-store';
 import { ForecastVerificationLedger } from '../server/lib/forecast-ledger';
 import { resetHostGuard } from '../server/lib/http';
@@ -84,14 +84,41 @@ describe('a dead source never reads as a clean result', () => {
   });
 });
 
-describe('HPT FY2025 press figure', () => {
-  const plan = { periodLabel: 'KH 2025', fiscalDate: '2025-12-31', reportKind: 'plan' as const };
+describe('HPT audited years and tidy corporate actions', () => {
+  const row = (reportType: string, itemCode: number, numericValue: number) =>
+    ({ fiscalDate: '2025-12-31', reportType, itemCode, numericValue });
 
-  it('is added beside the plan and gives way to a filed actual', () => {
-    expect(addReportedHptActual('HPT', [plan]).map((b) => b.periodLabel)).toEqual(['KH 2025', '2025']);
-    const filed = { ...plan, periodLabel: '2025', reportKind: 'annual' as const };
-    expect(addReportedHptActual('HPT', [filed])).toEqual([filed]);
-    expect(addReportedHptActual('VCB', [plan])).toEqual([plan]);
+  it('adds the audited years with their source and keeps the plan beside the actual', () => {
+    const bars = hptAnnualBars('HPT', [row('ESTIMATION', 21001, 1.4e12), row('ESTIMATION', 23000, 2.64e10)]);
+    expect(bars.map((b) => b.periodLabel)).toEqual(['2024', '2025']);
+    expect(bars[1]).toMatchObject({
+      revenueBillionVnd: 1932.15,
+      netProfitBillionVnd: 37.75,
+      planRevenueBillionVnd: 1400,
+      planNetProfitBillionVnd: 26.4,
+      revenueYoyPct: 40.6,
+    });
+    expect(bars[1]!.sourceUrl).toMatch(/^https:\/\/hpt\.vn\/.+\.pdf$/);
+    expect(hptAnnualBars('VCB', [])).toEqual([]);
+  });
+
+  it('lets a vendor actual win over the typed-in figure', () => {
+    const bar = hptAnnualBars('HPT', [row('ANNUAL', 21001, 2e12)]).find((b) => b.periodLabel === '2025')!;
+    expect(bar.revenueBillionVnd).toBe(2000);
+    expect(bar.sourceUrl).toBeUndefined();
+  });
+
+  it('drops listing rows, folds the meeting into its ex-rights entry and hides year-old filings', () => {
+    const ev = { symbol: 'HPT', typeLabel: '', note: 'ĐHĐCĐ 2026', isUpcoming: false, kind: 'agm' as const };
+    const kept = tidyCorporateEvents([
+      { ...ev, id: 'listing', kind: 'issue_listing', exRightDate: '2027-09-06' },
+      { ...ev, id: 'meeting', exRightDate: '2026-07-31', executionDate: '2026-07-31' },
+      { ...ev, id: 'rights', exRightDate: '2026-06-19', executionDate: '2026-07-31' },
+    ]);
+    expect(kept.map((e) => e.id)).toEqual(['rights']);
+    const deal = { symbol: 'HPT', action: 'sell' as const, status: 'registered' as const, actorSummary: '', title: '' };
+    const now = Date.parse('2026-12-23T00:00:00Z');
+    expect(recentInsiderDeals([{ ...deal, id: 'old', date: '2024-11-01' }, { ...deal, id: 'new', date: '2026-11-01' }], now).map((d) => d.id)).toEqual(['new']);
   });
 });
 

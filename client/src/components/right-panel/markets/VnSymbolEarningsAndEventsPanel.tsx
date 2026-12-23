@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { CalendarCheck, ChartBar, Coins, UserSwitch } from '@phosphor-icons/react';
+import { isMeetingDateOnly } from '@shared/corporate-events';
 import type { VnSymbolCorporateIntel } from '@shared/types';
 
 const clientSymbolIntelCache = new Map<string, { at: number; data: VnSymbolCorporateIntel }>();
@@ -119,11 +120,6 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
   const maxRev = Math.max(1, ...bars.map((b) => Math.abs(b.revenueBillionVnd ?? 0)));
   const maxNpat = Math.max(1, ...bars.map((b) => Math.abs(b.netProfitBillionVnd ?? 0)));
 
-  // Listing dates of extra shares are not corporate actions, and year-old registrations are no longer signals.
-  const events = intel.events.filter((ev) => ev.kind !== 'issue_listing');
-  const insiderSince = new Date(Date.now() - 365 * 24 * 3_600_000).toISOString().slice(0, 10);
-  const insiderDeals = intel.insiderDeals.filter((deal) => deal.date >= insiderSince);
-
   return (
     <div className="mt-2.5 space-y-2.5 rounded-md border border-slate-800 bg-slate-900/65 p-2.5 font-mono text-xs">
       {intel.incomplete && incompleteNotice}
@@ -205,6 +201,19 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
                     >
                       {formatBillionCompact(b.netProfitBillionVnd)}
                     </div>
+                    {b.planRevenueBillionVnd && b.revenueBillionVnd !== undefined ? (
+                      <div
+                        className="text-[11px] text-amber-300"
+                        title={`Kế hoạch: doanh thu ${b.planRevenueBillionVnd.toLocaleString('vi-VN')} tỷ ₫`}
+                      >
+                        đạt {((b.revenueBillionVnd / b.planRevenueBillionVnd) * 100).toFixed(0)}% KH DT
+                      </div>
+                    ) : null}
+                    {b.sourceUrl && (
+                      <a className="block text-[11px] text-cyan-300 underline" href={b.sourceUrl} target="_blank" rel="noreferrer">
+                        BCTC kiểm toán
+                      </a>
+                    )}
                     {b.netProfitYoyPct !== undefined ? (
                       <div
                         className={`text-[11px] font-semibold ${
@@ -214,10 +223,6 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
                         {b.netProfitYoyPct >= 0 ? '+' : ''}
                         {b.netProfitYoyPct.toFixed(0)}% lãi YoY
                       </div>
-                    ) : b.sourceUrl ? (
-                      <a className="text-[11px] text-cyan-300 underline" href={b.sourceUrl} target="_blank" rel="noreferrer">
-                        Theo báo
-                      </a>
                     ) : b.reportKind === 'plan' ? (
                       <div className="text-[11px] text-amber-300">Kế hoạch</div>
                     ) : null}
@@ -229,25 +234,34 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
         </div>
       )}
 
+      {upper === 'HPT' && intel.financialMode === 'annual_and_plan' && (
+        <p className="text-[11px] text-slate-400">Năm tài chính HPT tính từ 01/04 đến 31/03 năm sau.</p>
+      )}
+
       {/* 2. Dividends / GDKHQ & Insider Filings */}
-      {(events.length > 0 || insiderDeals.length > 0) && (
-        <div className="grid grid-cols-1 gap-2 border-t border-slate-800/80 pt-2 md:grid-cols-2">
-          {events.length > 0 && (
+      {(intel.events.length > 0 || intel.insiderDeals.length > 0) && (
+        <div
+          className={`grid grid-cols-1 gap-2 border-t border-slate-800/80 pt-2 ${
+            intel.events.length > 0 && intel.insiderDeals.length > 0 ? 'md:grid-cols-2' : ''
+          }`}
+        >
+          {intel.events.length > 0 && (
             <div className="space-y-1">
               <div className="flex items-center gap-1 text-[11px] font-bold text-amber-300">
                 <Coins size={12} aria-hidden="true" />
                 <span>Lịch Cổ tức GDKHQ &amp; Sự kiện {upper}</span>
               </div>
-              <ul className="space-y-1 text-[11px]">
-                {events.slice(0, 4).map((ev) => (
+              <ul className={`grid gap-1 text-[11px] ${intel.insiderDeals.length === 0 ? 'md:grid-cols-2' : ''}`}>
+                {intel.events.slice(0, 4).map((ev) => (
                   <li key={ev.id} className="rounded border border-slate-800/90 bg-[#0a1220] px-2 py-1">
                     <div className="flex flex-wrap items-center justify-between gap-1">
                       <span className="inline-flex items-center gap-1 font-semibold text-slate-200">
                         <CalendarCheck size={11} className="text-amber-400" aria-hidden="true" />
-                        {/* A meeting entry dated on its own execution day is the meeting, not the ex-rights date. */}
                         <span>
-                          {ev.kind === 'agm' && ev.exRightDate === ev.executionDate ? 'Ngày họp' : 'GDKHQ'}:{' '}
-                          {formatIsoShort(ev.exRightDate)}
+                          {isMeetingDateOnly(ev) ? 'Ngày họp' : 'GDKHQ'}: {formatIsoShort(ev.exRightDate)}
+                          {ev.kind === 'agm' && !isMeetingDateOnly(ev) && ev.executionDate
+                            ? ` · Họp: ${formatIsoShort(ev.executionDate)}`
+                            : ''}
                         </span>
                       </span>
                       {ev.cashVndPerShare !== undefined && (
@@ -268,14 +282,14 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
             </div>
           )}
 
-          {insiderDeals.length > 0 && (
+          {intel.insiderDeals.length > 0 && (
             <div className="space-y-1">
               <div className="flex items-center gap-1 text-[11px] font-bold text-cyan-300">
                 <UserSwitch size={12} aria-hidden="true" />
                 <span>Giao dịch Nội bộ &amp; Cổ đông lớn {upper}</span>
               </div>
               <ul className="space-y-1 text-[11px]">
-                {insiderDeals.slice(0, 4).map((deal) => (
+                {intel.insiderDeals.slice(0, 4).map((deal) => (
                   <li key={deal.id} className="rounded border border-slate-800/90 bg-[#0a1220] px-2 py-1">
                     <div className="flex items-center justify-between gap-1">
                       <span

@@ -6,6 +6,7 @@ import type {
   VnQuarterlyFinancialBar,
   VnSymbolCorporateIntel,
 } from '@shared/types';
+import { isMeetingDateOnly } from '@shared/corporate-events';
 import { VN_TICKER_SECTOR_MAP } from '@shared/vn-ticker-tags';
 import { setBounded } from '../../lib/bounded-map';
 import { DEFAULT_BROWSER_UA, fetchJsonWithTimeout } from '../../lib/http';
@@ -390,6 +391,7 @@ export function normalizeVndFinancialStatements(
     if (p.reportKind === 'plan' && actualDates.has(p.fiscalDate)) continue;
     deduped.push(p);
   }
+  const plans = new Map(parsedPeriods.filter((p) => p.reportKind === 'plan').map((p) => [p.fiscalDate, p]));
 
   const byDateActual = new Map(
     deduped.filter((p) => p.reportKind !== 'plan').map((p) => [p.fiscalDate, p]),
@@ -424,6 +426,12 @@ export function normalizeVndFinancialStatements(
       periodLabel: curr.periodLabel,
       fiscalDate: curr.fiscalDate,
       reportKind: curr.reportKind,
+      ...(curr.reportKind === 'annual' && plans.get(curr.fiscalDate)?.revenueBillionVnd
+        ? { planRevenueBillionVnd: plans.get(curr.fiscalDate)!.revenueBillionVnd }
+        : {}),
+      ...(curr.reportKind === 'annual' && plans.get(curr.fiscalDate)?.netProfitBillionVnd
+        ? { planNetProfitBillionVnd: plans.get(curr.fiscalDate)!.netProfitBillionVnd }
+        : {}),
       ...(curr.revenueBillionVnd !== undefined ? { revenueBillionVnd: curr.revenueBillionVnd } : {}),
       ...(curr.netProfitBillionVnd !== undefined ? { netProfitBillionVnd: curr.netProfitBillionVnd } : {}),
       ...(revenueYoyPct !== undefined ? { revenueYoyPct } : {}),
@@ -434,22 +442,59 @@ export function normalizeVndFinancialStatements(
   return enriched.slice(-8);
 }
 
-// shortcut: VNDirect has no FY2025 actual for HPT; delete once it does, or add profit when a filing is at hand.
-const HPT_FY2025_REPORTED: VnQuarterlyFinancialBar = {
-  periodLabel: '2025',
-  fiscalDate: '2025-12-31',
-  reportKind: 'annual',
-  revenueBillionVnd: 1932,
-  sourceUrl:
-    'https://baodautu.vn/hpt-hoan-thanh-138-ke-hoach-nam-2025-dat-top-10-doanh-nghiep-esg-viet-nam-xanh-2026-d576192.html',
-};
+// shortcut: typed in from HPT's audited statements (fiscal year 01/04-31/03, keyed by starting year) because
+// no data vendor carries them; add the next year when HPT publishes it each June.
+const HPT_REPORTS = 'https://hpt.vn/res/stockholder/documents/';
+const HPT_AUDITED = [
+  { fiscalDate: '2024-12-31', revenue: 1_373_926_438_821, netProfit: 30_524_333_020, file: 'Bao%20cao%20kiem%20toan%20HPT%2031032025%20signed1.pdf' },
+  { fiscalDate: '2025-12-31', revenue: 1_932_152_541_339, netProfit: 37_750_742_350, file: 'Bao%20cao%20kiem%20toan%202025%20signed1.pdf' },
+];
 
-export function addReportedHptActual(symbol: string, bars: VnQuarterlyFinancialBar[]): VnQuarterlyFinancialBar[] {
-  const date = HPT_FY2025_REPORTED.fiscalDate;
-  if (symbol !== 'HPT' || bars.length === 0 || bars.some((b) => b.reportKind === 'annual' && b.fiscalDate === date)) {
-    return bars;
-  }
-  return [...bars, HPT_FY2025_REPORTED].sort((a, b) => a.fiscalDate.localeCompare(b.fiscalDate)).slice(-8);
+export function hptAnnualBars(symbol: string, rows: readonly RawVndFinancialRow[]): VnQuarterlyFinancialBar[] {
+  if (symbol !== 'HPT') return normalizeVndFinancialStatements(rows, 'annual_and_plan');
+  const filed = new Set(
+    rows.filter((r) => String(r.reportType).toUpperCase() === 'ANNUAL').map((r) => normalizeIsoDate(r.fiscalDate)),
+  );
+  const added = HPT_AUDITED.filter((y) => !filed.has(y.fiscalDate));
+  const bars = normalizeVndFinancialStatements(
+    [
+      ...rows,
+      ...added.flatMap((y) => [
+        { fiscalDate: y.fiscalDate, reportType: 'ANNUAL', itemCode: 21001, numericValue: y.revenue },
+        { fiscalDate: y.fiscalDate, reportType: 'ANNUAL', itemCode: 23003, numericValue: y.netProfit },
+      ]),
+    ],
+    'annual_and_plan',
+  );
+  return bars.map((bar) => {
+    const source = bar.reportKind === 'annual' ? added.find((y) => y.fiscalDate === bar.fiscalDate) : undefined;
+    return source ? { ...bar, sourceUrl: HPT_REPORTS + source.file } : bar;
+  });
+}
+
+/** Drops extra-share listing rows and folds a meeting into the ex-rights entry that leads to it. */
+export function tidyCorporateEvents(events: readonly VnCorporateActionEvent[]): VnCorporateActionEvent[] {
+  return events.filter(
+    (ev) =>
+      ev.kind !== 'issue_listing' &&
+      !(
+        isMeetingDateOnly(ev) &&
+        events.some(
+          (other) =>
+            other !== ev &&
+            other.kind === 'agm' &&
+            other.symbol === ev.symbol &&
+            other.note === ev.note &&
+            other.executionDate === ev.exRightDate,
+        )
+      ),
+  );
+}
+
+/** Registrations older than a year no longer say anything about what insiders are doing. */
+export function recentInsiderDeals(deals: readonly VnInsiderTransactionItem[], now: number): VnInsiderTransactionItem[] {
+  const since = new Date(now - 365 * 24 * 3_600_000).toISOString().slice(0, 10);
+  return deals.filter((deal) => deal.date >= since);
 }
 
 interface VndListPayload<T> {
@@ -487,7 +532,7 @@ export async function fetchVnMarketCorporateCalendar(
     return null;
   }
 
-  const allEvents = normalizeVndCorporateEvents(rawEvents, now, TRACKED_VN_EQUITY_SET);
+  const allEvents = tidyCorporateEvents(normalizeVndCorporateEvents(rawEvents, now, TRACKED_VN_EQUITY_SET));
   const upcomingEvents = allEvents
     .filter((e) => e.isUpcoming)
     .sort((a, b) => (a.exRightDate ?? '').localeCompare(b.exRightDate ?? ''))
@@ -497,7 +542,7 @@ export async function fetchVnMarketCorporateCalendar(
     .sort((a, b) => (b.exRightDate ?? '').localeCompare(a.exRightDate ?? ''))
     .slice(0, 14);
 
-  const insiderDeals = normalizeVndInsiderNews(rawInsiders, TRACKED_VN_EQUITY_SET).slice(0, 16);
+  const insiderDeals = recentInsiderDeals(normalizeVndInsiderNews(rawInsiders, TRACKED_VN_EQUITY_SET), now).slice(0, 16);
 
   const snapshot: VnMarketCorporateCalendar = {
     upcomingEvents,
@@ -556,11 +601,11 @@ export async function fetchVnSymbolCorporateIntel(
   const symbolAllowSet = new Set([symbol]);
   const events =
     evRes.status === 'fulfilled'
-      ? normalizeVndCorporateEvents(evRes.value?.data ?? [], now, symbolAllowSet).slice(0, 10)
+      ? tidyCorporateEvents(normalizeVndCorporateEvents(evRes.value?.data ?? [], now, symbolAllowSet)).slice(0, 10)
       : [];
   const insiderDeals =
     inRes.status === 'fulfilled'
-      ? normalizeVndInsiderNews(inRes.value?.data ?? [], symbolAllowSet).slice(0, 8)
+      ? recentInsiderDeals(normalizeVndInsiderNews(inRes.value?.data ?? [], symbolAllowSet), now).slice(0, 8)
       : [];
 
   let financials =
@@ -579,7 +624,7 @@ export async function fetchVnSymbolCorporateIntel(
         retries: 0,
         userAgent: DEFAULT_BROWSER_UA,
       });
-      const annualBars = normalizeVndFinancialStatements(annualPayload?.data ?? [], 'annual_and_plan');
+      const annualBars = hptAnnualBars(symbol, annualPayload?.data ?? []);
       if (annualBars.length > 0) {
         financials = annualBars;
         financialMode = 'annual_and_plan';
@@ -593,7 +638,7 @@ export async function fetchVnSymbolCorporateIntel(
     symbol,
     events,
     insiderDeals,
-    financials: addReportedHptActual(symbol, financials),
+    financials,
     financialMode,
     ...(incomplete ? { incomplete } : {}),
     updatedAt: now,
