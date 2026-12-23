@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchVnSymbolCorporateIntel } from '../server/collectors/markets/vn-corporate-intel';
+import { addReportedHptActual, fetchVnSymbolCorporateIntel } from '../server/collectors/markets/vn-corporate-intel';
 import { SnapshotStore } from '../server/cache/snapshot-store';
 import { ForecastVerificationLedger } from '../server/lib/forecast-ledger';
 import { resetHostGuard } from '../server/lib/http';
@@ -81,6 +81,17 @@ describe('a dead source never reads as a clean result', () => {
       updatedAt: 0,
     } as unknown as MarketSnapshot;
     expect(findDefaultedBaselines(live)).toEqual(['RON95']);
+  });
+});
+
+describe('HPT FY2025 press figure', () => {
+  const plan = { periodLabel: 'KH 2025', fiscalDate: '2025-12-31', reportKind: 'plan' as const };
+
+  it('is added beside the plan and gives way to a filed actual', () => {
+    expect(addReportedHptActual('HPT', [plan]).map((b) => b.periodLabel)).toEqual(['KH 2025', '2025']);
+    const filed = { ...plan, periodLabel: '2025', reportKind: 'annual' as const };
+    expect(addReportedHptActual('HPT', [filed])).toEqual([filed]);
+    expect(addReportedHptActual('VCB', [plan])).toEqual([plan]);
   });
 });
 

@@ -26,4 +26,33 @@ describe('VN symbol intel panel', () => {
     expect(container.textContent).not.toContain('Chưa tải được');
     await act(async () => root.unmount());
   });
+
+  it('labels meeting dates, drops listing rows and year-old insider filings', async () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const event = { symbol: 'HPT', typeLabel: '', isUpcoming: false };
+    vi.stubGlobal('fetch', async () =>
+      new Response(
+        JSON.stringify({
+          symbol: 'HPT',
+          financials: [],
+          events: [
+            { ...event, id: '1', kind: 'issue_listing', note: 'Số lượng 441,422 CP', exRightDate: '2027-09-06' },
+            { ...event, id: '2', kind: 'agm', note: 'ĐHĐCĐ', exRightDate: '2026-07-31', executionDate: '2026-07-31' },
+          ],
+          insiderDeals: [
+            { id: '3', symbol: 'HPT', date: '2024-11-01', action: 'sell', status: 'registered', actorSummary: 'Lệnh cũ' },
+          ],
+          updatedAt: 0,
+        }),
+      ),
+    );
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    await act(async () => root.render(<VnSymbolEarningsAndEventsPanel symbol="HPT" />));
+
+    expect(container.textContent).toContain('Ngày họp: 31/07/2026');
+    expect(container.textContent).not.toContain('441,422');
+    expect(container.textContent).not.toContain('Lệnh cũ');
+    await act(async () => root.unmount());
+  });
 });
