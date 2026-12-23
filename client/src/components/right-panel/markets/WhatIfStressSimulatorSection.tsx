@@ -146,12 +146,12 @@ export const WhatIfStressSimulatorSection = memo(function WhatIfStressSimulatorS
     : 'rounded-lg border border-slate-800 bg-[#0a1220] p-3 space-y-3';
 
   return (
-    <section className={wrapperClass} aria-label="Bàn giả lập cú sốc vĩ mô và hành lang hàng hải What-If">
+    <section className={wrapperClass} aria-label="Thử tình huống kinh tế và hàng hải">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Sliders size={15} weight="duotone" className="shrink-0 text-amber-400" aria-hidden="true" />
           <h3 className="font-mono text-xs font-bold tracking-wider text-slate-100">
-            BÀN GIẢ LẬP CÚ SỐC WHAT-IF (STRESS-TEST VĨ MÔ &amp; EO BIỂN)
+            THỬ TÌNH HUỐNG: NẾU GIÁ DẦU, TỶ GIÁ, LÃI SUẤT THAY ĐỔI
           </h3>
         </div>
         <div className="flex items-center gap-1.5 font-mono text-[11px]">

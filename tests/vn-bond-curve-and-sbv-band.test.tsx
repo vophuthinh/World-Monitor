@@ -164,7 +164,7 @@ describe('Task 3 (Pillar 4.2): Vietnam G-Bond Yield Curve & SBV ±5% FX Band', (
       root.render(<VnYieldCurveAndSbvBandSection yieldCurve={curve} sbvBand={band} />);
     });
 
-    expect(container.textContent).toContain('ĐƯỜNG CONG LỢI SUẤT TPCP');
+    expect(container.textContent).toContain('LÃI SUẤT TRÁI PHIẾU CHÍNH PHỦ');
     expect(container.textContent).toContain('TRẦN TỶ GIÁ TRUNG TÂM NHNN');
     expect(container.textContent).toContain('25.725');
     expect(container.textContent).toContain('27.011');

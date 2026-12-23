@@ -330,7 +330,7 @@ export const AiForecastsSection = memo(function AiForecastsSection({
         <div className="mt-3 border-t border-slate-800/80 pt-2">
           <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
             <Newspaper size={12} className="text-cyan-400" aria-hidden="true" />
-            Phân tích mới · AI Investment Brief
+            Phân tích đầu tư AI mới nhất
           </h3>
           <ul className="mt-1 space-y-0.5">
             {briefs.map((b) => (

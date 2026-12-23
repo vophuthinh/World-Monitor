@@ -160,13 +160,13 @@ describe('Task 1: ForecastVerificationLedger Track-Record & Calibration UI', () 
         root.render(<ForecastTrackRecordSection verification={summary} />);
       });
 
-      expect(container.textContent).toContain('BẢNG ĐIỂM HẬU KIỂM DỰ BÁO');
-      const svg = container.querySelector('svg[aria-label*="Đường cong hiệu chuẩn xác suất"]');
+      expect(container.textContent).toContain('DỰ BÁO ĐÃ ĐÚNG ĐẾN ĐÂU?');
+      const svg = container.querySelector('svg[aria-label*="Tỷ lệ xảy ra thực tế theo xác suất"]');
       expect(svg).not.toBeNull();
       expect(container.textContent).toContain('Gián đoạn hormuz 72h (2026-12-10)');
 
       const pendingBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-        b.textContent?.includes('Chờ đối soát'),
+        b.textContent?.includes('Đang chờ'),
       );
       expect(pendingBtn).toBeDefined();
       await act(async () => {
@@ -455,7 +455,7 @@ describe('Task 2: Interactive What-If Macro & Corridor Stress-Test Simulator', (
       );
     });
 
-    expect(container.textContent).toContain('BÀN GIẢ LẬP CÚ SỐC WHAT-IF');
+    expect(container.textContent).toContain('THỬ TÌNH HUỐNG');
 
     const hormuzBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Phong tỏa Hormuz'),

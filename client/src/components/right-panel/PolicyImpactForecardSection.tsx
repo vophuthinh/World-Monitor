@@ -60,7 +60,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
               className="shrink-0 text-cyan-300"
             />
             <h3 className="font-mono text-xs font-bold tracking-wide text-cyan-300">
-              DỰ BÁO · ĐỘ RUNG PHÁP LÝ &amp; ĐƯỜNG ỐNG LẬP PHÁP ({forecard.horizonLabel})
+              DỰ BÁO · VĂN BẢN PHÁP LUẬT SẮP THAY ĐỔI ({forecard.horizonLabel})
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-300 tabular-nums">

@@ -48,7 +48,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           type="button"
           onClick={() => void refreshAiSitrep()}
           disabled={sitrepRefreshing}
-          title="Tổng hợp lại Bản tin AI Sitrep từ dữ liệu mới nhất"
+          title="Tổng hợp lại Bản tin AI từ dữ liệu mới nhất"
           className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900/75 px-2 py-0.5 text-xs font-medium text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 disabled:opacity-50"
         >
           <ArrowsClockwise

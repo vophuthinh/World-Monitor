@@ -130,7 +130,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
         <div className="flex items-center gap-1.5">
           <Compass size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
           <h3 className="font-mono text-xs font-bold tracking-wide text-cyan-300">
-            DỰ BÁO · DỰ BÁO LEO THANG HÀNH LANG &amp; THIÊN TAI 72 GIỜ
+            DỰ BÁO 72 GIỜ · TUYẾN HÀNG HẢI &amp; THIÊN TAI
           </h3>
         </div>
         {acc && acc.evaluatedCount > 0 && typeof acc.brierScore === 'number' ? (

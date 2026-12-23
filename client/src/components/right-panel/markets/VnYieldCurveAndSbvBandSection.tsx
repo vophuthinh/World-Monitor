@@ -76,7 +76,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
               <div className="flex items-center gap-1.5">
                 <ChartLine size={14} weight="duotone" className="shrink-0 text-cyan-400" aria-hidden="true" />
                 <h3 className="font-mono text-xs font-bold tracking-wider text-slate-100">
-                  ĐƯỜNG CONG LỢI SUẤT TPCP VIỆT NAM (HNX)
+                  LÃI SUẤT TRÁI PHIẾU CHÍNH PHỦ THEO KỲ HẠN (HNX)
                 </h3>
               </div>
               <span

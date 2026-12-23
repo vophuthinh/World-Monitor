@@ -34,7 +34,7 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <h2 className="text-[17px] font-semibold text-slate-100">
-        Luồng tình báo &amp; chỉ báo C2/IOC
+        Tin cảnh báo &amp; địa chỉ độc hại (C2/IOC)
       </h2>
       <div className="mt-2 flex flex-wrap gap-1">
         {INTEL_TOPIC_TABS.map((tab) => {

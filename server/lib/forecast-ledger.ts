@@ -607,7 +607,7 @@ export class ForecastVerificationLedger {
           {
             domain: 'vn_market_5d',
             targetKey: 'VN-Index',
-            label: 'VN-Index 5-Day Momentum vs Persistence',
+            label: 'VN-Index sau 5 phiên giao dịch',
             kind: 'continuous',
             issuedAt: nowMs,
             horizonAt: vnSessionsAheadClose(nowMs, 5),

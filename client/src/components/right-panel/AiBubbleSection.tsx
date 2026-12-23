@@ -55,7 +55,7 @@ export const AiBubbleSection = memo(function AiBubbleSection({ aiBubble, transla
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
         <Gauge size={14} weight="fill" className="text-cyan-400" aria-hidden="true" />
-        AI Bubble Index: Today&apos;s Risk Score
+        Chỉ số bong bóng AI: mức rủi ro hôm nay
       </h2>
 
       {aiBubble && band && (

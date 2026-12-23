@@ -74,8 +74,8 @@ export function CryptoDerivativesSection({
             <thead className="border-t border-slate-800 bg-slate-900/75 text-xs text-slate-400">
               <tr>
                 <th className="px-2 py-1 font-medium">HĐ</th>
-                <th className="px-1.5 py-1 text-right font-medium">Funding 8h</th>
-                <th className="px-1.5 py-1 text-right font-medium">OI</th>
+                <th className="px-1.5 py-1 text-right font-medium">Phí giữ lệnh 8h</th>
+                <th className="px-1.5 py-1 text-right font-medium">Hợp đồng đang mở</th>
                 <th className="px-2 py-1 text-right font-medium">Long/Short</th>
               </tr>
             </thead>

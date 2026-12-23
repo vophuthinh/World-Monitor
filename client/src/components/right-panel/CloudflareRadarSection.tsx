@@ -53,7 +53,7 @@ function IodaVietnamTelemetryCard({
             }`}
           >
             <Pulse size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
-            <span>CAIDA IODA · Đo lường Định tuyến BGP, Độ trễ &amp; Lưu lượng Tìm kiếm Việt Nam (Keyless)</span>
+            <span>Tình trạng kết nối Internet Việt Nam (nguồn CAIDA IODA)</span>
             {ioda.googleTrafficAlert && (
               <span className="rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-0.5 font-mono text-xs font-semibold text-rose-200">
                 Cảnh báo sụt lưu lượng Google
