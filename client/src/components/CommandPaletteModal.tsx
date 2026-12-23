@@ -160,7 +160,7 @@ export function CommandPaletteModal({
         group: 'Chuyên mục chính',
         label: 'Mở tab Thị trường & Vĩ mô (VN-Index, Nến, Vàng, Xăng dầu, Rủi ro)',
         hint: 'Tab 5',
-        keywords: 'thi truong vi mo chung khoan vang xang dau hose vn30',
+        keywords: 'thi truong vi mo chung khoan vang xang dau hose vn30 quant',
         run: () => onSelectTab('markets'),
       },
       {

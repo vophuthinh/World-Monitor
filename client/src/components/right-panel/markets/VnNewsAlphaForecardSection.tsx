@@ -450,7 +450,7 @@ export function VnNewsAlphaForecardSection({
         <div className="mt-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-mono text-[11px] font-semibold tracking-wider text-slate-300">
-              NGÀNH NÀO TIN TỨC VÀ DÒNG TIỀN TRÁI CHIỀU
+              TIN TỨC VÀ DÒNG TIỀN THEO TỪNG NGÀNH
             </h3>
             <span className="font-mono text-[11px] text-slate-400">{sectorCards.length} ngành phát tín hiệu</span>
           </div>

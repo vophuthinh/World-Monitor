@@ -20,7 +20,7 @@ const DOMAIN_META: Record<
   corridor_72h: {
     label: 'Tắc nghẽn tuyến hàng hải trong 72 giờ',
     shortLabel: 'Hàng hải',
-    sourceHint: 'Tính là tắc khi số tàu giảm từ 15% (IMF PortWatch)',
+    sourceHint: 'Tính là tắc khi số tàu giảm từ 15% trở lên (IMF PortWatch)',
   },
   cyber_7d: {
     label: 'Lỗ hổng bảo mật bị tin tặc khai thác trong 7 ngày',
@@ -310,7 +310,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
               const metricText =
                 d.kind === 'probability'
                   ? isScored
-                    ? `Sai số ${d.brierScore?.toFixed(2)}, đoán đơn giản ${d.baselineBrier?.toFixed(2)}`
+                    ? `Sai số ${d.brierScore?.toFixed(3)}, đoán đơn giản ${d.baselineBrier?.toFixed(3)}`
                     : 'Chưa đến hạn'
                   : isScored
                     ? `Lệch trung bình ${d.modelMae?.toFixed(2)}, đoán đơn giản ${d.baselineMae?.toFixed(2)}`
@@ -467,7 +467,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                               row.beatBaseline ? 'text-emerald-300' : 'text-amber-300'
                             }
                           >
-                            Sai số {row.modelError?.toFixed(2)}
+                            Sai số {row.modelError?.toFixed(3)}
                             {row.beatBaseline ? ' · Tốt hơn' : ' · Kém hơn'}
                           </div>
                         </>

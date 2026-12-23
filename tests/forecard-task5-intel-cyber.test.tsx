@@ -511,7 +511,7 @@ describe('Task 5B: 72h Corridor & Hazard Escalation Forecard (6 theaters + secon
       );
     });
 
-    expect(container.textContent).toContain('DỰ BÁO 72 GIỜ · TUYẾN HÀNG HẢI & THIÊN TAI');
+    expect(container.textContent).toContain('RỦI RO GIÁN ĐOẠN 72 GIỜ · TUYẾN VẬN TẢI & THIÊN TAI');
     expect(container.textContent).toContain('Biển Đông · Luzon – Hoàng Sa – Trường Sa');
     expect(container.textContent).toContain('Thủy văn Hồ chứa EVN & Hàng không Nội địa VN');
 
@@ -989,7 +989,7 @@ describe('Task 5D: Cross-Venue AI Forecast Consensus, Platform Brier Scores & Op
         </>,
       );
     });
-    expect(container.textContent).toContain('DỰ BÁO 72 GIỜ · TUYẾN HÀNG HẢI & THIÊN TAI');
+    expect(container.textContent).toContain('RỦI RO GIÁN ĐOẠN 72 GIỜ · TUYẾN VẬN TẢI & THIÊN TAI');
     expect(container.textContent).toContain('DỰ BÁO 7 NGÀY · LỖ HỔNG NÀO DỄ BỊ TIN TẶC KHAI THÁC');
   });
 

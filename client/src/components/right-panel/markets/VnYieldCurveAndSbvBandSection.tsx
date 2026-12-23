@@ -67,7 +67,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
       : 50;
 
   return (
-    <section className={wrapperClass} aria-label="Đường cong lợi suất TPCP Việt Nam và biên độ tỷ giá trung tâm NHNN">
+    <section className={wrapperClass} aria-label="Lãi suất trái phiếu Chính phủ Việt Nam và trần tỷ giá">
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {/* Left: Vietnam Government Bond Yield Curve (2Y / 5Y / 10Y / 15Y) */}
         {yieldCurve && (

@@ -151,7 +151,7 @@ export const WhatIfStressSimulatorSection = memo(function WhatIfStressSimulatorS
         <div className="flex items-center gap-1.5">
           <Sliders size={15} weight="duotone" className="shrink-0 text-amber-400" aria-hidden="true" />
           <h3 className="font-mono text-xs font-bold tracking-wider text-slate-100">
-            THỬ TÌNH HUỐNG: NẾU GIÁ DẦU, TỶ GIÁ, LÃI SUẤT THAY ĐỔI
+            THỬ TÌNH HUỐNG: DẦU, EO BIỂN, TỶ GIÁ, LÃI SUẤT, THỦY ĐIỆN
           </h3>
         </div>
         <div className="flex items-center gap-1.5 font-mono text-[11px]">

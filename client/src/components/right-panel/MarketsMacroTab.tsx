@@ -835,7 +835,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           )}
 
           {markets.cryptoDerivatives && (
-            <FoldedSection title="Vay ký quỹ tiền số & dòng tiền Stablecoin">
+            <FoldedSection title="Hợp đồng tương lai tiền số & dòng tiền Stablecoin">
               <CryptoDerivativesSection derivatives={markets.cryptoDerivatives} />
             </FoldedSection>
           )}

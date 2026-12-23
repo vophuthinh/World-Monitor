@@ -121,7 +121,7 @@ export function probabilityTone(pct: number): { bar: string; text: string } {
 
 export const INTEL_TOPIC_TABS: ReadonlyArray<{ id: IntelTopicId | 'c2_ioc'; label: string }> = [
   { id: 'cyber', label: 'Cyber Threats' },
-  { id: 'c2_ioc', label: 'Máy chủ độc hại (C2)' },
+  { id: 'c2_ioc', label: 'Máy chủ độc hại & nhóm tấn công' },
   { id: 'maritime', label: 'Hàng hải' },
   { id: 'nuclear', label: 'Hạt nhân' },
   { id: 'sanctions', label: 'Trừng phạt' },
