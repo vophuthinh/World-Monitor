@@ -7,8 +7,21 @@ import { formatRelativeTime } from './shared';
 const SOURCE_URL = 'https://aistockbubbleindex.com/';
 const COLLAPSED_HEADLINES = 3;
 
-// Bars use fixed hex: the light theme remaps Tailwind's palette and turned bg-*-400 into dull tones.
-const BAND_HEX: Record<AiBubbleBand, string> = { low: '#22c55e', moderate: '#fbbf24', elevated: '#f97316', extreme: '#ef4444' };
+// Bars use fixed vivid hex: the light theme remaps Tailwind's palette and turned bg-*-400 into dull tones.
+const BAND_HEX: Record<AiBubbleBand, string> = {
+  low: '#10d46e',
+  moderate: '#ffb800',
+  elevated: '#ff6a00',
+  extreme: '#ff2a4b',
+};
+
+// Official AI Stock Bubble Index methodology widths: 0–29 Low (30), 30–59 Moderate (30), 60–79 Elevated (20), 80–100 Extreme (20).
+const BAND_SPAN: Record<AiBubbleBand, number> = {
+  low: 30,
+  moderate: 30,
+  elevated: 20,
+  extreme: 20,
+};
 
 const BAND: Record<AiBubbleBand, { label: string; pill: string; bar: string }> = {
   low: { label: 'Thấp', pill: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200', bar: 'bg-emerald-400' },
@@ -29,11 +42,12 @@ const DRIVER_VI: Record<string, string> = {
 const SCALE: readonly AiBubbleBand[] = ['low', 'moderate', 'elevated', 'extreme'];
 const SCALE_LABEL: Record<AiBubbleBand, string> = { low: 'Thấp', moderate: 'Vừa', elevated: 'Cao', extreme: 'Cực đoan' };
 
-const driverBar = (v: number) => BAND_HEX[v >= 75 ? 'extreme' : v >= 60 ? 'elevated' : v >= 40 ? 'moderate' : 'low'];
+const driverBar = (v: number) => BAND_HEX[v >= 80 ? 'extreme' : v >= 60 ? 'elevated' : v >= 30 ? 'moderate' : 'low'];
 
 export const AiBubbleSection = memo(function AiBubbleSection({ aiBubble, translateVi }: { aiBubble?: AiBubbleSnapshot; translateVi: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const band = aiBubble ? BAND[aiBubble.band] : null;
+  const activeBandIdx = aiBubble ? SCALE.indexOf(aiBubble.band) : -1;
   const headlines = aiBubble?.headlines ?? [];
   const shown = expanded ? headlines : headlines.slice(0, COLLAPSED_HEADLINES);
 
@@ -56,20 +70,44 @@ export const AiBubbleSection = memo(function AiBubbleSection({ aiBubble, transla
           </div>
           <div className="min-w-[10rem] flex-1">
             <div className="relative">
-              <div className="flex h-2 gap-0.5 overflow-hidden rounded">
-                {SCALE.map((b) => (
-                  <span key={b} className={`flex-1 ${b === aiBubble.band ? 'opacity-100' : 'opacity-45'}`} style={{ backgroundColor: BAND_HEX[b] }} />
-                ))}
+              <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+                {SCALE.map((b, idx) => {
+                  const isLit = idx <= activeBandIdx;
+                  return (
+                    <span
+                      key={b}
+                      data-bubble-band={b}
+                      data-lit={isLit ? 'true' : 'false'}
+                      className={isLit ? 'opacity-100' : 'opacity-[0.22]'}
+                      style={{ flexGrow: BAND_SPAN[b], flexBasis: 0, backgroundColor: BAND_HEX[b] }}
+                    />
+                  );
+                })}
               </div>
               <span
                 aria-hidden="true"
-                className="absolute -top-1 h-4 w-0.5 rounded bg-slate-50 shadow"
+                className="absolute -top-[3px] h-4 w-0.5 rounded-full bg-slate-50 shadow ring-1 ring-slate-950/50"
                 style={{ left: `calc(${Math.min(100, Math.max(0, aiBubble.score))}% - 1px)` }}
               />
             </div>
-            <div className="mt-1 grid grid-cols-4 text-center text-[11px] text-slate-500" aria-hidden="true">
-              {SCALE.map((b) => (
-                <span key={b}>{SCALE_LABEL[b]}</span>
+            <div
+              className="mt-1 grid text-center text-[11px]"
+              style={{ gridTemplateColumns: '30fr 30fr 20fr 20fr' }}
+              aria-hidden="true"
+            >
+              {SCALE.map((b, idx) => (
+                <span
+                  key={b}
+                  className={
+                    idx === activeBandIdx
+                      ? 'font-semibold text-slate-100'
+                      : idx < activeBandIdx
+                        ? 'font-medium text-slate-300'
+                        : 'text-slate-500'
+                  }
+                >
+                  {SCALE_LABEL[b]}
+                </span>
               ))}
             </div>
           </div>

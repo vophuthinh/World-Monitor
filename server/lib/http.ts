@@ -25,6 +25,8 @@ export interface HttpFetchOptions {
   headers?: Record<string, string>;
   maxBytes?: number;
   allowedHosts?: readonly string[];
+  /** The URL carries personal data: never keep it as a pause or cache key (pauses go to disk). */
+  sensitiveUrl?: boolean;
 }
 
 export type FetchRetryOptions = HttpFetchOptions;
@@ -334,7 +336,12 @@ function waitForTurn(url: string): Promise<void> | undefined {
   return sleep(at - now).then(() => assertNotPaused(url, host));
 }
 
-function noteResponse(url: string, status: number, retryAfter: string | null | undefined): void {
+function noteResponse(
+  url: string,
+  status: number,
+  retryAfter: string | null | undefined,
+  sensitiveUrl = false,
+): void {
   const host = new URL(url).hostname;
   const now = Date.now();
   if (status < 400) {
@@ -354,7 +361,7 @@ function noteResponse(url: string, status: number, retryAfter: string | null | u
         : Math.min(FIRST_PAUSE_MS * 2 ** Math.max(0, strike - 1), MAX_BACKOFF_MS);
     setBounded(paused, host, { until: Math.max(now + ms, paused.get(host)?.until ?? 0), status }, 1_000);
     savePauses();
-  } else if (status === 403) {
+  } else if (status === 403 && !sensitiveUrl) {
     setBounded(paused, url, { until: now + REFUSED_URL_PAUSE_MS, status }, 1_000);
     savePauses();
   }
@@ -386,6 +393,7 @@ async function fetchRawWithTimeout(url: string, options: HttpFetchOptions = {}):
     headers = {},
     maxBytes = DEFAULT_MAX_BYTES,
     allowedHosts,
+    sensitiveUrl = false,
   } = options;
 
   const hostLabelOf = (targetUrl: string): string => {
@@ -397,7 +405,7 @@ async function fetchRawWithTimeout(url: string, options: HttpFetchOptions = {}):
   };
   const normalizedAllowedHosts = allowedHosts?.map((h) => h.trim().toLowerCase()).filter(Boolean);
   const callerConditional = Object.keys(headers).some((k) => /^if-(?:none-match|modified-since)$/i.test(k));
-  const cacheable = method === 'GET' && body === undefined && !callerConditional;
+  const cacheable = method === 'GET' && body === undefined && !callerConditional && !sensitiveUrl;
   const known = cacheable ? validated.get(url) : undefined;
   const conditionalHeaders: Record<string, string> = {
     ...(known?.etag ? { 'If-None-Match': known.etag } : {}),
@@ -504,7 +512,7 @@ async function fetchRawWithTimeout(url: string, options: HttpFetchOptions = {}):
           continue;
         }
 
-        noteResponse(currentUrl, hopResp.status, hopResp.headers?.get?.('retry-after'));
+        noteResponse(currentUrl, hopResp.status, hopResp.headers?.get?.('retry-after'), sensitiveUrl);
         response = hopResp;
         break;
       }

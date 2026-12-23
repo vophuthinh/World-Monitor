@@ -249,6 +249,16 @@ export function usableMacroInputs(markets: MarketSnapshot, now: number): MarketS
       !expiredRetained(markets.cryptoDerivatives.retained, markets.cryptoDerivatives.updatedAt, now)
         ? markets.cryptoDerivatives
         : undefined,
+    vnYieldCurve:
+      markets.vnYieldCurve &&
+      !expiredRetained(markets.vnYieldCurve.retained, markets.vnYieldCurve.updatedAt, now)
+        ? markets.vnYieldCurve
+        : undefined,
+    vnSbvFxBand:
+      markets.vnSbvFxBand &&
+      !expiredRetained(markets.vnSbvFxBand.retained, markets.vnSbvFxBand.updatedAt, now)
+        ? markets.vnSbvFxBand
+        : undefined,
     vnMacroPulse: pulse,
   };
 }
@@ -273,6 +283,8 @@ export function evaluateMacroHealth(
   const vnReport = buildVietnamMacroHealth(vnRow, usdVnd, vniQuote, markets.vnMacroPulse, us10y, {
     fxQuote,
     us10yRetained: us10yMetric?.retained,
+    vnYieldCurve: markets.vnYieldCurve,
+    vnSbvFxBand: markets.vnSbvFxBand,
   }, now);
   const usReport = buildUsGlobalMacroHealth(
     markets.fred,

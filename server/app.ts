@@ -40,8 +40,13 @@ import type { CollectorScheduler } from './cache/scheduler';
 import { sanitizeSourceError } from './cache/snapshot-store';
 import { getRetainedMarketSnapshot, markMarketSnapshotRetained } from './collectors/markets-crypto';
 import { fetchVnStockChartSeries, isValidVnStockSymbol } from './collectors/markets/vn-stock-chart';
+import {
+  fetchVnSymbolCorporateIntel,
+  isValidVnEquitySymbol,
+} from './collectors/markets/vn-corporate-intel';
 import { fetchVietnamForecasts, syncVietnamBridgeWithLedger } from './collectors/vietnam-forecast';
 import { lookupLegalValidity } from './collectors/legal/vn-legal-validity';
+import { analyzePolicyClauseImpact } from './collectors/legal/clause-impact';
 import { summarizeSinglePolicyItemWithAi } from './collectors/vietnam-policy-legal';
 import {
   answerMonitorQuestion,
@@ -170,6 +175,7 @@ export function createApp(
   let vietnamForecastRequest: ReturnType<typeof fetchVietnamForecasts> | undefined;
   let lastSitrepRefreshMs = 0;
   const policySummaryBuckets = new Map<string, number[]>();
+  const policyClauseBuckets = new Map<string, number[]>();
   const SITREP_COOLDOWN_MS = 20_000;
   /** One shared cooldown for every path that triggers an AI sitrep call. */
   const claimSitrep = (): { ok: boolean; retryAfterMs: number } => {
@@ -452,7 +458,7 @@ export function createApp(
   app.get('/api/ioc-lookup', async (c) => {
     const q = (c.req.query('q') ?? '').trim();
     if (!q) {
-      return c.json({ error: 'Thiếu tham số q (IP hoặc mã CVE)' }, 400);
+      return c.json({ error: 'Thiếu tham số q (IP, mã CVE, tên miền, email, @username hoặc gói OSS)' }, 400);
     }
     if (q.length > 512) {
       return c.json({ error: 'Tham số truy vấn IOC quá dài (tối đa 512 ký tự)' }, 400);
@@ -494,6 +500,27 @@ export function createApp(
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không thể tải biểu đồ cổ phiếu';
       return c.json({ error: msg }, msg.startsWith('Không tìm thấy') ? 404 : 502);
+    }
+  });
+
+  const vnStockIntelBuckets = new Map<string, number[]>();
+  app.get('/api/vn-stock-intel', async (c) => {
+    const symbol = (c.req.query('symbol') ?? '').trim().toUpperCase();
+    if (!isValidVnEquitySymbol(symbol)) {
+      return c.json({ error: 'Mã cổ phiếu Việt Nam không hợp lệ (ví dụ: FPT, VCB, HPG, HPT)' }, 400);
+    }
+    const now = Date.now();
+    const clientIp = clientIpOf(c);
+    const recent = (vnStockIntelBuckets.get(clientIp) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= 30) {
+      return c.json({ error: 'Tra cứu BCTC & cổ tức quá nhanh, vui lòng đợi ít giây.' }, 429);
+    }
+    setBounded(vnStockIntelBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
+    try {
+      return c.json(await fetchVnSymbolCorporateIntel(symbol, now));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu BCTC & cổ tức';
+      return c.json({ error: msg }, 502);
     }
   });
 
@@ -643,6 +670,45 @@ export function createApp(
     }
   });
 
+  app.post('/api/policy-clause-impact', async (c) => {
+    try {
+      const body = (await c.req.json()) as { id?: string };
+      if (typeof body?.id !== 'string' || !body.id || body.id.length > 2000) {
+        return c.json({ error: 'Thiếu mã văn bản cần đối chiếu sửa đổi' }, 400);
+      }
+
+      const now = Date.now();
+      const clientIp = clientIpOf(c);
+      const windowMs = 60_000;
+      const recent = (policyClauseBuckets.get(clientIp) ?? []).filter((t) => now - t < windowMs);
+      if (recent.length >= 10) {
+        policyClauseBuckets.set(clientIp, recent);
+        return c.json(
+          {
+            error: 'Đang đạt giới hạn phân tích điều khoản (tối đa 10 văn bản/phút), vui lòng thử lại sau ít giây.',
+            retryAfterMs: windowMs - (now - recent[0]!),
+          },
+          429,
+        );
+      }
+      setBounded(policyClauseBuckets, clientIp, [...recent, now], RATE_LIMIT_MAP_MAX);
+
+      const currentPolicy = store.get<PolicyLegalSnapshot>('policy-legal');
+      const target = currentPolicy?.items.find((item) => item.id === body.id);
+      if (!currentPolicy || !target) {
+        return c.json({ error: 'Không tìm thấy văn bản trong phiên hiện tại' }, 404);
+      }
+
+      const impact = await analyzePolicyClauseImpact(target, currentPolicy.items, now);
+      return c.json(impact);
+    } catch (err) {
+      return c.json(
+        { error: err instanceof Error ? err.message : 'Không thể đối chiếu điều khoản lúc này' },
+        503,
+      );
+    }
+  });
+
   app.get('/api/bootstrap', (c) => {
     const now = Date.now();
     const rawMarkets = getRetainedMarketSnapshot(store, now);
@@ -685,6 +751,12 @@ export function createApp(
         macro,
         vnGold: rawMarkets?.vnGold ?? [],
         ...(rawMarkets?.vnFuel ? { vnFuel: rawMarkets.vnFuel } : {}),
+        ...(rawMarkets?.usCrudeInventory ? { usCrudeInventory: rawMarkets.usCrudeInventory } : {}),
+        ...(rawMarkets?.vnYieldCurve ? { vnYieldCurve: rawMarkets.vnYieldCurve } : {}),
+        ...(rawMarkets?.vnSbvFxBand ? { vnSbvFxBand: rawMarkets.vnSbvFxBand } : {}),
+        ...(rawMarkets?.vnCorporateCalendar
+          ? { vnCorporateCalendar: rawMarkets.vnCorporateCalendar }
+          : {}),
         vn30: rawMarkets?.vn30 ?? [],
         ...(rawMarkets?.hoseMicrostructure ? { hoseMicrostructure: rawMarkets.hoseMicrostructure } : {}),
         ...(rawMarkets?.cryptoDerivatives ? { cryptoDerivatives: rawMarkets.cryptoDerivatives } : {}),
@@ -767,6 +839,11 @@ export function createApp(
       fearGreed: rawMarkets?.fearGreed ?? null,
       vnGold: rawMarkets?.vnGold ?? [],
       ...(rawMarkets?.vnFuel ? { vnFuel: rawMarkets.vnFuel } : {}),
+      ...(rawMarkets?.vnYieldCurve ? { vnYieldCurve: rawMarkets.vnYieldCurve } : {}),
+      ...(rawMarkets?.vnSbvFxBand ? { vnSbvFxBand: rawMarkets.vnSbvFxBand } : {}),
+      ...(rawMarkets?.vnCorporateCalendar
+        ? { vnCorporateCalendar: rawMarkets.vnCorporateCalendar }
+        : {}),
       vn30: rawMarkets?.vn30 ?? [],
       ...(rawMarkets?.hoseMicrostructure ? { hoseMicrostructure: rawMarkets.hoseMicrostructure } : {}),
       ...(rawMarkets?.cryptoDerivatives ? { cryptoDerivatives: rawMarkets.cryptoDerivatives } : {}),

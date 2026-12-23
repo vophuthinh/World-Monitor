@@ -34,6 +34,7 @@ import {
 import type { HptCompanyItem, MarketChartSeries, MarketOhlcBar, NewsItem, SymbolChartEventKind } from '@shared/types';
 import { safeHref } from '../../../lib/safe-href';
 import { VolumeProfilePrimitive } from './chart-primitives';
+import { VnSymbolEarningsAndEventsPanel } from './VnSymbolEarningsAndEventsPanel';
 
 type TimeframeKey = '3M' | '6M' | '1Y';
 type ChartViewMode = 'price_ma' | 'macd' | 'drawdown';
@@ -1166,6 +1167,9 @@ export function InteractiveChartSection({
           </div>
         </div>
       )}
+
+      {/* 4-8Q Revenue/NPAT Growth, Ex-Dividend Calendar (GDKHQ) & Insider Deals */}
+      {activeSeries?.symbol && <VnSymbolEarningsAndEventsPanel symbol={activeSeries.symbol} />}
 
       {/* Authentic Vietnam T+2.5 + 0.35% Fee Event-Study Backtest */}
       {backtestSummary && (

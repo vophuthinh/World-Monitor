@@ -23,6 +23,8 @@ import { fetchVietnamDomesticFuel } from './markets/vn-fuel';
 import { fetchUsCrudeInventoryPulse } from './markets/eia-energy';
 import { fetchHoseMicrostructure } from './markets/vn-microstructure';
 import { fetchSimplizeVnIndexValuation, fetchVietnamAndGlobalMacroPulse } from './markets/vn-valuation-macro';
+import { fetchVietnamSbvFxBand, fetchVietnamYieldCurve } from './markets/vn-bond-fx-band';
+import { fetchVnMarketCorporateCalendar } from './markets/vn-corporate-intel';
 
 export * from './markets/crypto';
 export * from './markets/crypto-derivatives';
@@ -32,6 +34,8 @@ export * from './markets/vn-fuel';
 export * from './markets/eia-energy';
 export * from './markets/vn-microstructure';
 export * from './markets/vn-valuation-macro';
+export * from './markets/vn-bond-fx-band';
+export * from './markets/vn-corporate-intel';
 export * from './markets/fred';
 export * from './markets/us-keyless-macro';
 
@@ -557,6 +561,15 @@ export function markMarketSnapshotRetained(snapshot: MarketSnapshot, now = Date.
     ...(snapshot.usCrudeInventory
       ? { usCrudeInventory: { ...snapshot.usCrudeInventory, retained: true } }
       : {}),
+    ...(snapshot.vnYieldCurve
+      ? { vnYieldCurve: { ...snapshot.vnYieldCurve, retained: true } }
+      : {}),
+    ...(snapshot.vnSbvFxBand
+      ? { vnSbvFxBand: { ...snapshot.vnSbvFxBand, retained: true } }
+      : {}),
+    ...(snapshot.vnCorporateCalendar
+      ? { vnCorporateCalendar: { ...snapshot.vnCorporateCalendar, retained: true } }
+      : {}),
     hoseMicrostructure: snapshot.hoseMicrostructure
       ? { ...snapshot.hoseMicrostructure, retained: true }
       : undefined,
@@ -776,6 +789,8 @@ export async function fetchMarketsAndCrypto(
     bisRatesRes,
     fredCalendarRes,
     eiaCrudeRes,
+    vnYieldCurveRes,
+    vnCorpCalRes,
   ] = await Promise.allSettled([
     fetchCryptoQuotes(now),
     fetchJsonWithTimeout<FearGreedPayload>(FEAR_GREED_URL, {
@@ -799,6 +814,8 @@ export async function fetchMarketsAndCrypto(
     fetchBisCentralBankPolicyRates(now),
     fetchFredReleaseDates(now),
     fetchUsCrudeInventoryPulse(now),
+    fetchVietnamYieldCurve(now),
+    fetchVnMarketCorporateCalendar(now),
   ]);
 
   const crypto = cryptoRes.status === 'fulfilled'
@@ -1013,6 +1030,38 @@ export async function fetchMarketsAndCrypto(
     now,
   );
 
+  const us10yLatest = fred.find((m) => m.id === 'DGS10' && !m.retained)?.value ?? fred.find((m) => m.id === 'DGS10')?.value;
+  const freshYieldCurve = vnYieldCurveRes.status === 'fulfilled' ? vnYieldCurveRes.value : null;
+  const vnYieldCurve = freshYieldCurve
+    ? {
+        ...freshYieldCurve,
+        ...(freshYieldCurve.y10Pct !== undefined && us10yLatest !== undefined
+          ? { vn10yMinusUs10yBps: Math.round((freshYieldCurve.y10Pct - us10yLatest) * 100) }
+          : {}),
+        retained: false,
+      }
+    : previous?.vnYieldCurve && recent(previous.vnYieldCurve.updatedAt, 7 * 86_400_000)
+      ? { ...previous.vnYieldCurve, retained: true }
+      : undefined;
+
+  const freshSbvBand = await fetchVietnamSbvFxBand(
+    now,
+    vnMacroPulse?.vcbSellUsdVnd,
+    usdVnd,
+  ).catch(() => null);
+  const vnSbvFxBand = freshSbvBand
+    ? { ...freshSbvBand, retained: false }
+    : previous?.vnSbvFxBand && recent(previous.vnSbvFxBand.updatedAt, 7 * 86_400_000)
+      ? { ...previous.vnSbvFxBand, retained: true }
+      : undefined;
+
+  const freshCorpCal = vnCorpCalRes.status === 'fulfilled' ? vnCorpCalRes.value : null;
+  const vnCorporateCalendar = freshCorpCal
+    ? { ...freshCorpCal, retained: false }
+    : previous?.vnCorporateCalendar && recent(previous.vnCorporateCalendar.updatedAt, 7 * 86_400_000)
+      ? { ...previous.vnCorporateCalendar, retained: true }
+      : undefined;
+
   const dailyUsdVnd = fxRes.status === 'fulfilled' ? fxRes.value.find((q) => q.symbol === 'USD/VND') : undefined;
   const crossChecks = await crossCheckMarketQuotes(quotes, now, dailyUsdVnd, vnMacroPulse?.sp500PeRatio).catch(() => []);
 
@@ -1079,6 +1128,9 @@ export async function fetchMarketsAndCrypto(
     vnGold,
     ...(vnFuel.length > 0 ? { vnFuel } : {}),
     ...(usCrudeInventory ? { usCrudeInventory } : {}),
+    ...(vnYieldCurve ? { vnYieldCurve } : {}),
+    ...(vnSbvFxBand ? { vnSbvFxBand } : {}),
+    ...(vnCorporateCalendar ? { vnCorporateCalendar } : {}),
     vn30,
     ...(hoseMicrostructure ? { hoseMicrostructure } : {}),
     ...(cryptoDerivatives ? { cryptoDerivatives } : {}),

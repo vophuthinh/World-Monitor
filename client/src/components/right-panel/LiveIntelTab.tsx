@@ -30,6 +30,7 @@ import type {
 } from '@shared/types';
 import { AiSitrepCopilotSection } from './AiSitrepCopilotSection';
 import { CorridorEscalationForecardSection } from './CorridorEscalationForecardSection';
+import { ForecastTrackRecordSection } from './ForecastTrackRecordSection';
 import { TheaterPostureSection } from './TheaterPostureSection';
 import type { ResolvedCloudWord } from '@shared/keyword-cloud';
 import { KeywordCloudSection } from './KeywordCloudSection';
@@ -360,9 +361,12 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         <KeywordCloudSection words={keywordCloud} onPick={handlePickCloudWord} loading={news.length === 0} />
       </div>
 
-      {/* 0. Groq LPU AI Executive Sitrep & Interactive "Ask Monitor" Copilot */}
-      <div id="intel-briefing" className="scroll-mt-3">
+      {/* 0. Groq LPU AI Executive Sitrep & Interactive "Ask Monitor" Copilot + Forecast Track-Record */}
+      <div id="intel-briefing" className="space-y-3 scroll-mt-3">
         <AiSitrepCopilotSection effectiveSitrep={effectiveSitrep} sitrepRefreshing={sitrepRefreshing} sitrepError={sitrepError} refreshAiSitrep={refreshAiSitrep} askInput={askInput} setAskInput={setAskInput} askLoading={askLoading} askError={askError} askReply={askReply} setAskReply={setAskReply} submitAiQuestion={submitAiQuestion} />
+        {forecastVerification && forecastVerification.totalRecorded > 0 && (
+          <ForecastTrackRecordSection verification={forecastVerification} />
+        )}
       </div>
 
       {/* 1. 72h Corridor & Hazard Escalation Forecard + AI Strategic Theater Posture */}

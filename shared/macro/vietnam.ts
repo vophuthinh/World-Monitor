@@ -5,6 +5,8 @@ import type {
   MacroPillarMetric,
   MarketQuote,
   VietnamLiveMacroPulse,
+  VietnamSbvFxBandSnapshot,
+  VietnamYieldCurveSnapshot,
 } from '../types';
 import { VN_CPI_TARGET_PCT, VN_MACRO_CALIBRATION, clampScore, classifyMacroQuadrant, classifyRegime, computeVietnamEquityRiskPremium, isFreshVietnamMonthlyPeriod, smoothFactorScore, weightedMean } from './core';
 import { isUsableVnYtdPeriod } from './observation-freshness';
@@ -17,6 +19,8 @@ export function buildVietnamMacroHealth(
   provenance?: {
     fxQuote?: MarketQuote;
     us10yRetained?: boolean;
+    vnYieldCurve?: VietnamYieldCurveSnapshot;
+    vnSbvFxBand?: VietnamSbvFxBandSnapshot;
   },
   now = Date.now(),
 ): EconomyHealthReport | null {
@@ -99,7 +103,9 @@ export function buildVietnamMacroHealth(
   const cabYear = vn.currentAccountYear ?? undefined;
   const isCabNotCurrentYear = cabYear !== currentCalendarYear;
   const creditPctGdp = vn.creditPctGdp;
-  const vn10y = pulse?.vn10yYieldPct;
+  const vnCurve = provenance?.vnYieldCurve;
+  const sbvBand = provenance?.vnSbvFxBand;
+  const vn10y = pulse?.vn10yYieldPct ?? vnCurve?.y10Pct;
   const interbank = pulse?.interbankRatePct;
   const ytdTradePeriod = fm?.ytdTradeBalanceBillionUsd?.period;
   const ytdTradeB =
@@ -372,7 +378,11 @@ export function buildVietnamMacroHealth(
       benchmarkValue: fxBenchmark,
       deltaVsBenchmark: fxPctDiff,
       trendLabel: vcbSell
-        ? `VCB bán: ${vcbSell.toLocaleString('en-US')}₫ (${fxPctDiff >= 0 ? '+' : ''}${fxPctDiff}%)`
+        ? `VCB bán: ${vcbSell.toLocaleString('en-US')}₫ (${fxPctDiff >= 0 ? '+' : ''}${fxPctDiff}%)${
+            sbvBand?.distanceToCeilingVnd !== undefined
+              ? ` · Cách trần +5% NHNN: ${sbvBand.distanceToCeilingVnd.toLocaleString('en-US')}₫`
+              : ''
+          }`
         : `${fxPctDiff >= 0 ? '+' : ''}${fxPctDiff}% biên độ`,
       periodLabel: vcbMeta?.period ?? 'Hiện hành',
       sourceLabel: vcbSell
@@ -435,6 +445,17 @@ export function buildVietnamMacroHealth(
 
   if (vn10y !== undefined) {
     const spreadVsUs = us10yYield !== undefined ? Number((vn10y - us10yYield).toFixed(2)) : undefined;
+    const curveParts: string[] = [];
+    if (vnCurve?.y2Pct !== undefined) curveParts.push(`2Y ${vnCurve.y2Pct.toFixed(2)}%`);
+    if (vnCurve?.y5Pct !== undefined) curveParts.push(`5Y ${vnCurve.y5Pct.toFixed(2)}%`);
+    if (vnCurve?.y15Pct !== undefined) curveParts.push(`15Y ${vnCurve.y15Pct.toFixed(2)}%`);
+    if (vnCurve?.slope10y2yBps !== undefined) {
+      curveParts.push(`10Y−2Y ${vnCurve.slope10y2yBps >= 0 ? '+' : ''}${vnCurve.slope10y2yBps}bps`);
+    }
+    if (spreadVsUs !== undefined) {
+      curveParts.push(`Chênh VN−Mỹ: ${spreadVsUs >= 0 ? '+' : ''}${Math.round(spreadVsUs * 100)} bps`);
+    }
+    const usingCurveFallback = pulse?.vn10yYieldPct === undefined && vnCurve?.y10Pct !== undefined;
     monetaryMetrics.push({
       id: 'vn-10y',
       scored: false,
@@ -444,14 +465,13 @@ export function buildVietnamMacroHealth(
       benchmarkLabel: us10yYield !== undefined ? 'TP Mỹ 10Y' : 'Lãi điều hành',
       benchmarkValue: us10yYield ?? 4.5,
       deltaVsBenchmark: spreadVsUs ?? Number((vn10y - 4.5).toFixed(2)),
-      trendLabel:
-        spreadVsUs !== undefined
-          ? `Chênh VN−Mỹ: ${spreadVsUs >= 0 ? '+' : ''}${Math.round(spreadVsUs * 100)} bps`
-          : undefined,
-      periodLabel: fm?.vn10yYieldPct?.period ?? 'Hiện hành',
-      sourceLabel: fm?.vn10yYieldPct?.source ?? 'VBMA / TE',
-      retained: Boolean(fm?.vn10yYieldPct?.retained || provenance?.us10yRetained),
-      fetchedAt: fm?.vn10yYieldPct?.fetchedAt,
+      trendLabel: curveParts.length > 0 ? curveParts.join(' · ') : undefined,
+      periodLabel: (usingCurveFallback ? vnCurve?.asOf : fm?.vn10yYieldPct?.period) ?? 'Hiện hành',
+      sourceLabel: (usingCurveFallback ? vnCurve?.source : fm?.vn10yYieldPct?.source) ?? 'VBMA / TE',
+      retained: Boolean(
+        (usingCurveFallback ? vnCurve?.retained : fm?.vn10yYieldPct?.retained) || provenance?.us10yRetained,
+      ),
+      fetchedAt: usingCurveFallback ? vnCurve?.updatedAt : fm?.vn10yYieldPct?.fetchedAt,
       status: spreadVsUs !== undefined && spreadVsUs < -1.0 ? 'warn' : vn10y <= 5.2 ? 'good' : 'watch',
     });
   }
@@ -849,7 +869,16 @@ export function buildVietnamMacroHealth(
     }
   }
 
-  if (usdVndRate && usdVndRate > VN_MACRO_CALIBRATION.usdVndWarnAbove) {
+  if (
+    sbvBand &&
+    sbvBand.upperBandUtilizationPct !== undefined &&
+    sbvBand.upperBandUtilizationPct >= 85
+  ) {
+    warningFlags.push({
+      severity: sbvBand.posture === 'at_ceiling' ? 'critical' : 'warn',
+      text: `Độ căng tỷ giá sát trần biên độ +5% NHNN (Trung tâm ${sbvBand.centralRateVnd.toLocaleString('en-US')}₫, trần ${sbvBand.ceilingVnd.toLocaleString('en-US')}₫, đã dùng ${sbvBand.upperBandUtilizationPct.toFixed(1)}% biên trần, chỉ còn cách trần ${sbvBand.distanceToCeilingVnd?.toLocaleString('en-US') ?? 0}₫): chỉ báo sớm trước các đợt NHNN phát hành tín phiếu hút VND hoặc bán ngoại tệ can thiệp.`,
+    });
+  } else if (usdVndRate && usdVndRate > VN_MACRO_CALIBRATION.usdVndWarnAbove) {
     const spreadTxt =
       vn10y !== undefined && us10yYield !== undefined
         ? ` (Chênh lợi suất VN10Y−US10Y: ${Math.round((vn10y - us10yYield) * 100)} bps)`

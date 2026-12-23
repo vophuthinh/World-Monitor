@@ -132,12 +132,12 @@ Các đường dẫn dưới `/api`:
 | `GET /bootstrap`, `GET /live-fast` | Dữ liệu khởi tạo toàn trạm và các lớp cập nhật nhanh |
 | `GET /stream` | Kênh SSE đẩy dữ liệu thời gian thực |
 | `GET /health` | Trạng thái và thông báo lỗi đã làm sạch của từng collector |
-| `GET /vn-stock-chart` | Chuỗi nến OHLCV lịch sử theo mã cổ phiếu Việt Nam |
+| `GET /vn-stock-chart`, `GET /vn-stock-intel` | Chuỗi nến OHLCV lịch sử, lịch cổ tức `GDKHQ`, giao dịch cổ đông nội bộ và tăng trưởng doanh thu / LNST 4–8 kỳ theo mã cổ phiếu Việt Nam |
 | `GET /vietnam-forecast` | Dự báo thực nghiệm & Nowcast cầu nối 3 mô hình (GDP quý, CPI tháng, xuất khẩu cảng biển) kèm đối chiếu MAE |
 | `GET /legal-validity` | Đối chiếu trực tiếp tình trạng hiệu lực văn bản trên `vbpl.vn` |
 | `GET /marketing-brief` | Tin công nghệ, AI, an ninh mạng, chính sách đã gom nhóm cho Văn phòng AI |
 | `GET /ioc-lookup` | Tra cứu trực tiếp địa chỉ IP, mã lỗ hổng CVE, tên miền hoặc gói mã nguồn mở (`npm`, `PyPI`, `Go`, `Rust`) |
-| `GET /ai-sitrep`, `POST /ai-sitrep/refresh`, `POST /ai-ask`, `POST /policy-summarize` | Tác vụ phân tích và tóm tắt dùng AI |
+| `GET /ai-sitrep`, `POST /ai-sitrep/refresh`, `POST /ai-ask`, `POST /policy-summarize`, `POST /policy-clause-impact` | Tác vụ phân tích tình hình, tóm tắt văn bản và đối chiếu điều khoản sửa đổi & checklist tuân thủ (có bộ quy tắc dự phòng khi chạy không khóa AI) |
 | `POST /refresh/:collectorName` | Ép làm mới một collector |
 
 Các chốt chặn bật sẵn trong `server/app.ts` và `server/lib/http.ts`:

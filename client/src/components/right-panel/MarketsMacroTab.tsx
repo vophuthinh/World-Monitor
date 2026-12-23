@@ -36,6 +36,7 @@ import {
   Warning,
 } from '@phosphor-icons/react';
 import { CrossCheckNotice } from './CrossCheckNotice';
+import { ForecastTrackRecordSection } from './ForecastTrackRecordSection';
 import { InvestmentCompassSection } from './InvestmentCompassSection';
 import { ExpiredMacroNotices, MacroHealthSection } from './MacroHealthSection';
 import { CatalystCalendarSection } from './markets/CatalystCalendarSection';
@@ -59,6 +60,9 @@ import { QuantRiskSection } from './markets/QuantRiskSection';
 import { VietnamForecastSection } from './markets/VietnamForecastSection';
 import { VnNewsAlphaForecardSection } from './markets/VnNewsAlphaForecardSection';
 import { CryptoDerivativesSection } from './markets/CryptoDerivativesSection';
+import { WhatIfStressSimulatorSection } from './markets/WhatIfStressSimulatorSection';
+import { VnYieldCurveAndSbvBandSection } from './markets/VnYieldCurveAndSbvBandSection';
+import { VnCorporateCalendarSection } from './markets/VnCorporateCalendarSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
 
 const LazyInteractiveChartSection = lazy(() =>
@@ -143,6 +147,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
   }, [jumpStockPayload, onConsumeStockJump]);
 
   const handlePickVnStock = useCallback((symbol: string) => {
+    setWorkspace((prev) => (prev === 'overview' || prev === 'vn_stocks' ? prev : 'vn_stocks'));
     setLocalTickerReq((prev) => ({ symbol, seq: (prev?.seq ?? 0) + 1 }));
     chartAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
   }, []);
@@ -402,6 +407,12 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             onPickSymbol={handlePickVnStock}
           />
           {renderInteractiveChart()}
+          {markets.vnCorporateCalendar && (
+            <VnCorporateCalendarSection
+              calendar={markets.vnCorporateCalendar}
+              onPickSymbol={handlePickVnStock}
+            />
+          )}
           <VnMarketHeatmapSection
             vn30={markets.vn30}
             hose={markets.hoseMicrostructure}
@@ -433,6 +444,14 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       {/* WORKSPACE 3: Domestic Gold, FX, Retail Fuel & Global Commodities */}
       {workspace === 'gold_fx' && (
         <div className="space-y-3 @5xl:columns-2 @5xl:gap-3 @5xl:*:break-inside-avoid">
+          {(markets.vnYieldCurve || markets.vnSbvFxBand) && (
+            <div className="@5xl:col-span-2">
+              <VnYieldCurveAndSbvBandSection
+                yieldCurve={markets.vnYieldCurve}
+                sbvBand={markets.vnSbvFxBand}
+              />
+            </div>
+          )}
           {(markets.vnGold?.length ?? 0) > 0 && (
             <SectionSurface>
               <VnGoldSection markets={markets} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
@@ -470,6 +489,23 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             predictions={predictions}
             translateVi={translateVi}
           />
+          <WhatIfStressSimulatorSection
+            now={calendarNow}
+            markets={markets}
+            baselineCompass={investmentCompass}
+            portWatch={portWatch}
+            vietnamEnv={vietnamEnv}
+            news={news}
+            signalIntel={signalIntel}
+            predictions={predictions}
+            onPickSymbol={handlePickVnStock}
+          />
+          {(markets.vnYieldCurve || markets.vnSbvFxBand) && (
+            <VnYieldCurveAndSbvBandSection
+              yieldCurve={markets.vnYieldCurve}
+              sbvBand={markets.vnSbvFxBand}
+            />
+          )}
           {activeMacroReport && (
             <MacroHealthSection
               activeMacroReport={activeMacroReport}
@@ -484,6 +520,9 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           )}
           {investmentCompass && (
             <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
+          )}
+          {forecastVerification && forecastVerification.totalRecorded > 0 && (
+            <ForecastTrackRecordSection verification={forecastVerification} />
           )}
           {excludedRiskSeries > 0 && <p className="text-xs text-amber-300">Rủi ro định lượng: đã loại {excludedRiskSeries} chuỗi giá cũ hoặc không rõ thời điểm.</p>}
           {quantRiskReport && <QuantRiskSection report={quantRiskReport} />}
@@ -604,6 +643,12 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             </div>
           )}
           <div className="space-y-3 @5xl:columns-2 @5xl:gap-3 @5xl:*:break-inside-avoid">
+          {(markets.vnYieldCurve || markets.vnSbvFxBand) && (
+            <VnYieldCurveAndSbvBandSection
+              yieldCurve={markets.vnYieldCurve}
+              sbvBand={markets.vnSbvFxBand}
+            />
+          )}
           {activeMacroReport && (
             <MacroHealthSection
               activeMacroReport={activeMacroReport}
@@ -619,6 +664,9 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
 
           {investmentCompass && (
             <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
+          )}
+          {forecastVerification && forecastVerification.totalRecorded > 0 && (
+            <ForecastTrackRecordSection verification={forecastVerification} />
           )}
 
           <VnMarketHeatmapSection
@@ -653,6 +701,25 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
                 confirmedReleaseDates={markets.confirmedReleaseDates}
                 embedded
               />
+            </FoldedSection>
+          )}
+          <FoldedSection title="Bàn giả lập cú sốc What-If (Dầu Brent · Eo biển · Tỷ giá · Lãi suất)">
+            <WhatIfStressSimulatorSection
+              now={calendarNow}
+              markets={markets}
+              baselineCompass={investmentCompass}
+              portWatch={portWatch}
+              vietnamEnv={vietnamEnv}
+              news={news}
+              signalIntel={signalIntel}
+              predictions={predictions}
+              onPickSymbol={handlePickVnStock}
+              embedded
+            />
+          </FoldedSection>
+          {forecastVerification && forecastVerification.totalRecorded > 0 && (
+            <FoldedSection title="Bảng điểm minh bạch hậu kiểm dự báo (MAE & Brier)">
+              <ForecastTrackRecordSection verification={forecastVerification} embedded />
             </FoldedSection>
           )}
 
@@ -710,6 +777,15 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             </FoldedSection>
           )}
 
+          {(markets.vnYieldCurve || markets.vnSbvFxBand) && (
+            <FoldedSection title="Đường cong lợi suất TPCP Việt Nam & Trần tỷ giá trung tâm NHNN (±5%)">
+              <VnYieldCurveAndSbvBandSection
+                yieldCurve={markets.vnYieldCurve}
+                sbvBand={markets.vnSbvFxBand}
+                embedded
+              />
+            </FoldedSection>
+          )}
           {(markets.vnGold?.length ?? 0) > 0 && (
             <FoldedSection title="Vàng trong nước">
               <VnGoldSection markets={markets} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
@@ -725,6 +801,15 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           {(markets.vn30?.length ?? 0) > 0 && (
             <FoldedSection title="Cổ phiếu VN30">
               <Vn30Section markets={markets} onPickSymbol={handlePickVnStock} />
+            </FoldedSection>
+          )}
+          {markets.vnCorporateCalendar && (
+            <FoldedSection title="Lịch chốt quyền cổ tức (GDKHQ) & Giao dịch cổ đông nội bộ (169 mã & HPT)">
+              <VnCorporateCalendarSection
+                calendar={markets.vnCorporateCalendar}
+                onPickSymbol={handlePickVnStock}
+                embedded
+              />
             </FoldedSection>
           )}
 
