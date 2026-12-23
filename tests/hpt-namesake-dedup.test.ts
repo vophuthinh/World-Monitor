@@ -12,9 +12,10 @@ const fb = (postText: string, name = 'Nguyen Van A') =>
 
 describe('HPT namesake: labour export fraud', () => {
   it('rejects the Bắc Ninh company that shares the HPT name', () => {
+    expect(isAuthenticHptMention('Giám đốc Công ty HPT công nghệ bị bắt')).toBe(true);
     const title = 'Giám đốc Công ty HPT người phường Tân An, Bắc Ninh lừa đảo xuất khẩu lao động. Ai dính thì liên hệ công an';
     expect(isAuthenticHptMention(title)).toBe(false);
-    expect(isAuthenticHptMention('Giám đốc Công ty HPT bị bắt', '', 'https://x.vn/giam-doc-hpt-lua-dao-xuat-khau-lao-dong.html')).toBe(false);
+    expect(isAuthenticHptMention('Giám đốc Công ty HPT công nghệ bị bắt', '', 'https://x.vn/giam-doc-hpt-lua-dao-xuat-khau-lao-dong.html')).toBe(false);
   });
 });
 
