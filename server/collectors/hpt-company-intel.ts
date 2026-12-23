@@ -8,6 +8,7 @@ import { dchartObservationTime, type VndDchartPayload } from './markets/vn-gold-
 import { maybeEnrichHptWithGroqSentiment } from './hpt/ai';
 import { getOptionalApifySocialMentions } from './hpt/apify-social';
 import { getHptCtBrandRadar } from './hpt/ct-radar';
+import { refreshHptInfostealerPosture } from './hpt/infostealer-posture';
 import { NCA_VN_EVENTS_JSON_URL, NCA_VN_NEWS_JSON_URL } from './tech/feeds';
 import { BAOMOI_HPT_SEARCH_URL, CAFEF_HPT_EVENTS_URL, CAFEF_HPT_NEWS_URL, DEFAULT_HPT_TELEGRAM_CHANNELS, HPT_EXTERNAL_FEEDS, HPT_FALSE_POSITIVE_NOISE_RE, HPT_HQ_LAT, HPT_HQ_LON, HPT_RECRUITMENT_DOMAIN_RE, HPT_RECRUITMENT_NOISE_RE, HPT_STATIC_DIRECTORY_URL_RE, HPT_TAX_CODE, REDDIT_HPT_SEARCH_URL, SIMPLIZE_HPT_SUMMARY_URL, areSameHptStory, isHptSelfSocialPost } from './hpt/config';
 import { GoogleCseSearchPayload, MetaGraphPostsPayload, RedditSearchPayload, SearxngSearchPayload, SerperSearchPayload, SimplizeSummaryPayload, WORLD_BANK_VN_PROCUREMENT_URL, enrichTopDisclosuresWithPdfLinks, normalizeSimplizeHptSummary, normalizeWorldBankVnIctTenders, parseBaoMoiHptSearchHtml, parseCafeFHptDisclosuresHtml, parseGoogleCseHptSearchJson, parseHptExternalRss, parseMetaPageMentionsJson, parseNcaHptMentionsJson, parseRedditHptSearchJson, parseSearxngHptSearchJson, parseSerperHptSearchJson, parseTelegramPublicChannelHtml } from './hpt/sources';
@@ -588,6 +589,9 @@ export async function fetchHptCompanyIntelligence(
   const now = Date.now();
   const tgChannels = resolvePublicTelegramChannels();
   const apifySocial = getOptionalApifySocialMentions(now);
+  const infostealerPromise = refreshHptInfostealerPosture(now, previous?.infostealerPosture).catch(
+    () => previous?.infostealerPosture,
+  );
 
   const [stockRes, cfNewsRes, cfEventsRes, baoMoiRes, redditRes, wbProcRes, ncaNewsRes, ncaEventsRes, serperRes, searxngRes, cseRes, metaRes, ...restResults] =
     await Promise.allSettled([
@@ -754,7 +758,10 @@ export async function fetchHptCompanyIntelligence(
   const itemsRetained = !hasFreshItems && (deduped.length > 0 || Boolean(previous?.items.length));
 
   await enrichTopDisclosuresWithPdfLinks(deduped);
-  const enriched = await maybeEnrichHptWithGroqSentiment(deduped);
+  const [enriched, infostealerPosture] = await Promise.all([
+    maybeEnrichHptWithGroqSentiment(deduped),
+    infostealerPromise,
+  ]);
   const brandRadar = getHptCtBrandRadar(now, previous?.brandRadar);
 
   const latestHeld = getLatest?.() ?? previous;
@@ -774,6 +781,7 @@ export async function fetchHptCompanyIntelligence(
     itemsRetained,
     aiSentimentEnabled: enriched.aiEnabled,
     ...(brandRadar ? { brandRadar } : {}),
+    ...(infostealerPosture ? { infostealerPosture } : {}),
     updatedAt: now,
   };
 }

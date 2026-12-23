@@ -4,6 +4,7 @@ import type {
   HptCompanyIntelSnapshot,
   HptCompanyItem,
   HptCtDomainEntry,
+  HptInfostealerPosture,
   MarketSnapshot,
   PolicyLegalSnapshot,
   TechCyberSnapshot,
@@ -82,6 +83,7 @@ export interface HptBrandPostureSummary {
   verifiedAssetCount: number;
   scannedCertCount: number;
   alerts: HptCtDomainEntry[];
+  infostealer?: HptInfostealerPosture;
 }
 
 export interface HptExecutiveForecard {
@@ -597,9 +599,13 @@ export function buildHptExecutiveForecard(
   };
 
   // --------------------------------------------------------------------------
-  // 3. Active Brand & Domain Impersonation Posture
+  // 3. Active Brand, Domain Impersonation & Corporate Infostealer Posture
   // --------------------------------------------------------------------------
   const brandRadar = input.hptIntel?.brandRadar;
+  const infostealer = input.hptIntel?.infostealerPosture;
+  const hasNewInfostealerSpike =
+    Boolean(infostealer) &&
+    ((infostealer?.deltaEmployees ?? 0) > 0 || (infostealer?.deltaTotal ?? 0) > 0);
   const rawLookalikes = brandRadar?.suspiciousLookalikes ?? [];
   const sortedAlerts = [...rawLookalikes].sort(
     (a, b) => Number(Boolean(b.dnsActive)) - Number(Boolean(a.dnsActive)) || b.riskScore - a.riskScore,
@@ -613,7 +619,9 @@ export function buildHptExecutiveForecard(
     : 'An toàn · Không phát hiện giả mạo';
   let actionableSummaryVi = brandRadar
     ? `Không phát hiện chứng chỉ giả mạo hpt.vn hoạt động (${brandRadar.verifiedAssets.length} miền hợp lệ, ${brandRadar.scannedCertCount} bản ghi CT).`
-    : 'Đang chờ chu kỳ quét Certificate Transparency & DNS.';
+    : infostealer
+      ? `Chưa ghi nhận biến động lộ lọt mới trên hpt.vn; đang chờ chu kỳ quét Certificate Transparency.`
+      : 'Đang chờ chu kỳ quét Certificate Transparency & DNS.';
 
   if (activeDnsAlerts.length > 0) {
     brandLevel = 'critical_active_dns';
@@ -631,6 +639,18 @@ export function buildHptExecutiveForecard(
       .map((a) => a.domain)
       .join(', ');
     actionableSummaryVi = `Ghi nhận ${inactiveCertAlerts.length} chứng chỉ SSL giống hpt.vn (${preview}) chưa trỏ IP — tiếp tục theo dõi kích hoạt bản ghi A/MX.`;
+  } else if (hasNewInfostealerSpike && infostealer) {
+    brandLevel = 'watch_inactive_certs';
+    brandStatusLabelVi = 'Cảnh giác · Phát sinh lộ lọt Infostealer mới';
+    const increases = [
+      infostealer.deltaTotal > 0 ? `+${infostealer.deltaTotal} máy mới` : '',
+      infostealer.deltaEmployees > 0 ? `+${infostealer.deltaEmployees} tài khoản nhân viên` : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    actionableSummaryVi = `Ghi nhận ${increases} dính mã độc Infostealer liên quan hpt.vn${
+      infostealer.baselineDateKey ? ` so với mốc ${infostealer.baselineDateKey}` : ''
+    } — ưu tiên thu hồi phiên đăng nhập & đổi mật khẩu các cổng nội bộ.`;
   }
 
   const brandPosture: HptBrandPostureSummary = {
@@ -642,6 +662,7 @@ export function buildHptExecutiveForecard(
     verifiedAssetCount: brandRadar?.verifiedAssets.length ?? 0,
     scannedCertCount: brandRadar?.scannedCertCount ?? 0,
     alerts: sortedAlerts,
+    ...(infostealer ? { infostealer } : {}),
   };
 
   return {

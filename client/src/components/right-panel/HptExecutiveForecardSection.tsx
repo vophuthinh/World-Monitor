@@ -91,6 +91,7 @@ export function HptExecutiveForecardSection({
   const hptStock = hptIntel?.stock;
   const hptItems = hptIntel?.items;
   const hptBrandRadar = hptIntel?.brandRadar;
+  const hptInfostealer = hptIntel?.infostealerPosture;
   const forecard = useMemo(
     () =>
       buildHptExecutiveForecard({
@@ -107,6 +108,7 @@ export function HptExecutiveForecardSection({
       hptStock,
       hptItems,
       hptBrandRadar,
+      hptInfostealer,
       policyLegal,
       techCyber,
       cloudflareRadar,
@@ -301,7 +303,7 @@ export function HptExecutiveForecardSection({
           </div>
         </div>
 
-        {/* 3. Active Brand & Domain Impersonation Posture */}
+        {/* 3. Active Brand, Domain Impersonation & Corporate Infostealer Posture */}
         <div
           data-hpt-brand-posture={brandPosture.level}
           className={`mt-2 rounded-md border px-2.5 py-1.5 text-xs ${brandPostureStyle(
@@ -311,7 +313,7 @@ export function HptExecutiveForecardSection({
           <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <BrandPostureIcon level={brandPosture.level} />
-              <span>Thương hiệu &amp; DNS Giả mạo: {brandPosture.statusLabelVi}</span>
+              <span>Thương hiệu &amp; An ninh Tài khoản: {brandPosture.statusLabelVi}</span>
             </span>
             <span className="text-[11px] opacity-90 tabular-nums">
               DNS sống: {brandPosture.activeDnsCount} · Cert chờ: {brandPosture.inactiveCertCount}
@@ -320,6 +322,80 @@ export function HptExecutiveForecardSection({
           <p className="mt-0.5 text-[11px] leading-snug opacity-95">
             {brandPosture.actionableSummaryVi}
           </p>
+
+          {brandPosture.infostealer && (
+            <div className="mt-1.5 space-y-1 border-t border-slate-700/60 pt-1.5 font-mono text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-slate-200">
+                    Infostealer (hpt.vn · 12h):
+                  </span>
+                  <span className="font-bold text-slate-100 tabular-nums">
+                    {brandPosture.infostealer.total} máy
+                  </span>
+                  <span className="text-slate-300 tabular-nums">
+                    ({brandPosture.infostealer.employees} NV · {brandPosture.infostealer.users} User ·{' '}
+                    {brandPosture.infostealer.thirdParties} ĐT3)
+                  </span>
+                  {brandPosture.infostealer.retained && (
+                    <span className="text-amber-300">· giữ từ cache</span>
+                  )}
+                </div>
+
+                <span
+                  className={`rounded border px-1.5 py-px text-[10px] font-semibold tabular-nums ${
+                    brandPosture.infostealer.deltaTotal > 0 ||
+                    brandPosture.infostealer.deltaEmployees > 0
+                      ? 'border-rose-400/60 bg-rose-500/25 font-bold text-rose-100'
+                      : brandPosture.infostealer.deltaTotal < 0
+                        ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
+                        : 'border-slate-700 bg-slate-800/80 text-slate-300'
+                  }`}
+                >
+                  {brandPosture.infostealer.deltaTotal > 0 ||
+                  brandPosture.infostealer.deltaEmployees > 0
+                    ? `${
+                        brandPosture.infostealer.deltaTotal > 0
+                          ? `+${brandPosture.infostealer.deltaTotal} mới${
+                              brandPosture.infostealer.deltaEmployees > 0
+                                ? ` (+${brandPosture.infostealer.deltaEmployees} NV)`
+                                : ''
+                            }`
+                          : `+${brandPosture.infostealer.deltaEmployees} NV mới`
+                      }${
+                        brandPosture.infostealer.baselineDateKey
+                          ? ` so với ${brandPosture.infostealer.baselineDateKey}`
+                          : ''
+                      }`
+                    : brandPosture.infostealer.deltaTotal < 0
+                      ? `${brandPosture.infostealer.deltaTotal}${
+                          brandPosture.infostealer.baselineDateKey
+                            ? ` so với ${brandPosture.infostealer.baselineDateKey}`
+                            : ''
+                        }`
+                      : `0 phát sinh mới${
+                          brandPosture.infostealer.baselineDateKey
+                            ? ` so với ${brandPosture.infostealer.baselineDateKey}`
+                            : ''
+                        }`}
+                </span>
+              </div>
+
+              {brandPosture.infostealer.exposedUrls.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1 text-[10px] text-slate-300">
+                  <span className="text-slate-400">Cổng lộ URL:</span>
+                  {brandPosture.infostealer.exposedUrls.slice(0, 3).map((hit, idx) => (
+                    <span
+                      key={idx}
+                      className="max-w-full truncate rounded border border-slate-700/80 bg-slate-900/75 px-1.5 py-px text-amber-200"
+                    >
+                      [{hit.type === 'Employee' ? 'NV' : 'User'} ×{hit.occurrence}] {hit.defangedUrl}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </section>

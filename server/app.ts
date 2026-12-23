@@ -458,7 +458,7 @@ export function createApp(
   app.get('/api/ioc-lookup', async (c) => {
     const q = (c.req.query('q') ?? '').trim();
     if (!q) {
-      return c.json({ error: 'Thiếu tham số q (IP hoặc mã CVE)' }, 400);
+      return c.json({ error: 'Thiếu tham số q (IP, mã CVE, tên miền, email, @username hoặc gói OSS)' }, 400);
     }
     if (q.length > 512) {
       return c.json({ error: 'Tham số truy vấn IOC quá dài (tối đa 512 ký tự)' }, 400);

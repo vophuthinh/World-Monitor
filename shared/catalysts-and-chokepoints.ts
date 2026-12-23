@@ -235,37 +235,37 @@ export function buildMarketCatalystCalendar(
     },
     ...(confirmedNfpMs !== undefined
       ? [
-          {
-            id: 'us-nfp',
-            title: 'Bảng lương Phi nông nghiệp Mỹ (NFP · BLS)',
-            region: 'US' as const,
-            category: 'inflation_gdp' as const,
-            dateIso: formatIsoDate(confirmedNfpMs),
-            dateLabel: formatDayMonth(confirmedNfpMs),
-            daysUntil: daysTo(confirmedNfpMs),
-            impactNote: 'Số việc làm mới & tỷ lệ thất nghiệp Mỹ quyết định kỳ vọng lãi suất FOMC',
-            urgency: urgencyOf(daysTo(confirmedNfpMs)),
-            estimated: false,
-            scheduleSource: 'Lịch FRED/BLS',
-          },
-        ]
+        {
+          id: 'us-nfp',
+          title: 'Bảng lương Phi nông nghiệp Mỹ (NFP · BLS)',
+          region: 'US' as const,
+          category: 'inflation_gdp' as const,
+          dateIso: formatIsoDate(confirmedNfpMs),
+          dateLabel: formatDayMonth(confirmedNfpMs),
+          daysUntil: daysTo(confirmedNfpMs),
+          impactNote: 'Số việc làm mới & tỷ lệ thất nghiệp Mỹ quyết định kỳ vọng lãi suất FOMC',
+          urgency: urgencyOf(daysTo(confirmedNfpMs)),
+          estimated: false,
+          scheduleSource: 'Lịch FRED/BLS',
+        },
+      ]
       : []),
     ...(confirmedGdpMs !== undefined
       ? [
-          {
-            id: 'us-gdp',
-            title: 'Công bố Tăng trưởng GDP Mỹ (BEA)',
-            region: 'US' as const,
-            category: 'inflation_gdp' as const,
-            dateIso: formatIsoDate(confirmedGdpMs),
-            dateLabel: formatDayMonth(confirmedGdpMs),
-            daysUntil: daysTo(confirmedGdpMs),
-            impactNote: 'Tốc độ tăng trưởng GDP thực quý (SAAR) định hình triển vọng hạ cánh mềm Mỹ',
-            urgency: urgencyOf(daysTo(confirmedGdpMs)),
-            estimated: false,
-            scheduleSource: 'Lịch FRED/BLS',
-          },
-        ]
+        {
+          id: 'us-gdp',
+          title: 'Công bố Tăng trưởng GDP Mỹ (BEA)',
+          region: 'US' as const,
+          category: 'inflation_gdp' as const,
+          dateIso: formatIsoDate(confirmedGdpMs),
+          dateLabel: formatDayMonth(confirmedGdpMs),
+          daysUntil: daysTo(confirmedGdpMs),
+          impactNote: 'Tốc độ tăng trưởng GDP thực quý (SAAR) định hình triển vọng hạ cánh mềm Mỹ',
+          urgency: urgencyOf(daysTo(confirmedGdpMs)),
+          estimated: false,
+          scheduleSource: 'Lịch FRED/BLS',
+        },
+      ]
       : []),
     {
       id: 'vn-etf-rebal',
@@ -567,16 +567,16 @@ export function evaluateChokepointMarketImpacts(params: {
       conflictCount,
       ...(pw
         ? {
-            dailyTransits: pw.dailyTransits,
-            dailyTankers: pw.dailyTankers,
-            dailyContainers: pw.dailyContainers,
-            dailyCapacityDwt: pw.dailyCapacityDwt,
-            portWatchAsOf: pw.portWatchAsOf,
-            ...(pw.transitDeltaPct !== undefined ? { transitDeltaPct: pw.transitDeltaPct } : {}),
-            ...(pw.capeRerouteDeltaPct !== undefined
-              ? { capeRerouteDeltaPct: pw.capeRerouteDeltaPct }
-              : {}),
-          }
+          dailyTransits: pw.dailyTransits,
+          dailyTankers: pw.dailyTankers,
+          dailyContainers: pw.dailyContainers,
+          dailyCapacityDwt: pw.dailyCapacityDwt,
+          portWatchAsOf: pw.portWatchAsOf,
+          ...(pw.transitDeltaPct !== undefined ? { transitDeltaPct: pw.transitDeltaPct } : {}),
+          ...(pw.capeRerouteDeltaPct !== undefined
+            ? { capeRerouteDeltaPct: pw.capeRerouteDeltaPct }
+            : {}),
+        }
         : {}),
       ...(polymarketNote ? { polymarketNote } : {}),
       commodityImpact: spec.commodityImpact,

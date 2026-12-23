@@ -1210,6 +1210,30 @@ export interface HptBrandRadarSummary {
   primaryOk?: boolean;
 }
 
+export interface HptInfostealerHistoryPoint {
+  observedAt: number;
+  dateKey: string;
+  total: number;
+  employees: number;
+  users: number;
+  thirdParties: number;
+}
+
+export interface HptInfostealerPosture {
+  domain: 'hpt.vn';
+  total: number;
+  employees: number;
+  users: number;
+  thirdParties: number;
+  deltaTotal: number;
+  deltaEmployees: number;
+  baselineDateKey?: string;
+  exposedUrls: IocInfostealerUrlHit[];
+  history: HptInfostealerHistoryPoint[];
+  updatedAt: number;
+  retained?: boolean;
+}
+
 export interface HptCompanyIntelSnapshot {
   stock: HptStockSnapshot | null;
   items: HptCompanyItem[];
@@ -1218,6 +1242,7 @@ export interface HptCompanyIntelSnapshot {
   itemsRetained?: boolean;
   aiSentimentEnabled: boolean;
   brandRadar?: HptBrandRadarSummary;
+  infostealerPosture?: HptInfostealerPosture;
   updatedAt: number;
 }
 
@@ -1509,8 +1534,26 @@ export interface IocPackageAdvisory {
   severity?: string;
 }
 
+export interface IocInfostealerUrlHit {
+  url: string;
+  defangedUrl: string;
+  type: 'Employee' | 'User';
+  occurrence: number;
+}
+
+export interface IocInfostealerDevice {
+  computerName?: string;
+  operatingSystem?: string;
+  stealerFamily?: string;
+  dateCompromised?: string;
+  ip?: string;
+  corporateServices?: number;
+  userServices?: number;
+  maskedLogins?: string[];
+}
+
 export interface IocLookupResult {
-  kind: 'ip' | 'cve' | 'domain' | 'package';
+  kind: 'ip' | 'cve' | 'domain' | 'package' | 'email' | 'username';
   query: string;
   riskLevel: SeverityLevel;
   // IP / Domain fields (Shodan InternetDB + Geo/ASN + GreyNoise Community + DNS + PhishStats + URLhaus)
@@ -1533,6 +1576,29 @@ export interface IocLookupResult {
   phishStatsMatches?: IocPhishStatsMatch[];
   urlhausStatus?: string;
   urlhausUrlCount?: number;
+  // Domain RDAP / WHOIS Age + crt.sh Subdomain Pivot (Flowsint-derived keyless OSINT)
+  rootDomain?: string;
+  domainRegisteredAt?: string;
+  domainExpiresAt?: string;
+  domainAgeDays?: number;
+  newlyRegistered?: boolean;
+  registrar?: string;
+  dnssecSigned?: boolean;
+  tlsFirstSeenAt?: string;
+  tlsFirstSeenDays?: number;
+  subdomainCount?: number;
+  subdomains?: string[];
+  // Infostealer Credential Exposure OSINT (HudsonRock Cavalier keyless API: Domain / IP / Email / Username)
+  infostealerTotal?: number;
+  infostealerEmployees?: number;
+  infostealerUsers?: number;
+  infostealerThirdParties?: number;
+  infostealerUrls?: IocInfostealerUrlHit[];
+  infostealerRecordCount?: number;
+  corporateServicesCompromised?: number;
+  userServicesCompromised?: number;
+  infostealerDevices?: IocInfostealerDevice[];
+  emailDomain?: string;
   // CVE fields (NIST NVD 2.0 + FIRST.org EPSS + CISA KEV)
   cvssScore?: number;
   cvssSeverity?: string;
