@@ -183,17 +183,17 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
 
       <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
         {/* Left: Reliability / Calibration Curve */}
-        <div className="rounded-md border border-slate-800/90 bg-slate-900/60 p-2.5 lg:col-span-5">
-          <div className="mb-1.5 flex items-center justify-between gap-1 font-mono text-[11px]">
-            <span className="font-semibold text-slate-200">Đường cong Hiệu chuẩn (Calibration)</span>
-            <span className="text-slate-400">Xác suất báo vs Tỷ lệ xảy ra</span>
+        <div className="rounded-md border border-slate-800/90 bg-slate-900/60 p-2.5 lg:col-span-5 lg:self-start">
+          <div className="mb-2 font-mono text-[11px] leading-snug">
+            <div className="font-semibold text-slate-200">Đường cong Hiệu chuẩn (Calibration)</div>
+            <div className="text-slate-400">Xác suất báo vs Tỷ lệ xảy ra</div>
           </div>
 
           <svg
             viewBox="0 0 220 136"
             role="img"
             aria-label="Đường cong hiệu chuẩn xác suất dự báo so với đường chuẩn 45 độ"
-            className="h-36 w-full select-none"
+            className="mx-auto block h-auto w-full max-w-md select-none"
           >
             {[0, 25, 50, 75, 100].map((tick) => (
               <g key={tick}>
@@ -202,7 +202,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                   y1={toY(tick)}
                   x2={padL + plotW}
                   y2={toY(tick)}
-                  stroke="#1e293b"
+                  className="stroke-slate-800"
                   strokeWidth="1"
                 />
                 <text
@@ -234,7 +234,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
               y1={toY(0)}
               x2={toX(100)}
               y2={toY(100)}
-              stroke="#64748b"
+              className="stroke-slate-500"
               strokeWidth="1"
               strokeDasharray="3 3"
             />
@@ -242,7 +242,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
             {populatedBins.length >= 2 && (
               <polyline
                 fill="none"
-                stroke="#22d3ee"
+                className="stroke-cyan-400"
                 strokeWidth="2"
                 points={polylinePoints}
               />
@@ -258,8 +258,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                     cx={cx}
                     cy={cy}
                     r={r}
-                    fill="#06b6d4"
-                    stroke="#ecfeff"
+                    className="fill-cyan-400 stroke-slate-950"
                     strokeWidth="1"
                   >
                     <title>
@@ -271,7 +270,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
             })}
           </svg>
 
-          <div className="mt-1 grid grid-cols-5 gap-1 font-mono text-[10px]">
+          <div className="mt-2 grid grid-cols-5 divide-x divide-slate-800 border-t border-slate-800 pt-1.5 text-center font-mono text-[11px] tabular-nums">
             {(bins.length > 0
               ? bins
               : [
@@ -282,15 +281,12 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                   { bucketLabel: '80–100%', count: 0, avgPredictedPct: 90, actualHitRatePct: 0 },
                 ]
             ).map((b) => (
-              <div
-                key={b.bucketLabel}
-                className="rounded border border-slate-800 bg-slate-950/70 px-1 py-0.5 text-center tabular-nums"
-              >
-                <div className="text-slate-400">{b.bucketLabel}</div>
+              <div key={b.bucketLabel} className="min-w-0 px-0.5">
+                <div className="whitespace-nowrap text-[10px] text-slate-400">{b.bucketLabel.replace('%', '')}</div>
                 <div className="font-semibold text-cyan-300">
                   {b.count > 0 ? `${b.actualHitRatePct.toFixed(0)}%` : '—'}
                 </div>
-                <div className="text-[9px] text-slate-500">n={b.count}</div>
+                <div className="text-[10px] text-slate-500">n={b.count}</div>
               </div>
             ))}
           </div>

@@ -211,7 +211,7 @@ export function HptExecutiveForecardSection({
                         rel="noopener noreferrer"
                         className="flex items-center justify-between gap-1 text-[11px] text-slate-300 transition hover:text-cyan-200"
                       >
-                        <span className="truncate">{ev.title}</span>
+                        <span className="truncate" title={ev.title}>{ev.title}</span>
                         <ArrowSquareOut size={10} aria-hidden="true" className="shrink-0 text-slate-500" />
                       </a>
                     ) : null;
@@ -387,6 +387,7 @@ export function HptExecutiveForecardSection({
                   {brandPosture.infostealer.exposedUrls.slice(0, 3).map((hit, idx) => (
                     <span
                       key={idx}
+                      title={hit.defangedUrl}
                       className="max-w-full truncate rounded border border-slate-700/80 bg-slate-900/75 px-1.5 py-px text-amber-200"
                     >
                       [{hit.type === 'Employee' ? 'NV' : 'User'} ×{hit.occurrence}] {hit.defangedUrl}

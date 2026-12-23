@@ -281,3 +281,17 @@ describe('Task 4 (Pillar 4.1): VN Corporate Actions (GDKHQ), Insider Deals & 4â€
     expect(picked).toEqual(['FPT']);
   });
 });
+
+describe('annual plan with no published figures', () => {
+  it('drops the 0/0 ESTIMATION year instead of charting a target of zero', () => {
+    const bars = normalizeVndFinancialStatements(
+      [
+        { fiscalDate: '2024-12-31', reportType: 'ESTIMATION', itemCode: 21001, numericValue: 0 },
+        { fiscalDate: '2024-12-31', reportType: 'ESTIMATION', itemCode: 23003, numericValue: 0 },
+        { fiscalDate: '2025-12-31', reportType: 'ESTIMATION', itemCode: 21001, numericValue: 1_400_000_000_000 },
+      ],
+      'annual_and_plan',
+    );
+    expect(bars.map((b) => b.periodLabel)).toEqual(['KH 2025']);
+  });
+});

@@ -272,7 +272,7 @@ export const TopCommandBar = memo(function TopCommandBar({
 
         {/* Unified Instant Search */}
         <search
-          className="relative min-w-[9.5rem] flex-1 sm:max-w-xs lg:ml-auto lg:w-52 lg:max-w-none lg:flex-none"
+          className="relative order-last w-full sm:order-none sm:w-auto sm:min-w-[9.5rem] sm:flex-1 sm:max-w-xs lg:ml-auto lg:w-52 lg:max-w-none lg:flex-none"
           onBlur={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
               setSearchFocused(false);

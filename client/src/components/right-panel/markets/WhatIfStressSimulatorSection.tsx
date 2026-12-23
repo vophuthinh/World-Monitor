@@ -21,6 +21,7 @@ import {
   WHAT_IF_CORRIDOR_OPTIONS,
   WHAT_IF_PRESETS,
   buildDefaultWhatIfInputs,
+  findDefaultedBaselines,
   runWhatIfMacroStressSimulation,
   type WhatIfCorridorId,
   type WhatIfStressInputs,
@@ -139,6 +140,7 @@ export const WhatIfStressSimulatorSection = memo(function WhatIfStressSimulatorS
     ],
   );
 
+  const defaultedBaselines = findDefaultedBaselines(markets);
   const wrapperClass = embedded
     ? 'space-y-3'
     : 'rounded-lg border border-slate-800 bg-[#0a1220] p-3 space-y-3';
@@ -165,6 +167,12 @@ export const WhatIfStressSimulatorSection = memo(function WhatIfStressSimulatorS
           )}
         </div>
       </div>
+
+      {defaultedBaselines.length > 0 && (
+        <p className="font-mono text-[11px] text-amber-300">
+          Chưa có giá thị trường cho {defaultedBaselines.join(', ')}: đang dùng số giả định, không phải giá thật.
+        </p>
+      )}
 
       {/* Preset Scenario Bar */}
       <div className="flex flex-wrap gap-1.5 font-mono text-xs" role="group" aria-label="Kịch bản giả lập sẵn">

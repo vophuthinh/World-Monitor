@@ -347,6 +347,8 @@ export function normalizeVndFinancialStatements(
     const npatVnd = items.get(23003) ?? items.get(23000);
 
     if (revVnd === undefined && npatVnd === undefined) continue;
+    // The source sends 0/0 for a year with no published plan: that is "no plan", not a target of zero.
+    if (entry.reportType === 'ESTIMATION' && !revVnd && !npatVnd) continue;
 
     const yearStr = entry.fiscalDate.slice(0, 4);
     const reportKind: 'quarter' | 'annual' | 'plan' =
@@ -485,7 +487,10 @@ export async function fetchVnMarketCorporateCalendar(
     insiderDeals,
     updatedAt: now,
   };
-  marketCalendarCache = { at: now, data: snapshot };
+  // A half answer is served but not held, so the next request retries the source that failed.
+  if (evRes.status === 'fulfilled' && inRes.status === 'fulfilled') {
+    marketCalendarCache = { at: now, data: snapshot };
+  }
   return snapshot;
 }
 
@@ -525,6 +530,11 @@ export async function fetchVnSymbolCorporateIntel(
     }),
   ]);
 
+  if ([evRes, inRes, qFinRes].every((r) => r.status === 'rejected')) {
+    throw new Error('Nguồn VNDirect tạm thời không phản hồi, vui lòng thử lại sau.');
+  }
+  let incomplete = [evRes, inRes, qFinRes].some((r) => r.status === 'rejected');
+
   const symbolAllowSet = new Set([symbol]);
   const events =
     evRes.status === 'fulfilled'
@@ -557,7 +567,7 @@ export async function fetchVnSymbolCorporateIntel(
         financialMode = 'annual_and_plan';
       }
     } catch {
-      // Keep empty financials if upstream is unreachable
+      incomplete = true;
     }
   }
 
@@ -567,8 +577,9 @@ export async function fetchVnSymbolCorporateIntel(
     insiderDeals,
     financials,
     financialMode,
+    ...(incomplete ? { incomplete } : {}),
     updatedAt: now,
   };
-  setBounded(symbolIntelCache, symbol, { at: now, data: result }, 250);
+  if (!incomplete) setBounded(symbolIntelCache, symbol, { at: now, data: result }, 250);
   return result;
 }
