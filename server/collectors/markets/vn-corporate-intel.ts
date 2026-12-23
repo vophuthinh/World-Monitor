@@ -434,6 +434,24 @@ export function normalizeVndFinancialStatements(
   return enriched.slice(-8);
 }
 
+// shortcut: VNDirect has no FY2025 actual for HPT; delete once it does, or add profit when a filing is at hand.
+const HPT_FY2025_REPORTED: VnQuarterlyFinancialBar = {
+  periodLabel: '2025',
+  fiscalDate: '2025-12-31',
+  reportKind: 'annual',
+  revenueBillionVnd: 1932,
+  sourceUrl:
+    'https://baodautu.vn/hpt-hoan-thanh-138-ke-hoach-nam-2025-dat-top-10-doanh-nghiep-esg-viet-nam-xanh-2026-d576192.html',
+};
+
+export function addReportedHptActual(symbol: string, bars: VnQuarterlyFinancialBar[]): VnQuarterlyFinancialBar[] {
+  const date = HPT_FY2025_REPORTED.fiscalDate;
+  if (symbol !== 'HPT' || bars.length === 0 || bars.some((b) => b.reportKind === 'annual' && b.fiscalDate === date)) {
+    return bars;
+  }
+  return [...bars, HPT_FY2025_REPORTED].sort((a, b) => a.fiscalDate.localeCompare(b.fiscalDate)).slice(-8);
+}
+
 interface VndListPayload<T> {
   data?: T[];
 }
@@ -575,7 +593,7 @@ export async function fetchVnSymbolCorporateIntel(
     symbol,
     events,
     insiderDeals,
-    financials,
+    financials: addReportedHptActual(symbol, financials),
     financialMode,
     ...(incomplete ? { incomplete } : {}),
     updatedAt: now,

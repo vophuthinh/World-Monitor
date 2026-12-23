@@ -892,6 +892,8 @@ export interface VnQuarterlyFinancialBar {
   periodLabel: string;
   fiscalDate: string;
   reportKind: 'quarter' | 'annual' | 'plan';
+  /** Set when the figure comes from a press report, not from filed statements. */
+  sourceUrl?: string;
   revenueBillionVnd?: number;
   netProfitBillionVnd?: number;
   revenueYoyPct?: number;
