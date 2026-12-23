@@ -1,5 +1,6 @@
 import { memo, useState } from 'react';
 import { CalendarCheck, Coins, HandCoins, UserSwitch } from '@phosphor-icons/react';
+import { isMeetingDateOnly } from '@shared/corporate-events';
 import type { VnCorporateActionEvent, VnMarketCorporateCalendar } from '@shared/types';
 import { safeHref } from '../../../lib/safe-href';
 
@@ -113,7 +114,8 @@ export const VnCorporateCalendarSection = memo(function VnCorporateCalendarSecti
                           : 'border-slate-700 bg-slate-800 text-slate-300'
                       }`}
                     >
-                      {ev.isUpcoming ? 'SẮP GDKHQ' : 'ĐÃ CHỐT'} · {formatIsoVi(ev.exRightDate)}
+                      {isMeetingDateOnly(ev) ? (ev.isUpcoming ? 'SẮP HỌP' : 'ĐÃ HỌP') : ev.isUpcoming ? 'SẮP GDKHQ' : 'ĐÃ CHỐT'} ·{' '}
+                      {formatIsoVi(ev.exRightDate)}
                     </span>
                     {valBadge && (
                       <span className="inline-flex items-center gap-1 rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-200">

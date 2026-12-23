@@ -892,8 +892,10 @@ export interface VnQuarterlyFinancialBar {
   periodLabel: string;
   fiscalDate: string;
   reportKind: 'quarter' | 'annual' | 'plan';
-  /** Set when the figure comes from a press report, not from filed statements. */
+  /** Set when the figure was read from the issuer's own audited report rather than a data vendor. */
   sourceUrl?: string;
+  /** The AGM target for the same year, kept on the actual so the two share one column. */
+  planRevenueBillionVnd?: number;
   revenueBillionVnd?: number;
   netProfitBillionVnd?: number;
   revenueYoyPct?: number;

@@ -2,12 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addReportedHptActual, fetchVnSymbolCorporateIntel } from '../server/collectors/markets/vn-corporate-intel';
+import { fetchVnSymbolCorporateIntel, hptAnnualBars, recentInsiderDeals, tidyCorporateEvents } from '../server/collectors/markets/vn-corporate-intel';
 import { SnapshotStore } from '../server/cache/snapshot-store';
 import { ForecastVerificationLedger } from '../server/lib/forecast-ledger';
 import { resetHostGuard } from '../server/lib/http';
 import { lookupLiveIocOrCve, resetIocLookupCacheForTest, setCisaKevCatalogCache } from '../server/lib/ioc-scanner';
 import type { MarketSnapshot } from '../shared/types';
+import { isMeetingDateOnly } from '../shared/corporate-events';
 import { findDefaultedBaselines } from '../shared/what-if-simulator';
 
 const down = () => new Response('down', { status: 500 });
@@ -84,14 +85,46 @@ describe('a dead source never reads as a clean result', () => {
   });
 });
 
-describe('HPT FY2025 press figure', () => {
-  const plan = { periodLabel: 'KH 2025', fiscalDate: '2025-12-31', reportKind: 'plan' as const };
+describe('HPT audited years and tidy corporate actions', () => {
+  const row = (reportType: string, itemCode: number, numericValue: number) =>
+    ({ fiscalDate: '2025-12-31', reportType, itemCode, numericValue });
 
-  it('is added beside the plan and gives way to a filed actual', () => {
-    expect(addReportedHptActual('HPT', [plan]).map((b) => b.periodLabel)).toEqual(['KH 2025', '2025']);
-    const filed = { ...plan, periodLabel: '2025', reportKind: 'annual' as const };
-    expect(addReportedHptActual('HPT', [filed])).toEqual([filed]);
-    expect(addReportedHptActual('VCB', [plan])).toEqual([plan]);
+  it('adds the audited years with their source and keeps the plan beside the actual', () => {
+    const bars = hptAnnualBars('HPT', [row('ESTIMATION', 21001, 1.4e12), row('ESTIMATION', 23000, 2.64e10)]);
+    expect(bars.map((b) => b.periodLabel)).toEqual(['2024', '2025']);
+    expect(bars[1]).toMatchObject({
+      revenueBillionVnd: 1932.15,
+      netProfitBillionVnd: 37.75,
+      planRevenueBillionVnd: 1400,
+      revenueYoyPct: 40.6,
+    });
+    expect(bars[1]!.sourceUrl).toMatch(/^https:\/\/hpt\.vn\/.+\.pdf$/);
+    expect(hptAnnualBars('VCB', [])).toEqual([]);
+  });
+
+  it('lets a vendor actual win over the typed-in figure', () => {
+    const bar = hptAnnualBars('HPT', [row('ANNUAL', 21001, 2e12)]).find((b) => b.periodLabel === '2025')!;
+    expect(bar.revenueBillionVnd).toBe(2000);
+    // the vendor row has no profit, so the audited profit and its source still apply
+    expect(bar.netProfitBillionVnd).toBe(37.75);
+    expect(bar.sourceUrl).toBeDefined();
+  });
+
+  it('drops listing rows, folds the meeting into its ex-rights entry and hides year-old filings', () => {
+    const ev = { symbol: 'HPT', typeLabel: '', note: 'ĐHĐCĐ 2026', isUpcoming: false, kind: 'agm' as const };
+    const kept = tidyCorporateEvents([
+      { ...ev, id: 'listing', kind: 'issue_listing', exRightDate: '2027-09-06' },
+      { ...ev, id: 'meeting', exRightDate: '2026-07-31', executionDate: '2026-07-31' },
+      { ...ev, id: 'rights', exRightDate: '2026-06-19', executionDate: '2026-07-31' },
+    ]);
+    expect(kept.map((e) => e.id)).toEqual(['rights']);
+    const deal = { symbol: 'HPT', action: 'sell' as const, status: 'registered' as const, actorSummary: '', title: '' };
+    // 18:00 UTC is already the next day in Vietnam, so the cutoff is 2025-12-24
+    const now = Date.parse('2026-12-23T18:00:00Z');
+    const kept365 = recentInsiderDeals([{ ...deal, id: 'out', date: '2025-12-23' }, { ...deal, id: 'in', date: '2025-12-24' }], now);
+    expect(kept365.map((d) => d.id)).toEqual(['in']);
+    expect(tidyCorporateEvents([{ ...ev, id: 'undated' }]).map((e) => e.id)).toEqual(['undated']);
+    expect(isMeetingDateOnly({ ...ev, id: 'undated' })).toBe(false);
   });
 });
 
