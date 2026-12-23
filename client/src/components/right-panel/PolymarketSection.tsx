@@ -19,7 +19,7 @@ export function PolymarketSection({ top5HotPolymarket, predictionFlashes, stream
           <span>Polymarket sôi động 24h</span>
           <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            {streamConnected ? 'LIVE WS' : '45S LIVE'}
+            {streamConnected ? 'TRỰC TIẾP' : 'CẬP NHẬT MỖI 60 GIÂY'}
           </span>
         </h2>
 

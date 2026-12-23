@@ -18,39 +18,39 @@ const DOMAIN_META: Record<
   { label: string; shortLabel: string; sourceHint: string }
 > = {
   corridor_72h: {
-    label: 'Gián đoạn Hành lang 72h',
-    shortLabel: 'Hành lang 72h',
-    sourceHint: 'IMF PortWatch (sụt >=15% tàu)',
+    label: 'Tắc nghẽn tuyến hàng hải trong 72 giờ',
+    shortLabel: 'Hàng hải',
+    sourceHint: 'Tính là tắc khi số tàu giảm từ 15% trở lên (IMF PortWatch)',
   },
   cyber_7d: {
-    label: 'CVE Sắp Khai thác 7 ngày',
-    shortLabel: 'CVE 7 ngày',
-    sourceHint: 'Danh mục CISA KEV',
+    label: 'Lỗ hổng bảo mật bị tin tặc khai thác trong 7 ngày',
+    shortLabel: 'Lỗ hổng',
+    sourceHint: 'Đối chiếu danh sách CISA của Mỹ',
   },
   prediction_manifold: {
     label: 'Thị trường Dự báo AI (Manifold)',
     shortLabel: 'Manifold AI',
-    sourceHint: 'Đối soát hợp đồng YES/NO',
+    sourceHint: 'Đối chiếu kết quả Có/Không',
   },
   prediction_polymarket: {
     label: 'Thị trường Dự báo (Polymarket)',
     shortLabel: 'Polymarket',
-    sourceHint: 'Đối soát hợp đồng sự kiện',
+    sourceHint: 'Đối chiếu kết quả sự kiện',
   },
   prediction_kalshi: {
     label: 'Thị trường Dự báo (Kalshi CFTC)',
     shortLabel: 'Kalshi',
-    sourceHint: 'Đối soát hợp đồng CFTC',
+    sourceHint: 'Đối chiếu kết quả sự kiện',
   },
   prediction_metaculus: {
     label: 'Dự báo Cộng đồng (Metaculus)',
     shortLabel: 'Metaculus',
-    sourceHint: 'Đối soát xác suất cộng đồng',
+    sourceHint: 'Đối chiếu xác suất cộng đồng',
   },
   vn_market_5d: {
-    label: 'Đà VN-Index 5 phiên (T+5)',
-    shortLabel: 'VN-Index T+5',
-    sourceHint: 'Giá đóng cửa HOSE sau 5 ngày',
+    label: 'VN-Index sau 5 phiên',
+    shortLabel: 'VN-Index',
+    sourceHint: 'Đối chiếu giá đóng cửa sàn HOSE',
   },
   vn_cpi: {
     label: 'Lạm phát CPI Việt Nam',
@@ -148,17 +148,17 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
     : 'rounded-lg border border-slate-800 bg-[#0a1220] p-3 space-y-2.5';
 
   return (
-    <section className={wrapperClass} aria-label="Bảng điểm minh bạch hậu kiểm dự báo">
+    <section className={wrapperClass} aria-label="Dự báo đã đúng đến đâu">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Scales size={15} weight="duotone" className="shrink-0 text-cyan-400" aria-hidden="true" />
           <h3 className="font-mono text-xs font-bold tracking-wider text-slate-100">
-            BẢNG ĐIỂM HẬU KIỂM DỰ BÁO (MAE &amp; BRIER TRACK-RECORD)
+            DỰ BÁO ĐÃ ĐÚNG ĐẾN ĐÂU?
           </h3>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
           <span className="rounded border border-slate-700 bg-slate-900/80 px-1.5 py-0.5 text-slate-300 tabular-nums">
-            Đã chấm: <strong className="text-cyan-300">{verification.totalEvaluated}</strong>/{verification.totalRecorded}
+            Đã có kết quả: <strong className="text-cyan-300">{verification.totalEvaluated}</strong>/{verification.totalRecorded}
           </span>
           {scoredDomains > 0 && (
             <span
@@ -170,7 +170,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
             >
               <Target size={11} weight="bold" aria-hidden="true" />
               <span>
-                Thắng Baseline: {winningDomains}/{scoredDomains} miền
+                Hơn đoán đơn giản: {winningDomains}/{scoredDomains} mục
               </span>
             </span>
           )}
@@ -178,21 +178,21 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
       </div>
 
       <p className="text-xs leading-relaxed text-slate-400">
-        Đối soát tự động dự báo đã phát hành với kết quả thực tế độc lập (IMF PortWatch, danh mục CISA KEV, hợp đồng Manifold đóng sổ và HOSE/NSO). Brier/MAE càng thấp càng chính xác.
+        Đến hạn, mỗi dự báo được so với kết quả thật, và so với một cách đoán đơn giản (ví dụ: giá giữ nguyên). Sai số càng thấp càng tốt. Số mẫu còn ít thì chưa nên kết luận.
       </p>
 
       <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
         {/* Left: Reliability / Calibration Curve */}
         <div className="rounded-md border border-slate-800/90 bg-slate-900/60 p-2.5 lg:col-span-5 lg:self-start">
           <div className="mb-2 font-mono text-[11px] leading-snug">
-            <div className="font-semibold text-slate-200">Đường cong Hiệu chuẩn (Calibration)</div>
-            <div className="text-slate-400">Xác suất báo vs Tỷ lệ xảy ra</div>
+            <div className="font-semibold text-slate-200">Nói bao nhiêu %, xảy ra bao nhiêu %</div>
+            <div className="text-slate-400">Chấm càng gần đường chéo càng đáng tin. Hàng dưới: nhóm xác suất, tỷ lệ xảy ra, số lần</div>
           </div>
 
           <svg
             viewBox="0 0 220 136"
             role="img"
-            aria-label="Đường cong hiệu chuẩn xác suất dự báo so với đường chuẩn 45 độ"
+            aria-label="Tỷ lệ xảy ra thực tế theo xác suất đã dự báo, so với đường chéo lý tưởng"
             className="mx-auto block h-auto w-full max-w-md select-none"
           >
             {[0, 25, 50, 75, 100].map((tick) => (
@@ -262,7 +262,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                     strokeWidth="1"
                   >
                     <title>
-                      {`Nhóm ${b.bucketLabel} (n=${b.count}): Dự báo TB ${b.avgPredictedPct}% · Thực tế ${b.actualHitRatePct}%`}
+                      {`Nhóm ${b.bucketLabel} (${b.count} lần): dự báo trung bình ${b.avgPredictedPct}%, thực tế ${b.actualHitRatePct}%`}
                     </title>
                   </circle>
                 </g>
@@ -286,7 +286,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                 <div className="font-semibold text-cyan-300">
                   {b.count > 0 ? `${b.actualHitRatePct.toFixed(0)}%` : '—'}
                 </div>
-                <div className="text-[10px] text-slate-500">n={b.count}</div>
+                <div className="text-[10px] text-slate-500">{b.count} lần</div>
               </div>
             ))}
           </div>
@@ -295,8 +295,8 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
         {/* Right: Domain Accuracy Leaderboard */}
         <div className="rounded-md border border-slate-800/90 bg-slate-900/60 p-2.5 lg:col-span-7">
           <div className="mb-1.5 flex items-center justify-between gap-1 font-mono text-[11px]">
-            <span className="font-semibold text-slate-200">Hiệu suất Theo Miền vs Naive Baseline</span>
-            <span className="text-slate-400">Mô hình vs Ngây thơ</span>
+            <span className="font-semibold text-slate-200">Kết quả từng mục</span>
+            <span className="text-slate-400">Sai số càng thấp càng tốt</span>
           </div>
 
           <div className="space-y-1.5">
@@ -310,11 +310,11 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
               const metricText =
                 d.kind === 'probability'
                   ? isScored
-                    ? `Brier ${d.brierScore?.toFixed(3)} vs Base ${d.baselineBrier?.toFixed(3)}`
-                    : 'Chờ kỳ hạn đối soát'
+                    ? `Sai số ${d.brierScore?.toFixed(3)}, đoán đơn giản ${d.baselineBrier?.toFixed(3)}`
+                    : 'Chưa đến hạn'
                   : isScored
-                    ? `MAE ${d.modelMae?.toFixed(2)} vs Base ${d.baselineMae?.toFixed(2)}`
-                    : 'Chờ kỳ hạn đối soát';
+                    ? `Lệch trung bình ${d.modelMae?.toFixed(2)}, đoán đơn giản ${d.baselineMae?.toFixed(2)}`
+                    : 'Chưa đến hạn';
 
               return (
                 <div
@@ -325,7 +325,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-semibold text-slate-100">{meta.label}</span>
                       <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-                        ({d.evaluatedCount} chấm · {d.pendingCount} chờ)
+                        ({d.evaluatedCount} đã có kết quả · {d.pendingCount} đang chờ)
                       </span>
                     </div>
                     <div className="font-mono text-[11px] text-slate-400">
@@ -336,7 +336,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                   <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
                     {d.hitRatePct !== undefined && (
                       <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-200">
-                        Hit {d.hitRatePct.toFixed(0)}%
+                        Đúng hướng {d.hitRatePct.toFixed(0)}%
                       </span>
                     )}
                     {isScored ? (
@@ -352,7 +352,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                         ) : (
                           <WarningCircle size={11} weight="fill" aria-hidden="true" />
                         )}
-                        <span>{d.beatsBaseline ? 'THẮNG BASE' : 'CẦN HIỆU CHỈNH'}</span>
+                        <span>{d.beatsBaseline ? 'TỐT HƠN' : 'KÉM HƠN'}</span>
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-slate-300">
@@ -372,7 +372,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
       {(recentEvaluated.length > 0 || upcomingPending.length > 0) && (
         <div className="rounded-md border border-slate-800/90 bg-slate-900/50 p-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1 font-mono text-xs" role="group" aria-label="Chế độ sổ cái hậu kiểm">
+            <div className="flex items-center gap-1 font-mono text-xs" role="group" aria-label="Xem dự báo đã có kết quả hoặc đang chờ">
               <button
                 type="button"
                 aria-pressed={auditTab === 'evaluated'}
@@ -383,7 +383,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                     : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Đã đối soát ({recentEvaluated.length})
+                Đã có kết quả ({recentEvaluated.length})
               </button>
               <button
                 type="button"
@@ -395,7 +395,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                     : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Chờ đối soát ({upcomingPending.length})
+                Đang chờ ({upcomingPending.length})
               </button>
             </div>
 
@@ -452,7 +452,7 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                       <div className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
                         Phát hành {formatShortDate(row.issuedAt)} · Dự báo{' '}
                         <strong className="text-slate-200">{formatAuditValue(row, row.predicted)}</strong>{' '}
-                        (Base {formatAuditValue(row, row.naiveBaseline)})
+                        (đoán đơn giản {formatAuditValue(row, row.naiveBaseline)})
                       </div>
                     </div>
 
@@ -467,14 +467,14 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
                               row.beatBaseline ? 'text-emerald-300' : 'text-amber-300'
                             }
                           >
-                            {row.kind === 'probability' ? 'Brier' : '|Err|'} {row.modelError?.toFixed(3)}
-                            {row.beatBaseline ? ' · Thắng Base' : ' · Kém Base'}
+                            Sai số {row.modelError?.toFixed(3)}
+                            {row.beatBaseline ? ' · Tốt hơn' : ' · Kém hơn'}
                           </div>
                         </>
                       ) : (
                         <>
                           <div className="text-amber-200">
-                            Hạn chấm: {formatShortDate(row.horizonAt)}
+                            Hạn: {formatShortDate(row.horizonAt)}
                           </div>
                           <div className="text-slate-400">Đang đợi kết quả</div>
                         </>

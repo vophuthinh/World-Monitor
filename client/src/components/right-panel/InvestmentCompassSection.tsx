@@ -19,7 +19,7 @@ export function InvestmentCompassSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
             <Target size={14} weight="duotone" className="shrink-0 text-cyan-400" />
-            <span>KHẨU VỊ RỦI RO &amp; TÍN HIỆU THỊ TRƯỜNG</span>
+            <span>NHÀ ĐẦU TƯ ĐANG LIỀU HAY THẬN TRỌNG?</span>
           </h2>
           <span className="shrink-0 rounded-md border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 font-mono text-xs font-bold text-cyan-200 tabular-nums">
             Khẩu vị: {investmentCompass.riskAppetiteScore}/100

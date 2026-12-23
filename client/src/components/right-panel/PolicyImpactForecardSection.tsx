@@ -47,7 +47,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
 
   return (
     <section
-      aria-label="Dự báo tác động pháp lý và đường ống lập pháp 30 đến 90 ngày"
+      aria-label="Dự báo văn bản pháp luật sắp thay đổi trong 30 đến 90 ngày"
       className="border-b border-slate-800/80 bg-slate-900/40 px-3 py-2.5"
     >
       <div className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
@@ -60,7 +60,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
               className="shrink-0 text-cyan-300"
             />
             <h3 className="font-mono text-xs font-bold tracking-wide text-cyan-300">
-              DỰ BÁO · ĐỘ RUNG PHÁP LÝ &amp; ĐƯỜNG ỐNG LẬP PHÁP ({forecard.horizonLabel})
+              DỰ BÁO · VĂN BẢN PHÁP LUẬT SẮP THAY ĐỔI ({forecard.horizonLabel})
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-300 tabular-nums">

@@ -7,7 +7,7 @@ export function StablecoinSection({ stablecoins }: {
   return (
     <section>
       <h2 className="text-[17px] font-semibold text-slate-100">
-        Giám sát neo giá Stablecoin <span className="font-normal text-xs text-slate-400">(Peg 1.00 USD)</span>
+        Stablecoin có giữ đúng giá 1 USD không?
       </h2>
       <div className="mt-2 grid grid-cols-2 gap-2">
         {stablecoins.map((sc) => {

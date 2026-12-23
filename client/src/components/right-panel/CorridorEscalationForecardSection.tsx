@@ -123,14 +123,14 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
 
   return (
     <section
-      aria-label="Dự báo dự báo leo thang hành lang và thiên tai 72 giờ"
+      aria-label="Dự báo rủi ro gián đoạn 72 giờ: tuyến vận tải và thiên tai"
       className="rounded-lg border border-slate-800 bg-[#0a1220] p-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Compass size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
           <h3 className="font-mono text-xs font-bold tracking-wide text-cyan-300">
-            DỰ BÁO · DỰ BÁO LEO THANG HÀNH LANG &amp; THIÊN TAI 72 GIỜ
+            RỦI RO GIÁN ĐOẠN 72 GIỜ · TUYẾN VẬN TẢI &amp; THIÊN TAI
           </h3>
         </div>
         {acc && acc.evaluatedCount > 0 && typeof acc.brierScore === 'number' ? (

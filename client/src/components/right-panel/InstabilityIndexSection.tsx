@@ -8,7 +8,7 @@ export function InstabilityIndexSection({ ciiScores }: {
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex items-center justify-between">
         <h2 className="text-[17px] font-semibold text-slate-100">
-          Chỉ số bất ổn quốc gia (CII)
+          Mức bất ổn từng quốc gia (CII, thang 100)
         </h2>
         <span className="font-mono text-xs text-slate-400">
           0 = Ổn định · 100 = Xung đột

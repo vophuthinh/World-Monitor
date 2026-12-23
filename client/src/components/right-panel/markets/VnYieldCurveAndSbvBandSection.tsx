@@ -67,7 +67,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
       : 50;
 
   return (
-    <section className={wrapperClass} aria-label="Đường cong lợi suất TPCP Việt Nam và biên độ tỷ giá trung tâm NHNN">
+    <section className={wrapperClass} aria-label="Lãi suất trái phiếu Chính phủ Việt Nam và trần tỷ giá">
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {/* Left: Vietnam Government Bond Yield Curve (2Y / 5Y / 10Y / 15Y) */}
         {yieldCurve && (
@@ -76,7 +76,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
               <div className="flex items-center gap-1.5">
                 <ChartLine size={14} weight="duotone" className="shrink-0 text-cyan-400" aria-hidden="true" />
                 <h3 className="font-mono text-xs font-bold tracking-wider text-slate-100">
-                  ĐƯỜNG CONG LỢI SUẤT TPCP VIỆT NAM (HNX)
+                  LÃI SUẤT TRÁI PHIẾU CHÍNH PHỦ THEO KỲ HẠN (HNX)
                 </h3>
               </div>
               <span

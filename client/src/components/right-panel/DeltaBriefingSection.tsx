@@ -191,14 +191,14 @@ export const DeltaBriefingSection = memo(function DeltaBriefingSection({
 
   return (
     <section
-      aria-label="Delta Briefing biến động từ lần mở trước và 24 giờ"
+      aria-label="Có gì mới từ lần xem trước và trong 24 giờ"
       className="rounded-lg border border-slate-800 bg-[#0a1220] p-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <ClockCounterClockwise size={14} weight="bold" aria-hidden="true" className="shrink-0 text-cyan-400" />
           <h3 className="text-[13px] font-semibold text-slate-100">
-            Delta Briefing · Biến động Từ Lần Mở Trước &amp; 24h
+            Có gì mới từ lần xem trước và trong 24 giờ
           </h3>
           {baseline && (
             <span className="rounded border border-slate-800 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[11px] text-slate-400">

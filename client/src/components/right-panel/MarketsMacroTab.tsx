@@ -703,7 +703,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               />
             </FoldedSection>
           )}
-          <FoldedSection title="Bàn giả lập cú sốc What-If (Dầu Brent · Eo biển · Tỷ giá · Lãi suất)">
+          <FoldedSection title="Thử tình huống: nếu giá dầu, eo biển, tỷ giá, lãi suất thay đổi">
             <WhatIfStressSimulatorSection
               now={calendarNow}
               markets={markets}
@@ -718,7 +718,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             />
           </FoldedSection>
           {forecastVerification && forecastVerification.totalRecorded > 0 && (
-            <FoldedSection title="Bảng điểm minh bạch hậu kiểm dự báo (MAE & Brier)">
+            <FoldedSection title="Dự báo đã đúng đến đâu?">
               <ForecastTrackRecordSection verification={forecastVerification} embedded />
             </FoldedSection>
           )}
@@ -778,7 +778,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           )}
 
           {(markets.vnYieldCurve || markets.vnSbvFxBand) && (
-            <FoldedSection title="Đường cong lợi suất TPCP Việt Nam & Trần tỷ giá trung tâm NHNN (±5%)">
+            <FoldedSection title="Lãi suất trái phiếu Chính phủ & trần tỷ giá (±5%)">
               <VnYieldCurveAndSbvBandSection
                 yieldCurve={markets.vnYieldCurve}
                 sbvBand={markets.vnSbvFxBand}
@@ -835,7 +835,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           )}
 
           {markets.cryptoDerivatives && (
-            <FoldedSection title="Đòn bẩy phái sinh & Dòng vốn Stablecoin">
+            <FoldedSection title="Hợp đồng tương lai tiền số & dòng tiền Stablecoin">
               <CryptoDerivativesSection derivatives={markets.cryptoDerivatives} />
             </FoldedSection>
           )}

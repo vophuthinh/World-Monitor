@@ -306,7 +306,7 @@ export function VnNewsAlphaForecardSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-100 sm:text-sm">
           <Pulse size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
-          <span>DỰ BÁO · TIN TỨC × DÒNG TIỀN 5 PHIÊN (T+5)</span>
+          <span>DỰ BÁO 5 PHIÊN · TỪ TIN TỨC VÀ DÒNG TIỀN</span>
         </h2>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded border border-cyan-500/35 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200">
@@ -450,7 +450,7 @@ export function VnNewsAlphaForecardSection({
         <div className="mt-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-mono text-[11px] font-semibold tracking-wider text-slate-300">
-              MA TRẬN PHÂN KỲ NGÀNH (TIN TỨC × VI CẤU TRÚC)
+              TIN TỨC VÀ DÒNG TIỀN THEO TỪNG NGÀNH
             </h3>
             <span className="font-mono text-[11px] text-slate-400">{sectorCards.length} ngành phát tín hiệu</span>
           </div>
@@ -542,7 +542,7 @@ export function VnNewsAlphaForecardSection({
         <div className="mt-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-mono text-[11px] font-semibold tracking-wider text-slate-300">
-              TÍN HIỆU CỔ PHIẾU ĐỘT BIẾN (TOP {stockSignals.length})
+              CỔ PHIẾU CÓ TÍN HIỆU BẤT THƯỜNG (TOP {stockSignals.length})
             </h3>
             <span className="font-mono text-[11px] text-slate-400">Bấm mã để soi nến &amp; ghim sự kiện</span>
           </div>

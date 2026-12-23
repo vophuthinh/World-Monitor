@@ -19,7 +19,7 @@ export function CatalystCalendarSection({
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
             <CalendarBlank size={13} weight="duotone" className="shrink-0 text-cyan-400" />
-            <span>LỊCH SỰ KIỆN XÚC TÁC &amp; ĐÁO HẠN SẮP TỚI</span>
+            <span>SỰ KIỆN SẮP TỚI CÓ THỂ LÀM GIÁ BIẾN ĐỘNG</span>
           </h2>
           <span className="font-mono text-xs text-slate-400">Giờ VN</span>
         </div>

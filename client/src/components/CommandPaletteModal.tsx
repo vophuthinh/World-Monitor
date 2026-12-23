@@ -126,7 +126,7 @@ export function CommandPaletteModal({
       {
         id: 'tab-intel',
         group: 'Chuyên mục chính',
-        label: 'Mở tab Live Intel (Tổng quan, Sitrep AI, Thời tiết & Biển Đông)',
+        label: 'Mở tab Live Intel (Tổng quan, Bản tin AI, Thời tiết & Biển Đông)',
         hint: 'Tab 1',
         keywords: 'live intel tong quan ai sitrep thoi tiet',
         run: () => onSelectTab('intel'),
@@ -158,9 +158,9 @@ export function CommandPaletteModal({
       {
         id: 'tab-markets',
         group: 'Chuyên mục chính',
-        label: 'Mở tab Thị trường & Vĩ mô (VN-Index, Nến, Vàng, Xăng dầu, Quant)',
+        label: 'Mở tab Thị trường & Vĩ mô (VN-Index, Nến, Vàng, Xăng dầu, Rủi ro)',
         hint: 'Tab 5',
-        keywords: 'thi truong vi mo chung khoan vang xang dau hose vn30',
+        keywords: 'thi truong vi mo chung khoan vang xang dau hose vn30 quant',
         run: () => onSelectTab('markets'),
       },
       {

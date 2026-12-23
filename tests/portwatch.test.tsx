@@ -742,7 +742,7 @@ describe('IMF PortWatch Collector & Chokepoint Disruption Fix', () => {
       macroWorkspaceBtn!.click();
     });
     expect(container.textContent).toContain('Ước tính XNK Cảng Biển Việt Nam (IMF PortWatch · 10 cảng)');
-    expect(container.textContent).toContain('ĐIỂM NGHẼN EO BIỂN');
+    expect(container.textContent).toContain('EO BIỂN TẮC THÌ HÀNG HÓA');
     expect(container.textContent).toContain('198 tàu/ngày');
   });
 

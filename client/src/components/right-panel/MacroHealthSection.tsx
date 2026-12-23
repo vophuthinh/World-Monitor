@@ -93,7 +93,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
           <Gauge size={14} weight="duotone" className="shrink-0 text-cyan-400" />
-          <span>SỨC KHỎE &amp; CHẾ ĐỘ VĨ MÔ</span>
+          <span>SỨC KHỎE NỀN KINH TẾ</span>
         </h2>
         <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
           {macroHealth.vn && (

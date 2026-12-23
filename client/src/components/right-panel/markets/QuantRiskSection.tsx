@@ -17,7 +17,7 @@ export function QuantRiskSection({ report }: { report: QuantRiskReport }) {
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <h3 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
           <ShieldWarning size={13} className="shrink-0 text-cyan-400" weight="duotone" />
-          <span>QUẢN TRỊ RỦI RO · MỨC SỤT GIẢM &amp; TƯƠNG QUAN</span>
+          <span>RỦI RO · GIẢM SÂU BAO NHIÊU, TÀI SẢN NÀO ĐI CÙNG NHAU</span>
         </h3>
       </div>
 

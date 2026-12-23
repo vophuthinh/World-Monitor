@@ -34,7 +34,7 @@ export function ChokepointImpactSection({
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
             <Anchor size={13} weight="duotone" className="shrink-0 text-cyan-400" />
-            <span>ĐIỂM NGHẼN EO BIỂN · HÀNG HÓA &amp; CỔ PHIẾU</span>
+            <span>EO BIỂN TẮC THÌ HÀNG HÓA, CỔ PHIẾU NÀO BỊ ẢNH HƯỞNG</span>
           </h2>
           <span className="font-mono text-xs text-slate-400">IMF PortWatch · AIS · GDELT · Polymarket</span>
         </div>
