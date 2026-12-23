@@ -68,7 +68,8 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
 
   return (
     <section className={wrapperClass} aria-label="Lãi suất trái phiếu Chính phủ Việt Nam và trần tỷ giá">
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="@container">
+      <div className={`grid grid-cols-1 gap-3 ${yieldCurve && sbvBand ? '@2xl:grid-cols-2' : ''}`}>
         {/* Left: Vietnam Government Bond Yield Curve (2Y / 5Y / 10Y / 15Y) */}
         {yieldCurve && (
           <div className="rounded-md border border-slate-800/90 bg-slate-900/55 p-2.5 space-y-2">
@@ -241,7 +242,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
 
             {/* Visual ±5% Statutory Corridor Gauge */}
             <div className="space-y-1 font-mono text-[11px]">
-              <div className="flex items-center justify-between text-[10px] text-slate-400 tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 text-[10px] text-slate-400 tabular-nums">
                 <span>Sàn -5%: {sbvBand.floorVnd.toLocaleString('vi-VN')}₫</span>
                 <span>Trung tâm: {sbvBand.centralRateVnd.toLocaleString('vi-VN')}₫</span>
                 <span>Trần +5%: {sbvBand.ceilingVnd.toLocaleString('vi-VN')}₫</span>
@@ -333,6 +334,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
             </div>
           </div>
         )}
+      </div>
       </div>
     </section>
   );
