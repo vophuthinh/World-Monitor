@@ -778,3 +778,43 @@ describe('IOC lookup: IP verdict when HudsonRock does not answer', () => {
     expect(calls).toBeGreaterThan(before);
   });
 });
+
+describe('IOC lookup: IP verdict when Shodan or GreyNoise is down', () => {
+  beforeEach(() => {
+    resetIocLookupCacheForTest();
+    resetHostGuard();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const stubIpSources = (down: string, status: number) => {
+    const counter = { calls: 0 };
+    vi.stubGlobal('fetch', async (u: unknown) => {
+      counter.calls += 1;
+      const url = String(u);
+      if (down && url.includes(down)) return new Response('{}', { status });
+      return new Response(url.includes('search-by-ip') ? '{"stealers":[]}' : '{}');
+    });
+    return counter;
+  };
+
+  it.each([
+    ['internetdb.shodan.io', 'Shodan'],
+    ['greynoise.io', 'GreyNoise'],
+  ])('flags an outage of %s and does not cache', async (host, label) => {
+    const counter = stubIpSources(host, 500);
+    const first = await lookupLiveIocOrCve('45.148.10.240');
+    expect(first.unavailableSources).toEqual([label]);
+    const before = counter.calls;
+    await lookupLiveIocOrCve('45.148.10.240');
+    expect(counter.calls).toBeGreaterThan(before);
+  });
+
+  it('treats a GreyNoise 404 (IP never seen) as an answer and caches', async () => {
+    const counter = stubIpSources('greynoise.io', 404);
+    const first = await lookupLiveIocOrCve('45.148.10.240');
+    expect(first.unavailableSources).toBeUndefined();
+    const before = counter.calls;
+    await lookupLiveIocOrCve('45.148.10.240');
+    expect(counter.calls).toBe(before);
+  });
+});
