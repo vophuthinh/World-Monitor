@@ -6,7 +6,7 @@ import { fetchVnSymbolCorporateIntel } from '../server/collectors/markets/vn-cor
 import { SnapshotStore } from '../server/cache/snapshot-store';
 import { ForecastVerificationLedger } from '../server/lib/forecast-ledger';
 import { resetHostGuard } from '../server/lib/http';
-import { lookupLiveIocOrCve, resetIocLookupCacheForTest } from '../server/lib/ioc-scanner';
+import { lookupLiveIocOrCve, resetIocLookupCacheForTest, setCisaKevCatalogCache } from '../server/lib/ioc-scanner';
 import type { MarketSnapshot } from '../shared/types';
 import { findDefaultedBaselines } from '../shared/what-if-simulator';
 
@@ -41,6 +41,22 @@ describe('a dead source never reads as a clean result', () => {
     expect(calls).toBeGreaterThan(before);
   });
 
+  it('trusts a stale KEV copy for a listing but not for an absence', async () => {
+    const monthAgo = Date.now() - 30 * 24 * 3_600_000;
+    setCisaKevCatalogCache({ vulnerabilities: [{ cveID: 'CVE-2021-44228' }] }, monthAgo);
+    vi.stubGlobal('fetch', async (u: unknown) => {
+      const id = String(u).match(/cveId=(CVE-[\d-]+)/)?.[1];
+      return String(u).includes('nvd.nist')
+        ? new Response(JSON.stringify({ vulnerabilities: [{ cve: { id, descriptions: [] } }] }))
+        : down();
+    });
+    const listed = await lookupLiveIocOrCve('CVE-2021-44228');
+    expect(listed.inCisaKev).toBe(true);
+    const absent = await lookupLiveIocOrCve('CVE-2024-38477');
+    expect(absent.inCisaKev).toBeUndefined();
+    expect(absent.unavailableSources).toContain('CISA KEV');
+  });
+
   it('rejects when every VNDirect call fails, and does not cache a partial answer', async () => {
     vi.stubGlobal('fetch', async () => down());
     await expect(fetchVnSymbolCorporateIntel('VCB', 1_000)).rejects.toThrow();
@@ -65,6 +81,17 @@ describe('a dead source never reads as a clean result', () => {
       updatedAt: 0,
     } as unknown as MarketSnapshot;
     expect(findDefaultedBaselines(live)).toEqual(['RON95']);
+  });
+});
+
+describe('What-If RON95 baseline', () => {
+  it('does not pass another fuel product off as RON95', () => {
+    const markets = {
+      quotes: [],
+      vnFuel: [{ code: 'DO_005S', name: 'Dầu DO 0,05S-II', zone1Vnd: 19_000 }],
+      updatedAt: 0,
+    } as unknown as MarketSnapshot;
+    expect(findDefaultedBaselines(markets)).toContain('RON95');
   });
 });
 

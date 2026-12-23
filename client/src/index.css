@@ -915,3 +915,12 @@ main :is(p, li) {
     }
   }
 }
+/* Unlayered so that on phones the floor also wins over compact `min-h-7` controls. */
+@media (max-width: 639px) {
+  :where(button, a[href], summary).min-h-7 {
+    min-height: 32px;
+  }
+  :where(button, a[href], summary).min-w-7 {
+    min-width: 32px;
+  }
+}
