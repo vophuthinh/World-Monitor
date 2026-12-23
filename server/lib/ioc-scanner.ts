@@ -91,8 +91,11 @@ async function resolveCisaKevMeta(
       setCisaKevCatalogCache(fetched, now);
     }
   }
-  if (!cisaKevCache) return { loaded: false };
-  return { loaded: true, entry: cisaKevCache.entries.get(upperCve) };
+  // A stale copy still proves a listing, but cannot prove that a CVE is not listed.
+  return {
+    loaded: cisaKevCache !== null && now - cisaKevCache.loadedAt < CISA_KEV_CACHE_TTL_MS,
+    entry: cisaKevCache?.entries.get(upperCve),
+  };
 }
 
 /**

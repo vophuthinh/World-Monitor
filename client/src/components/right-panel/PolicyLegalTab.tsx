@@ -376,7 +376,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                 type="button"
                 onClick={() => onForceRefresh('policy-legal')}
                 title="Làm mới Chính sách & Văn bản Bộ KH&CN"
-                className="inline-flex items-center rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300 hover:border-cyan-500/50 hover:text-cyan-200"
+                className="inline-flex min-w-8 items-center justify-center rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300 sm:min-w-6 hover:border-cyan-500/50 hover:text-cyan-200"
               >
                 <ArrowsClockwise
                   size={10}

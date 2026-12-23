@@ -344,18 +344,18 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           <span className="text-xs text-slate-400">Bản tin, khu vực &amp; tín hiệu theo dõi</span>
         </div>
         <nav aria-label="Đi tới mục Live Intel" className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-medium">
-          <a onClick={(e) => handleSectionJump(e, 'intel-cloud')} className="inline-flex items-center rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-amber-300 hover:border-amber-500/45 hover:text-amber-200" href="#intel-cloud">Chủ đề nóng</a>
-          <a onClick={(e) => handleSectionJump(e, 'intel-briefing')} className="inline-flex items-center rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-sky-300 hover:border-sky-500/45 hover:text-sky-200" href="#intel-briefing">Bản tin AI</a>
-          <a onClick={(e) => handleSectionJump(e, 'intel-region')} className="inline-flex items-center rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-emerald-300 hover:border-emerald-500/45 hover:text-emerald-200" href="#intel-region">Khu vực &amp; thời tiết</a>
-          <a onClick={(e) => handleSectionJump(e, 'intel-feeds')} className="inline-flex items-center rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-teal-300 hover:border-teal-500/45 hover:text-teal-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-cloud')} className="inline-flex items-center max-sm:min-h-11 rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-amber-300 hover:border-amber-500/45 hover:text-amber-200" href="#intel-cloud">Chủ đề nóng</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-briefing')} className="inline-flex items-center max-sm:min-h-11 rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-sky-300 hover:border-sky-500/45 hover:text-sky-200" href="#intel-briefing">Bản tin AI</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-region')} className="inline-flex items-center max-sm:min-h-11 rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-emerald-300 hover:border-emerald-500/45 hover:text-emerald-200" href="#intel-region">Khu vực &amp; thời tiết</a>
+          <a onClick={(e) => handleSectionJump(e, 'intel-feeds')} className="inline-flex items-center max-sm:min-h-11 rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-teal-300 hover:border-teal-500/45 hover:text-teal-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
         </nav>
       </header>
       <LeadStoriesSection news={news} translateVi={translateVi} loading={news.length === 0} />
       {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}
 
       {/* Stacked in the side column; two columns when the panel is wide (panel-only view mode). */}
-      <div className="space-y-3 @5xl:grid @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @5xl:items-start @5xl:gap-3 @5xl:space-y-0">
-      <div className="min-w-0 space-y-3">
+      <div className="space-y-3 @5xl:grid @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @5xl:grid-rows-[auto_1fr] @5xl:items-start @5xl:gap-3 @5xl:space-y-0">
+      <div className="min-w-0 space-y-3 @5xl:col-start-1 @5xl:row-span-2 @5xl:row-start-1">
       {/* 0a. What is hottest today: phrases several outlets repeated in the last 24h */}
       <div id="intel-cloud" className="scroll-mt-3">
         <KeywordCloudSection words={keywordCloud} onPick={handlePickCloudWord} loading={news.length === 0} />
@@ -404,7 +404,40 @@ export const LiveIntelTab = memo(function LiveIntelTab({
 
       </div>
 
-      <div className="min-w-0 space-y-3">
+      {/* Below the two-column breakpoint this block follows the main column; wide panels put it under the side column. */}
+      <div className="min-w-0 space-y-3 @5xl:col-start-2 @5xl:row-start-2">
+      {/* 1b. News grouped by watched countries + Vietnam Marine Weather & NCHMF Storm Alerts */}
+      <Suspense fallback={null}>
+        <LazyNewsByCountrySection
+          news={news}
+          ciiScores={ciiScores}
+          translateVi={translateVi}
+          onJumpToNews={onJumpToNews}
+        />
+      </Suspense>
+      {((earthquakes && earthquakes.length > 0) || (natural && natural.length > 0)) && (
+        <RegionalHazardsSection
+          earthquakes={earthquakes}
+          natural={natural}
+          onForceRefresh={onForceRefresh}
+          refreshingIds={refreshingIds}
+        />
+      )}
+      {spaceWeather && (
+        <div className="perf-section-deferred">
+          <Suspense fallback={null}>
+            <LazySpaceWeatherSection
+              spaceWeather={spaceWeather}
+              gpsOutagesCount={activeGpsOutagesCount}
+              onForceRefresh={onForceRefresh}
+              refreshingIds={refreshingIds}
+            />
+          </Suspense>
+        </div>
+      )}
+      </div>
+
+      <div className="min-w-0 space-y-3 @5xl:col-start-2 @5xl:row-start-1">
       {/* 2. Sự kiện công nghệ (VN · Trung Quốc · Microsoft · Quốc tế) */}
       <div className="perf-section-deferred">
         <ReserveSpace minHeight={567} active={!techEvents}>
@@ -472,36 +505,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       <div className="perf-section-deferred">
         <InstabilityIndexSection ciiScores={ciiScores} />
       </div>
-
-      {/* 1b. News grouped by watched countries + Vietnam Marine Weather & NCHMF Storm Alerts */}
-      <Suspense fallback={null}>
-        <LazyNewsByCountrySection
-          news={news}
-          ciiScores={ciiScores}
-          translateVi={translateVi}
-          onJumpToNews={onJumpToNews}
-        />
-      </Suspense>
-      {((earthquakes && earthquakes.length > 0) || (natural && natural.length > 0)) && (
-        <RegionalHazardsSection
-          earthquakes={earthquakes}
-          natural={natural}
-          onForceRefresh={onForceRefresh}
-          refreshingIds={refreshingIds}
-        />
-      )}
-      {spaceWeather && (
-        <div className="perf-section-deferred">
-          <Suspense fallback={null}>
-            <LazySpaceWeatherSection
-              spaceWeather={spaceWeather}
-              gpsOutagesCount={activeGpsOutagesCount}
-              onForceRefresh={onForceRefresh}
-              refreshingIds={refreshingIds}
-            />
-          </Suspense>
-        </div>
-      )}
       </div>
       </div>
     </div>

@@ -44,6 +44,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    setFailed(false);
     if (!eligible) {
       setIntel(null);
       setLoading(false);
@@ -56,7 +57,6 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
       return;
     }
 
-    setFailed(false);
     const ctrl = new AbortController();
     setLoading(true);
     fetch(`/api/vn-stock-intel?symbol=${encodeURIComponent(upper)}`, { signal: ctrl.signal })

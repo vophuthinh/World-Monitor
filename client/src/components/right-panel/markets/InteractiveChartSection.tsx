@@ -899,7 +899,7 @@ export function InteractiveChartSection({
                 aria-pressed={showBollinger}
                 onClick={() => setShowBollinger((v) => !v)}
                 title="Bật/tắt dải Bollinger Bands (20, 2)"
-                className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
+                className={`min-h-7 min-w-8 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 sm:min-w-0 ${
                   showBollinger
                     ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
                     : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'

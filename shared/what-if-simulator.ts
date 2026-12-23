@@ -220,9 +220,7 @@ function resolveBaselineBrent(markets: MarketSnapshot, fallback = 75): number {
 }
 
 function resolveBaselineRon95(markets: MarketSnapshot, fallback = 20_600): number {
-  const ron95 =
-    markets.vnFuel?.find((f) => /^RON95/i.test(f.code) || /RON\s*95/i.test(f.name)) ??
-    markets.vnFuel?.[0];
+  const ron95 = markets.vnFuel?.find((f) => /^RON95/i.test(f.code) || /RON\s*95/i.test(f.name));
   if (ron95 && Number.isFinite(ron95.zone1Vnd) && ron95.zone1Vnd > 10_000) {
     return Math.round(ron95.zone1Vnd);
   }
