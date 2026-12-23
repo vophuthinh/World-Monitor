@@ -126,8 +126,10 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
     return null;
   }
 
-  const winningDomains = domainRows.filter((d) => d.evaluatedCount > 0 && d.beatsBaseline).length;
-  const scoredDomains = domainRows.filter((d) => d.evaluatedCount > 0).length;
+  const scoredRows = domainRows.filter((d) => d.evaluatedCount > 0);
+  const waitingRows = domainRows.filter((d) => d.evaluatedCount === 0);
+  const winningDomains = scoredRows.filter((d) => d.beatsBaseline).length;
+  const scoredDomains = scoredRows.length;
 
   // SVG coordinate helpers for 220x136 calibration plot
   const padL = 30;
@@ -181,12 +183,15 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
         Đến hạn, mỗi dự báo được so với kết quả thật, và so với một cách đoán đơn giản (ví dụ: giá giữ nguyên). Sai số càng thấp càng tốt. Số mẫu còn ít thì chưa nên kết luận.
       </p>
 
-      <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
+      <div className="@container">
+      <div className="grid grid-cols-1 gap-2.5 @2xl:grid-cols-12">
         {/* Left: Reliability / Calibration Curve */}
-        <div className="rounded-md border border-slate-800/90 bg-slate-900/60 p-2.5 lg:col-span-5 lg:self-start">
+        <div className="rounded-md border border-slate-800/90 bg-slate-900/60 p-2.5 @2xl:col-span-5">
           <div className="mb-2 font-mono text-[11px] leading-snug">
-            <div className="font-semibold text-slate-200">Nói bao nhiêu %, xảy ra bao nhiêu %</div>
-            <div className="text-slate-400">Chấm càng gần đường chéo càng đáng tin. Hàng dưới: nhóm xác suất, tỷ lệ xảy ra, số lần</div>
+            <div className="font-semibold text-slate-200">Con số % đưa ra có đáng tin không?</div>
+            <div className="text-slate-400">
+              Ví dụ: những việc được dự báo 70% thì nên xảy ra khoảng 7 trên 10 lần. Chấm nằm sát đường đứt là đúng như vậy.
+            </div>
           </div>
 
           <svg
@@ -270,102 +275,102 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
             })}
           </svg>
 
-          <div className="mt-2 grid grid-cols-5 divide-x divide-slate-800 border-t border-slate-800 pt-1.5 text-center font-mono text-[11px] tabular-nums">
-            {(bins.length > 0
-              ? bins
-              : [
-                  { bucketLabel: '0–20%', count: 0, avgPredictedPct: 10, actualHitRatePct: 0 },
-                  { bucketLabel: '20–40%', count: 0, avgPredictedPct: 30, actualHitRatePct: 0 },
-                  { bucketLabel: '40–60%', count: 0, avgPredictedPct: 50, actualHitRatePct: 0 },
-                  { bucketLabel: '60–80%', count: 0, avgPredictedPct: 70, actualHitRatePct: 0 },
-                  { bucketLabel: '80–100%', count: 0, avgPredictedPct: 90, actualHitRatePct: 0 },
-                ]
-            ).map((b) => (
-              <div key={b.bucketLabel} className="min-w-0 px-0.5">
-                <div className="whitespace-nowrap text-[10px] text-slate-400">{b.bucketLabel.replace('%', '')}</div>
-                <div className="font-semibold text-cyan-300">
-                  {b.count > 0 ? `${b.actualHitRatePct.toFixed(0)}%` : '—'}
-                </div>
-                <div className="text-[10px] text-slate-500">{b.count} lần</div>
-              </div>
-            ))}
-          </div>
+          {populatedBins.length === 0 ? (
+            <p className="mt-2 font-mono text-[11px] text-slate-400">Chưa có dự báo % nào đến hạn.</p>
+          ) : (
+            <table className="mt-2 w-full border-t border-slate-800 text-left font-mono text-[11px] tabular-nums">
+              <thead className="text-slate-400">
+                <tr>
+                  <th scope="col" className="py-1 font-normal">Khi dự báo</th>
+                  <th scope="col" className="py-1 text-right font-normal">Thực tế xảy ra</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {populatedBins.map((b) => (
+                  <tr key={b.bucketLabel}>
+                    <td className="py-1 text-slate-200">{b.bucketLabel}</td>
+                    <td className="py-1 text-right text-slate-400">
+                      {Math.round((b.actualHitRatePct / 100) * b.count)} trên {b.count} lần{' '}
+                      <strong className="inline-block w-9 text-cyan-300">{b.actualHitRatePct.toFixed(0)}%</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
 
         {/* Right: Domain Accuracy Leaderboard */}
-        <div className="rounded-md border border-slate-800/90 bg-slate-900/60 p-2.5 lg:col-span-7">
+        <div className="rounded-md border border-slate-800/90 bg-slate-900/60 p-2.5 @2xl:col-span-7">
           <div className="mb-1.5 flex items-center justify-between gap-1 font-mono text-[11px]">
             <span className="font-semibold text-slate-200">Kết quả từng mục</span>
             <span className="text-slate-400">Sai số càng thấp càng tốt</span>
           </div>
 
           <div className="space-y-1.5">
-            {domainRows.map((d) => {
+            {scoredRows.map((d) => {
               const meta = DOMAIN_META[d.domain] ?? {
                 label: d.domain,
                 shortLabel: d.domain,
                 sourceHint: 'Đối soát tự động',
               };
-              const isScored = d.evaluatedCount > 0;
               const metricText =
                 d.kind === 'probability'
-                  ? isScored
-                    ? `Sai số ${d.brierScore?.toFixed(3)}, đoán đơn giản ${d.baselineBrier?.toFixed(3)}`
-                    : 'Chưa đến hạn'
-                  : isScored
-                    ? `Lệch trung bình ${d.modelMae?.toFixed(2)}, đoán đơn giản ${d.baselineMae?.toFixed(2)}`
-                    : 'Chưa đến hạn';
+                  ? `Sai số ${d.brierScore?.toFixed(3)}, đoán đơn giản ${d.baselineBrier?.toFixed(3)}`
+                  : `Lệch trung bình ${d.modelMae?.toFixed(2)}, đoán đơn giản ${d.baselineMae?.toFixed(2)}`;
 
               return (
                 <div
                   key={d.domain}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800/90 bg-slate-950/60 px-2 py-1.5 text-xs"
+                  className="rounded border border-slate-800/90 bg-slate-950/60 px-2 py-1.5 text-xs"
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-slate-100">{meta.label}</span>
-                      <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-                        ({d.evaluatedCount} đã có kết quả · {d.pendingCount} đang chờ)
-                      </span>
-                    </div>
-                    <div className="font-mono text-[11px] text-slate-400">
-                      {meta.sourceHint} · {metricText}
-                    </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 font-semibold text-slate-100">{meta.label}</span>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
+                        d.beatsBaseline
+                          ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
+                          : 'border-amber-500/45 bg-amber-500/15 text-amber-200'
+                      }`}
+                    >
+                      {d.beatsBaseline ? (
+                        <CheckCircle size={11} weight="fill" aria-hidden="true" />
+                      ) : (
+                        <WarningCircle size={11} weight="fill" aria-hidden="true" />
+                      )}
+                      <span>{d.beatsBaseline ? 'TỐT HƠN' : 'KÉM HƠN'}</span>
+                    </span>
                   </div>
-
-                  <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
-                    {d.hitRatePct !== undefined && (
-                      <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-200">
-                        Đúng hướng {d.hitRatePct.toFixed(0)}%
-                      </span>
-                    )}
-                    {isScored ? (
-                      <span
-                        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-semibold ${
-                          d.beatsBaseline
-                            ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
-                            : 'border-amber-500/45 bg-amber-500/15 text-amber-200'
-                        }`}
-                      >
-                        {d.beatsBaseline ? (
-                          <CheckCircle size={11} weight="fill" aria-hidden="true" />
-                        ) : (
-                          <WarningCircle size={11} weight="fill" aria-hidden="true" />
-                        )}
-                        <span>{d.beatsBaseline ? 'TỐT HƠN' : 'KÉM HƠN'}</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-slate-300">
-                        <ClockCountdown size={11} aria-hidden="true" />
-                        <span>ĐANG CHỜ</span>
-                      </span>
-                    )}
+                  <div className="mt-0.5 font-mono text-[11px] text-slate-300 tabular-nums">
+                    {d.hitRatePct !== undefined ? `Đúng hướng ${d.hitRatePct.toFixed(0)}% · ` : ''}
+                    {metricText}
+                  </div>
+                  <div className="font-mono text-[11px] text-slate-400 tabular-nums">
+                    {d.evaluatedCount} đã có kết quả · {d.pendingCount} đang chờ · {meta.sourceHint}
                   </div>
                 </div>
               );
             })}
           </div>
+
+          {waitingRows.length > 0 && (
+            <div className="mt-2 font-mono text-[11px]">
+              <div className="flex items-center gap-1 text-slate-400">
+                <ClockCountdown size={11} aria-hidden="true" />
+                <span>Chưa đến hạn chấm điểm:</span>
+              </div>
+              <ul className="mt-1 divide-y divide-slate-800/80">
+                {waitingRows.map((d) => (
+                  <li key={d.domain} className="flex items-center justify-between gap-2 py-1">
+                    <span className="min-w-0 text-slate-200">{DOMAIN_META[d.domain]?.label ?? d.domain}</span>
+                    <span className="shrink-0 text-slate-400 tabular-nums">{d.pendingCount} đang chờ</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
+      </div>
       </div>
 
       {/* Bottom: Individual Resolved & Pending Audit Ledger */}
