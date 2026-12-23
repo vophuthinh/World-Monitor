@@ -143,7 +143,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
 
           <div
             className="mt-2 grid gap-1.5"
-            style={{ gridTemplateColumns: `repeat(${Math.min(8, Math.max(2, bars.length))}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(68px, 1fr))' }}
           >
             {bars.map((b) => {
               const revH =
@@ -159,7 +159,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
               return (
                 <div
                   key={`${b.reportKind}:${b.fiscalDate}`}
-                  className={`flex flex-col justify-between rounded border px-1.5 py-1 text-center tabular-nums ${
+                  className={`flex flex-col rounded border px-1.5 py-1 text-center tabular-nums ${
                     b.reportKind === 'plan'
                       ? 'border-amber-500/40 bg-amber-950/20'
                       : 'border-slate-800 bg-[#0a1220]'
