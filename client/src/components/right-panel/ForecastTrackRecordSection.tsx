@@ -275,27 +275,28 @@ export const ForecastTrackRecordSection = memo(function ForecastTrackRecordSecti
             })}
           </svg>
 
-          <table className="mt-2 w-full border-t border-slate-800 text-left font-mono text-[11px] tabular-nums">
-            <thead className="text-slate-400">
-              <tr>
-                <th scope="col" className="py-1 font-normal">Khi dự báo</th>
-                <th scope="col" className="py-1 text-right font-normal">Thực tế xảy ra</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/80">
-              {populatedBins.map((b) => (
-                <tr key={b.bucketLabel}>
-                  <td className="py-1 text-slate-200">{b.bucketLabel}</td>
-                  <td className="py-1 text-right text-slate-400">
-                    {Math.round((b.actualHitRatePct / 100) * b.count)} trên {b.count} lần{' '}
-                    <strong className="inline-block w-9 text-cyan-300">{b.actualHitRatePct.toFixed(0)}%</strong>
-                  </td>
+          {populatedBins.length === 0 ? (
+            <p className="mt-2 font-mono text-[11px] text-slate-400">Chưa có dự báo % nào đến hạn.</p>
+          ) : (
+            <table className="mt-2 w-full border-t border-slate-800 text-left font-mono text-[11px] tabular-nums">
+              <thead className="text-slate-400">
+                <tr>
+                  <th scope="col" className="py-1 font-normal">Khi dự báo</th>
+                  <th scope="col" className="py-1 text-right font-normal">Thực tế xảy ra</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {populatedBins.length === 0 && (
-            <p className="font-mono text-[11px] text-slate-400">Chưa có dự báo % nào đến hạn.</p>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {populatedBins.map((b) => (
+                  <tr key={b.bucketLabel}>
+                    <td className="py-1 text-slate-200">{b.bucketLabel}</td>
+                    <td className="py-1 text-right text-slate-400">
+                      {Math.round((b.actualHitRatePct / 100) * b.count)} trên {b.count} lần{' '}
+                      <strong className="inline-block w-9 text-cyan-300">{b.actualHitRatePct.toFixed(0)}%</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
 
