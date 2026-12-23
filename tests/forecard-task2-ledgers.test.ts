@@ -794,11 +794,11 @@ describe('Task 2B · ForecastVerificationLedger (MAE vs Naive Baseline & Brier S
     expect(sum0.byDomain.prediction_manifold?.pendingCount).toBe(1);
     expect(sum0.byDomain.vn_market_5d?.pendingCount).toBe(1);
 
-    // Fast-forward 5 days + 1 hour:
+    // Fast-forward five trading sessions (7 calendar days) + 1 hour:
     // - pm-open-1 settles YES at 99% (>= 0.985)
     // - manifold:ai-open-1 settles NO at 1% (<= 0.015)
     // - VN-Index moves from 1260 -> 1272 (resolves expired 5d forecast and records new daily 5d forecast)
-    const t5d = t0 + 5 * DAY_MS + HOUR_MS;
+    const t5d = t0 + 7 * DAY_MS + HOUR_MS;
     store.set<MarketSnapshot>(
       'markets-crypto',
       {

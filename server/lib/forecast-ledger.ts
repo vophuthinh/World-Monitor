@@ -82,6 +82,19 @@ interface PersistedForecastLedgerPayload {
 
 const PERSIST_DEBOUNCE_MS = 2_000;
 
+const VN_UTC_OFFSET_MS = 7 * HOUR_MS;
+/** A missed horizon may be scored from a price at most this much later (covers a weekend). */
+const VN_SETTLE_WINDOW_MS = 3 * DAY_MS;
+const vnDay = (ts: number) => Math.floor((ts + VN_UTC_OFFSET_MS) / DAY_MS);
+const isVnWeekday = (day: number) => (day + 4) % 7 !== 0 && (day + 4) % 7 !== 6;
+
+// ponytail: weekdays only, no holiday calendar. A holiday inside the window shortens T+5 by one session.
+function vnSessionsAheadClose(nowMs: number, sessions: number): number {
+  let day = vnDay(nowMs);
+  for (let n = 0; n < sessions; ) if (isVnWeekday(++day)) n += 1;
+  return day * DAY_MS - VN_UTC_OFFSET_MS + 15 * HOUR_MS;
+}
+
 function buildDedupId(domain: ForecastVerificationDomain, targetKey: string, horizonAt: number): string {
   const horizonDay = Math.floor(horizonAt / DAY_MS);
   return `${domain}:${targetKey}:${horizonDay}`;
@@ -565,30 +578,46 @@ export class ForecastVerificationLedger {
         ? nowMs - vni!.observedAt <= 3 * DAY_MS
         : nowMs - vni!.updatedAt <= 6 * HOUR_MS);
 
+    // Forecasts whose price can no longer be read at the horizon are dropped rather than mis-scored.
+    const before = this.records.length;
+    this.records = this.records.filter(
+      (r) =>
+        r.domain !== 'vn_market_5d' || r.actual !== undefined || nowMs - r.horizonAt <= VN_SETTLE_WINDOW_MS,
+    );
+    if (this.records.length !== before) mutated = true;
+
     if (vniIsFresh && vni && rawMarkets) {
+      const priceAt = vni.observedAt ?? vni.updatedAt;
       const resolvedVni = this.resolveMatching(
-        (r) => r.domain === 'vn_market_5d' && r.targetKey === 'VN-Index' && nowMs >= r.horizonAt,
+        (r) =>
+          r.domain === 'vn_market_5d' &&
+          r.targetKey === 'VN-Index' &&
+          nowMs >= r.horizonAt &&
+          vnDay(priceAt) >= vnDay(r.horizonAt),
         vni.price,
         nowMs,
         false,
       );
       if (resolvedVni > 0) mutated = true;
 
-      const predicted5d = computeVnIndex5dMomentumForecast(vni, rawMarkets);
-      const insertedVni = this.upsertRecord(
-        {
-          domain: 'vn_market_5d',
-          targetKey: 'VN-Index',
-          label: 'VN-Index 5-Day Momentum vs Persistence',
-          kind: 'continuous',
-          issuedAt: nowMs,
-          horizonAt: nowMs + 5 * DAY_MS,
-          predicted: predicted5d,
-          naiveBaseline: Number(vni.price.toFixed(2)),
-        },
-        false,
-      );
-      if (insertedVni) mutated = true;
+      // Issue only on a day the market actually traded.
+      if (isVnWeekday(vnDay(nowMs)) && vnDay(priceAt) === vnDay(nowMs)) {
+        const predicted5d = computeVnIndex5dMomentumForecast(vni, rawMarkets);
+        const insertedVni = this.upsertRecord(
+          {
+            domain: 'vn_market_5d',
+            targetKey: 'VN-Index',
+            label: 'VN-Index 5-Day Momentum vs Persistence',
+            kind: 'continuous',
+            issuedAt: nowMs,
+            horizonAt: vnSessionsAheadClose(nowMs, 5),
+            predicted: predicted5d,
+            naiveBaseline: Number(vni.price.toFixed(2)),
+          },
+          false,
+        );
+        if (insertedVni) mutated = true;
+      }
     }
 
     if (mutated) {

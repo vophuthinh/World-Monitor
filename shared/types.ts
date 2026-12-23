@@ -912,6 +912,8 @@ export interface VnSymbolCorporateIntel {
   insiderDeals: VnInsiderTransactionItem[];
   financials: VnQuarterlyFinancialBar[];
   financialMode: 'quarterly' | 'annual_and_plan' | 'none';
+  /** A source did not answer: empty lists here do not mean there is nothing. */
+  incomplete?: boolean;
   updatedAt: number;
 }
 

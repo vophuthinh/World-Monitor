@@ -211,30 +211,39 @@ function round1(v: number): number {
   return Object.is(r, -0) ? 0 : r;
 }
 
-function resolveBaselineBrent(markets: MarketSnapshot): number {
+function resolveBaselineBrent(markets: MarketSnapshot, fallback = 75): number {
   const brent = markets.quotes.find((q) => q.symbol === 'Brent Crude');
   if (brent && Number.isFinite(brent.price) && brent.price > 15) return Math.round(brent.price);
   const wti = markets.quotes.find((q) => q.symbol === 'WTI Crude');
   if (wti && Number.isFinite(wti.price) && wti.price > 15) return Math.round(wti.price + 3.5);
-  return 75;
+  return fallback;
 }
 
-function resolveBaselineRon95(markets: MarketSnapshot): number {
+function resolveBaselineRon95(markets: MarketSnapshot, fallback = 20_600): number {
   const ron95 =
     markets.vnFuel?.find((f) => /^RON95/i.test(f.code) || /RON\s*95/i.test(f.name)) ??
     markets.vnFuel?.[0];
   if (ron95 && Number.isFinite(ron95.zone1Vnd) && ron95.zone1Vnd > 10_000) {
     return Math.round(ron95.zone1Vnd);
   }
-  return 20_600;
+  return fallback;
 }
 
-function resolveBaselineUsdVnd(markets: MarketSnapshot): number {
+function resolveBaselineUsdVnd(markets: MarketSnapshot, fallback = 26_150): number {
   const vcb = markets.vnMacroPulse?.vcbSellUsdVnd ?? markets.vnSbvFxBand?.effectiveRateVnd;
   if (typeof vcb === 'number' && Number.isFinite(vcb) && vcb > 18_000) return Math.round(vcb);
   const quote = markets.quotes.find((q) => q.symbol === 'USD/VND')?.price;
   if (typeof quote === 'number' && Number.isFinite(quote) && quote > 18_000) return Math.round(quote);
-  return 26_150;
+  return fallback;
+}
+
+/** Baselines with no market figure behind them, so the UI can say the number is a placeholder. */
+export function findDefaultedBaselines(markets: MarketSnapshot): string[] {
+  return [
+    ...(Number.isNaN(resolveBaselineBrent(markets, Number.NaN)) ? ['Brent'] : []),
+    ...(Number.isNaN(resolveBaselineRon95(markets, Number.NaN)) ? ['RON95'] : []),
+    ...(Number.isNaN(resolveBaselineUsdVnd(markets, Number.NaN)) ? ['USD/VND'] : []),
+  ];
 }
 
 export function buildDefaultWhatIfInputs(markets: MarketSnapshot): WhatIfStressInputs {

@@ -41,6 +41,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
     return c && Date.now() - c.at <= CLIENT_CACHE_TTL_MS ? c.data : null;
   });
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!eligible) {
@@ -55,6 +56,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
       return;
     }
 
+    setFailed(false);
     const ctrl = new AbortController();
     setLoading(true);
     fetch(`/api/vn-stock-intel?symbol=${encodeURIComponent(upper)}`, { signal: ctrl.signal })
@@ -71,14 +73,17 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
           Array.isArray(payload.events) &&
           Array.isArray(payload.insiderDeals)
         ) {
-          clientSymbolIntelCache.set(upper, { at: Date.now(), data: payload });
+          if (!payload.incomplete) clientSymbolIntelCache.set(upper, { at: Date.now(), data: payload });
           setIntel(payload);
         } else {
           setIntel(null);
+          setFailed(true);
         }
       })
       .catch(() => {
-        if (!ctrl.signal.aborted) setIntel(null);
+        if (ctrl.signal.aborted) return;
+        setIntel(null);
+        setFailed(true);
       })
       .finally(() => {
         if (!ctrl.signal.aborted) setLoading(false);
@@ -95,6 +100,14 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
       </div>
     );
   }
+  const incompleteNotice = (
+    <div className="mt-2 rounded-md border border-amber-500/40 bg-amber-950/20 px-2.5 py-2 font-mono text-xs text-amber-200">
+      Chưa tải được đầy đủ dữ liệu của {upper} từ VNDirect. Thử lại sau.
+    </div>
+  );
+  if (failed || (intel?.incomplete && intel.financials.length + intel.events.length + intel.insiderDeals.length === 0)) {
+    return incompleteNotice;
+  }
   if (
     !intel ||
     (intel.financials.length === 0 && intel.events.length === 0 && intel.insiderDeals.length === 0)
@@ -108,6 +121,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
 
   return (
     <div className="mt-2.5 space-y-2.5 rounded-md border border-slate-800 bg-slate-900/65 p-2.5 font-mono text-xs">
+      {intel.incomplete && incompleteNotice}
       {/* 1. 4-8 Period Revenue & NPAT Growth Bars */}
       {bars.length > 0 && (
         <div>

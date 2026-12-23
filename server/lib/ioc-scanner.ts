@@ -291,6 +291,11 @@ export function parseFirstOrgEpssPayload(payload: unknown): Map<string, FirstOrg
 export async function fetchFirstOrgEpssBatch(
   cveIds: readonly string[],
 ): Promise<Map<string, FirstOrgEpssScore>> {
+  return (await tryFetchEpss(cveIds)) ?? new Map();
+}
+
+/** null means FIRST.org did not answer, which is not the same as "no score for this CVE". */
+async function tryFetchEpss(cveIds: readonly string[]): Promise<Map<string, FirstOrgEpssScore> | null> {
   const unique = [
     ...new Set(
       cveIds
@@ -307,7 +312,7 @@ export async function fetchFirstOrgEpssBatch(
     );
     return parseFirstOrgEpssPayload(payload);
   } catch {
-    return new Map();
+    return null;
   }
 }
 
@@ -1259,14 +1264,14 @@ export async function lookupLiveIocOrCve(
           ...(nvdApiKey ? { headers: { apiKey: nvdApiKey } } : {}),
         },
       ),
-      fetchFirstOrgEpssBatch([upperCve]),
+      tryFetchEpss([upperCve]),
       resolveCisaKevMeta(upperCve, now),
     ]);
     const normalized = normalizeNvdCveLookup(upperCve, nvdPayload);
     if (!normalized) {
       throw new Error(`Không tìm thấy mã lỗ hổng ${upperCve} trên cơ sở dữ liệu NIST NVD`);
     }
-    const epss = epssMap.get(upperCve);
+    const epss = epssMap?.get(upperCve);
     if (epss) {
       normalized.epssPercent = epss.epssPercent;
       normalized.epssPercentile = epss.epssPercentile;
@@ -1288,12 +1293,17 @@ export async function lookupLiveIocOrCve(
       const [vi] = await globalViTranslator.translateBatch([normalized.description]);
       normalized.descriptionVi = vi || normalized.description;
     }
-    setBounded(
-      iocResultCache,
-      `cve:${upperCve}`,
-      { expiresAt: now + IOC_RESULT_TTL_MS, result: normalized },
-      400,
-    );
+    const unavailableSources = [...(kevInfo.loaded ? [] : ['CISA KEV']), ...(epssMap ? [] : ['EPSS'])];
+    if (unavailableSources.length > 0) {
+      normalized.unavailableSources = unavailableSources;
+    } else {
+      setBounded(
+        iocResultCache,
+        `cve:${upperCve}`,
+        { expiresAt: now + IOC_RESULT_TTL_MS, result: normalized },
+        400,
+      );
+    }
     return normalized;
   }
 
@@ -1327,17 +1337,15 @@ export async function lookupLiveIocOrCve(
       ),
     ]);
 
-    if (osvRes.status === 'rejected' && depsRes.status === 'rejected') {
+    // OSV is the only vulnerability source: without it there is no verdict. deps.dev only adds the version.
+    if (osvRes.status === 'rejected') {
       throw Object.assign(
-        new Error('Dịch vụ quét gói OSV.dev / deps.dev tạm thời không phản hồi, vui lòng thử lại sau.'),
+        new Error('Dịch vụ quét lỗ hổng OSV.dev tạm thời không phản hồi, vui lòng thử lại sau.'),
         { status: 503 },
       );
     }
 
-    const rawVulns =
-      osvRes.status === 'fulfilled' && Array.isArray(osvRes.value?.vulns)
-        ? osvRes.value.vulns
-        : [];
+    const rawVulns = Array.isArray(osvRes.value?.vulns) ? osvRes.value.vulns : [];
     const versions =
       depsRes.status === 'fulfilled' && Array.isArray(depsRes.value?.versions)
         ? depsRes.value.versions
