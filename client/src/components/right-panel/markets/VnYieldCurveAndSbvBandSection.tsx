@@ -127,7 +127,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
                   const y = yForVal(v);
                   return (
                     <g key={f}>
-                      <line x1={padL} y1={y} x2={padL + plotW} y2={y} stroke="#1e293b" strokeWidth="1" />
+                      <line x1={padL} y1={y} x2={padL + plotW} y2={y} className="stroke-slate-800" strokeWidth="1" />
                       <text
                         x={padL - 4}
                         y={y + 3}
@@ -140,7 +140,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
                   );
                 })}
 
-                <polyline fill="none" stroke="#22d3ee" strokeWidth="2" points={curvePoints} />
+                <polyline fill="none" className="stroke-cyan-400" strokeWidth="2" points={curvePoints} />
 
                 {tenors.map((t, idx) => {
                   const val = t.parYieldPct ?? t.spotYieldPct;
@@ -148,7 +148,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
                   const cy = yForVal(val);
                   return (
                     <g key={t.tenor}>
-                      <circle cx={cx} cy={cy} r={3} fill="#06b6d4" stroke="#ecfeff" strokeWidth="1">
+                      <circle cx={cx} cy={cy} r={3} className="fill-cyan-400 stroke-slate-950" strokeWidth="1">
                         <title>{`${t.tenor}: ${val.toFixed(2)}%`}</title>
                       </circle>
                       <text

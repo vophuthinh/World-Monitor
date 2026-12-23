@@ -188,7 +188,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
                     </div>
                     {b.netProfitYoyPct !== undefined ? (
                       <div
-                        className={`text-[9px] font-semibold ${
+                        className={`text-[11px] font-semibold ${
                           b.netProfitYoyPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
                         }`}
                       >
@@ -196,7 +196,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
                         {b.netProfitYoyPct.toFixed(0)}% YoY
                       </div>
                     ) : b.reportKind === 'plan' ? (
-                      <div className="text-[9px] text-amber-300">Kế hoạch</div>
+                      <div className="text-[11px] text-amber-300">Kế hoạch</div>
                     ) : null}
                   </div>
                 </div>

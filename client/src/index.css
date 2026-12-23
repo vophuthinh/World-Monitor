@@ -902,3 +902,16 @@ main :is(p, li) {
 .text-\[11\.5px\] {
   font-size: 12px;
 }
+
+/* Minimum pointer target. In the base layer so a utility such as min-h-0 can still opt out;
+   inline links in prose are unaffected because min-height does not apply to inline boxes. */
+@layer base {
+  :where(button, a[href], summary) {
+    min-height: 24px;
+  }
+  @media (max-width: 639px) {
+    :where(button, a[href], summary) {
+      min-height: 32px;
+    }
+  }
+}

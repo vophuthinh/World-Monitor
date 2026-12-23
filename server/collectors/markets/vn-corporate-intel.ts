@@ -347,6 +347,8 @@ export function normalizeVndFinancialStatements(
     const npatVnd = items.get(23003) ?? items.get(23000);
 
     if (revVnd === undefined && npatVnd === undefined) continue;
+    // The source sends 0/0 for a year with no published plan: that is "no plan", not a target of zero.
+    if (entry.reportType === 'ESTIMATION' && !revVnd && !npatVnd) continue;
 
     const yearStr = entry.fiscalDate.slice(0, 4);
     const reportKind: 'quarter' | 'annual' | 'plan' =
