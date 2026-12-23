@@ -896,7 +896,6 @@ export interface VnQuarterlyFinancialBar {
   sourceUrl?: string;
   /** The AGM target for the same year, kept on the actual so the two share one column. */
   planRevenueBillionVnd?: number;
-  planNetProfitBillionVnd?: number;
   revenueBillionVnd?: number;
   netProfitBillionVnd?: number;
   revenueYoyPct?: number;

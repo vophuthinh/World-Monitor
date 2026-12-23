@@ -8,6 +8,7 @@ import { ForecastVerificationLedger } from '../server/lib/forecast-ledger';
 import { resetHostGuard } from '../server/lib/http';
 import { lookupLiveIocOrCve, resetIocLookupCacheForTest, setCisaKevCatalogCache } from '../server/lib/ioc-scanner';
 import type { MarketSnapshot } from '../shared/types';
+import { isMeetingDateOnly } from '../shared/corporate-events';
 import { findDefaultedBaselines } from '../shared/what-if-simulator';
 
 const down = () => new Response('down', { status: 500 });
@@ -95,7 +96,6 @@ describe('HPT audited years and tidy corporate actions', () => {
       revenueBillionVnd: 1932.15,
       netProfitBillionVnd: 37.75,
       planRevenueBillionVnd: 1400,
-      planNetProfitBillionVnd: 26.4,
       revenueYoyPct: 40.6,
     });
     expect(bars[1]!.sourceUrl).toMatch(/^https:\/\/hpt\.vn\/.+\.pdf$/);
@@ -105,7 +105,9 @@ describe('HPT audited years and tidy corporate actions', () => {
   it('lets a vendor actual win over the typed-in figure', () => {
     const bar = hptAnnualBars('HPT', [row('ANNUAL', 21001, 2e12)]).find((b) => b.periodLabel === '2025')!;
     expect(bar.revenueBillionVnd).toBe(2000);
-    expect(bar.sourceUrl).toBeUndefined();
+    // the vendor row has no profit, so the audited profit and its source still apply
+    expect(bar.netProfitBillionVnd).toBe(37.75);
+    expect(bar.sourceUrl).toBeDefined();
   });
 
   it('drops listing rows, folds the meeting into its ex-rights entry and hides year-old filings', () => {
@@ -117,8 +119,12 @@ describe('HPT audited years and tidy corporate actions', () => {
     ]);
     expect(kept.map((e) => e.id)).toEqual(['rights']);
     const deal = { symbol: 'HPT', action: 'sell' as const, status: 'registered' as const, actorSummary: '', title: '' };
-    const now = Date.parse('2026-12-23T00:00:00Z');
-    expect(recentInsiderDeals([{ ...deal, id: 'old', date: '2024-11-01' }, { ...deal, id: 'new', date: '2026-11-01' }], now).map((d) => d.id)).toEqual(['new']);
+    // 18:00 UTC is already the next day in Vietnam, so the cutoff is 2025-12-24
+    const now = Date.parse('2026-12-23T18:00:00Z');
+    const kept365 = recentInsiderDeals([{ ...deal, id: 'out', date: '2025-12-23' }, { ...deal, id: 'in', date: '2025-12-24' }], now);
+    expect(kept365.map((d) => d.id)).toEqual(['in']);
+    expect(tidyCorporateEvents([{ ...ev, id: 'undated' }]).map((e) => e.id)).toEqual(['undated']);
+    expect(isMeetingDateOnly({ ...ev, id: 'undated' })).toBe(false);
   });
 });
 

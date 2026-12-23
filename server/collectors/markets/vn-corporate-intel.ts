@@ -429,9 +429,6 @@ export function normalizeVndFinancialStatements(
       ...(curr.reportKind === 'annual' && plans.get(curr.fiscalDate)?.revenueBillionVnd
         ? { planRevenueBillionVnd: plans.get(curr.fiscalDate)!.revenueBillionVnd }
         : {}),
-      ...(curr.reportKind === 'annual' && plans.get(curr.fiscalDate)?.netProfitBillionVnd
-        ? { planNetProfitBillionVnd: plans.get(curr.fiscalDate)!.netProfitBillionVnd }
-        : {}),
       ...(curr.revenueBillionVnd !== undefined ? { revenueBillionVnd: curr.revenueBillionVnd } : {}),
       ...(curr.netProfitBillionVnd !== undefined ? { netProfitBillionVnd: curr.netProfitBillionVnd } : {}),
       ...(revenueYoyPct !== undefined ? { revenueYoyPct } : {}),
@@ -452,22 +449,29 @@ const HPT_AUDITED = [
 
 export function hptAnnualBars(symbol: string, rows: readonly RawVndFinancialRow[]): VnQuarterlyFinancialBar[] {
   if (symbol !== 'HPT') return normalizeVndFinancialStatements(rows, 'annual_and_plan');
-  const filed = new Set(
-    rows.filter((r) => String(r.reportType).toUpperCase() === 'ANNUAL').map((r) => normalizeIsoDate(r.fiscalDate)),
-  );
-  const added = HPT_AUDITED.filter((y) => !filed.has(y.fiscalDate));
-  const bars = normalizeVndFinancialStatements(
+  // Fill only the metrics the vendor lacks, so a partial vendor filing still gets the audited rest.
+  const has = (date: string, ...codes: number[]) =>
+    rows.some(
+      (r) =>
+        String(r.reportType).toUpperCase() === 'ANNUAL' &&
+        normalizeIsoDate(r.fiscalDate) === date &&
+        codes.includes(Number(r.itemCode)),
+    );
+  const added = HPT_AUDITED.flatMap((y) =>
     [
-      ...rows,
-      ...added.flatMap((y) => [
-        { fiscalDate: y.fiscalDate, reportType: 'ANNUAL', itemCode: 21001, numericValue: y.revenue },
-        { fiscalDate: y.fiscalDate, reportType: 'ANNUAL', itemCode: 23003, numericValue: y.netProfit },
-      ]),
-    ],
+      ...(has(y.fiscalDate, 21001, 21000) ? [] : [{ itemCode: 21001, numericValue: y.revenue }]),
+      ...(has(y.fiscalDate, 23003, 23000) ? [] : [{ itemCode: 23003, numericValue: y.netProfit }]),
+    ].map((item) => ({ ...item, fiscalDate: y.fiscalDate, reportType: 'ANNUAL' })),
+  );
+  const bars = normalizeVndFinancialStatements(
+    [...rows, ...added],
     'annual_and_plan',
   );
   return bars.map((bar) => {
-    const source = bar.reportKind === 'annual' ? added.find((y) => y.fiscalDate === bar.fiscalDate) : undefined;
+    const source =
+      bar.reportKind === 'annual' && added.some((r) => r.fiscalDate === bar.fiscalDate)
+        ? HPT_AUDITED.find((y) => y.fiscalDate === bar.fiscalDate)
+        : undefined;
     return source ? { ...bar, sourceUrl: HPT_REPORTS + source.file } : bar;
   });
 }
@@ -493,7 +497,7 @@ export function tidyCorporateEvents(events: readonly VnCorporateActionEvent[]): 
 
 /** Registrations older than a year no longer say anything about what insiders are doing. */
 export function recentInsiderDeals(deals: readonly VnInsiderTransactionItem[], now: number): VnInsiderTransactionItem[] {
-  const since = new Date(now - 365 * 24 * 3_600_000).toISOString().slice(0, 10);
+  const since = new Date(now + 7 * 3_600_000 - 365 * 24 * 3_600_000).toISOString().slice(0, 10);
   return deals.filter((deal) => deal.date >= since);
 }
 
