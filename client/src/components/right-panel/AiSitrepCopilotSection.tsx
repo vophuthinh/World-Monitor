@@ -36,9 +36,11 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           <span className="rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-200">
             {effectiveSitrep?.provider === 'groq-lpu'
               ? `GROQ LPU · ${effectiveSitrep.latencyMs}ms`
-              : effectiveSitrep?.provider === 'gemini'
-                ? 'GEMINI AI'
-                : effectiveSitrep ? 'TỔNG HỢP TỰ ĐỘNG' : 'CHƯA CÓ BẢN TIN'}
+              : effectiveSitrep?.provider === 'requesty'
+                ? `AI MIỄN PHÍ · ${effectiveSitrep.latencyMs}ms`
+                : effectiveSitrep?.provider === 'gemini'
+                  ? 'GEMINI AI'
+                  : effectiveSitrep ? 'TỔNG HỢP TỰ ĐỘNG' : 'CHƯA CÓ BẢN TIN'}
           </span>
         </h2>
 

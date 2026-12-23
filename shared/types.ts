@@ -1110,7 +1110,7 @@ export interface AiSitrepSnapshot {
   headline: string;
   bullets: AiSitrepBullet[];
   forecastOutlooks?: AiSitrepForecastOutlook[];
-  provider: 'groq-lpu' | 'gemini' | 'deterministic';
+  provider: 'groq-lpu' | 'requesty' | 'gemini' | 'deterministic';
   model: string;
   latencyMs: number;
   generatedAt: number;
@@ -1119,7 +1119,7 @@ export interface AiSitrepSnapshot {
 export interface AiAskResponse {
   question: string;
   answer: string;
-  provider: 'groq-lpu' | 'gemini' | 'deterministic';
+  provider: 'groq-lpu' | 'requesty' | 'gemini' | 'deterministic';
   model: string;
   latencyMs: number;
   answeredAt: number;
@@ -1127,7 +1127,7 @@ export interface AiAskResponse {
 
 export type HptItemCategory =
   | 'exchange_filing' // HNX / UBCKNN / HĐQT / Cổ tức / Cổ đông nội bộ
-  | 'bidding_project' // Đấu thầu (MST 0301447436 / Báo Đấu thầu / Ngân hàng / Bộ ngành)
+  | 'bidding_project' // Đấu thầu (MST 0301447426 / MuaSắmCông / Báo Đấu thầu / Ngân hàng / Bộ ngành)
   | 'it_press_partner' // Báo CNTT (ICT/VietNamNet/VnEconomy Số/ATTT) + VINASA/VNISA + IBM/Microsoft/Cisco
   | 'press_social'; // Bing News, Báo Mới, F319/F247/Voz, Pháp lý/Thuế/SHTT
 
@@ -1143,13 +1143,15 @@ export interface HptCompanyItem {
   dateLabel?: string;
   url: string;
   pdfUrl?: string;
+  tbmtCode?: string;
+  muasamcongUrl?: string;
   sentiment: HptSentiment;
   aiSummary?: string;
   aiVerified?: boolean;
 }
 
 export interface HptFundamentals {
-  taxCode: '0301447436';
+  taxCode: '0301447426';
   peRatio?: number;
   pbRatio?: number;
   marketCapBillionVnd?: number;
@@ -1234,6 +1236,45 @@ export interface HptInfostealerPosture {
   retained?: boolean;
 }
 
+export interface PublicProcurementTenderItem {
+  tbmtCode: string;
+  title: string;
+  procuringEntity?: string;
+  location?: string;
+  statusLabel: string;
+  countdownLabel?: string;
+  closingTimeLabel?: string;
+  postedDateLabel?: string;
+  bidFieldLabel?: string;
+  priceDisplay?: string;
+  priceVnd?: number;
+  muasamcongUrl: string;
+  /** 0-100 similarity to packages HPT previously won (keywords, buyer, price, time left). */
+  fitScore?: number;
+  fitReasons?: string[];
+}
+
+export interface MuasamcongSystemStats {
+  totalBidPlan?: number;
+  totalValueBidPlanVnd?: number;
+  totalBid?: number;
+  totalValueBidVnd?: number;
+  totalValueBidDisplay?: string;
+  totalInvestor?: number;
+  totalSystemUser?: number;
+  totalViolateContractor?: number;
+  totalUnreliableContractor?: number;
+  onSchedulePct?: number;
+}
+
+export interface PublicProcurementSummary {
+  muasamcongStats?: MuasamcongSystemStats | null;
+  openIctTenders: PublicProcurementTenderItem[];
+  muasamcongPortalUrl: string;
+  retained?: boolean;
+  updatedAt: number;
+}
+
 export interface HptCompanyIntelSnapshot {
   stock: HptStockSnapshot | null;
   items: HptCompanyItem[];
@@ -1243,6 +1284,7 @@ export interface HptCompanyIntelSnapshot {
   aiSentimentEnabled: boolean;
   brandRadar?: HptBrandRadarSummary;
   infostealerPosture?: HptInfostealerPosture;
+  publicProcurement?: PublicProcurementSummary;
   updatedAt: number;
 }
 

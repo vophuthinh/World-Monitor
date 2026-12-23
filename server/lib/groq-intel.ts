@@ -41,6 +41,7 @@ import {
   canUseModel,
   coolDownModel,
   recordUsage,
+  tokensUsedToday,
   tryReserveGeminiFallback,
 } from './groq-budget';
 import { getRetainedMarketSnapshot } from '../collectors/markets-crypto';
@@ -53,6 +54,12 @@ export const GROQ_MODEL_CHAIN = [
 
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
+/** Free models on Requesty (cost 0 in its price list); last resort after the Groq models, before Gemini. They are slow (6-35s) because they reason before answering. */
+const REQUESTY_CHAT_URL = 'https://router.requesty.ai/v1/chat/completions';
+/** Requesty allows about one request at a time on this account; a second one gets 429. */
+let requestyBusy = false;
+const REQUESTY_FREE_MODELS = ['google/gemma-4-31b-it', 'nvidia/nemotron-3.5-lightning-30b-a3b'] as const;
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -60,7 +67,7 @@ export interface ChatMessage {
 
 export interface LlmCallResult {
   text: string;
-  provider: 'groq-lpu' | 'gemini';
+  provider: 'groq-lpu' | 'requesty' | 'gemini';
   model: string;
   latencyMs: number;
 }
@@ -117,54 +124,66 @@ export async function callGroqChatCompletion(
   // Rough size of the request (Vietnamese runs about 3 characters a token) plus the reply.
   const estimate = Math.ceil(messages.reduce((sum, m) => sum + m.content.length, 0) / 3) + maxTokens;
 
-  if (groqKey) {
-    for (const model of options.models ?? GROQ_MODEL_CHAIN) {
-      if (!canUseModel(model, estimate, options.budgetShare ?? 0.9)) continue;
-      const t0 = Date.now();
-      try {
-        const isGptOss = model.startsWith('openai/gpt-oss-');
-        const body: Record<string, unknown> = {
-          model,
-          temperature,
-          max_completion_tokens: isGptOss ? Math.max(maxTokens, 850) : maxTokens,
-          messages,
-        };
-        if (isGptOss) {
-          body.reasoning_effort = 'low';
-        }
+  const requestyKey = (process.env.REQUESTY_API_KEY ?? '').trim();
+  const share = options.budgetShare ?? 0.9;
+  const candidates: Array<{ provider: 'groq-lpu' | 'requesty'; model: string }> = [
+    ...(groqKey ? (options.models ?? GROQ_MODEL_CHAIN).map((model) => ({ provider: 'groq-lpu' as const, model })) : []),
+    ...(requestyKey ? REQUESTY_FREE_MODELS.map((model) => ({ provider: 'requesty' as const, model })) : []),
+  ]
+    .filter((c) => canUseModel(c.model, estimate, share) && !(c.provider === 'requesty' && requestyBusy))
+    // Spread the load: the model with the least used quota goes first. Requesty's free models take 6-35s, so they only
+    // run after every Groq model has failed or is spent.
+    .sort(
+      (a, b) =>
+        Number(a.provider === 'requesty') - Number(b.provider === 'requesty') ||
+        tokensUsedToday(a.model) - tokensUsedToday(b.model),
+    );
 
-        const resp = await fetch(GROQ_CHAT_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${groqKey}`,
-          },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-
-        if (!resp.ok) {
-          if (resp.status === 429) coolDownModel(model, Number(resp.headers.get('retry-after') ?? 60));
-          continue;
-        }
-
-        const json = (await resp.json()) as {
-          choices?: Array<{ message?: { content?: string } }>;
-          usage?: { total_tokens?: number };
-        };
-        recordUsage(model, json.usage?.total_tokens ?? estimate);
-        const content = cleanModelOutput(json.choices?.[0]?.message?.content ?? '');
-        if (content.length >= 16) {
-          return {
-            text: content,
-            provider: 'groq-lpu',
-            model,
-            latencyMs: Math.max(1, Date.now() - t0),
-          };
-        }
-      } catch {
-        // Fail over to next Groq model in chain
+  for (const { provider, model } of candidates) {
+    if (provider === 'requesty') {
+      if (requestyBusy) continue;
+      requestyBusy = true;
+    }
+    const t0 = Date.now();
+    try {
+      const isGptOss = model.startsWith('openai/gpt-oss-');
+      const body: Record<string, unknown> =
+        provider === 'groq-lpu'
+          ? {
+              model,
+              temperature,
+              max_completion_tokens: isGptOss ? Math.max(maxTokens, 850) : maxTokens,
+              messages,
+              ...(isGptOss ? { reasoning_effort: 'low' } : {}),
+            }
+          : // Reasoning tokens count against max_tokens: a small limit leaves the answer empty.
+            { model, temperature, max_tokens: Math.max(maxTokens, 1_500), messages };
+      const resp = await fetch(provider === 'groq-lpu' ? GROQ_CHAT_URL : REQUESTY_CHAT_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${provider === 'groq-lpu' ? groqKey : requestyKey}`,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(provider === 'groq-lpu' ? timeoutMs : Math.max(timeoutMs, 45_000)),
+      });
+      if (!resp.ok) {
+        if (resp.status === 429) coolDownModel(model, Number(resp.headers.get('retry-after') ?? (provider === 'requesty' ? 10 : 60)));
+        continue;
       }
+      const json = (await resp.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+        usage?: { total_tokens?: number };
+      };
+      recordUsage(model, json.usage?.total_tokens ?? estimate);
+      const content = cleanModelOutput(json.choices?.[0]?.message?.content ?? '');
+      if (content.length >= 16) {
+        return { text: content, provider, model, latencyMs: Math.max(1, Date.now() - t0) };
+      }
+    } catch {
+      // Fail over to the next candidate, then Gemini
+    } finally {
+      if (provider === 'requesty') requestyBusy = false;
     }
   }
 

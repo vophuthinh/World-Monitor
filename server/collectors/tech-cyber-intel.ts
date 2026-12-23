@@ -723,7 +723,7 @@ async function loadTechFeed(definition: TechFeedDefinition, now: number): Promis
     return parseTechFeedXml(sinaRollJsonToRss(json), feed, now);
   }
   const { text } = await fetchTextWithTimeout(feed.url, {
-    timeoutMs: 8_000,
+    timeoutMs: feed.timeoutMs ?? 8_000,
     retries: 0,
     userAgent: DEFAULT_BROWSER_UA,
     headers: {

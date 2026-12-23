@@ -246,6 +246,8 @@ const HOST_GAP_MS: Record<string, number> = {
   'www.eventbrite.com': 2_000,
   'www.investmentbrief.ai': 1_500,
   'api.manifold.markets': 500,
+  // muasamcong.mof.gov.vn EGP APIs spaced 5s apart.
+  'muasamcong.mof.gov.vn': 5_000,
 };
 const FIRST_PAUSE_MS = 60_000;
 const MAX_BACKOFF_MS = 3_600_000;

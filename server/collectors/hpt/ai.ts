@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import type { HptCompanyItem, HptSentiment } from '@shared/types';
 import { setBounded } from '../../lib/bounded-map';
 import { callGroqChatCompletion } from '../../lib/groq-intel';
+import { isAuthoritativeProcurementItem } from './public-procurement';
 
 export interface ParsedHptAiVerdict {
   isHpt: boolean;
@@ -116,6 +117,7 @@ export async function maybeEnrichHptWithGroqSentiment(items: HptCompanyItem[]): 
         .filter(
           (i) =>
             !aiHptCache.has(i.id) &&
+            !isAuthoritativeProcurementItem(i) &&
             (i.source !== 'World Bank Procurement VN' || /\bhpt\b/i.test(i.title)),
         )
         .slice(0, 8)
@@ -128,7 +130,7 @@ export async function maybeEnrichHptWithGroqSentiment(items: HptCompanyItem[]): 
         {
           role: 'system',
           content:
-            'Bạn là Chuyên gia Phân tích Chứng khoán & Đấu thầu CNTT Việt Nam. Với mỗi dòng tiêu đề dưới đây, hãy xác nhận xem tin đó có đang nói về Công ty Cổ phần Dịch vụ Công nghệ Tin học HPT (mã HPT sàn UPCoM, MST 0301447436, tích hợp hệ thống & an toàn thông tin) hay không. Lưu ý: nếu HPT trượt thầu/thua thầu thì đánh giá NEGATIVE; trúng thầu/chia cổ tức/đạt giải thưởng đối tác thì POSITIVE. Trả lời ĐÚNG định dạng mỗi dòng 4 trường cách nhau bởi dấu | (không thêm chữ thừa):\n<chỉ_số>|YES hoặc NO|POSITIVE hoặc NEGATIVE hoặc NEUTRAL|<Tóm tắt tác động 1 câu tiếng Việt ngắn dưới 20 từ>',
+            'Bạn là Chuyên gia Phân tích Chứng khoán & Đấu thầu CNTT Việt Nam. Với mỗi dòng tiêu đề dưới đây, hãy xác nhận xem tin đó có đang nói về Công ty Cổ phần Dịch vụ Công nghệ Tin học HPT (mã HPT sàn UPCoM, MST 0301447426, tích hợp hệ thống & an toàn thông tin) hay không. Lưu ý: nếu HPT trượt thầu/thua thầu thì đánh giá NEGATIVE; trúng thầu/chia cổ tức/đạt giải thưởng đối tác thì POSITIVE. Trả lời ĐÚNG định dạng mỗi dòng 4 trường cách nhau bởi dấu | (không thêm chữ thừa):\n<chỉ_số>|YES hoặc NO|POSITIVE hoặc NEGATIVE hoặc NEUTRAL|<Tóm tắt tác động 1 câu tiếng Việt ngắn dưới 20 từ>',
         },
         {
           role: 'user',
@@ -156,6 +158,10 @@ export async function maybeEnrichHptWithGroqSentiment(items: HptCompanyItem[]): 
 
   const filtered: HptCompanyItem[] = [];
   for (const item of items) {
+    if (isAuthoritativeProcurementItem(item)) {
+      filtered.push(item);
+      continue;
+    }
     const cached = aiHptCache.get(item.id);
     if (!cached) {
       filtered.push(item);
