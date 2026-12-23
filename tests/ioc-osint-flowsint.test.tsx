@@ -13,9 +13,11 @@ import {
   extractRegistrableDomain,
   extractSubdomainsFromCtPayload,
   lookupLiveIocOrCve,
+  normalizeHudsonRockDomainPayload,
   parseRdapDomainPayload,
   resetIocLookupCacheForTest,
 } from '../server/lib/ioc-scanner';
+import { resetHostGuard } from '../server/lib/http';
 import { RealtimeHub } from '../server/realtime/hub';
 import type { IocLookupResult } from '../shared/types';
 
@@ -690,5 +692,65 @@ describe('IOC lookup: no false clean verdicts', () => {
     const result = await lookupLiveIocOrCve('evil.vn/login?u=a@company.vn', { resolve4: async () => [] });
     expect(result).toMatchObject({ kind: 'domain', query: 'evil.vn' });
     expect(urls.filter((u) => u.includes('search-by-email'))).toEqual([]);
+  });
+});
+
+describe('IOC lookup: sensitive data and partial outages', () => {
+  beforeEach(() => {
+    resetIocLookupCacheForTest();
+    resetHostGuard();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('keeps neither a pause entry nor a cached response keyed by an email lookup URL', async () => {
+    let calls = 0;
+    vi.stubGlobal('fetch', async () => {
+      calls += 1;
+      return new Response('no', { status: 403 });
+    });
+    await expect(lookupLiveIocOrCve('secops@company.vn')).rejects.toThrow();
+    await expect(lookupLiveIocOrCve('secops@company.vn')).rejects.toThrow();
+    expect(calls).toBe(2); // a URL-keyed 403 pause would swallow the second request
+  });
+
+  it('strips query strings from exposed URLs and re-masks logins on the server', async () => {
+    const domain = normalizeHudsonRockDomainPayload({
+      total: 1,
+      data: {
+        employees_urls: [
+          { url: 'https://sso.hpt.vn/reset?token=SECRET#frag', occurrence: 2 },
+          { url: 'https://u:p@vpn.hpt.vn/', occurrence: 1 },
+        ],
+      },
+    });
+    expect(domain!.urls[0]!.url).toBe('https://sso.hpt.vn/reset');
+    expect(JSON.stringify(domain)).not.toMatch(/SECRET|frag|u:p/);
+    expect(domain!.urls).toHaveLength(1);
+
+    vi.stubGlobal('fetch', async () =>
+      new Response(JSON.stringify({ stealers: [{ top_logins: ['nguyenvana*@company.vn', 'longusername*'] }] })),
+    );
+    const res = await lookupLiveIocOrCve('secops@company.vn');
+    expect(res.infostealerDevices![0]!.maskedLogins).toEqual(['n*****@company.vn', 'l*****']);
+  });
+
+  it('flags unanswered threat sources on a domain verdict and does not cache it', async () => {
+    vi.stubEnv('URLHAUS_AUTH_KEY', '');
+    let calls = 0;
+    vi.stubGlobal('fetch', async (u: unknown) => {
+      calls += 1;
+      return /phishstats|hudsonrock/.test(String(u))
+        ? new Response('down', { status: 500 })
+        : new Response('{}');
+    });
+    const opts = { resolve4: async () => [] };
+    const first = await lookupLiveIocOrCve('partial-outage.vn', opts);
+    expect(first.unavailableSources).toEqual(['PhishStats', 'HudsonRock']);
+    const before = calls;
+    await lookupLiveIocOrCve('partial-outage.vn', opts);
+    expect(calls).toBeGreaterThan(before);
   });
 });

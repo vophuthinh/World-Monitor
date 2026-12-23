@@ -606,6 +606,15 @@ export interface ParsedHudsonRockDomain {
   urls: IocInfostealerUrlHit[];
 }
 
+/** Stealer logs keep full URLs: drop credentials, query and fragment, which can hold live tokens. */
+export function stripUrlSecrets(rawUrl: string): string | undefined {
+  const safe = sanitizeHttpUrl(rawUrl);
+  if (!safe) return undefined;
+  const url = new URL(safe);
+  url.username = url.password = url.search = url.hash = '';
+  return url.toString();
+}
+
 export function normalizeHudsonRockDomainPayload(payload: unknown): ParsedHudsonRockDomain | null {
   if (!payload || typeof payload !== 'object') return null;
   const rec = payload as {
@@ -646,7 +655,7 @@ export function normalizeHudsonRockDomainPayload(payload: unknown): ParsedHudson
     const rawUrl = typeof item.url === 'string' ? item.url.trim() : '';
     if (!rawUrl) continue;
     const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-    const safe = sanitizeHttpUrl(withScheme);
+    const safe = stripUrlSecrets(withScheme);
     if (!safe || seen.has(safe)) continue;
     seen.add(safe);
     const occurrence = Math.max(1, Math.trunc(Number(item.occurrence) || 1));
@@ -676,6 +685,12 @@ interface ParsedHudsonRockStealers {
   devices: IocInfostealerDevice[];
   corporateServicesCompromised: number;
   userServicesCompromised: number;
+}
+
+// Upstream masking is not ours to trust: keep one character and the mail domain only.
+function maskLogin(login: string): string {
+  const at = login.lastIndexOf('@');
+  return `${login[0]}*****${at > 0 ? login.slice(at, at + 64) : ''}`;
 }
 
 function normalizeHudsonRockStealersPayload(payload: unknown): ParsedHudsonRockStealers | null {
@@ -728,7 +743,7 @@ function normalizeHudsonRockStealersPayload(payload: unknown): ParsedHudsonRockS
     const maskedLogins = Array.isArray(s.top_logins)
       ? s.top_logins
           .filter((v): v is string => typeof v === 'string' && v.includes('*') && v.trim().length > 0)
-          .map((v) => v.trim().slice(0, 64))
+          .map((v) => maskLogin(v.trim()))
           .slice(0, 4)
       : [];
 
@@ -865,6 +880,7 @@ async function fetchHudsonRockStealersJson(url: string): Promise<unknown> {
       timeoutMs: 6_000,
       retries: 0,
       userAgent: NAMED_APP_UA,
+      sensitiveUrl: true,
     });
     text = resp.text.trim();
   } catch (err) {
@@ -988,7 +1004,8 @@ async function resolveRootDomainOsint(
   const hrDomain = normalizeHudsonRockDomainPayload(hrDomainPayload);
   const allSubdomains = [...mergedSubs];
 
-  if (anyResponded) {
+  // Cache only when the threat source answered, so an outage is retried on the next lookup.
+  if (hrDomain) {
     setBounded(
       rootDomainOsintCache,
       rootDomain,
@@ -1578,8 +1595,15 @@ export async function lookupLiveIocOrCve(
       riskLevel = 'medium';
     }
 
+    const unavailableSources = [
+      ...(phishResponded ? [] : ['PhishStats']),
+      ...(hrDomain ? [] : ['HudsonRock']),
+      ...(urlhausKey && !urlhausResponded ? ['URLhaus'] : []),
+    ];
+
     const result: IocLookupResult = {
       kind: 'domain',
+      ...(unavailableSources.length > 0 ? { unavailableSources } : {}),
       query: domainHost,
       rootDomain,
       riskLevel,
@@ -1621,7 +1645,9 @@ export async function lookupLiveIocOrCve(
         : {}),
       referenceUrl: `https://urlscan.io/domain/${encodeURIComponent(domainHost)}`,
     };
-    setBounded(iocResultCache, cacheKey, { expiresAt: now + IOC_RESULT_TTL_MS, result }, 400);
+    if (unavailableSources.length === 0) {
+      setBounded(iocResultCache, cacheKey, { expiresAt: now + IOC_RESULT_TTL_MS, result }, 400);
+    }
     return result;
   }
 

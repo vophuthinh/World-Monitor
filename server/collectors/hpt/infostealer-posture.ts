@@ -3,7 +3,8 @@ import { dirname, resolve } from 'node:path';
 import type { HptInfostealerHistoryPoint, HptInfostealerPosture } from '@shared/types';
 import { sanitizeSourceError } from '../../cache/snapshot-store';
 import { NAMED_APP_UA, fetchJsonWithTimeout } from '../../lib/http';
-import { normalizeHudsonRockDomainPayload } from '../../lib/ioc-scanner';
+import { defangPhishingUrl } from '../tech/normalizers';
+import { normalizeHudsonRockDomainPayload, stripUrlSecrets } from '../../lib/ioc-scanner';
 
 export const HPT_INFOSTEALER_INTERVAL_MS = 12 * 3_600_000; // Polite 12h cadence (<= 2 calls/day)
 const HPT_INFOSTEALER_RETRY_COOLDOWN_MS = 30 * 60_000;
@@ -47,6 +48,15 @@ function emptyState(): HptInfostealerDiskState {
   };
 }
 
+// Files written before URL scrubbing may still hold query strings.
+function scrubPosture(posture: HptInfostealerPosture): HptInfostealerPosture {
+  const exposedUrls = (posture.exposedUrls ?? []).flatMap((hit) => {
+    const url = stripUrlSecrets(hit.url);
+    return url ? [{ ...hit, url, defangedUrl: defangPhishingUrl(url) }] : [];
+  });
+  return { ...posture, exposedUrls };
+}
+
 function loadState(cachePath: string | null): HptInfostealerDiskState {
   if (memoryState && loadedCachePath === cachePath) {
     return memoryState;
@@ -62,7 +72,7 @@ function loadState(cachePath: string | null): HptInfostealerDiskState {
           ...(parsed.initialToday && typeof parsed.initialToday === 'object'
             ? { initialToday: parsed.initialToday }
             : {}),
-          ...(parsed.latest && typeof parsed.latest === 'object' ? { latest: parsed.latest } : {}),
+          ...(parsed.latest && typeof parsed.latest === 'object' ? { latest: scrubPosture(parsed.latest) } : {}),
           history: Array.isArray(parsed.history) ? parsed.history.slice(-HPT_INFOSTEALER_HISTORY_MAX_DAYS) : [],
         };
         loadedCachePath = cachePath;

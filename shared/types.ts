@@ -1618,6 +1618,8 @@ export interface IocLookupResult {
   phishStatsMatches?: IocPhishStatsMatch[];
   urlhausStatus?: string;
   urlhausUrlCount?: number;
+  /** Threat sources that did not answer; the verdict does not cover them. */
+  unavailableSources?: string[];
   // Domain RDAP / WHOIS Age + crt.sh Subdomain Pivot (Flowsint-derived keyless OSINT)
   rootDomain?: string;
   domainRegisteredAt?: string;

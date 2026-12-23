@@ -173,8 +173,15 @@ export function IocCyberPanel({
                 >
                   {iocResult.kind === 'cve' && iocResult.cvssScore !== undefined
                     ? `CVSS ${iocResult.cvssScore} · ${iocResult.cvssSeverity}`
-                    : `RISK: ${iocResult.riskLevel}`}
+                    : iocResult.riskLevel === 'low' && iocResult.unavailableSources
+                      ? 'CHƯA ĐỦ DỮ LIỆU'
+                      : `RISK: ${iocResult.riskLevel}`}
                 </span>
+                {iocResult.unavailableSources && (
+                  <span className="text-xs text-amber-300">
+                    Chưa kiểm tra được: {iocResult.unavailableSources.join(', ')}
+                  </span>
+                )}
                 {iocResult.kind === 'cve' && iocResult.inCisaKev && (
                   <span
                     title={`Lỗ hổng đang bị khai thác thực tế theo CISA KEV${iocResult.kevDateAdded ? ` · ngày thêm ${iocResult.kevDateAdded}` : ''}`}
