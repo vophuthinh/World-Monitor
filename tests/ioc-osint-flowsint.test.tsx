@@ -754,3 +754,27 @@ describe('IOC lookup: sensitive data and partial outages', () => {
     expect(calls).toBeGreaterThan(before);
   });
 });
+
+describe('IOC lookup: IP verdict when HudsonRock does not answer', () => {
+  beforeEach(() => {
+    resetIocLookupCacheForTest();
+    resetHostGuard();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['upstream error', () => new Response('down', { status: 500 })],
+    ['payload without stealers', () => new Response('{"error":"rate limited"}')],
+  ])('flags HudsonRock as unavailable and does not cache (%s)', async (_label, hudsonRock) => {
+    let calls = 0;
+    vi.stubGlobal('fetch', async (u: unknown) => {
+      calls += 1;
+      return String(u).includes('search-by-ip') ? hudsonRock() : new Response('{}');
+    });
+    const first = await lookupLiveIocOrCve('45.148.10.240');
+    expect(first.unavailableSources).toEqual(['HudsonRock']);
+    const before = calls;
+    await lookupLiveIocOrCve('45.148.10.240');
+    expect(calls).toBeGreaterThan(before);
+  });
+});

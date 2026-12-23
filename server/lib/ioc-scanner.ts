@@ -1181,6 +1181,12 @@ async function lookupPublicIp(ip: string, now: number): Promise<IocLookupResult>
   }
 
   const result = normalizeShodanInternetDb(ip, shodanData, geoData, gnData);
+  // Only IPv4 is sent to HudsonRock; a 404 is a definitive "nothing known", anything else unreadable is an outage.
+  const stealerUnavailable =
+    isIP(ip) === 4 &&
+    !stealerInfo &&
+    !(hrIpRes.status === 'rejected' && (hrIpRes.reason as { status?: number })?.status === 404);
+  if (stealerUnavailable) result.unavailableSources = ['HudsonRock'];
   if (stealerInfo && stealerInfo.devices.length > 0) {
     result.infostealerRecordCount = stealerInfo.devices.length;
     result.infostealerDevices = stealerInfo.devices;
@@ -1196,7 +1202,7 @@ async function lookupPublicIp(ip: string, now: number): Promise<IocLookupResult>
       result.riskLevel = 'high';
     }
   }
-  if (!shodanError) {
+  if (!shodanError && !stealerUnavailable) {
     setBounded(iocResultCache, `ip:${ip}`, { expiresAt: now + IOC_RESULT_TTL_MS, result }, 400);
   }
   return result;
