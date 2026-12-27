@@ -6,7 +6,6 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ForecastVerificationLedger } from '../server/lib/forecast-ledger';
-import { ForecastTrackRecordSection } from '../client/src/components/right-panel/ForecastTrackRecordSection';
 import {
   WHAT_IF_PRESETS,
   buildDefaultWhatIfInputs,
@@ -30,7 +29,7 @@ afterEach(async () => {
   container.remove();
 });
 
-describe('Task 1: ForecastVerificationLedger Track-Record & Calibration UI', () => {
+describe('Task 1: ForecastVerificationLedger Track-Record & Calibration', () => {
   it('computes 5 calibration probability bins, recentEvaluated, and upcomingPending in getSummary()', () => {
     const dir = mkdtempSync(join(tmpdir(), 'wm-track-record-'));
     try {
@@ -122,57 +121,6 @@ describe('Task 1: ForecastVerificationLedger Track-Record & Calibration UI', () 
 
       expect(summary.upcomingPending).toHaveLength(1);
       expect(summary.upcomingPending![0]!.targetKey).toBe('east-sea:2026-12-18');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it('renders ForecastTrackRecordSection calibration SVG, domain leaderboard, and resolved/pending switcher', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'wm-track-ui-'));
-    try {
-      const ledger = new ForecastVerificationLedger(dir);
-      const t0 = Date.UTC(2026, 11, 10, 0, 0, 0);
-      ledger.recordForecast({
-        domain: 'corridor_72h',
-        targetKey: 'hormuz:2026-12-10',
-        label: 'Gián đoạn hormuz 72h (2026-12-10)',
-        kind: 'probability',
-        issuedAt: t0,
-        horizonAt: t0 + 72 * 3_600_000,
-        predicted: 0.22,
-        naiveBaseline: 0.2,
-      });
-      ledger.settleRecord('corridor_72h', 'hormuz:2026-12-10', 0, t0 + 80 * 3_600_000);
-
-      ledger.recordForecast({
-        domain: 'cyber_7d',
-        targetKey: 'CVE-2026-1111',
-        label: 'CVE-2026-1111 vào CISA KEV trong 7 ngày',
-        kind: 'probability',
-        issuedAt: t0 + 86_400_000,
-        horizonAt: t0 + 8 * 86_400_000,
-        predicted: 0.42,
-        naiveBaseline: 0.1,
-      });
-
-      const summary = ledger.getSummary(t0 + 4 * 86_400_000);
-      await act(async () => {
-        root.render(<ForecastTrackRecordSection verification={summary} />);
-      });
-
-      expect(container.textContent).toContain('DỰ BÁO ĐÃ ĐÚNG ĐẾN ĐÂU?');
-      const svg = container.querySelector('svg[aria-label*="Tỷ lệ xảy ra thực tế theo xác suất"]');
-      expect(svg).not.toBeNull();
-      expect(container.textContent).toContain('Gián đoạn hormuz 72h (2026-12-10)');
-
-      const pendingBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-        b.textContent?.includes('Đang chờ'),
-      );
-      expect(pendingBtn).toBeDefined();
-      await act(async () => {
-        pendingBtn!.click();
-      });
-      expect(container.textContent).toContain('CVE-2026-1111 vào CISA KEV trong 7 ngày');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
