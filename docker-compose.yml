@@ -25,6 +25,14 @@ services:
     cpus: ${WM_CPUS:-2}
     mem_limit: ${WM_MEM_LIMIT:-1g}
     memswap_limit: ${WM_MEM_LIMIT:-1g}
+    # Docker only restarts a process that exits. A hung server fails 3 probes, then the healthcheck kills it;
+    # `init` is needed because PID 1 cannot be SIGKILLed from inside the container.
+    init: true
+    healthcheck:
+      test: ["CMD-SHELL", "for i in 1 2 3; do wget -qO- -T 5 http://127.0.0.1:8787/api/health >/dev/null && exit 0; sleep 3; done; pkill -9 -x node; exit 1"]
+      interval: 30s
+      timeout: 30s
+      start_period: 60s
     pids_limit: 256
     logging: *logging
     ports:

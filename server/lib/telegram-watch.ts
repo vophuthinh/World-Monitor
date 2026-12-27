@@ -3,7 +3,6 @@ import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type {
   CollectorId,
-  HptCompanyIntelSnapshot,
   MarketSnapshot,
   NewsItem,
   PolicyLegalSnapshot,
@@ -24,7 +23,6 @@ export interface WatchAlert {
 
 // shortcut: fixed watchlist and thresholds; the UI watchlist lives in the browser only. Move to .env if they need changing often.
 const WATCHLIST = new Set(['FPT', 'VCB', 'HPG', 'HPT']);
-const MIN_TENDER_FIT = 60;
 const OFFICES = [
   { lat: 21.03, lon: 105.85 }, // Hà Nội
   { lat: 10.78, lon: 106.7 }, // TP.HCM
@@ -72,17 +70,6 @@ export function buildWatchAlerts(collectorId: string, store: SnapshotStore, now:
         .filter((c) => c.isVnEnterpriseStack && fresh(c.publishedAt, 14)
           && (c.inCisaKev || ((c.cvssScore ?? 0) >= 9 && (c.epssPercent ?? 0) >= 50)))
         .map((c) => alert(`cve:${c.cveId}`, `🛡 LỖ HỔNG ${c.matchedStackLabel ?? ''}`, `${c.cveId} · ${c.title}`, c.reasonsVi.join(' · '), c.url)),
-    };
-  }
-
-  if (collectorId === 'hpt-intel') {
-    const procurement = get<HptCompanyIntelSnapshot>('hpt-intel')?.publicProcurement;
-    if (!procurement) return {};
-    return {
-      tender: procurement.openIctTenders
-        .filter((t) => (t.fitScore ?? 0) >= MIN_TENDER_FIT)
-        .map((t) => alert(`tender:${t.tbmtCode}`, `💼 GÓI THẦU PHÙ HỢP (${t.fitScore})`, t.title,
-          [t.procuringEntity, t.priceDisplay, t.countdownLabel].filter(Boolean).join(' · '), t.muasamcongUrl)),
     };
   }
 

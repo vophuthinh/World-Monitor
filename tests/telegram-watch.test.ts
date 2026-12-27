@@ -13,18 +13,6 @@ const env = (...ids: string[]) =>
   });
 
 describe('telegram watch rules', () => {
-  it('keeps only high-fit tenders', () => {
-    const out = buildWatchAlerts('hpt-intel', storeOf({
-      publicProcurement: {
-        openIctTenders: [
-          { tbmtCode: 'A', title: 'a', fitScore: 75, muasamcongUrl: 'https://x.vn' },
-          { tbmtCode: 'B', title: 'b', fitScore: 40, muasamcongUrl: 'https://x.vn' },
-        ],
-      },
-    }), now);
-    expect(out.tender!.map((a) => a.key)).toEqual(['tender:A']);
-  });
-
   it('ignores hazards far from both offices', () => {
     const event = (id: string, lat: number, lon: number) => ({ id, lat, lon, title: id, category: 'floods', severity: 'high', source: 's' });
     const out = buildWatchAlerts('natural-events', storeOf([event('hanoi', 21, 105.8), event('usa', 40, -100)]), now);
