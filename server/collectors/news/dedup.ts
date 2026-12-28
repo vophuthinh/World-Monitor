@@ -538,8 +538,14 @@ export function mergeCorroboratedNewsItem<T extends Story>(existing: T, incoming
   }
 
   const totalCount = distinctRoots.size;
+  // The same outlet lists a story in "Tin mới" and in its section feed; the section name says the topic.
+  const namesSection =
+    primary.source.endsWith('Tin mới') &&
+    !secondary.source.endsWith('Tin mới') &&
+    extractOutletRootName(secondary.source) === primaryRoot;
   const mergedBase: T = {
     ...primary,
+    source: namesSection ? secondary.source : primary.source,
     titleVi: primary.titleVi ?? secondary.titleVi,
     matchedLat: primary.matchedLat ?? secondary.matchedLat,
     matchedLon: primary.matchedLon ?? secondary.matchedLon,
