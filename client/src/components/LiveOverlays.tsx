@@ -39,7 +39,7 @@ export function LiveAlertStack({ alerts, onDismiss, onMuteAll }: LiveAlertStackP
                   type="button"
                   onClick={onMuteAll}
                   title="Tắt thông báo nổi"
-                  className="rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+                  className="min-w-6 rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
                 >
                   <BellSlash size={12} />
                 </button>
@@ -47,7 +47,7 @@ export function LiveAlertStack({ alerts, onDismiss, onMuteAll }: LiveAlertStackP
                   type="button"
                   onClick={() => onDismiss(alert.id)}
                   aria-label="Đóng cảnh báo"
-                  className="rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+                  className="min-w-6 rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
                 >
                   <X size={12} />
                 </button>

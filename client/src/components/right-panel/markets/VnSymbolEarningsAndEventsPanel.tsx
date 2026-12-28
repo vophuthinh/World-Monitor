@@ -211,7 +211,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
                     ) : null}
                     {b.sourceUrl && (
                       <a className="block text-[11px] text-cyan-300 underline" href={b.sourceUrl} target="_blank" rel="noreferrer">
-                        BCTC kiểm toán
+                        BCTC<span className="max-sm:hidden"> kiểm toán</span>
                       </a>
                     )}
                     {b.netProfitYoyPct !== undefined ? (
