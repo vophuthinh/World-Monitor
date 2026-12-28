@@ -16,6 +16,10 @@ export function isAboutVietnam(n: Pick<NewsItem, 'title' | 'titleVi' | 'matchedL
   return DOMESTIC_SECTION.test(n.source) || VIETNAM.test(`${n.title} ${n.titleVi ?? ''} ${n.matchedLocation ?? ''}`.normalize('NFC'));
 }
 
+// Vietnamese outlet feeds are all tagged `vietnam`, so their section name says the topic.
+export const isBusiness = (n: Pick<NewsItem, 'category' | 'source'>) => n.category === 'finance' || /(Kinh doanh|Kinh tế)$/.test(n.source);
+export const isWorld = (n: Pick<NewsItem, 'category' | 'source'>) => n.category === 'world' || /Thế giới$/.test(n.source);
+
 type Story = Pick<NewsItem, 'id' | 'title' | 'titleVi' | 'source' | 'url' | 'publishedAt'>;
 
 export function TopicNewsSection({ news, techItems, skipIds, translateVi }: {
@@ -31,9 +35,9 @@ export function TopicNewsSection({ news, techItems, skipIds, translateVi }: {
       .sort((a, b) => b.publishedAt - a.publishedAt)
       .slice(0, PER_TOPIC);
   const topics = [
-    { label: 'Trong nước', items: newest(news.filter((n) => n.category !== 'finance' && n.category !== 'tech' && isAboutVietnam(n))) },
-    { label: 'Kinh doanh', items: newest(news.filter((n) => n.category === 'finance')) },
-    { label: 'Thế giới', items: newest(news.filter((n) => n.category === 'world' && !isAboutVietnam(n))) },
+    { label: 'Trong nước', items: newest(news.filter((n) => !isBusiness(n) && n.category !== 'tech' && isAboutVietnam(n))) },
+    { label: 'Kinh doanh', items: newest(news.filter(isBusiness)) },
+    { label: 'Thế giới', items: newest(news.filter((n) => isWorld(n) && !isBusiness(n) && !isAboutVietnam(n))) },
     // Advisories and release feeds are specialist material: they stay in the Công nghệ & Cyber tab.
     { label: 'Công nghệ', items: newest(techItems.filter((t) => t.subCategory !== 'cyber' && t.subCategory !== 'github_release')) },
   ].filter((t) => t.items.length > 0);

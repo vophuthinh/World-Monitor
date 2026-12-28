@@ -86,7 +86,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
           Đang kéo luồng xu hướng tìm kiếm trực tiếp từ Google Trends...
         </div>
       ) : (
-        <div className="mt-2 min-h-[295px] flex-1 basis-0 divide-y divide-slate-800/80 overflow-y-auto rounded-md border border-slate-800/80 bg-slate-900/70">
+        <div className="mt-2 max-h-[295px] @5xl:max-h-none @5xl:min-h-[295px] @5xl:flex-1 @5xl:basis-0 divide-y divide-slate-800/80 overflow-y-auto rounded-md border border-slate-800/80 bg-slate-900/70">
           {activeGoogleTrends.slice(0, 10).map((tr, idx) => {
             const newsHeadline = translateVi
               ? tr.topNewsTitleVi || tr.topNewsTitle
