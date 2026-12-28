@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRelevantNews } from '../server/collectors/news/dedup';
+import { isRelevantNews, mergeCorroboratedNewsItem } from '../server/collectors/news/dedup';
 import { isAboutVietnam, isBusiness, isWorld } from '../client/src/components/right-panel/TopicNewsSection';
 
 describe('Trong nước', () => {
@@ -25,5 +25,18 @@ describe('home-news sections', () => {
     const item = { id: 'x', title: 'Họa sỹ trẻ sáng tạo tranh trái cây độc đáo', url: 'https://example.vn/a', category: 'vietnam' as const, publishedAt: 0 };
     expect(isRelevantNews({ ...item, source: 'VnExpress Thời sự' })).toBe(true);
     expect(isRelevantNews({ ...item, source: 'VnExpress Tin mới' })).toBe(false);
+  });
+});
+
+describe('dedup across feeds of one outlet', () => {
+  const story = (source: string) => ({ id: source, title: 'Ngân hàng Nhà nước giữ nguyên lãi suất điều hành', url: 'https://vnexpress.net/a', source, publishedAt: 0 });
+
+  it('keeps the section name over "Tin mới"', () => {
+    expect(mergeCorroboratedNewsItem(story('VnExpress Tin mới'), story('VnExpress Kinh doanh')).source).toBe('VnExpress Kinh doanh');
+    expect(mergeCorroboratedNewsItem(story('VnExpress Kinh doanh'), story('VnExpress Tin mới')).source).toBe('VnExpress Kinh doanh');
+  });
+
+  it('never takes the name of another outlet', () => {
+    expect(mergeCorroboratedNewsItem(story('VnExpress Tin mới'), story('Tuổi Trẻ Kinh doanh')).source).toBe('VnExpress Tin mới');
   });
 });
