@@ -185,10 +185,12 @@ body,
   background: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  font-size-adjust: from-font;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+  font-size-adjust: ch-width from-font;
 }
 
 /* Custom precision scrollbars without global `*` selector overmatching */
@@ -925,8 +927,6 @@ main :is(p, li) {
 /* AI briefing: accent frame so it stands out. */
 :root .intel-panel .ai-card { border: 1px solid color-mix(in srgb, var(--color-cyan-500) 45%, transparent); border-top: 4px solid var(--color-cyan-500); overflow: clip; }
 .ai-card-head { margin: -0.75rem -0.75rem 0; padding: 0.625rem 0.75rem; background-color: color-mix(in srgb, var(--color-cyan-500) 9%, transparent); }
-
-.kw-chip[data-kind] { font-size: min(var(--kw-size), 18px); }
 
 /* Dark theme: the crimson HPT logo sinks into navy, so it sits on a white plate. */
 :root:not([data-theme="light"]) .hpt-logo { background: #fff; border-radius: 0.375rem; padding: 0.25rem 0.375rem; }

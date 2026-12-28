@@ -659,7 +659,7 @@ export function VietnamForecastSection({
                           href={href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-w-0 flex-1 text-cyan-300 hover:text-cyan-200 hover:underline"
+                          className="min-w-0 flex-1 break-words text-cyan-300 hover:text-cyan-200 hover:underline"
                         >
                           {headline}
                         </a>

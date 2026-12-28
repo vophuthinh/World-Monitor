@@ -669,7 +669,7 @@ export function isRelevantNews(item: NewsItem): boolean {
   if (item.id.startsWith('snapi:')) return false; // space news is outside the chosen topics
   if (DAILY_FORECAST_RE.test(item.title) && !SEVERE_WEATHER_RE.test(item.title)) return false;
   // Home-news sections are kept whatever their topic: they fill the "Trong nước" column.
-  if (DOMESTIC_SECTION_RE.test(item.source)) return !PRESS_NOISE_RE.test(item.title) || PRESS_KEEP_RE.test(item.title);
+  if (DOMESTIC_SECTION_RE.test(item.source)) return !DAILY_PRICE_RE.test(item.title) && (!PRESS_NOISE_RE.test(item.title) || PRESS_KEEP_RE.test(item.title));
   // The model's verdict wins; the keyword rules below only cover titles it has not judged.
   const verdict = verdictFor('news', item.title);
   if (verdict !== undefined) return verdict;
