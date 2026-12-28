@@ -660,12 +660,16 @@ const PRESS_KEEP_RE = word('cổ phiếu|lợi nhuận|doanh thu|cổ tức|phá
 /** Paid press-release wires: company promotion, not news; they filled the finance tab from the business queries. */
 const PRESS_WIRE_URL_RE = /^https?:\/\/(?:[\w-]+\.)*(?:prnewswire|businesswire|globenewswire|einpresswire|accesswire|newswire|prweb)\.(?:com|net)\//i;
 
+const DOMESTIC_SECTION_RE = /(Thời sự|Xã hội)$/;
+
 export function isRelevantNews(item: NewsItem): boolean {
   if (PRESS_WIRE_URL_RE.test(item.url)) return false;
   // GDELT stays on the map only: its event labels and headlines misread too often for a news feed.
   if (item.id.startsWith('gdelt-')) return false;
   if (item.id.startsWith('snapi:')) return false; // space news is outside the chosen topics
   if (DAILY_FORECAST_RE.test(item.title) && !SEVERE_WEATHER_RE.test(item.title)) return false;
+  // Home-news sections are kept whatever their topic: they fill the "Trong nước" column.
+  if (DOMESTIC_SECTION_RE.test(item.source)) return !PRESS_NOISE_RE.test(item.title) || PRESS_KEEP_RE.test(item.title);
   // The model's verdict wins; the keyword rules below only cover titles it has not judged.
   const verdict = verdictFor('news', item.title);
   if (verdict !== undefined) return verdict;

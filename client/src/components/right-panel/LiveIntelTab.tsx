@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type IntelTopicId,
   classifyLiveIntelTopics,
@@ -33,7 +33,9 @@ import { CorridorEscalationForecardSection } from './CorridorEscalationForecardS
 import { TheaterPostureSection } from './TheaterPostureSection';
 import type { ResolvedCloudWord } from '@shared/keyword-cloud';
 import { KeywordCloudSection } from './KeywordCloudSection';
-import { LeadStoriesSection } from './LeadStoriesSection';
+import { CaretDown } from '@phosphor-icons/react';
+import { LeadStoriesSection, pickLeadStories } from './LeadStoriesSection';
+import { TopicNewsSection } from './TopicNewsSection';
 import { TrendingSpikesSection } from './TrendingSpikesSection';
 import { InstabilityIndexSection } from './InstabilityIndexSection';
 import { GoogleTrendsSection } from './GoogleTrendsSection';
@@ -301,7 +303,7 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       }));
     };
     const attention = (source: string[]) => (attentionItems ?? []).filter((i) => source.includes(i.source));
-    // One colour per source (reusing existing kinds, see KIND_LABEL): Google, Wikipedia, GDELT, Mastodon, Bluesky.
+    // One colour per source (reusing existing kinds, see KIND_LABEL): Google, Wikipedia, GDELT, Mastodon.
     // Google Trends Vietnam and world share a colour and are told apart by a small tag next to the word.
     return [
       ...group(trendCandidates(vnTrends, 'VN'), 'news', 6),
@@ -309,7 +311,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
       ...group(attention(['wikipedia-en', 'wikipedia-vi']), 'tech', 5),
       ...group(attention(['gdelt']), 'policy', 4),
       ...group(attention(['mastodon']), 'trend', 4),
-      ...group(attention(['bluesky']), 'bluesky', 4),
     ].sort((a, b) => b.weight - a.weight);
   }, [vnTrends, worldTrends, attentionItems, translateVi]);
 
@@ -326,45 +327,73 @@ export const LiveIntelTab = memo(function LiveIntelTab({
     [googleTrends, trendGeo],
   );
 
-  const handleSectionJump = useCallback((e: MouseEvent<HTMLAnchorElement>, targetId: string) => {
-    e.preventDefault();
-    const rootNode = e.currentTarget.getRootNode() as Document | ShadowRoot | HTMLElement;
-    const target =
-      document.getElementById(targetId) ??
-      ('querySelector' in rootNode ? rootNode.querySelector<HTMLElement>(`#${targetId}`) : null);
-    target?.scrollIntoView?.({ behavior: 'smooth' });
-  }, []);
+  const leadIds = new Set(pickLeadStories(news).map((n) => n.id));
 
   return (
     <div className="@container flex-1 space-y-3 overflow-y-auto p-3">
-      <header className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[17px] font-semibold text-slate-100">Tổng quan tình hình</h2>
-          <span className="text-xs text-slate-400">Bản tin, khu vực &amp; tín hiệu theo dõi</span>
-        </div>
-        <nav aria-label="Đi tới mục Live Intel" className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-medium">
-          <a onClick={(e) => handleSectionJump(e, 'intel-cloud')} className="inline-flex items-center max-sm:min-h-11 rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-amber-300 hover:border-amber-500/45 hover:text-amber-200" href="#intel-cloud">Chủ đề nóng</a>
-          <a onClick={(e) => handleSectionJump(e, 'intel-briefing')} className="inline-flex items-center max-sm:min-h-11 rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-sky-300 hover:border-sky-500/45 hover:text-sky-200" href="#intel-briefing">Bản tin AI</a>
-          <a onClick={(e) => handleSectionJump(e, 'intel-region')} className="inline-flex items-center max-sm:min-h-11 rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-emerald-300 hover:border-emerald-500/45 hover:text-emerald-200" href="#intel-region">Khu vực &amp; thời tiết</a>
-          <a onClick={(e) => handleSectionJump(e, 'intel-feeds')} className="inline-flex items-center max-sm:min-h-11 rounded border border-slate-800 bg-slate-900/70 px-2 py-1 transition text-teal-300 hover:border-teal-500/45 hover:text-teal-200" href="#intel-feeds">Tin &amp; tín hiệu</a>
-        </nav>
-      </header>
       <LeadStoriesSection news={news} translateVi={translateVi} loading={news.length === 0} />
-      {/* Top Bar: Global Threat DEFCON + Live Telemetry Summary + Translate Toggle */}
-
-      {/* Stacked in the side column; two columns when the panel is wide (panel-only view mode). */}
-      <div className="space-y-3 @5xl:grid @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @5xl:grid-rows-[auto_1fr] @5xl:items-start @5xl:gap-3 @5xl:space-y-0">
-      <div className="min-w-0 space-y-3 @5xl:col-start-1 @5xl:row-span-2 @5xl:row-start-1">
-      {/* 0a. What is hottest today: phrases several outlets repeated in the last 24h */}
-      <div id="intel-cloud" className="scroll-mt-3">
-        <KeywordCloudSection words={keywordCloud} onPick={handlePickCloudWord} loading={news.length === 0} />
-      </div>
-
+      {/* Reading order: news first (main column), then signals and specialist boards (side column). */}
+      <div className="space-y-3 @5xl:grid @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @5xl:gap-3 @5xl:space-y-0">
+      {/* The last card of each column grows, so both columns end on the same line. */}
+      <div className="flex min-w-0 flex-col gap-3 [&>*:last-child]:flex-1">
       {/* 0. Groq LPU AI Executive Sitrep & Interactive "Ask Monitor" Copilot */}
       <div id="intel-briefing" className="space-y-3 scroll-mt-3">
         <AiSitrepCopilotSection effectiveSitrep={effectiveSitrep} sitrepRefreshing={sitrepRefreshing} sitrepError={sitrepError} refreshAiSitrep={refreshAiSitrep} askInput={askInput} setAskInput={setAskInput} askLoading={askLoading} askError={askError} askReply={askReply} setAskReply={setAskReply} submitAiQuestion={submitAiQuestion} />
       </div>
 
+      <TopicNewsSection news={news} techItems={techItems} skipIds={leadIds} translateVi={translateVi} />
+
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3 [&>*:last-child]:flex-1">
+      {/* 0a. What is hottest today: phrases several outlets repeated in the last 24h */}
+      <div id="intel-cloud" className="scroll-mt-3">
+        <KeywordCloudSection words={keywordCloud} onPick={handlePickCloudWord} loading={news.length === 0} />
+      </div>
+
+      {/* 2. Sự kiện công nghệ (VN · Trung Quốc · Microsoft · Quốc tế) */}
+      <div className="perf-section-deferred">
+        <ReserveSpace minHeight={567} active={!techEvents}>
+          <TechEventsSection techEvents={techEvents} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
+        </ReserveSpace>
+      </div>
+
+      {/* 3. Google Trends Realtime */}
+      <div className="perf-section-deferred flex flex-col [&>section]:flex-1">
+        <GoogleTrendsSection
+          activeGoogleTrends={activeGoogleTrends}
+          googleTrends={googleTrends}
+          trendGeo={trendGeo}
+          setTrendGeo={setTrendGeo}
+          translateVi={translateVi}
+          onForceRefresh={onForceRefresh}
+          refreshingIds={refreshingIds}
+        />
+      </div>
+
+      </div>
+      </div>
+
+      {/* Full width under both columns, so the side column leaves no empty space beside it. */}
+      {/* 1b. News grouped by watched countries + Vietnam Marine Weather & NCHMF Storm Alerts */}
+      <Suspense fallback={null}>
+        <LazyNewsByCountrySection
+          news={news}
+          ciiScores={ciiScores}
+          translateVi={translateVi}
+          onJumpToNews={onJumpToNews}
+        />
+      </Suspense>
+
+      {/* Specialist boards stay off the front page until asked for. */}
+      <details className="group/deep rounded-lg border border-slate-800 bg-[#0a1220]">
+        <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+          <span className="text-[15px] font-bold text-slate-100">Phân tích chuyên sâu</span>
+          <span className="text-xs text-slate-400">Rủi ro khu vực · Thiên tai · An ninh mạng · Dự báo thị trường</span>
+          <CaretDown size={14} weight="bold" aria-hidden="true" className="ml-auto text-slate-400 transition-transform group-open/deep:rotate-180" />
+        </summary>
+        <div className="space-y-3 border-t border-slate-800 p-3 @5xl:grid @5xl:grid-cols-2 @5xl:items-start @5xl:gap-3 @5xl:space-y-0">
+          <div className="min-w-0 space-y-3">
       {/* 1. 72h Corridor & Hazard Escalation Forecard + AI Strategic Theater Posture */}
       <div id="intel-region" className="space-y-3 scroll-mt-3">
         <CorridorEscalationForecardSection
@@ -398,19 +427,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         />
       )}
 
-      </div>
-
-      {/* Below the two-column breakpoint this block follows the main column; wide panels put it under the side column. */}
-      <div className="min-w-0 space-y-3 @5xl:col-start-2 @5xl:row-start-2">
-      {/* 1b. News grouped by watched countries + Vietnam Marine Weather & NCHMF Storm Alerts */}
-      <Suspense fallback={null}>
-        <LazyNewsByCountrySection
-          news={news}
-          ciiScores={ciiScores}
-          translateVi={translateVi}
-          onJumpToNews={onJumpToNews}
-        />
-      </Suspense>
       {((earthquakes && earthquakes.length > 0) || (natural && natural.length > 0)) && (
         <RegionalHazardsSection
           earthquakes={earthquakes}
@@ -431,14 +447,23 @@ export const LiveIntelTab = memo(function LiveIntelTab({
           </Suspense>
         </div>
       )}
+          </div>
+          <div className="min-w-0 space-y-3">
+      {/* 5. Surging Keywords & CVE Spike Detector */}
+      <div id="intel-feeds" className="perf-section-deferred scroll-mt-3">
+        <TrendingSpikesSection trendingSpikes={trendingSpikes} onJumpToNews={onJumpToNews} onJumpToTechCyber={onJumpToTechCyber} />
       </div>
 
-      <div className="min-w-0 space-y-3 @5xl:col-start-2 @5xl:row-start-1">
-      {/* 2. Sự kiện công nghệ (VN · Trung Quốc · Microsoft · Quốc tế) */}
+      {/* 6. Live Intelligence Feeds & Cyber IOCs */}
       <div className="perf-section-deferred">
-        <ReserveSpace minHeight={567} active={!techEvents}>
-          <TechEventsSection techEvents={techEvents} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />
-        </ReserveSpace>
+        <IntelFeedsSection
+          cyberThreats={cyberThreats}
+          intelTopic={intelTopic}
+          setIntelTopic={setIntelTopic}
+          intelTopicBuckets={intelTopicBuckets}
+          translateVi={translateVi}
+          onJumpToTechCyber={onJumpToTechCyber}
+        />
       </div>
 
       {/* 2. Polymarket Top 5 Hottest Realtime */}
@@ -467,42 +492,13 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         />
       </div>
 
-      {/* 3. Google Trends Realtime */}
-      <div className="perf-section-deferred">
-        <GoogleTrendsSection
-          activeGoogleTrends={activeGoogleTrends}
-          googleTrends={googleTrends}
-          trendGeo={trendGeo}
-          setTrendGeo={setTrendGeo}
-          translateVi={translateVi}
-          onForceRefresh={onForceRefresh}
-          refreshingIds={refreshingIds}
-        />
-      </div>
-
-      {/* 5. Surging Keywords & CVE Spike Detector */}
-      <div id="intel-feeds" className="perf-section-deferred scroll-mt-3">
-        <TrendingSpikesSection trendingSpikes={trendingSpikes} onJumpToNews={onJumpToNews} onJumpToTechCyber={onJumpToTechCyber} />
-      </div>
-
-      {/* 6. Live Intelligence Feeds & Cyber IOCs */}
-      <div className="perf-section-deferred">
-        <IntelFeedsSection
-          cyberThreats={cyberThreats}
-          intelTopic={intelTopic}
-          setIntelTopic={setIntelTopic}
-          intelTopicBuckets={intelTopicBuckets}
-          translateVi={translateVi}
-          onJumpToTechCyber={onJumpToTechCyber}
-        />
-      </div>
-
       {/* 7. Country Instability & Strategic Risk Index (CII) */}
       <div className="perf-section-deferred">
         <InstabilityIndexSection ciiScores={ciiScores} />
       </div>
-      </div>
-      </div>
+          </div>
+        </div>
+      </details>
     </div>
   );
 });

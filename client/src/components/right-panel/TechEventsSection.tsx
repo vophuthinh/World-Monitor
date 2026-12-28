@@ -1,23 +1,27 @@
-import { memo, useState } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import {
   ArrowsClockwise,
   ArrowSquareOut,
   CalendarBlank,
   CaretDown,
+  Globe,
+  GraphicsCard,
   MapPin,
   VideoCamera,
 } from '@phosphor-icons/react';
 import type { CollectorId, TechEventItem, TechEventsSnapshot } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
+import { MicrosoftLogoIcon, VietnamFlagIcon } from '../ui/TacticalIcons';
 import { formatRelativeTime } from './shared';
 
 type Scope = 'vn' | 'ms' | 'nv' | 'world';
 
-const SCOPES: Record<Scope, { label: string; match: (e: TechEventItem) => boolean }> = {
-  vn: { label: 'Việt Nam', match: (e) => e.isVietnam },
-  ms: { label: 'Microsoft', match: (e) => e.isMicrosoft },
-  nv: { label: 'NVIDIA', match: (e) => e.isNvidia },
-  world: { label: 'Quốc tế', match: (e) => !e.isVietnam },
+// One colour and mark per group, shared by the filter buttons and the rows.
+const SCOPES: Record<Scope, { label: string; match: (e: TechEventItem) => boolean; logo: ReactNode; tone: string }> = {
+  vn: { label: 'Việt Nam', match: (e) => e.isVietnam, logo: <VietnamFlagIcon />, tone: 'border-rose-500/45 bg-rose-500/15 text-rose-200' },
+  ms: { label: 'Microsoft', match: (e) => e.isMicrosoft, logo: <MicrosoftLogoIcon />, tone: 'border-sky-500/45 bg-sky-500/15 text-sky-200' },
+  nv: { label: 'NVIDIA', match: (e) => e.isNvidia, logo: <GraphicsCard size={13} weight="fill" aria-hidden="true" />, tone: 'border-lime-500/45 bg-lime-500/15 text-lime-200' },
+  world: { label: 'Quốc tế', match: (e) => !e.isVietnam, logo: <Globe size={13} weight="bold" aria-hidden="true" />, tone: 'border-amber-500/45 bg-amber-500/15 text-amber-200' },
 };
 
 const DAY_MS = 86_400_000;
@@ -37,6 +41,7 @@ function EventRow({ e, now }: { e: TechEventItem; now: number }) {
   const start = new Date(e.startsAt);
   const when = countdown(e, now);
   const range = e.endsAt > e.startsAt ? `${rangeFmt.format(e.startsAt)} – ${rangeFmt.format(e.endsAt)}` : null;
+  const group = SCOPES[e.isMicrosoft ? 'ms' : e.isNvidia ? 'nv' : e.isVietnam ? 'vn' : 'world'];
   return (
     <li>
       <a
@@ -45,12 +50,12 @@ function EventRow({ e, now }: { e: TechEventItem; now: number }) {
         rel="noopener noreferrer"
         className="group flex items-center gap-3 rounded-md border border-slate-800 bg-slate-900/50 p-2 transition hover:border-cyan-500/50 hover:bg-slate-900/80"
       >
-        <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-md border border-cyan-500/30 bg-cyan-500/10 leading-none">
-          <span className="font-mono text-lg font-semibold tabular-nums text-cyan-200">
+        <span className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-md border leading-none ${group.tone}`}>
+          <span className="font-mono text-lg font-semibold tabular-nums">
             {String(start.getUTCDate()).padStart(2, '0')}
           </span>
-          <span className="mt-1 text-[11px] font-medium text-cyan-300">T{start.getUTCMonth() + 1}</span>
-        </div>
+          <span className="mt-1 text-[11px] font-medium">T{start.getUTCMonth() + 1}</span>
+        </span>
 
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-slate-100">{e.title}</p>
@@ -64,16 +69,10 @@ function EventRow({ e, now }: { e: TechEventItem; now: number }) {
               {e.online ? 'Trực tuyến' : e.city ?? 'Chưa rõ địa điểm'}
             </span>
             {range && <span className="font-mono tabular-nums">{range}</span>}
-            {e.isMicrosoft && (
-              <span className="rounded border border-sky-500/40 bg-sky-500/12 px-1.5 py-px text-[11px] font-medium text-sky-300">
-                Microsoft
-              </span>
-            )}
-            {e.isNvidia && (
-              <span className="rounded border border-lime-500/40 bg-lime-500/12 px-1.5 py-px text-[11px] font-medium text-lime-300">
-                NVIDIA
-              </span>
-            )}
+            <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[11px] font-medium ${group.tone}`}>
+              {group.logo}
+              {group.label}
+            </span>
             <span className="text-slate-500">{e.source}</span>
           </div>
         </div>
@@ -142,12 +141,11 @@ export const TechEventsSection = memo(function TechEventsSection({
               setScope(s);
               setExpanded(false);
             }}
-            className={`rounded border px-2 py-0.5 text-xs font-medium transition ${
-              scope === s
-                ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
-                : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
+            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium transition ${SCOPES[s].tone} ${
+              scope === s ? 'font-bold !border-current' : ''
             }`}
           >
+            {SCOPES[s].logo}
             {SCOPES[s].label} ({all.filter(SCOPES[s].match).length})
           </button>
         ))}

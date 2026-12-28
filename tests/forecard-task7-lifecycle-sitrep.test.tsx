@@ -262,9 +262,9 @@ function seedFullForecardStore(now = FIXED_NOW): SnapshotStore {
       {
         id: 'wa-2',
         term: 'Federal Reserve FOMC',
-        source: 'bluesky',
+        source: 'mastodon',
         score: 0.92,
-        url: 'https://bsky.app',
+        url: 'https://mastodon.social',
       },
       {
         id: 'wa-3',

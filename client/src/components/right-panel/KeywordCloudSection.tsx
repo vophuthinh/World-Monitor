@@ -8,7 +8,6 @@ const KIND_LABEL: Record<CloudKind, string> = {
   tech: 'Wikipedia',
   policy: 'GDELT (báo chí thế giới)',
   trend: 'Mastodon',
-  bluesky: 'Bluesky',
 };
 
 const MAX_WORDS = 28;

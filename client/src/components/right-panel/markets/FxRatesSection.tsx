@@ -44,8 +44,8 @@ export function FxRatesSection({ fxQuotes }: {
                   {fx.changePercent24h >= 0 ? '+' : ''}{fx.changePercent24h.toFixed(2)}% trong phiên
                 </div>
               )}
-              <div className="mt-0.5 truncate text-xs text-slate-400">{fx.name}{fx.retained ? ' · dữ liệu cũ' : ''}</div>
-              <div className="truncate text-xs text-slate-400">
+              <div className="mt-0.5 break-words text-xs text-slate-400">{fx.name}{fx.retained ? ' · dữ liệu cũ' : ''}</div>
+              <div className="break-words text-xs text-slate-400">
                 Giá lúc: {fx.observedAt ? new Date(fx.observedAt).toLocaleString('vi-VN') : 'không rõ'}
               </div>
             </div>

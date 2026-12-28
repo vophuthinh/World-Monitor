@@ -180,7 +180,7 @@ describe('Task 2: index.html, index.css & KeywordCloudSection', () => {
     expect(css).toMatch(/\.kw-chip\[data-kind="policy"\][\s\S]*?--kw-text: #fcd34d;/);
   });
 
-  it('does not force system-ui font on KeywordCloudSection chips so IBM Plex Sans renders Vietnamese cleanly', async () => {
+  it('does not force system-ui font on KeywordCloudSection chips so Be Vietnam Pro renders Vietnamese cleanly', async () => {
     await act(async () => {
       root.render(
         <KeywordCloudSection

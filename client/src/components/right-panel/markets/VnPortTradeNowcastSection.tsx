@@ -160,7 +160,7 @@ export function VnPortTradeNowcastSection({
 
               <div className="mt-1 h-1 overflow-hidden rounded bg-slate-800" aria-hidden="true">
                 <div
-                  className="h-full rounded bg-cyan-400/75"
+                  className="h-full rounded bg-cyan-400"
                   style={{ width: `${sharePct}%` }}
                 />
               </div>

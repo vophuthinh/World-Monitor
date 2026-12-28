@@ -5,7 +5,7 @@ import { type HtmlTagDescriptor, type Plugin, defineConfig } from 'vite';
 
 /**
  * Injects `<link rel="preload" as="font" type="font/woff2" crossorigin>` for the two primary
- * body subsets (`IBM Plex Sans` 400 Latin + Vietnamese) so font download starts in parallel
+ * body subsets (`Be Vietnam Pro` 400 Latin + Vietnamese) so font download starts in parallel
  * with CSS instead of waiting for stylesheet discovery + layout cascade.
  */
 function preloadCriticalWoff2Fonts(): Plugin {
@@ -18,8 +18,8 @@ function preloadCriticalWoff2Fonts(): Plugin {
       for (const fileName of Object.keys(ctx.bundle)) {
         if (
           fileName.endsWith('.woff2') &&
-          (fileName.includes('ibm-plex-sans-latin-400-normal') ||
-            fileName.includes('ibm-plex-sans-vietnamese-400-normal'))
+          (fileName.includes('be-vietnam-pro-latin-400-normal') ||
+            fileName.includes('be-vietnam-pro-vietnamese-400-normal'))
         ) {
           tags.push({
             tag: 'link',

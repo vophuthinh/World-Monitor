@@ -74,7 +74,6 @@ export const TAG = {
 export function sourceBadgeStyle(item: NewsItem): string {
   if (item.source.startsWith('BBC ')) return TAG.red;
   if (item.streamSource === 'wikimedia') return TAG.sky;
-  if (item.streamSource === 'bluesky') return TAG.indigo;
   if (item.streamSource === 'reddit' || item.streamSource === 'hackernews') return TAG.orange;
   if (item.category === 'vietnam') return TAG.emerald;
   if (item.category === 'finance') return TAG.amber;
@@ -109,13 +108,12 @@ export const CII_BAND_STYLE: Record<CiiBand, { badge: string; bar: string }> = {
   LOW: { badge: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40', bar: '#22c55e' },
 };
 
-/** Heat scale for a 0-100 probability, same palette as the CII bands: cold blue when unlikely, red when near certain. */
-export function probabilityTone(pct: number): { bar: string; text: string } {
-  if (pct >= 80) return { bar: '#ef4444', text: 'text-rose-300' };
-  if (pct >= 60) return { bar: '#f97316', text: 'text-orange-300' };
-  if (pct >= 40) return { bar: '#fbbf24', text: 'text-amber-300' };
-  if (pct >= 20) return { bar: '#38bdf8', text: 'text-sky-300' };
-  return { bar: '#22c55e', text: 'text-emerald-300' };
+/** One four-step scale for every 0-100 score, same cut points as the AI bubble meter. */
+export function probabilityTone(pct: number): { bar: string; text: string; word: string } {
+  if (pct >= 80) return { bar: '#ef4444', text: 'text-rose-300', word: 'cực đoan' };
+  if (pct >= 60) return { bar: '#f97316', text: 'text-orange-300', word: 'cao' };
+  if (pct >= 30) return { bar: '#fbbf24', text: 'text-amber-300', word: 'vừa' };
+  return { bar: '#22c55e', text: 'text-emerald-300', word: 'thấp' };
 }
 
 

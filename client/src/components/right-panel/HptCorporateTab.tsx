@@ -752,7 +752,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
                       {item.dateLabel === UNDATED
                         ? <span className="item-rel !ml-0">chưa rõ ngày</span>
                         : item.dateLabel
-                          ? <span className="item-rel !ml-0">chỉ có ngày</span>
+                          ? null
                           : <ItemTime ts={item.publishedAt} />}
                     </span>
                   </div>

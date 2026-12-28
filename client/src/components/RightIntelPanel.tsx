@@ -426,12 +426,12 @@ export const RightIntelPanel = memo(function RightIntelPanel({
     >
       {/* Command Header: Live Intel · Công nghệ & Cyber · Tin nóng · Chính sách · Thị trường · HPT */}
       <div className="intel-panel-tabs flex shrink-0 items-stretch border-b border-slate-800/95 bg-[#070b12]">
-        <nav aria-label="Chuyên mục bảng Intel" className="grid min-w-0 flex-1 grid-cols-3 items-stretch lg:flex lg:overflow-x-auto">
+        <nav aria-label="Chuyên mục bảng Intel" className="grid min-w-0 flex-1 grid-cols-3 items-stretch md:flex md:overflow-x-auto">
         <button
           type="button"
           onClick={() => selectTab('intel')}
           aria-pressed={activeTab === 'intel'}
-          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-[13px] ${
+          className={`flex min-h-10 min-w-0 items-center justify-center gap-1 text-center md:shrink-0 md:whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition md:flex-1 md:px-1.5 md:text-[13px] ${
             activeTab === 'intel'
               ? 'border-cyan-400 text-cyan-200'
               : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
@@ -446,7 +446,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           onFocus={() => warmTab('techCyber')}
           onClick={() => selectTab('techCyber')}
           aria-pressed={activeTab === 'techCyber'}
-          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-[13px] ${
+          className={`flex min-h-10 min-w-0 items-center justify-center gap-1 text-center md:shrink-0 md:whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition md:flex-1 md:px-1.5 md:text-[13px] ${
             activeTab === 'techCyber'
               ? 'border-cyan-400 text-cyan-200'
               : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
@@ -461,7 +461,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           onFocus={() => warmTab('news')}
           onClick={() => selectTab('news')}
           aria-pressed={activeTab === 'news'}
-          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-[13px] ${
+          className={`flex min-h-10 min-w-0 items-center justify-center gap-1 text-center md:shrink-0 md:whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition md:flex-1 md:px-1.5 md:text-[13px] ${
             activeTab === 'news'
               ? 'border-cyan-400 text-cyan-200'
               : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
@@ -476,7 +476,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           onFocus={() => warmTab('policy')}
           onClick={() => selectTab('policy')}
           aria-pressed={activeTab === 'policy'}
-          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-[13px] ${
+          className={`flex min-h-10 min-w-0 items-center justify-center gap-1 text-center md:shrink-0 md:whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition md:flex-1 md:px-1.5 md:text-[13px] ${
             activeTab === 'policy'
               ? 'border-cyan-400 text-cyan-200'
               : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
@@ -491,7 +491,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           onFocus={() => warmTab('markets')}
           onClick={() => selectTab('markets')}
           aria-pressed={activeTab === 'markets'}
-          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-[13px] ${
+          className={`flex min-h-10 min-w-0 items-center justify-center gap-1 text-center md:shrink-0 md:whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition md:flex-1 md:px-1.5 md:text-[13px] ${
             activeTab === 'markets'
               ? 'border-cyan-400 text-cyan-200'
               : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
@@ -506,7 +506,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           onFocus={() => warmTab('hpt')}
           onClick={() => selectTab('hpt')}
           aria-pressed={activeTab === 'hpt'}
-          className={`flex min-h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition lg:flex-1 lg:px-1.5 lg:text-[13px] ${
+          className={`flex min-h-10 min-w-0 items-center justify-center gap-1 text-center md:shrink-0 md:whitespace-nowrap border-b-2 px-2 py-2 text-[13px] font-semibold transition md:flex-1 md:px-1.5 md:text-[13px] ${
             activeTab === 'hpt'
               ? 'border-cyan-400 text-cyan-200'
               : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'

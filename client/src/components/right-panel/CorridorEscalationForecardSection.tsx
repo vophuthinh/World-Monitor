@@ -185,10 +185,11 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
                     </div>
                   </div>
 
-                  <div className="w-16 shrink-0 text-right">
+                  <div className="w-20 shrink-0 text-right">
                     <div className={`font-mono text-lg font-bold tabular-nums ${tone.text}`}>
                       {corridor.disruptionProb72hPct}/100
                     </div>
+                    <div className={`text-xs font-semibold ${tone.text}`}>Mức {tone.word}</div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded bg-slate-800" aria-hidden="true">
                       <div
                         className="h-full rounded"

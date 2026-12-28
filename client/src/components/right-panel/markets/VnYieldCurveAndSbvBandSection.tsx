@@ -248,7 +248,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
                   <span>Trần +5%: {sbvBand.ceilingVnd.toLocaleString('vi-VN')}₫</span>
                 </div>
                 <div
-                  className="relative h-3 overflow-hidden rounded-full border border-slate-700 bg-slate-950"
+                  className="relative h-4 overflow-hidden rounded-full border border-slate-700 bg-slate-950"
                   role="meter"
                   aria-label="Mức sử dụng biên độ tỷ giá trung tâm Ngân hàng Nhà nước"
                   aria-valuemin={sbvBand.floorVnd}
@@ -259,7 +259,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
                   <div className="absolute top-0 bottom-0 left-1/2 w-px bg-slate-500" />
                   {/* 85% upper-band intervention zone shading (starts at 50% + 0.85*50% = 92.5%) */}
                   <div
-                    className="absolute top-0 right-0 bottom-0 bg-rose-500/25"
+                    className="absolute top-0 right-0 bottom-0 bg-rose-500/45"
                     style={{ width: '7.5%' }}
                   />
                   {sbvBand.effectiveRateVnd !== undefined && (
