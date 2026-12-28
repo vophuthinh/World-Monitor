@@ -380,7 +380,7 @@ export function InteractiveChartSection({
         layout: {
           background: { type: ColorType.Solid, color: canvasBg },
           textColor: axisText,
-          fontSize: 11,
+          fontSize: 12,
           attributionLogo: false,
         },
         grid: {

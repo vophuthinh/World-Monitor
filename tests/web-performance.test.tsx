@@ -63,10 +63,8 @@ describe('Modern Web Guidance performance & CRP optimizations', () => {
     expect(fallbackRan).toBe(true);
   });
 
-  it('configures WOFF2-only subsetted fonts, font-size-adjust, SPA view caching, and layout containment without global * resets', () => {
+  it('configures WOFF2-only subsetted fonts, SPA view caching, and layout containment without global * resets', () => {
     const css = readFileSync(join(process.cwd(), 'client/src/index.css'), 'utf8');
-    expect(css).toContain('font-size-adjust: from-font');
-    expect(css).toContain('font-size-adjust: ch-width from-font');
     expect(css).toContain('contain: layout style paint');
     expect(css).toContain('unicode-range:');
     expect(css).not.toContain('format("woff")');

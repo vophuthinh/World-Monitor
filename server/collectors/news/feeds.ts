@@ -84,6 +84,9 @@ export const CURATED_RSS_FEEDS: readonly FeedDefinition[] = [
   // Báo chí Chính thống Việt Nam (VnExpress, Tuổi Trẻ, Thanh Niên, Dân Trí)
   { name: 'VnExpress Tin mới', category: 'vietnam', url: 'https://vnexpress.net/rss/tin-moi-nhat.rss' },
   { name: 'VnExpress Thời sự', category: 'vietnam', url: 'https://vnexpress.net/rss/thoi-su.rss' },
+  { name: 'Tuổi Trẻ Thời sự', category: 'vietnam', url: 'https://tuoitre.vn/rss/thoi-su.rss' },
+  { name: 'Thanh Niên Thời sự', category: 'vietnam', url: 'https://thanhnien.vn/rss/thoi-su.rss' },
+  { name: 'Dân Trí Thời sự', category: 'vietnam', url: 'https://dantri.com.vn/rss/thoi-su.rss' },
   { name: 'VnExpress Thế giới', category: 'vietnam', url: 'https://vnexpress.net/rss/the-gioi.rss' },
   { name: 'VnExpress Kinh doanh', category: 'vietnam', url: 'https://vnexpress.net/rss/kinh-doanh.rss' },
   { name: 'Tuổi Trẻ Tin mới', category: 'vietnam', url: 'https://tuoitre.vn/rss/tin-moi-nhat.rss' },

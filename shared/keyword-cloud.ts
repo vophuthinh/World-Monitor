@@ -1,6 +1,6 @@
 /** Word shown in the "Chủ đề nóng" cloud: Google Trends queries plus world-attention terms. */
 
-export type CloudKind = 'news' | 'tech' | 'policy' | 'trend' | 'bluesky';
+export type CloudKind = 'news' | 'tech' | 'policy' | 'trend';
 
 export interface CloudWord {
   term: string;

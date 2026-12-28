@@ -5,7 +5,6 @@ import {
   Broadcast,
   CheckCircle,
   Command,
-  Compass,
   CornersIn,
   CornersOut,
   Lightning,
@@ -237,9 +236,13 @@ export const TopCommandBar = memo(function TopCommandBar({
       {/* Row 1: Brand + Unified Search + Controls (wraps cleanly into 2 compact rows at 390px with zero clipping) */}
       <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3">
         <div className="flex shrink-0 items-center gap-2">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/12 text-cyan-300">
-            <Compass size={16} weight="duotone" aria-hidden="true" />
-          </div>
+          <img
+            src="/hpt-logo.png"
+            alt="HPT"
+            width={69}
+            height={36}
+            className="hpt-logo h-7 w-auto shrink-0 sm:h-9"
+          />
           <div>
             <div className="flex items-center gap-1.5">
               <span className="text-base font-semibold leading-none text-slate-100">

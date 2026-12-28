@@ -59,7 +59,6 @@ import { QuantRiskSection } from './markets/QuantRiskSection';
 import { VietnamForecastSection } from './markets/VietnamForecastSection';
 import { VnNewsAlphaForecardSection } from './markets/VnNewsAlphaForecardSection';
 import { CryptoDerivativesSection } from './markets/CryptoDerivativesSection';
-import { WhatIfStressSimulatorSection } from './markets/WhatIfStressSimulatorSection';
 import { VnYieldCurveAndSbvBandSection } from './markets/VnYieldCurveAndSbvBandSection';
 import { VnCorporateCalendarSection } from './markets/VnCorporateCalendarSection';
 import type { FlashDirection } from '../../hooks/useMonitorData';
@@ -488,17 +487,6 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             predictions={predictions}
             translateVi={translateVi}
           />
-          <WhatIfStressSimulatorSection
-            now={calendarNow}
-            markets={markets}
-            baselineCompass={investmentCompass}
-            portWatch={portWatch}
-            vietnamEnv={vietnamEnv}
-            news={news}
-            signalIntel={signalIntel}
-            predictions={predictions}
-            onPickSymbol={handlePickVnStock}
-          />
           {(markets.vnYieldCurve || markets.vnSbvFxBand) && (
             <VnYieldCurveAndSbvBandSection
               yieldCurve={markets.vnYieldCurve}
@@ -696,20 +684,6 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
               />
             </FoldedSection>
           )}
-          <FoldedSection title="Thử tình huống: nếu giá dầu, eo biển, tỷ giá, lãi suất thay đổi">
-            <WhatIfStressSimulatorSection
-              now={calendarNow}
-              markets={markets}
-              baselineCompass={investmentCompass}
-              portWatch={portWatch}
-              vietnamEnv={vietnamEnv}
-              news={news}
-              signalIntel={signalIntel}
-              predictions={predictions}
-              onPickSymbol={handlePickVnStock}
-              embedded
-            />
-          </FoldedSection>
 
           <p className="text-xs text-slate-400">
             Dữ liệu giữ lại quá 7 ngày từ lần lấy thành công không được dùng để chấm điểm.

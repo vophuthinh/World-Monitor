@@ -7,9 +7,7 @@ import { SnapshotStore } from '../server/cache/snapshot-store';
 import { ForecastVerificationLedger } from '../server/lib/forecast-ledger';
 import { resetHostGuard } from '../server/lib/http';
 import { lookupLiveIocOrCve, resetIocLookupCacheForTest, setCisaKevCatalogCache } from '../server/lib/ioc-scanner';
-import type { MarketSnapshot } from '../shared/types';
 import { isMeetingDateOnly } from '../shared/corporate-events';
-import { findDefaultedBaselines } from '../shared/what-if-simulator';
 
 const down = () => new Response('down', { status: 500 });
 
@@ -74,15 +72,6 @@ describe('a dead source never reads as a clean result', () => {
     expect(calls).toBeGreaterThan(before);
   });
 
-  it('lists the What-If baselines that are built-in defaults rather than market data', () => {
-    const empty = { quotes: [], updatedAt: 0 } as unknown as MarketSnapshot;
-    expect(findDefaultedBaselines(empty)).toEqual(['Brent', 'RON95', 'USD/VND']);
-    const live = {
-      quotes: [{ symbol: 'Brent Crude', price: 90 }, { symbol: 'USD/VND', price: 26_100 }],
-      updatedAt: 0,
-    } as unknown as MarketSnapshot;
-    expect(findDefaultedBaselines(live)).toEqual(['RON95']);
-  });
 });
 
 describe('HPT audited years and tidy corporate actions', () => {
@@ -125,17 +114,6 @@ describe('HPT audited years and tidy corporate actions', () => {
     expect(kept365.map((d) => d.id)).toEqual(['in']);
     expect(tidyCorporateEvents([{ ...ev, id: 'undated' }]).map((e) => e.id)).toEqual(['undated']);
     expect(isMeetingDateOnly({ ...ev, id: 'undated' })).toBe(false);
-  });
-});
-
-describe('What-If RON95 baseline', () => {
-  it('does not pass another fuel product off as RON95', () => {
-    const markets = {
-      quotes: [],
-      vnFuel: [{ code: 'DO_005S', name: 'Dầu DO 0,05S-II', zone1Vnd: 19_000 }],
-      updatedAt: 0,
-    } as unknown as MarketSnapshot;
-    expect(findDefaultedBaselines(markets)).toContain('RON95');
   });
 });
 

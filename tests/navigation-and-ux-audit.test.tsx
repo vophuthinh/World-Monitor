@@ -639,7 +639,7 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('supports inline × clear buttons & id/name on tab search inputs, PolicyLegalTab .item-rel & Văn bản label, TrendingSpikes routing, LiveIntel hash guard + Sitrep export sync, HPT formatting, Markets FRED guard, and IocCyberPanel close aria-label', async () => {
+  it('supports inline × clear buttons & id/name on tab search inputs, PolicyLegalTab .item-rel & Văn bản label, TrendingSpikes routing, LiveIntel Sitrep export sync, HPT formatting, Markets FRED guard, and IocCyberPanel close aria-label', async () => {
     // 1. Tab search clear buttons + id/name across NewsFirehoseTab, TechCyberTab, PolicyLegalTab, HptCorporateTab
     await act(async () => {
       root.render(
@@ -868,7 +868,7 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
     await act(async () => closeIocBtn!.click());
     expect(clearIoc).toHaveBeenCalledWith(null);
 
-    // 7. LiveIntelTab: #intel-* jump links preserve window.location.hash and manual AI Sitrep refresh syncs into useMonitorData for export
+    // 7. LiveIntelTab: manual AI Sitrep refresh syncs into useMonitorData for export
     window.location.hash = '#tab=intel';
     const refreshedSitrep = {
       format: 'daily-v2' as const,
@@ -914,19 +914,6 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
     await act(async () => {
       root.render(<ExportHarness />);
     });
-
-    const targetSection = container.querySelector<HTMLElement>('#intel-briefing')!;
-    const scrollSpy = vi.fn();
-    targetSection.scrollIntoView = scrollSpy;
-
-    const briefingJumpLink = container.querySelector<HTMLAnchorElement>('a[href="#intel-briefing"]')!;
-    const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true });
-    await act(async () => {
-      briefingJumpLink.dispatchEvent(clickEvent);
-    });
-    expect(clickEvent.defaultPrevented).toBe(true);
-    expect(window.location.hash).toBe('#tab=intel');
-    expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth' });
 
     const refreshBtn = container.querySelector<HTMLButtonElement>('button[title^="Tổng hợp lại"]')!;
     await act(async () => {

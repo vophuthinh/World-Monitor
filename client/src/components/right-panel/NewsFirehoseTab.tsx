@@ -50,7 +50,6 @@ const STREAM_LABELS: Record<NewsStreamSource, string> = {
   rss: 'RSS',
   wikimedia: 'Wikimedia',
   hackernews: 'Hacker News',
-  bluesky: 'Bluesky',
   reddit: 'Reddit',
 };
 
@@ -271,7 +270,6 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                 ['RSS', newsStreamStats?.rssCount ?? 0],
                 ['Wikimedia', newsStreamStats?.wikimediaCount ?? 0],
                 ['HN', newsStreamStats?.hnCount ?? 0],
-                ['Bluesky', newsStreamStats?.blueskyCount ?? 0],
                 ['Reddit', newsStreamStats?.redditCount ?? 0],
               ] as const
             )
@@ -546,11 +544,11 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                 <Fragment key={item.id}>
                 {startsNewDay(shown, index, (x) => dayKeyOf(x.publishedAt)) && <DayHeading dayKey={dayKey} />}
                 <article
-                  className={`perf-card px-3 py-2.5 transition-colors duration-500 hover:bg-slate-900/65 ${
+                  className={`perf-card px-4 py-3.5 transition-colors duration-500 hover:bg-slate-900/65 ${
                     isFresh ? 'bg-cyan-500/12' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 font-mono text-xs">
+                  <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <span className={`truncate rounded px-1.5 py-0.5 font-semibold ${sourceBadgeStyle(item)}`}>
                         {item.source}
@@ -590,7 +588,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                     href={safeHref(item.url)}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-1 block text-[13px] font-medium leading-relaxed text-slate-100 hover:text-cyan-300"
+                    className="block text-[15px] font-semibold leading-snug text-slate-100 hover:text-cyan-300"
                   >
                     {headline}
                   </a>
@@ -641,7 +639,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                       href={safeHref(item.url)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-0.5 text-xs text-slate-400 hover:text-slate-200"
+                      className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs text-slate-400 hover:text-slate-200"
                     >
                       Mở nguồn <ArrowSquareOut size={11} />
                     </a>

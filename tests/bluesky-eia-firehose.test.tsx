@@ -1,44 +1,20 @@
 // @vitest-environment jsdom
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RightIntelPanel } from '../client/src/components/RightIntelPanel';
-import { LiveIntelTab } from '../client/src/components/right-panel/LiveIntelTab';
 import NewsFirehoseTab from '../client/src/components/right-panel/NewsFirehoseTab';
 import { VnFuelSection } from '../client/src/components/right-panel/markets/VnFuelSection';
-import { SnapshotStore } from '../server/cache/snapshot-store';
 import {
   fetchUsCrudeInventoryPulse,
   parseEiaCrudeInventory,
 } from '../server/collectors/markets/eia-energy';
 import { markMarketSnapshotRetained } from '../server/collectors/markets-crypto';
-import {
-  fetchWorldAttention,
-  parseBlueskyTrends,
-} from '../server/collectors/world-attention';
-import { buildProductionRuntime } from '../server/index';
 import { resetHostGuard } from '../server/lib/http';
-import { RealtimeHub } from '../server/realtime/hub';
-import {
-  BLUESKY_CURATED_ACTORS,
-  UnifiedNewsStreamService,
-  fetchBlueskyOsintNews,
-  normalizeBlueskyAuthorFeed,
-} from '../server/realtime/news-stream';
 import type { MarketSnapshot, NewsItem } from '../shared/types';
 
 let container: HTMLDivElement;
 let root: Root;
-const tempDirs: string[] = [];
-
-function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'wm-slice9-'));
-  tempDirs.push(dir);
-  return dir;
-}
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -54,290 +30,10 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  while (tempDirs.length > 0) {
-    const dir = tempDirs.pop();
-    if (dir) rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-describe('Slice 9 — Part A.1: Bluesky Public AppView Trending Topics in world-attention', () => {
-  it('normalizes Bluesky getTrends payload, sanitizes relative/malicious links, and formats postCount notes', () => {
-    const items = parseBlueskyTrends({
-      trends: [
-        {
-          topic: 'ba77f5f17f19',
-          displayName: '  Burnham to cut public spending  ',
-          description: 'Andy Burnham warns of tough decisions, with social care and AI reform expected.',
-          link: '/profile/did:plc:qrz3lhbyuxbeilrc6nekdqme/feed/ba77f5f17f19',
-          startedAt: '2026-12-16T08:20:00Z',
-          postCount: 1850,
-          status: 'hot',
-          category: 'politics',
-        },
-        {
-          topic: 'ai-chip-export',
-          displayName: 'Semiconductor export rules',
-          link: 'https://bsky.app/profile/did:plc:abc/feed/ai-chip-export',
-          postCount: 620,
-        },
-        {
-          topic: 'bad-scheme',
-          displayName: 'Malicious trend',
-          link: 'javascript:alert(1)',
-          postCount: 9999,
-        },
-        {
-          topic: 'bad-creds',
-          displayName: 'Credentialed URL',
-          link: 'https://user:secret@bsky.app/feed/1',
-          postCount: 500,
-        },
-      ],
-    });
-
-    expect(items).toHaveLength(2);
-    expect(items[0]).toMatchObject({
-      id: 'bluesky:ba77f5f17f19',
-      term: 'Burnham to cut public spending',
-      source: 'bluesky',
-      score: 1,
-      url: 'https://bsky.app/profile/did:plc:qrz3lhbyuxbeilrc6nekdqme/feed/ba77f5f17f19',
-    });
-    expect(items[0]?.note).toContain('1.850');
-    expect(items[0]?.note).toContain('Andy Burnham');
-
-    expect(items[1]).toMatchObject({
-      id: 'bluesky:ai-chip-export',
-      term: 'Semiconductor export rules',
-      source: 'bluesky',
-      url: 'https://bsky.app/profile/did:plc:abc/feed/ai-chip-export',
-    });
-    expect(items[1]!.score).toBeGreaterThan(0);
-    expect(items[1]!.score).toBeLessThan(1);
-  });
-
-  it('fetches Bluesky trends in fetchWorldAttention and retains previous Bluesky items when auxiliary endpoint fails', async () => {
-    const fetchMock = vi.fn(async (input: string | URL | Request) => {
-      const url = String(input instanceof Request ? input.url : input);
-      if (url.includes('public.api.bsky.app/xrpc/app.bsky.unspecced.getTrends')) {
-        return new Response(
-          JSON.stringify({
-            trends: [
-              {
-                topic: 'fed-rates',
-                displayName: 'Federal Reserve outlook',
-                link: '/profile/did:plc:xyz/feed/fed-rates',
-                postCount: 2400,
-              },
-            ],
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        );
-      }
-      return new Response('unavailable', { status: 503 });
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
-    const snap1 = await fetchWorldAttention(null);
-    expect(snap1.items.some((i) => i.source === 'bluesky' && i.term === 'Federal Reserve outlook')).toBe(
-      true,
-    );
-
-    // Next cycle: Bluesky fails, Mastodon succeeds -> previous Bluesky items are retained
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: string | URL | Request) => {
-        const url = String(input instanceof Request ? input.url : input);
-        if (url.includes('mastodon.social')) {
-          return new Response(
-            JSON.stringify([
-              {
-                name: 'cybersecurity',
-                url: 'https://mastodon.social/tags/cybersecurity',
-                history: [{ accounts: '85' }],
-              },
-            ]),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          );
-        }
-        return new Response('rate limited', { status: 429 });
-      }),
-    );
-
-    const snap2 = await fetchWorldAttention(snap1);
-    expect(snap2.items.some((i) => i.source === 'mastodon' && i.term === '#cybersecurity')).toBe(true);
-    expect(snap2.items.some((i) => i.source === 'bluesky' && i.term === 'Federal Reserve outlook')).toBe(
-      true,
-    );
-  });
-
-  it('renders Bluesky chip & legend pill in LiveIntelTab KeywordCloudSection and registers updated collector label', async () => {
-    const now = Date.parse('2026-12-17T10:00:00Z');
-    await act(async () => {
-      root.render(
-        <LiveIntelTab
-          predictions={[]}
-          news={[]}
-          worldAttention={{
-            updatedAt: now,
-            items: [
-              {
-                id: 'bluesky:t1',
-                term: 'Burnham to cut public spending',
-                source: 'bluesky',
-                score: 1,
-                url: 'https://bsky.app/profile/did:plc:qrz3lhbyuxbeilrc6nekdqme/feed/ba77f5f17f19',
-                note: '1.850 bài đăng',
-              },
-            ],
-          }}
-          vessels={[]}
-          geopolitics={[]}
-          cyberThreats={[]}
-          predictionFlashes={{}}
-          streamConnected={false}
-          translateVi={true}
-          onJumpToTechCyber={vi.fn()}
-          onJumpToNews={vi.fn()}
-        />,
-      );
-    });
-
-    const chip = container.querySelector('#intel-cloud button.kw-chip[data-kind="bluesky"]');
-    expect(chip).not.toBeNull();
-    expect(chip?.textContent).toContain('Burnham to cut public spending');
-    const legend = container.querySelector('#intel-cloud .kw-legend-pill[data-kind="bluesky"]');
-    expect(legend?.textContent).toBe('Bluesky');
-
-    const runtime = buildProductionRuntime(makeTempDir());
-    const health = runtime.store.getAllHealth(now);
-    const wa = health.find((h) => h.id === 'world-attention');
-    expect(wa?.label).toBe('World Attention (Wikipedia · GDELT · Mastodon · Bluesky · 30p)');
-  });
-});
-
-describe('Slice 9 — Part A.2: Keyless Bluesky Author Feeds in UnifiedNewsStreamService', () => {
-  it('normalizes Bluesky author feed posts: prefers embed.external.title >= 15 chars, falls back to clamped record.text, skips < 20 chars, and resolves safe URLs', () => {
-    expect(BLUESKY_CURATED_ACTORS).toEqual([
-      'reuters.com',
-      'apnews.com',
-      'bloomberg.com',
-      'ft.com',
-      'bellingcat.com',
-      'simonwillison.net',
-    ]);
-
-    const items = normalizeBlueskyAuthorFeed({
-      feed: [
-        // 1. Prefer embed.external.title (>= 15 chars) & embed.external.uri
-        {
-          post: {
-            uri: 'at://did:plc:reuters/app.bsky.feed.post/3n4u4rxzxxn2p',
-            author: { handle: 'reuters.com', displayName: 'Reuters' },
-            record: {
-              text: 'Short intro',
-              createdAt: '2026-12-17T08:00:00Z',
-            },
-            embed: {
-              external: {
-                uri: 'https://www.reuters.com/world/asia-pacific/south-china-sea-patrols-2026-12-17/',
-                title: 'South China Sea naval patrols intensify near disputed shoal',
-              },
-            },
-          },
-        },
-        // 2. Fallback to first sentence/line of record.text & bsky.app post permalink when embed is absent or external title < 15 chars
-        {
-          post: {
-            uri: 'at://did:plc:bellingcat/app.bsky.feed.post/3n4u5abc999zz',
-            author: { handle: 'bellingcat.com', displayName: 'Bellingcat' },
-            record: {
-              text: `${'Satellite imagery confirms new radar installation in Taiwan Strait '.repeat(4)}\nSecond line ignored.`,
-              createdAt: '2026-12-17T08:30:00Z',
-            },
-            embed: {
-              external: {
-                uri: 'javascript:alert(1)',
-                title: 'Too short',
-              },
-            },
-          },
-        },
-        // 3. Skip posts < 20 chars when no >= 15 char external title exists
-        {
-          post: {
-            uri: 'at://did:plc:ft/app.bsky.feed.post/3n4u5short111',
-            author: { handle: 'ft.com', displayName: 'Financial Times' },
-            record: {
-              text: 'Brief update!',
-              createdAt: '2026-12-17T08:45:00Z',
-            },
-          },
-        },
-      ],
-    });
-
-    expect(items).toHaveLength(2);
-    expect(items[0]).toMatchObject({
-      id: 'bluesky:reuters.com:3n4u4rxzxxn2p',
-      title: 'South China Sea naval patrols intensify near disputed shoal',
-      source: 'Bluesky · Reuters',
-      streamSource: 'bluesky',
-      url: 'https://www.reuters.com/world/asia-pacific/south-china-sea-patrols-2026-12-17/',
-      publishedAt: Date.parse('2026-12-17T08:00:00Z'),
-    });
-
-    expect(items[1]?.id).toBe('bluesky:bellingcat.com:3n4u5abc999zz');
-    expect(items[1]?.streamSource).toBe('bluesky');
-    expect(items[1]?.url).toBe('https://bsky.app/profile/bellingcat.com/post/3n4u5abc999zz');
-    expect(items[1]!.title.length).toBeLessThanOrEqual(185);
-    expect(items[1]?.title).not.toContain('Second line ignored');
-  });
-
-  it('isolates per-actor failures in fetchBlueskyOsintNews and counts blueskyCount in UnifiedNewsStreamService.getStats()', async () => {
-    const now = Date.now();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: string | URL | Request) => {
-        const url = String(input instanceof Request ? input.url : input);
-        if (url.includes('getAuthorFeed') && url.includes('actor=reuters.com')) {
-          return new Response(
-            JSON.stringify({
-              feed: [
-                {
-                  post: {
-                    uri: 'at://did:plc:reuters/app.bsky.feed.post/3n4live111',
-                    author: { handle: 'reuters.com', displayName: 'Reuters' },
-                    record: {
-                      text: 'Federal Reserve signals cautious interest rate stance amid inflation data',
-                      createdAt: new Date(now - 60_000).toISOString(),
-                    },
-                  },
-                },
-              ],
-            }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          );
-        }
-        return new Response('upstream error', { status: 502 });
-      }),
-    );
-
-    const fetched = await fetchBlueskyOsintNews();
-    expect(fetched).toHaveLength(1);
-    expect(fetched[0]?.streamSource).toBe('bluesky');
-
-    const store = new SnapshotStore(makeTempDir());
-    const hub = new RealtimeHub();
-    const service = new UnifiedNewsStreamService(hub, store);
-    const added = service.ingestBatchItems(fetched, false);
-    expect(added).toHaveLength(1);
-    expect(service.getStats().blueskyCount).toBe(1);
-  });
 });
 
 describe('Slice 9 — Part B: NewsFirehoseTab Full Stream Telemetry & Clickable VN Ticker Chips', () => {
-  it('renders RSS, Wikimedia, HN, Bluesky, Reddit telemetry badges when > 0, filters by Bluesky stream origin, and jumps to Markets stock chart on ticker chip click', async () => {
+  it('renders RSS, Wikimedia, HN, Reddit telemetry badges when > 0, filters by Reddit stream origin, and jumps to Markets stock chart on ticker chip click', async () => {
     const now = Date.parse('2026-12-17T09:00:00Z');
     const items: NewsItem[] = [
       {
@@ -352,9 +48,9 @@ describe('Slice 9 — Part B: NewsFirehoseTab Full Stream Telemetry & Clickable 
       {
         id: 'bsky-1',
         title: 'Federal Reserve holds interest rates steady as oil markets react',
-        source: 'Bluesky · Reuters',
+        source: 'r/worldnews',
         category: 'osint_live',
-        streamSource: 'bluesky',
+        streamSource: 'reddit',
         publishedAt: now - 60_000,
         url: 'https://bsky.app/profile/reuters.com/post/3n4u4rxzxxn2p',
       },
@@ -370,7 +66,6 @@ describe('Slice 9 — Part B: NewsFirehoseTab Full Stream Telemetry & Clickable 
             rssCount: 42,
             wikimediaCount: 2,
             hnCount: 7,
-            blueskyCount: 5,
             redditCount: 3,
           }}
           translateVi={false}
@@ -384,7 +79,6 @@ describe('Slice 9 — Part B: NewsFirehoseTab Full Stream Telemetry & Clickable 
     expect(container.textContent).toContain('RSS 42');
     expect(container.textContent).toContain('Wikimedia 2');
     expect(container.textContent).toContain('HN 7');
-    expect(container.textContent).toContain('Bluesky 5');
     expect(container.textContent).toContain('Reddit 3');
 
     // Clickable VN stock ticker button chip
@@ -397,11 +91,11 @@ describe('Slice 9 — Part B: NewsFirehoseTab Full Stream Telemetry & Clickable 
     });
     expect(onOpenStockChart).toHaveBeenCalledWith('FPT');
 
-    // Filter by Bluesky stream origin
+    // Filter by Reddit stream origin
     const streamSelect = container.querySelector<HTMLSelectElement>('select[aria-label="Loại luồng"]');
     expect(streamSelect).not.toBeNull();
     await act(async () => {
-      streamSelect!.value = 'bluesky';
+      streamSelect!.value = 'reddit';
       streamSelect!.dispatchEvent(new Event('change', { bubbles: true }));
     });
     const articles = [...container.querySelectorAll('article')];

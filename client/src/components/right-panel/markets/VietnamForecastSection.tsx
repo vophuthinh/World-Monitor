@@ -625,7 +625,7 @@ export function VietnamForecastSection({
                         ) : (
                           <TrendDown size={12} aria-hidden="true" className={`shrink-0 ${toneClass}`} />
                         )}
-                        <span className="truncate">{driver.label}</span>
+                        <span className="min-w-0">{driver.label}</span>
                         <span className="shrink-0 font-mono text-[11px] text-slate-500">
                           [{driver.source}]
                         </span>
@@ -659,12 +659,12 @@ export function VietnamForecastSection({
                           href={href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-w-0 flex-1 truncate text-cyan-300 hover:text-cyan-200 hover:underline"
+                          className="min-w-0 flex-1 text-cyan-300 hover:text-cyan-200 hover:underline"
                         >
                           {headline}
                         </a>
                       ) : (
-                        <span className="min-w-0 flex-1 truncate text-slate-300">{headline}</span>
+                        <span className="min-w-0 flex-1 text-slate-300">{headline}</span>
                       )}
                       <span className="shrink-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-300 tabular-nums">
                         {sourcesCount} nguồn

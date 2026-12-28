@@ -1422,7 +1422,7 @@ export interface GoogleTrendsSnapshot {
   updatedAt: number;
 }
 
-export type WorldAttentionSource = 'wikipedia-en' | 'wikipedia-vi' | 'gdelt' | 'mastodon' | 'bluesky';
+export type WorldAttentionSource = 'wikipedia-en' | 'wikipedia-vi' | 'gdelt' | 'mastodon';
 
 export interface WorldAttentionItem {
   id: string;
@@ -1447,7 +1447,6 @@ export type NewsStreamSource =
   | 'rss'
   | 'wikimedia'
   | 'hackernews'
-  | 'bluesky'
   | 'reddit';
 
 export type VnSectorId =
@@ -1509,7 +1508,6 @@ export interface NewsStreamStats {
   wikimediaConnected: boolean;
   wikimediaCount: number;
   hnCount: number;
-  blueskyCount?: number;
   redditCount: number;
   rssCount: number;
 }

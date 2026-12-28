@@ -1,5 +1,5 @@
-import { ArrowsClockwise, PaperPlaneRight, Sparkle, Target, TrendUp } from '@phosphor-icons/react';
-import { FormattedAiMarkdown, formatRelativeTime, renderInlineMarkdown } from './shared';
+import { CaretDown, ArrowsClockwise, PaperPlaneRight, Sparkle, Target, TrendUp } from '@phosphor-icons/react';
+import { FormattedAiMarkdown, formatRelativeTime, renderInlineMarkdown, probabilityTone } from './shared';
 import type { AiAskResponse, AiSitrepSnapshot } from '@shared/types';
 
 const BULLET_TAG_TONE_DEFAULT = 'border-cyan-500/40 bg-cyan-500/12 text-cyan-200';
@@ -9,7 +9,7 @@ const BULLET_TAG_TONE: Record<string, string> = {
   'THỊ TRƯỜNG & VÀNG SJC': 'border-amber-500/45 bg-amber-500/15 text-amber-200',
   'CHÍNH SÁCH': 'border-sky-500/45 bg-sky-500/15 text-sky-200',
   'THỜI TIẾT & MÔI TRƯỜNG': 'border-teal-500/45 bg-teal-500/15 text-teal-200',
-  'CÔNG NGHỆ': 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200',
+  'CÔNG NGHỆ': 'border-violet-500/45 bg-violet-500/15 text-violet-200',
   HPT: 'border-cyan-500/45 bg-cyan-500/15 text-cyan-200',
 };
 
@@ -28,20 +28,17 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
   submitAiQuestion: (overridePrompt?: string) => Promise<void>;
 }) {
   return (
-    <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
+    <section className="ai-card rounded-lg border border-slate-800 bg-[#0a1220] p-3">
+      <div className="ai-card-head flex flex-wrap items-center justify-between gap-1.5">
         <h2 className="flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
-          <Sparkle size={13} className="text-cyan-400" weight="fill" />
+          <Sparkle size={18} className="text-cyan-400" weight="fill" />
           <span>Bản tin &amp; trợ lý AI</span>
-          <span className="rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-200">
-            {effectiveSitrep?.provider === 'groq-lpu'
-              ? `GROQ LPU · ${effectiveSitrep.latencyMs}ms`
-              : effectiveSitrep?.provider === 'requesty'
-                ? `AI MIỄN PHÍ · ${effectiveSitrep.latencyMs}ms`
-                : effectiveSitrep?.provider === 'gemini'
-                  ? 'GEMINI AI'
-                  : effectiveSitrep ? 'TỔNG HỢP TỰ ĐỘNG' : 'CHƯA CÓ BẢN TIN'}
-          </span>
+          {/* Name no model or latency; only say when the text is not from an AI. */}
+          {!['groq-lpu', 'requesty', 'gemini'].includes(effectiveSitrep?.provider ?? '') && (
+            <span className="rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 text-xs font-semibold text-cyan-200">
+              {effectiveSitrep ? 'TỔNG HỢP TỰ ĐỘNG' : 'CHƯA CÓ BẢN TIN'}
+            </span>
+          )}
         </h2>
 
         <button
@@ -79,7 +76,24 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
             ))}
           </ul>
 
-          {effectiveSitrep.forecastOutlooks && effectiveSitrep.forecastOutlooks.length > 0 && (
+        </div>
+      ) : (
+        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 px-3 py-3 text-center text-xs text-slate-400">
+          Chưa có bản tin. Chọn &ldquo;Làm mới AI&rdquo; để tổng hợp dữ liệu hiện có.
+        </div>
+      )}
+      {sitrepError && (
+        <div role="alert" className="mt-2 rounded-md border border-rose-500/40 bg-rose-950/40 px-2.5 py-1.5 text-xs text-rose-200">
+          Không thể làm mới bản tin: {sitrepError}
+        </div>
+      )}
+
+      <details className="group/ai mt-2 border-t border-slate-800">
+        <summary className="flex min-h-9 cursor-pointer items-center justify-between gap-2 py-2 text-[13px] font-semibold text-cyan-300">
+          <span>Xem dự báo &amp; hỏi AI</span>
+          <CaretDown size={14} weight="bold" aria-hidden="true" className="transition-transform group-open/ai:rotate-180" />
+        </summary>
+          {effectiveSitrep?.forecastOutlooks && effectiveSitrep.forecastOutlooks.length > 0 && (
             <div className="rounded-md bg-slate-900/80 p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 pb-1.5">
                 <h3 className="flex items-center gap-1.5 text-xs font-semibold text-cyan-200">
@@ -104,13 +118,9 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
                       {typeof outlook.confidencePct === 'number' && Number.isFinite(outlook.confidencePct) && (
                         <span
                           title="Chỉ số tổng hợp 0–100 từ các dự báo, không phải xác suất đã hiệu chỉnh"
-                          className={`rounded border px-1.5 py-0.5 font-semibold tabular-nums ${
-                            outlook.confidencePct >= 70
-                              ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
-                              : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-200'
-                          }`}
+                          className={`rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-semibold tabular-nums ${probabilityTone(outlook.confidencePct).text}`}
                         >
-                          {Math.round(outlook.confidencePct)}/100
+                          Mức {probabilityTone(outlook.confidencePct).word} · {Math.round(outlook.confidencePct)}/100
                         </span>
                       )}
                     </div>
@@ -128,18 +138,6 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
               </ul>
             </div>
           )}
-        </div>
-      ) : (
-        <div className="mt-2 rounded-md border border-slate-800/80 bg-slate-900/70 px-3 py-3 text-center text-xs text-slate-400">
-          Chưa có bản tin. Chọn &ldquo;Làm mới AI&rdquo; để tổng hợp dữ liệu hiện có.
-        </div>
-      )}
-      {sitrepError && (
-        <div role="alert" className="mt-2 rounded-md border border-rose-500/40 bg-rose-950/40 px-2.5 py-1.5 text-xs text-rose-200">
-          Không thể làm mới bản tin: {sitrepError}
-        </div>
-      )}
-
       <h3 className="mt-3 text-sm font-semibold text-slate-200">Hỏi về dữ liệu hiện có</h3>
       <form
         onSubmit={(e) => {
@@ -181,7 +179,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
             type="button"
             disabled={askLoading}
             onClick={() => void submitAiQuestion(chip)}
-            className="rounded border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 font-medium text-cyan-200 transition hover:border-cyan-400/65 hover:bg-cyan-500/20 disabled:opacity-50"
+            className="rounded border border-slate-800 bg-slate-900/70 px-2 py-0.5 text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 disabled:opacity-50"
           >
             {chip}
           </button>
@@ -230,6 +228,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           <FormattedAiMarkdown text={askReply.answer} />
         </div>
       )}
+      </details>
     </section>
   );
 }

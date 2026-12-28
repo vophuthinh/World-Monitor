@@ -20,7 +20,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
   refreshingIds?: ReadonlySet<string>;
 }) {
   return (
-    <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
+    <section className="flex flex-col rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <h2 className="sec-title flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
           <MagnifyingGlass size={13} className="text-cyan-400" weight="bold" />
@@ -86,7 +86,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
           Đang kéo luồng xu hướng tìm kiếm trực tiếp từ Google Trends...
         </div>
       ) : (
-        <div className="mt-2 max-h-[295px] divide-y divide-slate-800/80 overflow-y-auto rounded-md border border-slate-800/80 bg-slate-900/70">
+        <div className="mt-2 min-h-[295px] flex-1 basis-0 divide-y divide-slate-800/80 overflow-y-auto rounded-md border border-slate-800/80 bg-slate-900/70">
           {activeGoogleTrends.slice(0, 10).map((tr, idx) => {
             const newsHeadline = translateVi
               ? tr.topNewsTitleVi || tr.topNewsTitle
