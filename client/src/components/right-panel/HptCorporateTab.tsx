@@ -207,8 +207,8 @@ const HptCorporateTab = memo(function HptCorporateTab({
               <span className="text-xs text-slate-400">Mã HPT (UPCoM)</span>
             )}
 
-            <div className="text-right text-xs">
-              <div className="inline-flex items-center justify-end gap-1 font-semibold text-cyan-300">
+            <div className="text-xs sm:text-right">
+              <div className="inline-flex items-center gap-1 font-semibold text-cyan-300 sm:justify-end">
                 {hptIntel?.aiSentimentEnabled ? (
                   <>
                     <Sparkle size={12} weight="fill" aria-hidden="true" className="shrink-0 text-cyan-400" />

@@ -485,11 +485,9 @@ dialog.command-palette-dialog::backdrop {
 :root[data-theme="light"] .intel-panel :is([class*="bg-slate-900/"], .bg-slate-800, [class*="bg-slate-800/"]):is([class*="rounded"]):not([class*="hover:bg-slate"]) {
   background-color: #ffffff;
   border-color: #e2e8f0;
-  box-shadow: inset 0 0 0 1px #e2e8f0;
 }
-
-/* Nested cards lose their border ("no card inside a card"); white on white then needs the hairline back. */
-:root[data-theme="light"] .intel-panel :is(.rounded-lg, .rounded-xl, .rounded-md, .rounded).border .rounded-md.border[class*="bg-[#"][class*="border-slate-"] {
+/* Borderless boxes need the inset hairline; on bordered ones it doubles the frame. */
+:root[data-theme="light"] .intel-panel :is([class*="bg-slate-900/"], .bg-slate-800, [class*="bg-slate-800/"]):is([class*="rounded"]):not([class*="hover:bg-slate"], .border) {
   box-shadow: inset 0 0 0 1px #e2e8f0;
 }
 
@@ -854,8 +852,9 @@ dialog.command-palette-dialog::backdrop {
 
 /* No card inside a card: a neutral (slate-bordered) rounded box nested in another bordered, rounded box loses
    its border and keeps its background tint and spacing. Coloured status and warning outlines, inputs, buttons
-   and chips are not touched. */
-:is(.rounded-lg, .rounded-xl, .rounded-md, .rounded).border
+   and chips are not touched.
+   Dark theme only: on white, a card without its border disappears into its parent. */
+:root:not([data-theme="light"]) :is(.rounded-lg, .rounded-xl, .rounded-md, .rounded).border
   :is(div, ul, li, p, article, section).border:is(.rounded-md, .rounded-lg, .rounded-xl, .rounded, .rounded-sm)[class*="border-slate-"] {
   border-width: 0;
 }

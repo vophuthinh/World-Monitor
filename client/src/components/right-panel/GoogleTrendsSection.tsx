@@ -108,7 +108,7 @@ export function GoogleTrendsSection({ activeGoogleTrends, googleTrends, trendGeo
                       href={safeHref(tr.topNewsUrl ?? tr.trendUrl)}
                       target="_blank"
                       rel="noreferrer"
-                      className="truncate text-[13px] font-semibold text-slate-100 hover:text-cyan-300"
+                      className="min-h-6 min-w-6 truncate text-[13px] font-semibold text-slate-100 hover:text-cyan-300"
                     >
                       {tr.query}
                     </a>

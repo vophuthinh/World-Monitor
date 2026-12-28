@@ -711,7 +711,7 @@ export function InteractiveChartSection({
               type="button"
               aria-pressed={timeframe === tf}
               onClick={() => setTimeframe(tf)}
-              className={`min-h-7 min-w-7 rounded px-2 py-0.5 transition sm:min-h-0 sm:min-w-0 sm:px-1.5 ${
+              className={`min-h-7 min-w-7 rounded px-2 py-0.5 transition sm:min-h-6 sm:min-w-6 sm:px-1.5 ${
                 timeframe === tf
                   ? 'bg-cyan-500/20 font-bold text-cyan-200'
                   : 'text-slate-400 hover:text-slate-200'
@@ -736,7 +736,7 @@ export function InteractiveChartSection({
                 setTickerLoading(false);
                 setSelectedSymbol(s.symbol);
               }}
-              className={`min-h-7 shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-xs font-semibold transition sm:min-h-0 ${
+              className={`min-h-7 shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-xs font-semibold transition sm:min-h-6 ${
                 active
                   ? 'border-cyan-500/55 bg-cyan-500/15 text-cyan-200'
                   : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200'
@@ -860,7 +860,7 @@ export function InteractiveChartSection({
             type="button"
             aria-pressed={viewMode === 'price_ma'}
             onClick={() => setViewMode('price_ma')}
-            className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
+            className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-6 ${
               viewMode === 'price_ma'
                 ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
                 : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
@@ -872,7 +872,7 @@ export function InteractiveChartSection({
             type="button"
             aria-pressed={viewMode === 'macd'}
             onClick={() => setViewMode('macd')}
-            className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
+            className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-6 ${
               viewMode === 'macd'
                 ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
                 : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
@@ -884,7 +884,7 @@ export function InteractiveChartSection({
             type="button"
             aria-pressed={viewMode === 'drawdown'}
             onClick={() => setViewMode('drawdown')}
-            className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
+            className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-6 ${
               viewMode === 'drawdown'
                 ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
                 : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
@@ -899,7 +899,7 @@ export function InteractiveChartSection({
                 aria-pressed={showBollinger}
                 onClick={() => setShowBollinger((v) => !v)}
                 title="Bật/tắt dải Bollinger Bands (20, 2)"
-                className={`min-h-7 min-w-8 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 sm:min-w-0 ${
+                className={`min-h-7 min-w-8 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-6 sm:min-w-6 ${
                   showBollinger
                     ? 'border-cyan-500/50 bg-cyan-500/15 font-semibold text-cyan-200'
                     : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
@@ -913,7 +913,7 @@ export function InteractiveChartSection({
                   aria-pressed={showVolumeProfile}
                   onClick={() => setShowVolumeProfile((v) => !v)}
                   title="Bật/tắt Volume Profile (VPVR) · Vùng tích lũy POC & Value Area 70%"
-                  className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
+                  className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-6 ${
                     showVolumeProfile
                       ? 'border-amber-400/55 bg-amber-500/15 font-semibold text-amber-200'
                       : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
@@ -928,7 +928,7 @@ export function InteractiveChartSection({
                   aria-pressed={showAnchoredVwap}
                   onClick={() => setShowAnchoredVwap((v) => !v)}
                   title="Bật/tắt đường Anchored VWAP neo từ đáy nhịp"
-                  className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-0 ${
+                  className={`min-h-7 shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 transition sm:min-h-6 ${
                     showAnchoredVwap
                       ? 'border-fuchsia-400/55 bg-fuchsia-500/15 font-semibold text-fuchsia-200'
                       : 'border-slate-800 bg-[#0a1220] text-slate-400 hover:text-slate-200'
