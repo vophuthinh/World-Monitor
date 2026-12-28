@@ -489,7 +489,7 @@ dialog.command-palette-dialog::backdrop {
 }
 
 /* Nested cards lose their border ("no card inside a card"); white on white then needs the hairline back. */
-:root[data-theme="light"] .intel-panel .rounded-md.border .rounded-md.border[class*="bg-[#"][class*="border-slate-"] {
+:root[data-theme="light"] .intel-panel :is(.rounded-lg, .rounded-xl, .rounded-md, .rounded).border .rounded-md.border[class*="bg-[#"][class*="border-slate-"] {
   box-shadow: inset 0 0 0 1px #e2e8f0;
 }
 
