@@ -59,8 +59,6 @@ import { settleLedgerOutcomes } from './lib/outcome-resolver';
 import { RegimeHistoryLedger } from './lib/regime-ledger';
 import { SignalHistoryLedger } from './lib/signal-ledger';
 import { TelegramAlertEngine } from './lib/telegram-alerter';
-import { MorningDigest } from './lib/telegram-digest';
-import { WatchAlerter } from './lib/telegram-watch';
 import { BinanceRealtimeStream } from './realtime/binance-stream';
 import { VnLiveStream } from './realtime/vn-live-stream';
 import { RealtimeHub } from './realtime/hub';
@@ -94,16 +92,12 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
   const signalLedger = new SignalHistoryLedger(cacheDir);
   const forecastLedger = new ForecastVerificationLedger(cacheDir);
   const telegramAlerter = new TelegramAlertEngine(cacheDir);
-  const morningDigest = new MorningDigest(cacheDir, telegramAlerter);
-  const watchAlerter = new WatchAlerter(cacheDir, telegramAlerter);
   const vesselManager = new MaritimeVesselStreamManager(hub, process.env.AISSTREAM_API_KEY);
   const newsStream = new UnifiedNewsStreamService(hub, store);
   const polymarketStream = new PolymarketRealtimeStream(hub, store);
 
   const scheduler = new CollectorScheduler(store, (id, data, succeeded) => {
     const now = Date.now();
-    // Before the failure return: a failed run is exactly what this alert is about.
-    void telegramAlerter.alertSourceHealth(id, store);
     if (!succeeded) {
       hub.publish({ type: 'collector_sync', collectorId: id, health: store.getAllHealth(now), ts: now });
       return;
@@ -161,11 +155,8 @@ export function buildProductionRuntime(cacheDir = CACHE_DIR) {
       }
     }
 
+    // Telegram carries HPT news only: do not add other senders here.
     void telegramAlerter.evaluateCollectorUpdate(id, store);
-    void watchAlerter.evaluate(id, store);
-    if (id === 'ai-sitrep') {
-      void morningDigest.evaluate(store).catch((err) => console.error('[telegram] morning digest failed:', err instanceof Error ? err.message : String(err)));
-    }
 
     hub.publish({
       type: 'collector_sync',
