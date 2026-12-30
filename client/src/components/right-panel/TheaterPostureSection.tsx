@@ -1,7 +1,7 @@
 import { ArrowsClockwise, Boat, Warning } from '@phosphor-icons/react';
 import type { computeTheaterPostures, PostureLevel } from '@shared/intelligence';
 import type { CollectorId, PortWatchSnapshot } from '@shared/types';
-import { POSTURE_BADGE } from './shared';
+import { LEVEL_LABEL_VI, POSTURE_BADGE } from './shared';
 
 const RAIL: Record<PostureLevel, string> = {
   CRITICAL: 'bg-rose-500',
@@ -81,7 +81,7 @@ export function TheaterPostureSection({
               <span
                 className={`shrink-0 rounded border px-1 py-0.5 font-mono text-xs font-bold ${POSTURE_BADGE[th.posture]}`}
               >
-                {th.posture}
+                {LEVEL_LABEL_VI[th.posture]}
               </span>
             </div>
             <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
@@ -90,8 +90,8 @@ export function TheaterPostureSection({
               ) : (
                 <Stat label="tàu/ng" value={th.dailyTransits} />
               )}
-              <Stat label="GEO" value={th.conflictCount} />
-              <Stat label="CYB" value={th.cyberCount} />
+              <Stat label="Xung đột" value={th.conflictCount} />
+              <Stat label="Mạng" value={th.cyberCount} />
             </div>
           </div>
         ))}
@@ -113,7 +113,7 @@ export function TheaterPostureSection({
                 >
                   <Warning size={11} weight="fill" aria-hidden="true" className="shrink-0" />
                   <span>
-                    {d.alertLevel} · {d.eventName}
+                    {d.alertLevel === 'RED' ? 'Cảnh báo đỏ' : 'Cảnh báo cam'} · {d.eventName}
                   </span>
                 </span>
               ))}

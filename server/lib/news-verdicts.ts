@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { MacroImpactTag } from '@shared/types';
@@ -57,16 +57,18 @@ export function getVerdictsVersion(): number {
 
 /** Verdicts cost model quota, so they survive restarts (supports both legacy 3-tuple and extended 5-tuple rows). */
 export function loadVerdicts(cacheDir: string): void {
-  file = join(cacheDir, 'news-verdicts-v2.json');
+  file = join(cacheDir, 'news-verdicts-v3.json');
+  // v2 scores came from a prompt that never defined "+": keep its verdicts and tags, drop its sentiment.
+  const isV2 = !existsSync(file);
   try {
-    const parsed = JSON.parse(readFileSync(file, 'utf8')) as unknown;
+    const parsed = JSON.parse(readFileSync(isV2 ? join(cacheDir, 'news-verdicts-v2.json') : file, 'utf8')) as unknown;
     if (!Array.isArray(parsed)) return;
     const now = Date.now();
     for (const entry of parsed) {
       if (!Array.isArray(entry) || typeof entry[0] !== 'string' || typeof entry[1] !== 'boolean') continue;
       const at = typeof entry[2] === 'number' && Number.isFinite(entry[2]) ? entry[2] : now;
       if (now - at < VERDICT_TTL_MS) {
-        const sentimentScore = sanitizeSentimentScore(entry[3]);
+        const sentimentScore = isV2 ? undefined : sanitizeSentimentScore(entry[3]);
         const impactTags = sanitizeImpactTags(entry[4]);
         setBounded(
           verdicts,

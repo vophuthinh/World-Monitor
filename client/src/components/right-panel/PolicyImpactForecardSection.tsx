@@ -1,6 +1,5 @@
 import { memo, useMemo } from 'react';
 import {
-  ArrowSquareOut,
   Buildings,
   ChartLineUp,
   ClockCountdown,
@@ -60,7 +59,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
               className="shrink-0 text-cyan-300"
             />
             <h3 className="font-mono text-xs font-bold tracking-wide text-cyan-300">
-              DỰ BÁO · VĂN BẢN PHÁP LUẬT SẮP THAY ĐỔI ({forecard.horizonLabel})
+              Dự báo · Văn bản pháp luật sắp thay đổi ({forecard.horizonLabel})
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-300 tabular-nums">
@@ -80,7 +79,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
         </div>
 
         {/* 5 Regulatory Domain Scorecards */}
-        <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2 @4xl:grid-cols-3">
+        <div className="mt-2.5 grid gap-1.5 @md:grid-cols-2 @4xl:grid-cols-3">
           {domains.map((dom) => {
             const tone = probabilityTone(dom.score);
             return (
@@ -131,7 +130,7 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
                         className="inline-flex items-center gap-0.5 rounded border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-px font-mono text-[11px] font-semibold text-emerald-200 transition hover:border-emerald-400 hover:bg-emerald-500/28"
                       >
                         <Buildings size={10} weight="duotone" aria-hidden="true" />
-                        <span>Xúc tác tuân thủ HPT</span>
+                        <span>Vì sao khách cần HPT</span>
                       </button>
                     )}
                   </div>
@@ -167,59 +166,35 @@ export const PolicyImpactForecardSection = memo(function PolicyImpactForecardSec
         {/* Compliance & Consultation Countdowns */}
         {countdowns.length > 0 && (
           <div className="mt-2.5 border-t border-slate-800/80 pt-2">
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-slate-200">
-                <ClockCountdown size={12} weight="bold" aria-hidden="true" className="text-amber-300" />
-                <span>Đếm ngược Góp ý &amp; Hiệu lực Thi hành gần nhất</span>
-              </span>
-              <span className="font-mono text-[11px] text-slate-400">
-                Tối đa 4 mốc gần nhất
-              </span>
-            </div>
-            <ul className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+            <h4 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">
+              <ClockCountdown size={14} weight="bold" aria-hidden="true" className="text-amber-300" />
+              Sắp đến hạn
+            </h4>
+            <ul className="mt-1 divide-y divide-slate-800/80">
               {countdowns.map((cd) => {
                 const href = safeHref(cd.url);
                 return (
-                  <li
-                    key={cd.id}
-                    className="flex items-center justify-between gap-2 rounded border border-slate-800/90 bg-slate-900/55 px-2 py-1.5 text-xs"
-                  >
+                  <li key={cd.id} className="flex items-start gap-3 py-2.5 last:pb-0">
+                    <div className="w-12 shrink-0 text-center leading-none text-amber-300">
+                      <div className="text-xl font-bold tabular-nums">{cd.daysRemaining}</div>
+                      <div className="mt-1 text-[11px] text-slate-400">ngày</div>
+                    </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1 font-mono text-[11px]">
-                        <span
-                          className={`rounded border px-1 py-px font-semibold ${
-                            cd.kind === 'comment_deadline'
-                              ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
-                              : 'border-cyan-500/45 bg-cyan-500/15 text-cyan-200'
-                          }`}
-                        >
-                          {cd.kindLabelVi}
-                        </span>
-                        {cd.docCode && (
-                          <span className="font-bold text-cyan-200">{cd.docCode}</span>
-                        )}
-                      </div>
                       {href ? (
                         <a
                           href={href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-0.5 line-clamp-1 block text-xs text-slate-200 transition hover:text-cyan-200"
+                          className="line-clamp-2 text-[13px] leading-snug text-slate-100 transition hover:text-cyan-200"
                         >
                           {cd.title}
                         </a>
                       ) : (
-                        <p className="mt-0.5 line-clamp-1 text-xs text-slate-200">{cd.title}</p>
+                        <p className="line-clamp-2 text-[13px] leading-snug text-slate-100">{cd.title}</p>
                       )}
-                    </div>
-                    <div className="shrink-0 text-right font-mono tabular-nums">
-                      <div className="text-xs font-bold text-amber-300">
-                        Còn {cd.daysRemaining}N
-                      </div>
-                      <div className="flex items-center justify-end gap-0.5 text-[11px] text-slate-400">
-                        <span>{cd.dateLabel}</span>
-                        {href && <ArrowSquareOut size={10} aria-hidden="true" />}
-                      </div>
+                      <p className="mt-1 text-[11px] text-slate-400">
+                        {[cd.kindLabelVi, cd.dateLabel, cd.docCode].filter(Boolean).join(' · ')}
+                      </p>
                     </div>
                   </li>
                 );

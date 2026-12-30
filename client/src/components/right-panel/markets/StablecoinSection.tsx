@@ -30,7 +30,7 @@ export function StablecoinSection({ stablecoins }: {
                     : 'border-rose-500/50 bg-rose-500/20 text-rose-200'
                 }`}
               >
-                {onPeg ? 'ON PEG' : 'DEPEG'}
+                {onPeg ? 'ĐÚNG GIÁ 1$' : 'LỆCH GIÁ 1$'}
               </span>
             </div>
           );

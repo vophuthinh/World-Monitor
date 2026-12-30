@@ -250,7 +250,7 @@ export function buildUsGlobalMacroHealth(
   if (polyMacro) {
     warningFlags.push({
       severity: polyMacro.bias === 'hawkish_hike' ? 'warn' : polyMacro.bias === 'dovish_cut' ? 'good' : 'good',
-      text: `Kỳ vọng hàm ý thị trường Polymarket ($${(polyMacro.fedVolumeUsd / 1_000_000).toFixed(1)}M): ${polyMacro.fedActionLabel} (${polyMacro.fedContractTitle}).`,
+      text: `Kỳ vọng thị trường (Polymarket) ($${(polyMacro.fedVolumeUsd / 1_000_000).toFixed(1)}M): ${polyMacro.fedActionLabel} (${polyMacro.fedContractTitle}).`,
     });
   }
 

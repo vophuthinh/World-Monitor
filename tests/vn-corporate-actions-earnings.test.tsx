@@ -266,7 +266,7 @@ describe('Task 4 (Pillar 4.1): VN Corporate Actions (GDKHQ), Insider Deals & 4�
       );
     });
 
-    expect(container.textContent).toContain('LỊCH CHỐT QUYỀN CỔ TỨC (GDKHQ)');
+    expect(container.textContent).toContain('Lịch chốt quyền cổ tức (GDKHQ)');
     expect(container.textContent).toContain('1.000 đ/cp');
     expect(container.textContent).toContain('KH 2026');
     expect(container.textContent).toContain('100:15');

@@ -71,7 +71,6 @@ export function App() {
   const [externalNavRequest, setExternalNavRequest] = useState<{
     seq: number;
     tab: RightTabId;
-    scanIoc?: string;
     stockSymbol?: string;
   } | null>(() => (initialUrlState.tab ? { seq: 1, tab: initialUrlState.tab } : null));
   const [shareToast, setShareToast] = useState<string | null>(null);
@@ -123,7 +122,7 @@ export function App() {
   }, []);
 
   const requestPanelNav = useCallback(
-    (opts: { tab: RightTabId; scanIoc?: string; stockSymbol?: string }) => {
+    (opts: { tab: RightTabId; stockSymbol?: string }) => {
       setCurrentRightTab(opts.tab);
       setExternalNavRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, ...opts }));
     },
@@ -349,7 +348,6 @@ export function App() {
             onPrintBriefing={() => {
               void handlePrintBriefingPdf();
             }}
-            onScanIoc={(iocOrCve) => requestPanelNav({ tab: 'techCyber', scanIoc: iocOrCve })}
             onInspectVnStock={(symbol) => requestPanelNav({ tab: 'markets', stockSymbol: symbol })}
           />
         </Suspense>

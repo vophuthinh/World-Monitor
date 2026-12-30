@@ -34,7 +34,7 @@ export function ChokepointImpactSection({
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
             <Anchor size={13} weight="duotone" className="shrink-0 text-cyan-400" />
-            <span>EO BIỂN TẮC THÌ HÀNG HÓA, CỔ PHIẾU NÀO BỊ ẢNH HƯỞNG</span>
+            <span>Eo biển tắc thì hàng hóa, cổ phiếu nào bị ảnh hưởng</span>
           </h2>
           <span className="font-mono text-xs text-slate-400">IMF PortWatch · AIS · GDELT · Polymarket</span>
         </div>
@@ -55,7 +55,7 @@ export function ChokepointImpactSection({
               >
                 <Warning size={11} weight="fill" aria-hidden="true" className="shrink-0" />
                 <span>
-                  {d.alertLevel} · {d.eventName}
+                  {d.alertLevel === 'RED' ? 'Cảnh báo đỏ' : 'Cảnh báo cam'} · {d.eventName}
                   {d.affectedPorts > 0 ? ` (${d.affectedPorts} cảng)` : ''}
                 </span>
               </span>

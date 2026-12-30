@@ -158,16 +158,16 @@ export function evaluateInvestmentCompass(
     const macroBullish = macroCoreScore >= 56;
     if (macroBullish && trendBullish) {
       dualConfirmation = 'confirmed_bull';
-      dualConfirmationLabel = 'XÁC NHẬN KÉP TỔNG HỢP: NỀN VĨ MÔ THUẬN + GIÁ TRÊN MA200';
+      dualConfirmationLabel = 'ĐỒNG THUẬN: VĨ MÔ TÍCH CỰC · CHỈ SỐ TRÊN MA200';
     } else if (macroBullish && !trendBullish) {
       dualConfirmation = 'macro_bull_trend_weak';
-      dualConfirmationLabel = 'PHÂN KỲ TỔNG HỢP: NỀN VĨ MÔ ỔN NHƯNG CÓ CHỈ SỐ DƯỚI MA200';
+      dualConfirmationLabel = 'TRÁI CHIỀU: KINH TẾ ỔN · CÓ CHỈ SỐ DƯỚI TB 200 PHIÊN';
     } else if (!macroBullish && trendBullish) {
       dualConfirmation = 'macro_weak_trend_bull';
-      dualConfirmationLabel = 'PHÂN KỲ TỔNG HỢP: GIÁ TRÊN MA200 NHƯNG NỀN VĨ MÔ SUY YẾU';
+      dualConfirmationLabel = 'TRÁI CHIỀU: CHỈ SỐ TRÊN TB 200 PHIÊN · KINH TẾ YẾU';
     } else {
       dualConfirmation = 'confirmed_bear';
-      dualConfirmationLabel = 'CẢNH BÁO KÉP TỔNG HỢP: NỀN VĨ MÔ SUY YẾU + CHỈ SỐ DƯỚI MA200';
+      dualConfirmationLabel = 'CẢNH BÁO: VĨ MÔ SUY YẾU · CHỈ SỐ DƯỚI MA200';
     }
   }
 

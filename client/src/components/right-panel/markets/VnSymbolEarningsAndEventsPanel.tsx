@@ -130,7 +130,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
             <span className="inline-flex items-center gap-1 font-bold text-slate-100">
               <ChartBar size={13} weight="duotone" className="text-cyan-400" aria-hidden="true" />
               <span>
-                TĂNG TRƯỞNG DOANH THU &amp; LNST {upper} (
+                Tăng trưởng doanh thu &amp; LNST {upper} (
                 {intel.financialMode === 'quarterly' ? `${bars.length} QUÝ GẦN NHẤT` : 'SỐ LIỆU NĂM & KH ĐHĐCĐ'}
                 , TỶ ₫)
               </span>
@@ -148,11 +148,11 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
             {bars.map((b) => {
               const revH =
                 b.revenueBillionVnd !== undefined
-                  ? Math.max(8, Math.round((Math.abs(b.revenueBillionVnd) / maxRev) * 44))
+                  ? Math.max(8, Math.round((Math.abs(b.revenueBillionVnd) / maxRev) * 28))
                   : 0;
               const npatH =
                 b.netProfitBillionVnd !== undefined
-                  ? Math.max(6, Math.round((Math.abs(b.netProfitBillionVnd) / maxNpat) * 44))
+                  ? Math.max(6, Math.round((Math.abs(b.netProfitBillionVnd) / maxNpat) * 28))
                   : 0;
               const npatNeg = (b.netProfitBillionVnd ?? 0) < 0;
 
@@ -165,7 +165,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
                       : 'border-slate-800 bg-[#0a1220]'
                   }`}
                 >
-                  <div className="flex h-12 items-end justify-center gap-1">
+                  <div className="flex h-8 items-end justify-center gap-1">
                     {revH > 0 && (
                       <div
                         style={{ height: `${revH}px` }}
@@ -190,7 +190,7 @@ export const VnSymbolEarningsAndEventsPanel = memo(function VnSymbolEarningsAndE
                     )}
                   </div>
 
-                  <div className="mt-1 space-y-0.5 text-[10px]">
+                  <div className="mt-1 text-[11px] leading-tight">
                     <div className="font-bold text-slate-200">{b.periodLabel}</div>
                     <div className="text-cyan-300" title="Doanh thu thuần / TOI (tỷ đồng)">
                       {formatBillionCompact(b.revenueBillionVnd)}

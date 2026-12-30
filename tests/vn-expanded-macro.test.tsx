@@ -29,13 +29,12 @@ afterEach(() => {
 describe('Expanded WiChart Vietnam live macro series (P0-1)', () => {
   const now = Date.parse('2026-12-15T05:00:00Z'); // 12:00 ICT on 15/12/2026
 
-  it('parses all 9 WiChart series with unit normalization and full fieldMeta provenance', () => {
+  it('parses all 8 WiChart series with unit normalization and full fieldMeta provenance', () => {
     const pulse = parseWichart(
       chartJson(
         ['LS qua đêm liên ngân hàng', [[vnMidnightMs('2026-12-12'), 3.3]]],
         ['LS liên ngân hàng kỳ hạn 1 tuần', [[vnMidnightMs('2026-12-12'), 4.1]]],
       ),
-      chartJson(['CPI', [[vnMidnightMs('2026-11-01'), 4.44], [vnMidnightMs('2026-10-01'), 4.57]]]),
       now,
       {
         pmiJson: chartJson(['PMI', [[vnMidnightMs('2026-11-01'), 52.1], [vnMidnightMs('2026-10-01'), 52.3]]]),
@@ -57,8 +56,6 @@ describe('Expanded WiChart Vietnam live macro series (P0-1)', () => {
     expect(pulse).toMatchObject({
       interbankRatePct: 3.3,
       interbankTermRatePct: 4.1,
-      monthlyCpiPct: 4.44,
-      monthlyCpiPrevPct: 4.57,
       manufacturingPmi: 52.1,
       manufacturingPmiPrev: 52.3,
       iipYoyPct: 19,
@@ -74,7 +71,6 @@ describe('Expanded WiChart Vietnam live macro series (P0-1)', () => {
     const expectedPeriods: Record<string, string> = {
       interbankRatePct: '12/12/2026',
       interbankTermRatePct: '12/12/2026',
-      monthlyCpiPct: 'T11/2026',
       manufacturingPmi: 'T11/2026',
       iipYoyPct: 'T11/2026',
       disbursedFdiBillionUsd: 'T11/2026',
@@ -97,7 +93,6 @@ describe('Expanded WiChart Vietnam live macro series (P0-1)', () => {
   it('falls back to 6-9 tháng deposit rate when 13 tháng is absent and rejects out-of-range values without defaults', () => {
     const pulse = parseWichart(
       chartJson(['LS qua đêm liên ngân hàng', [[vnMidnightMs('2026-12-12'), -1]]]),
-      chartJson(['CPI', []]),
       now,
       {
         pmiJson: chartJson(['PMI', [[vnMidnightMs('2026-11-01'), 95]]]),
@@ -131,7 +126,7 @@ describe('Expanded WiChart Vietnam live macro series (P0-1)', () => {
         ['LS qua đêm liên ngân hàng', [[vnMidnightMs('2026-12-12'), 3.4]]],
         ['LS liên ngân hàng kỳ hạn 1 tuần', [[vnMidnightMs('2026-11-20'), 4.2]]], // 25d > 14d -> stale
       ),
-      cpi: chartJson(['CPI', [[vnMidnightMs('2026-11-01'), 4.2]]]), // 44d <= 75d -> fresh
+      cpi: chartJson(['CPI', [[vnMidnightMs('2026-11-01'), 4.2]]]), // year-to-date average: must not become monthly CPI
       pmi: chartJson(['PMI', [[vnMidnightMs('2026-09-20'), 51.5]]]), // 86d > 75d -> stale
       iip: chartJson(['Sản xuất công nghiệp', [[vnMidnightMs('2026-11-01'), -0.045]]]), // -4.5%, 44d <= 75d -> fresh
       fdi: chartJson(['FDI thực hiện', [[vnMidnightMs('2026-09-15'), 2100]]]), // 91d > 75d -> stale
@@ -153,7 +148,7 @@ describe('Expanded WiChart Vietnam live macro series (P0-1)', () => {
     expect(pulse.interbankRatePct).toBe(3.4);
     expect(pulse.interbankTermRatePct).toBeUndefined();
     expect(pulse.fieldMeta?.interbankTermRatePct).toBeUndefined();
-    expect(pulse.monthlyCpiPct).toBe(4.2);
+    expect(pulse.monthlyCpiPct).toBeUndefined();
     expect(pulse.manufacturingPmi).toBeUndefined();
     expect(pulse.iipYoyPct).toBe(-4.5);
     expect(pulse.disbursedFdiBillionUsd).toBeUndefined();
@@ -187,6 +182,43 @@ describe('Source precedence: NSO exact IIP & TE/NSO exact GDP vs WiChart structu
       fetchedAt: now,
       retained: false,
     });
+  });
+
+  it('reads word months and never takes a province figure for the national IIP', () => {
+    const post = (date: string, rendered: string) => ({ date, title: { rendered: 'Kinh tế - xã hội' }, content: { rendered } });
+    const province = post(
+      '2026-12-03T09:00:33',
+      '<p>Chỉ số sản xuất công nghiệp mười một tháng năm 2026 so với cùng kỳ năm trước tăng ở 33 địa phương, riêng tỉnh Sơn La giảm 7,5%. Số lao động tăng 0,7%.</p>',
+    );
+    const national = post(
+      '2026-12-14T14:46:37',
+      '<p>Chỉ số sản xuất công nghiệp (IIP) tháng Mười Một ước tăng 18,6% so với cùng kỳ năm trước, tính chung 11 tháng năm 2026 ước tăng 13,0%.</p>',
+    );
+    expect(parseVietnamOfficialYtdContext({ nsoPostsJson: JSON.stringify([province]), now }).iipYoyPct).toBeUndefined();
+    const ctx = parseVietnamOfficialYtdContext({ nsoPostsJson: JSON.stringify([national, province]), now });
+    expect(ctx.iipYoyPct).toBe(18.6);
+    expect(ctx.fieldMeta?.iipYoyPct?.period).toBe('T11/2026');
+  });
+
+  it('reads monthly year-on-year CPI apart from the year-to-date average, and dates a January post to December', () => {
+    const post = (date: string, month: string, mom: string, yoy: string, avg: string) => ({
+      date,
+      title: { rendered: 'Kinh tế - xã hội' },
+      content: {
+        rendered: `<p>Chỉ số giá tiêu dùng (CPI) tháng ${month} ${mom} so với tháng trước; tăng 2,94% so với tháng 12 và tăng ${yoy}% so với cùng kỳ năm trước. Bình quân 11 tháng năm 2026, CPI tăng ${avg}% so với cùng kỳ năm trước.</p>`,
+      },
+    });
+    const posts = [post('2026-12-03T09:00:33', 'Mười Một', 'giảm 1,41%', '3,14', '4,44'), post('2026-11-03T09:00:31', 'Mười', 'tăng 0,20%', '5,09', '4,57')];
+    const ctx = parseVietnamOfficialYtdContext({ nsoPostsJson: JSON.stringify(posts), now });
+    expect(ctx).toMatchObject({ monthlyCpiPct: 3.14, monthlyCpiPrevPct: 5.09, ytdAvgCpiPct: 4.44 });
+    expect(ctx.fieldMeta?.monthlyCpiPct?.period).toBe('T11/2026');
+
+    const january = parseVietnamOfficialYtdContext({
+      nsoPostsJson: JSON.stringify([post('2027-01-06T09:00:00', 'Mười Hai', 'tăng 0,10%', '3,30', '4,30')]),
+      now: Date.parse('2027-01-10T05:00:00Z'),
+    });
+    expect(january.monthlyCpiPct).toBe(3.3);
+    expect(january.fieldMeta?.monthlyCpiPct?.period).toBe('T12/2026');
   });
 
   it('prefers NSO exact IIP and fresh TE/NSO GDP decimal over coarse WiChart ratios, but uses WiChart when TE/NSO are missing', async () => {

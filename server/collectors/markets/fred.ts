@@ -338,7 +338,7 @@ export function normalizeFredObservationSeries(
 
   let alertBadge: string | undefined;
   if ((target.id === 'T10Y2Y' || target.id === 'T10Y3M') && latest.num < 0) {
-    alertBadge = 'ĐẢO NGƯỢC (CẢNH BÁO SUY THOÁI)';
+    alertBadge = 'ĐƯỜNG CONG LỢI SUẤT ĐẢO NGƯỢC (CẢNH BÁO SUY THOÁI)';
   } else if (target.id === 'VIXCLS' && latest.num >= 25) {
     alertBadge = 'BIẾN ĐỘNG CAO';
   } else if (target.id === 'PCEPILFE' && latest.num >= 2.8) {
@@ -348,7 +348,7 @@ export function normalizeFredObservationSeries(
   } else if (target.id === 'PPIFIS' && latest.num >= 4.5) {
     alertBadge = 'CHI PHÍ ĐẦU VÀO TĂNG';
   } else if (target.id === 'STLFSI4' && latest.num >= 0.5) {
-    alertBadge = 'STRESS TÀI CHÍNH CAO';
+    alertBadge = 'CĂNG THẲNG TÀI CHÍNH CAO';
   }
 
   return {

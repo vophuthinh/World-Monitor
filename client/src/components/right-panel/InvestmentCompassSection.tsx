@@ -19,10 +19,10 @@ export function InvestmentCompassSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
             <Target size={14} weight="duotone" className="shrink-0 text-cyan-400" />
-            <span>NHÀ ĐẦU TƯ ĐANG LIỀU HAY THẬN TRỌNG?</span>
+            <span>Nhà đầu tư đang liều hay thận trọng?</span>
           </h2>
           <span className="shrink-0 rounded-md border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 font-mono text-xs font-bold text-cyan-200 tabular-nums">
-            Khẩu vị: {investmentCompass.riskAppetiteScore}/100
+            Chịu rủi ro: {investmentCompass.riskAppetiteScore}/100
           </span>
         </div>
 
@@ -41,7 +41,7 @@ export function InvestmentCompassSection({
             </span>
             {investmentCompass.netLiquidityBillions !== undefined && (
               <span className="rounded border border-cyan-500/40 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-200 tabular-nums">
-                Fed Liq: ${(investmentCompass.netLiquidityBillions / 1000).toFixed(2)}T
+                Tiền Fed bơm: ${(investmentCompass.netLiquidityBillions / 1000).toFixed(2)}T
               </span>
             )}
           </div>

@@ -850,7 +850,7 @@ export function buildVietnamMacroHealth(
   if (vniQuote?.peRatio && erp && vniQuote.peRatio <= 12.2) {
     warningFlags.push({
       severity: 'good',
-      text: `Định giá VN-Index chiết khấu rẻ: P/E ${vniQuote.peRatio.toFixed(2)}x, Phần bù rủi ro ERP +${erp.erpPct.toFixed(2)}% so với TPCP 10Y (${erp.bondYieldUsed}%).`,
+      text: `Định giá VN-Index đang rẻ: P/E ${vniQuote.peRatio.toFixed(2)}x, Phần bù rủi ro ERP +${erp.erpPct.toFixed(2)}% so với TPCP 10Y (${erp.bondYieldUsed}%).`,
     });
   }
 

@@ -312,7 +312,7 @@ describe('Slice 5: Keyless US Federal Macro & Liquidity Fallback + BIS Rates + F
       source: 'US Treasury',
     });
 
-    // Inverted curve emits alertBadge: 'ĐẢO NGƯỢC LỢI SUẤT'
+    // Inverted curve emits alertBadge: 'ĐƯỜNG CONG LỢI SUẤT ĐẢO NGƯỢC'
     const invertedXml = `<?xml version="1.0" encoding="utf-8"?>
       <feed xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices">
         <entry><content><m:properties>
@@ -326,8 +326,8 @@ describe('Slice 5: Keyless US Federal Macro & Liquidity Fallback + BIS Rates + F
       parseTreasuryYieldCurveXml(invertedXml, FIXED_NOW),
       FIXED_NOW,
     );
-    expect(invMetrics.find((m) => m.id === 'T10Y2Y')?.alertBadge).toBe('ĐẢO NGƯỢC LỢI SUẤT');
-    expect(invMetrics.find((m) => m.id === 'T10Y3M')?.alertBadge).toBe('ĐẢO NGƯỢC LỢI SUẤT');
+    expect(invMetrics.find((m) => m.id === 'T10Y2Y')?.alertBadge).toBe('ĐƯỜNG CONG LỢI SUẤT ĐẢO NGƯỢC');
+    expect(invMetrics.find((m) => m.id === 'T10Y3M')?.alertBadge).toBe('ĐƯỜNG CONG LỢI SUẤT ĐẢO NGƯỢC');
 
     // Unlocks NY Fed 12M Probit Recession Probability in BOTH US Macro Health & Investment Compass in keyless mode
     const keylessSnapshot: MarketSnapshot = {
@@ -541,7 +541,10 @@ describe('Slice 5: Keyless US Federal Macro & Liquidity Fallback + BIS Rates + F
       centralBankRates: rates,
       updatedAt: FIXED_NOW - 3_600_000,
     };
+    // Retention lasts 7 days, so pin the clock next to the fixture dates.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(FIXED_NOW);
     const refreshed = await fetchMarketsAndCrypto(previous);
+    clock.mockRestore();
     expect(refreshed.centralBankRates).toHaveLength(5);
     expect(refreshed.centralBankRates?.every((r) => r.retained === true)).toBe(true);
 

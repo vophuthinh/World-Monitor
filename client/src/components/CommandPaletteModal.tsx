@@ -3,7 +3,6 @@ import {
   ChartLineUp,
   Command,
   MagnifyingGlass,
-  ShieldWarning,
   X,
 } from '@phosphor-icons/react';
 import { createSearchMatcher } from '@shared/search';
@@ -25,7 +24,6 @@ interface CommandPaletteModalProps {
   onCopyViewLink: () => void;
   onExportMarkdown: () => void;
   onPrintBriefing: () => void;
-  onScanIoc: (iocOrCve: string) => void;
   onInspectVnStock: (symbol: string) => void;
 }
 
@@ -54,7 +52,6 @@ export function CommandPaletteModal({
   onCopyViewLink,
   onExportMarkdown,
   onPrintBriefing,
-  onScanIoc,
   onInspectVnStock,
 }: CommandPaletteModalProps) {
   const [query, setQuery] = useState('');
@@ -126,26 +123,26 @@ export function CommandPaletteModal({
       {
         id: 'tab-intel',
         group: 'Chuyên mục chính',
-        label: 'Mở tab Live Intel (Tổng quan, Bản tin AI, Thời tiết & Biển Đông)',
+        label: 'Mở tab Trang chủ (Tổng quan, Bản tin AI, Thời tiết & Biển Đông)',
         hint: 'Tab 1',
-        keywords: 'live intel tong quan ai sitrep thoi tiet',
+        keywords: 'trang chu live intel tong quan ai sitrep thoi tiet',
         run: () => onSelectTab('intel'),
-      },
-      {
-        id: 'tab-cyber',
-        group: 'Chuyên mục chính',
-        label: 'Mở tab Công nghệ & Cyber (AI, An ninh mạng, CERT, CVE EPSS & Tra cứu IOC)',
-        hint: 'Tab 2',
-        keywords: 'ai ml cyber an ninh mang cve ioc shodan greynoise',
-        run: () => onSelectTab('techCyber'),
       },
       {
         id: 'tab-news',
         group: 'Chuyên mục chính',
         label: 'Mở tab Tin nóng Đa nguồn (Firehose Việt Nam & Quốc tế)',
-        hint: 'Tab 3',
+        hint: 'Tab 2',
         keywords: 'tin nong bao chi da nguon news',
         run: () => onSelectTab('news'),
+      },
+      {
+        id: 'tab-cyber',
+        group: 'Chuyên mục chính',
+        label: 'Mở tab Công nghệ (AI, An ninh mạng, CERT, CVE EPSS & Tra cứu IOC)',
+        hint: 'Tab 3',
+        keywords: 'ai ml cyber an ninh mang cve ioc shodan greynoise',
+        run: () => onSelectTab('techCyber'),
       },
       {
         id: 'tab-policy',
@@ -178,19 +175,9 @@ export function CommandPaletteModal({
 
   const filteredActions = useMemo<PaletteAction[]>(() => {
     const trimmed = query.trim();
-    const iocDynamic: PaletteAction[] = [];
     const stockDynamic: PaletteAction[] = [];
 
-    if (/^(\d{1,3}\.){3}\d{1,3}$/.test(trimmed) || /^CVE-\d{4}-\d{4,}$/i.test(trimmed)) {
-      iocDynamic.push({
-        id: `dyn-ioc:${trimmed}`,
-        group: 'Tác vụ Thông minh',
-        label: `Quét trực tiếp IOC / CVE "${trimmed.toUpperCase()}" (Shodan + GreyNoise + NVD + EPSS)`,
-        hint: 'Quét ngay',
-        keywords: trimmed,
-        run: () => onScanIoc(trimmed),
-      });
-    } else if (isCandidateVnTicker(trimmed)) {
+    if (isCandidateVnTicker(trimmed)) {
       const upper = trimmed.toUpperCase();
       stockDynamic.push({
         id: `dyn-stock:${upper}`,
@@ -202,13 +189,13 @@ export function CommandPaletteModal({
       });
     }
 
-    const dynamic = [...iocDynamic, ...stockDynamic];
+    const dynamic = stockDynamic;
     if (!trimmed) return [...dynamic, ...baseActions].slice(0, 18);
     const matcher = createSearchMatcher(trimmed);
     const matched = baseActions.filter((a) => matcher(`${a.label} ${a.group} ${a.keywords}`));
-    const ordered = matched.length > 0 ? [...iocDynamic, ...matched, ...stockDynamic] : dynamic;
+    const ordered = matched.length > 0 ? [...matched, ...stockDynamic] : dynamic;
     return ordered.slice(0, 18);
-  }, [baseActions, onInspectVnStock, onScanIoc, query]);
+  }, [baseActions, onInspectVnStock, query]);
 
   const safeActiveIndex =
     filteredActions.length > 0 ? Math.min(activeIndex, filteredActions.length - 1) : -1;
@@ -366,9 +353,6 @@ export function CommandPaletteModal({
             </span>
             <span className="hidden sm:inline-flex items-center gap-1">
               <ChartLineUp size={11} aria-hidden="true" className="text-emerald-400" /> Gõ mã CK để mở nến
-            </span>
-            <span className="hidden md:inline-flex items-center gap-1">
-              <ShieldWarning size={11} aria-hidden="true" className="text-rose-400" /> Gõ IP/CVE để quét
             </span>
           </div>
         </div>

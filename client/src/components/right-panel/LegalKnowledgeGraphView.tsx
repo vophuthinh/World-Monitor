@@ -170,7 +170,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
         <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono text-xs">
           <span className="inline-flex items-center gap-1 font-semibold text-cyan-200">
             <Graph size={13} weight="duotone" className="text-cyan-400" />
-            MẠNG LƯỚI DẪN CHIẾU ({graph.nodes.length} nút · {graph.edges.length} quan hệ)
+            Mạng lưới dẫn chiếu ({graph.nodes.length} nút · {graph.edges.length} quan hệ)
           </span>
 
           <div className="flex flex-wrap items-center gap-1">
@@ -248,12 +248,12 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
       ) : (
       /* Interactive Directed Legal Graph SVG Canvas */
       <>
-      <div className="legal-graph-scroll max-h-[340px] overflow-x-auto overflow-y-auto rounded-md border border-slate-800 bg-slate-950/80 p-1.5">
+      <div className="legal-graph-scroll max-h-[460px] overflow-x-auto overflow-y-auto rounded-md border border-slate-800 bg-slate-950/80 p-1.5">
         <svg
           viewBox={`0 0 400 ${layout.svgHeight}`}
           role="group"
           aria-label="Đồ thị quan hệ sửa đổi, thay thế, bãi bỏ, hướng dẫn và hợp nhất văn bản pháp luật Việt Nam"
-          className="mx-auto block w-full min-w-[440px] max-w-[720px] select-none"
+          className="mx-auto block w-full min-w-[440px] max-w-[480px] select-none"
         >
           <defs>
             {(['amends', 'guides', 'replaces', 'repeals', 'consolidates'] as const).map((k) => (
@@ -462,7 +462,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
             </div>
           </div>
 
-          <p className="mt-1.5 max-w-[100ch] text-[12.5px] font-semibold leading-snug text-slate-100">
+          <p className="mt-2 max-w-[80ch] text-[13px] leading-relaxed text-slate-100">
             {activeSelectedNode.title}
           </p>
 

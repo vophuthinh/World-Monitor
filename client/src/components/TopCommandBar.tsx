@@ -418,7 +418,7 @@ export const TopCommandBar = memo(function TopCommandBar({
             onClick={onOpenCommandPalette}
             aria-label="Mở hộp lệnh nhanh (Cmd+K hoặc Ctrl+K)"
             title="Mở Hộp lệnh nhanh (⌘K / Ctrl+K) - Tìm nhanh mã CK, quét CVE, xuất báo cáo"
-            className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-0.5 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2 py-1 font-mono text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20 sm:min-h-7 sm:min-w-0"
+            className="hidden min-h-8 min-w-8 shrink-0 items-center justify-center gap-0.5 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2 py-1 font-mono text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20 sm:min-h-7 sm:min-w-0"
           >
             <Command size={12} aria-hidden="true" />
             <span>K</span>
@@ -431,7 +431,7 @@ export const TopCommandBar = memo(function TopCommandBar({
           onClick={onToggleTheme}
           title={theme === 'light' ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
           aria-label={theme === 'light' ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
-          className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 text-xs font-medium text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 sm:min-h-7 sm:min-w-0"
+          className="ml-auto inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border border-slate-800 bg-[#0a1220] px-2 py-1 text-xs font-medium text-slate-300 transition hover:border-cyan-500/45 hover:text-cyan-200 sm:min-h-7 sm:min-w-0 lg:ml-0"
         >
           {theme === 'light' ? (
             <Moon size={14} weight="duotone" aria-hidden="true" />
@@ -457,7 +457,7 @@ export const TopCommandBar = memo(function TopCommandBar({
         </button>
 
         {/* Upstream Health Diagnostics Pill & Popover */}
-        <div ref={healthContainerRef} className="relative ml-auto shrink-0 lg:ml-0">
+        <div ref={healthContainerRef} className="hidden">
           <button
             type="button"
             onClick={() => {

@@ -130,7 +130,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
         <div className="flex items-center gap-1.5">
           <Compass size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
           <h3 className="font-mono text-xs font-bold tracking-wide text-cyan-300">
-            RỦI RO GIÁN ĐOẠN 72 GIỜ · TUYẾN VẬN TẢI &amp; THIÊN TAI
+            Rủi ro gián đoạn 72 giờ · Tuyến vận tải &amp; thiên tai
           </h3>
         </div>
         {acc && acc.evaluatedCount > 0 && typeof acc.brierScore === 'number' ? (
@@ -143,7 +143,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
           >
             <CheckCircle size={11} weight="duotone" aria-hidden="true" />
             <span>
-              Hậu kiểm {acc.evaluatedCount} kỳ: Brier {acc.brierScore.toFixed(3)}
+              Đã kiểm tra {acc.evaluatedCount} lần: sai số {acc.brierScore.toFixed(3)} (càng nhỏ càng tốt)
             </span>
           </span>
         ) : (
@@ -152,7 +152,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
       </div>
 
       <p className="mt-1 text-xs text-slate-400">
-        Chỉ số rủi ro gián đoạn 72h (0–100, điểm heuristic chưa hiệu chỉnh, không phải xác suất) hợp nhất IMF PortWatch, bão Tây TBD, hồ chứa EVN/METAR, GDELT, sàn dự báo và gia tốc tin đa nguồn.
+        Chỉ số rủi ro gián đoạn 72h (0–100, điểm ước lượng, không phải xác suất) hợp nhất IMF PortWatch, bão Tây TBD, hồ chứa EVN/METAR, GDELT, sàn dự báo và gia tốc tin đa nguồn.
       </p>
 
       <div className="mt-2.5 grid gap-2 @3xl:grid-cols-2">
@@ -180,7 +180,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
                         <span>{corridor.trajectoryLabelVi}</span>
                       </span>
                       <span className="text-slate-400 tabular-nums">
-                        Dải [{corridor.bandLowPct}..{corridor.bandHighPct}]
+                        Khoảng {corridor.bandLowPct}–{corridor.bandHighPct}
                       </span>
                     </div>
                   </div>
@@ -211,13 +211,13 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
                 </ul>
 
                 <p className="mt-1.5 rounded border border-slate-800/90 bg-[#0a1220]/80 px-2 py-1.5 text-xs leading-snug text-slate-300">
-                  <strong className="text-cyan-300">Tác động bậc 2 VN:</strong> {corridor.vietnamImpactVi}
+                  <strong className="text-cyan-300">Việt Nam bị ảnh hưởng:</strong> {corridor.vietnamImpactVi}
                 </p>
               </div>
 
               <div className="mt-2 space-y-1.5 border-t border-slate-800/80 pt-1.5">
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="font-mono text-[11px] text-slate-400">Mã CK nhạy cảm:</span>
+                  <span className="font-mono text-[11px] text-slate-400">Cổ phiếu dễ bị ảnh hưởng:</span>
                   {corridor.affectedTickers.map((ticker) => (
                     <button
                       key={ticker}

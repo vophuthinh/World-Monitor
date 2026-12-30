@@ -1,6 +1,6 @@
 import { Fragment, memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { createSearchMatcher } from '@shared/search';
-import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
+import { DayHeading, FeedHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import {
   ArrowsClockwise,
   ArrowSquareOut,
@@ -11,8 +11,6 @@ import {
   Handshake,
   MagnifyingGlass,
   Scroll,
-  ShieldCheck,
-  ShieldWarning,
   Sparkle,
   SquaresFour,
 } from '@phosphor-icons/react';
@@ -68,8 +66,6 @@ const HptCorporateTab = memo(function HptCorporateTab({
   const [sentimentFilter, setSentimentFilter] = useState<HptSentiment | null>(null);
   const [hptQuery, setHptQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(25);
-  const [showAllVerifiedDomains, setShowAllVerifiedDomains] = useState(false);
-  const [showAllLookalikes, setShowAllLookalikes] = useState(false);
   const [showAllOpenTenders, setShowAllOpenTenders] = useState(false);
 
   const deferredHptQuery = useDeferredValue(hptQuery);
@@ -119,7 +115,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
-      <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
+      <div className="m-3 mb-0 space-y-2 rounded-xl border border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-xs font-bold text-cyan-200">
@@ -280,132 +276,6 @@ const HptCorporateTab = memo(function HptCorporateTab({
           )}
 
           <VnSymbolEarningsAndEventsPanel symbol="HPT" />
-
-          {hptIntel?.brandRadar &&
-            (hptIntel.brandRadar.verifiedAssets.length > 0 ||
-              hptIntel.brandRadar.suspiciousLookalikes.length > 0 ||
-              hptIntel.brandRadar.partial ||
-              hptIntel.brandRadar.retained) && (
-              <details className="border-t border-slate-800/85 pt-1.5 text-xs">
-                <summary className="flex cursor-pointer items-center justify-between gap-2 font-semibold text-slate-300">
-                  <span className="inline-flex items-center gap-1">
-                    {hptIntel.brandRadar.suspiciousLookalikes.length > 0 ? (
-                      <ShieldWarning size={13} weight="fill" className="text-amber-300" />
-                    ) : (
-                      <ShieldCheck size={13} weight="duotone" className="text-emerald-300" />
-                    )}
-                    <span>
-                      Bảo vệ thương hiệu &amp; SSL CT Logs (hpt.vn)
-                      {hptIntel.brandRadar.retained && <span className="text-amber-300"> · dữ liệu lưu từ lần quét trước</span>}
-                      {!hptIntel.brandRadar.retained && hptIntel.brandRadar.partial && <span className="text-amber-300"> · quét {hptIntel.brandRadar.queriesOk != null ? `${hptIntel.brandRadar.queriesOk}/${hptIntel.brandRadar.queriesTotal}` : 'chưa đủ'}</span>}
-                    </span>
-                  </span>
-                  <span
-                    className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs tabular-nums ${
-                      hptIntel.brandRadar.suspiciousLookalikes.length > 0
-                        ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
-                        : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
-                    }`}
-                  >
-                    {hptIntel.brandRadar.suspiciousLookalikes.length > 0
-                      ? `${hptIntel.brandRadar.suspiciousLookalikes.length} nghi vấn`
-                      : `${hptIntel.brandRadar.verifiedAssets.length} miền hợp lệ`}
-                  </span>
-                </summary>
-
-                <div className="mt-1.5 space-y-2 text-xs">
-                  {hptIntel.brandRadar.suspiciousLookalikes.length > 0 ? (
-                    <div className="space-y-1 rounded border border-amber-500/40 bg-amber-950/30 p-2">
-                      <div className="font-semibold text-amber-200">
-                        Cảnh báo tên miền giống hpt.vn trên sổ cái Certificate Transparency:
-                      </div>
-                      {(showAllLookalikes
-                        ? hptIntel.brandRadar.suspiciousLookalikes
-                        : hptIntel.brandRadar.suspiciousLookalikes.slice(0, 5)
-                      ).map((entry) => (
-                        <div key={entry.domain} className="flex flex-wrap items-center justify-between gap-1 text-slate-200">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-amber-300">{entry.domain}</span>
-                            {entry.dnsActive !== undefined && (
-                              <span
-                                className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
-                                  entry.dnsActive
-                                    ? 'border-rose-500/55 bg-rose-500/20 text-rose-200'
-                                    : 'border-slate-700 bg-slate-800/80 text-slate-400'
-                                }`}
-                              >
-                                {entry.dnsActive
-                                  ? `DNS Hoạt động${entry.resolvedIp ? ` · ${entry.resolvedIp}` : ''}`
-                                  : 'Chưa trỏ IP'}
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-xs text-amber-200/90">
-                            Rủi ro {entry.riskScore}/100 · {entry.reasons[0]}
-                          </span>
-                        </div>
-                      ))}
-                      {hptIntel.brandRadar.suspiciousLookalikes.length > 5 && (
-                        <button
-                          type="button"
-                          aria-expanded={showAllLookalikes}
-                          onClick={() => setShowAllLookalikes((v) => !v)}
-                          className="mt-1 rounded border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
-                        >
-                          {showAllLookalikes
-                            ? 'Thu gọn'
-                            : `+${hptIntel.brandRadar.suspiciousLookalikes.length - 5} miền khác`}
-                        </button>
-                      )}
-                    </div>
-                  ) : hptIntel.brandRadar.partial ? (
-                    <p className="text-amber-300">
-                      {hptIntel.brandRadar.primaryOk === false
-                        ? `Chưa đủ dữ liệu để kết luận: truy vấn chính hpt.vn trên crt.sh lỗi (${hptIntel.brandRadar.scannedCertCount} bản ghi CT đã đọc). Sẽ thử lại sau 30 phút.`
-                        : `Đã đọc ${hptIntel.brandRadar.scannedCertCount} bản ghi CT${hptIntel.brandRadar.queriesOk != null ? ` từ ${hptIntel.brandRadar.queriesOk}/${hptIntel.brandRadar.queriesTotal} truy vấn crt.sh` : ''}, chưa thấy tên giả mạo. Các truy vấn tìm tên giống hpt.vn còn lại đang lỗi, sẽ thử lại sau 30 phút.`}
-                    </p>
-                  ) : (
-                    <p className="text-emerald-300">
-                      Không phát hiện chứng chỉ TLS giả mạo thương hiệu hpt.vn trong đợt quét ({hptIntel.brandRadar.scannedCertCount} bản ghi CT).
-                    </p>
-                  )}
-
-                  {hptIntel.brandRadar.verifiedAssets.length > 0 && (
-                    <div>
-                      <div className="text-slate-400">
-                        Bề mặt subdomain chính thức đã cấp chứng chỉ ({hptIntel.brandRadar.verifiedAssets.length}):
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1">
-                        {(showAllVerifiedDomains
-                          ? hptIntel.brandRadar.verifiedAssets
-                          : hptIntel.brandRadar.verifiedAssets.slice(0, 10)
-                        ).map((asset) => (
-                          <span
-                            key={asset.domain}
-                            title={asset.issuer ? `CA: ${asset.issuer}${asset.loggedAt ? ` · ${asset.loggedAt}` : ''}` : asset.domain}
-                            className="rounded border border-slate-700/80 bg-slate-800/75 px-1.5 py-0.5 text-xs text-cyan-200"
-                          >
-                            {asset.domain}
-                          </span>
-                        ))}
-                        {hptIntel.brandRadar.verifiedAssets.length > 10 && (
-                          <button
-                            type="button"
-                            aria-expanded={showAllVerifiedDomains}
-                            onClick={() => setShowAllVerifiedDomains((v) => !v)}
-                            className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
-                          >
-                            {showAllVerifiedDomains
-                              ? 'Thu gọn'
-                              : `+${hptIntel.brandRadar.verifiedAssets.length - 10} miền khác`}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </details>
-            )}
 
           {hptIntel?.publicProcurement &&
             (Boolean(hptIntel.publicProcurement.muasamcongStats) ||
@@ -626,7 +496,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
         </div>
 
         <div role="group" aria-label="Lọc theo sắc thái" className="flex flex-wrap items-center gap-1">
-          <span className="mr-1 text-xs text-slate-400">Sắc thái</span>
+          <span className="mr-1 text-xs text-slate-400">Đánh giá tin</span>
           {(
             [
               { id: null, label: 'Tất cả', count: hptIntel?.items.length ?? 0, on: 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200' },
@@ -705,6 +575,7 @@ const HptCorporateTab = memo(function HptCorporateTab({
           </div>
         ) : (
           <>
+            <FeedHeading tone="hpt" title="Tin về HPT" count={filteredHptItems.length} />
             {filteredHptItems.slice(0, visibleLimit).map((item, index, shown) => {
               const dayKey = dayKeyOfItem(item);
               const newDay = startsNewDay(shown, index, dayKeyOfItem);

@@ -15,7 +15,7 @@ export function CryptoDerivativesSection({
           <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
             <span className="inline-flex items-center gap-1 font-semibold text-cyan-300">
               <Coins size={13} weight="duotone" />
-              THANH KHOẢN STABLECOIN TOÀN CẦU (DEFILLAMA)
+              Thanh khoản stablecoin toàn cầu (DEFILLAMA)
               {retained && <span className="text-amber-300">· lưu tạm</span>}
             </span>
             <span className="font-bold text-slate-100 tabular-nums">
@@ -63,23 +63,23 @@ export function CryptoDerivativesSection({
 
       {contracts.length > 0 && (
         <div className="overflow-x-auto rounded-md border border-slate-800">
-          <div className="flex items-center justify-between bg-slate-900/90 px-2.5 py-1.5 font-mono text-xs text-slate-300">
+          <div className="flex items-center justify-between px-2.5 py-1.5 font-mono text-xs text-slate-300">
             <span className="inline-flex items-center gap-1 font-semibold text-slate-200">
               <Flame size={12} weight="duotone" className="text-amber-400" />
-              Phái sinh Perpetual (Binance USDⓈ-M)
+              Hợp đồng tương lai không kỳ hạn (Binance)
             </span>
-            <span className="text-slate-400">Phí funding · Vị thế mở · Long/Short</span>
+            <span className="text-slate-400">Phí giữ lệnh · Vị thế mở · Tỷ lệ mua/bán</span>
           </div>
           <table className="w-full text-left font-mono text-xs">
-            <thead className="border-t border-slate-800 bg-slate-900/75 text-xs text-slate-400">
+            <thead className="border-t border-slate-800 text-xs text-slate-400">
               <tr>
                 <th className="px-2 py-1 font-medium">HĐ</th>
                 <th className="px-1.5 py-1 text-right font-medium">Mức trả/nhận 8h</th>
                 <th className="px-1.5 py-1 text-right font-medium">Giá trị vị thế mở</th>
-                <th className="px-2 py-1 text-right font-medium">Long/Short</th>
+                <th className="px-2 py-1 text-right font-medium">Mua/Bán</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/75 bg-slate-900/35">
+            <tbody className="divide-y divide-slate-800/75">
               {contracts.map((c) => {
                 const overheatedLong = c.fundingAnnualizedPct >= 25;
                 const negativeFunding = c.fundingRate8hPct < 0;
@@ -111,7 +111,7 @@ export function CryptoDerivativesSection({
                     </td>
                     <td className="px-2 py-1.5 text-right text-slate-300 tabular-nums">
                       {c.longShortAccountRatio !== undefined
-                        ? `${c.longShortAccountRatio.toFixed(2)}x${c.longAccountPct !== undefined ? ` (${c.longAccountPct}% L)` : ''}`
+                        ? `${c.longShortAccountRatio.toFixed(2)}x${c.longAccountPct !== undefined ? ` (${c.longAccountPct}% mua)` : ''}`
                         : '-'}
                     </td>
                   </tr>

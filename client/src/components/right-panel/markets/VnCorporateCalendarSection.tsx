@@ -52,7 +52,7 @@ export const VnCorporateCalendarSection = memo(function VnCorporateCalendarSecti
         <div className="flex items-center gap-1.5">
           <CalendarCheck size={15} weight="duotone" className="shrink-0 text-amber-400" aria-hidden="true" />
           <h3 className="font-mono text-xs font-bold tracking-wider text-slate-100">
-            LỊCH CHỐT QUYỀN CỔ TỨC (GDKHQ) &amp; GIAO DỊCH NỘI BỘ (169 MÃ &amp; HPT)
+            Lịch chốt quyền cổ tức (GDKHQ) &amp; giao dịch nội bộ (169 mã &amp; HPT)
           </h3>
         </div>
 

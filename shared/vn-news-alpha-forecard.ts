@@ -57,25 +57,25 @@ export const VN_SECTOR_LABELS_VI: Record<VnSectorId, string> = {
   steel_materials: 'Thép & VLXD',
   oil_gas: 'Dầu khí & Hóa chất',
   power_utilities: 'Điện & Tiện ích',
-  ports_logistics: 'Cảng biển & Logistics',
+  ports_logistics: 'Vận tải & Logistics',
   tech_telecom: 'Công nghệ & Viễn thông',
   retail_consumer: 'Bán lẻ & Tiêu dùng',
   export_agri: 'Xuất khẩu & Nông thủy sản',
 };
 
 export const NEWS_FLOW_REGIME_LABELS_VI: Record<NewsFlowRegime, string> = {
-  confirmed_catalyst: 'TIN TỐT · TIỀN LỚN XÁC NHẬN',
-  contrarian_absorption: 'TIN XẤU · HẤP THỤ NGƯỢC DÒNG',
-  news_exhaustion: 'BẪY HƯNG PHẤN · KÉO XẢ',
-  stealth_squeeze: 'IM LẶNG TIN TỨC · GOM NGẦM',
+  confirmed_catalyst: 'TIN TÍCH CỰC · DÒNG TIỀN ỦNG HỘ',
+  contrarian_absorption: 'TIN TIÊU CỰC · GIÁ VÀ DÒNG TIỀN VẪN VỮNG',
+  news_exhaustion: 'COI CHỪNG TĂNG GIẢ',
+  stealth_squeeze: 'TIỀN VÀO MẠNH · CHƯA CÓ NHIỀU TIN',
 };
 
 export const MARKET_ALPHA_STANCE_LABELS_VI: Record<VnMarketAlphaStance, string> = {
-  bullish_confirmed: 'ĐỒNG THUẬN TĂNG · DÒNG TIỀN XÁC NHẬN',
-  absorption_accumulate: 'HẤP THỤ TIN XẤU · TÍCH LŨY NGƯỢC DÒNG',
-  exhaustion_trap: 'CẢNH BÁO BẪY HƯNG PHẤN · KÉO XẢ',
-  defensive_distribution: 'PHÒNG THỦ · ÁP LỰC PHÂN PHỐI',
-  neutral: 'TRUNG TÍNH · PHÂN HÓA CHỌN LỌC',
+  bullish_confirmed: 'DÒNG TIỀN NGẮN HẠN TÍCH CỰC',
+  absorption_accumulate: 'TIN XẤU · VẪN CÓ NGƯỜI MUA',
+  exhaustion_trap: 'COI CHỪNG TĂNG GIẢ',
+  defensive_distribution: 'TIÊU CỰC · ÁP LỰC BÁN',
+  neutral: 'TRUNG TÍNH',
 };
 
 /** Official HOSE VN30 index constituents fallback when `markets.vn30` is omitted in partial snapshots. */
@@ -214,6 +214,8 @@ function normalizeArticles(
     if (item.url && seenUrls.has(item.url)) continue;
     const combinedText = `${item.title ?? ''} ${item.titleVi ?? ''}`.trim();
     if (!combinedText) continue;
+    // Daily gold price lists name SJC / PNJ / DOJI as shops; they say nothing about the PNJ share.
+    if (/giá vàng/iu.test(combinedText) && !/cổ phiếu/iu.test(combinedText)) continue;
 
     const tickers =
       item.tickers && item.tickers.length > 0
@@ -334,7 +336,7 @@ export function classifyNewsFlowRegime(params: ClassifyRegimeParams): NewsFlowRe
     vn30f1mBasisPts,
   } = params;
 
-  // 1. News Exhaustion ('BẪY HƯNG PHẤN · KÉO XẢ'):
+  // 1. News Exhaustion ('COI CHỪNG TĂNG GIẢ'):
   // Elevated buzz (mentionZScore >= 1.2 or mentionCount24h >= 3 with netSentiment >= +0.15 or 'peaking' lifecycle)
   // YET weak/distributing order flow (activeBuyPct <= 46.5 or foreignNetBillionVnd <= -20 or VN30F1M basisPts <= -6 for VN30 large-caps).
   const hasElevatedBuzz =
@@ -355,7 +357,7 @@ export function classifyNewsFlowRegime(params: ClassifyRegimeParams): NewsFlowRe
     return 'news_exhaustion';
   }
 
-  // 2. Contrarian Absorption ('TIN XẤU · HẤP THỤ NGƯỢC DÒNG'):
+  // 2. Contrarian Absorption ('TIN TIÊU CỰC · GIÁ VÀ DÒNG TIỀN VẪN VỮNG'):
   // netSentiment <= -0.15 AND resilient accumulation ((activeBuyPct >= 52 && foreignNetBillionVnd >= 0) or foreignNetBillionVnd >= 15 or changePct > 0.3).
   const hasNegativeSentiment = netSentiment <= -0.15;
   const hasResilientAccumulation =
@@ -367,7 +369,7 @@ export function classifyNewsFlowRegime(params: ClassifyRegimeParams): NewsFlowRe
     return 'contrarian_absorption';
   }
 
-  // 3. Confirmed Catalyst ('TIN TỐT · TIỀN LỚN XÁC NHẬN'):
+  // 3. Confirmed Catalyst ('TIN TÍCH CỰC · DÒNG TIỀN ỦNG HỘ'):
   // netSentiment >= +0.15 (or positive filing/tender) AND supportive order flow (activeBuyPct >= 53 or foreignNetBillionVnd > 0 or flowScore >= 58).
   const hasPositiveCatalyst = netSentiment >= 0.15 || hasPositiveFilingOrTender;
   const hasSupportiveFlow =
@@ -379,7 +381,7 @@ export function classifyNewsFlowRegime(params: ClassifyRegimeParams): NewsFlowRe
     return 'confirmed_catalyst';
   }
 
-  // 4. Stealth Squeeze ('IM LẶNG TIN TỨC · GOM NGẦM'):
+  // 4. Stealth Squeeze ('TIỀN VÀO MẠNH · CHƯA CÓ NHIỀU TIN'):
   // mentionCount24h <= 1 AND strong institutional flow (flowScore >= 65 or (activeBuyPct >= 58 && foreignNetBillionVnd > 5)).
   const isQuietNews = mentionCount24h <= 1;
   const hasStrongInstitutionalFlow =
@@ -445,7 +447,7 @@ function computeWeightedSentiment(articles: readonly NormalizedSignalArticle[]):
 
 function formatSignedContractsVi(count: number): string {
   const abs = Math.abs(Math.round(count)).toLocaleString('en-US');
-  return `${count > 0 ? '+' : count < 0 ? '-' : ''}${abs} HĐ`;
+  return `${count > 0 ? '+' : count < 0 ? '-' : ''}${abs} hợp đồng`;
 }
 
 function buildDerivativesNote(contract: VnDerivativeContract | undefined): string {
@@ -454,20 +456,19 @@ function buildDerivativesNote(contract: VnDerivativeContract | undefined): strin
   }
   const parts: string[] = [contract.alias];
   if (typeof contract.basisPts === 'number' && Number.isFinite(contract.basisPts)) {
-    const sign = contract.basisPts > 0 ? '+' : '';
     const pctPart =
       typeof contract.basisPct === 'number' && Number.isFinite(contract.basisPct)
         ? ` (${contract.basisPct > 0 ? '+' : ''}${contract.basisPct.toFixed(2)}%)`
         : '';
     parts.push(
-      `${contract.basisPts >= 0 ? 'basis' : 'chiết khấu'} ${sign}${contract.basisPts.toFixed(2)} đ${pctPart}`,
+      `${contract.basisPts >= 0 ? 'cao hơn' : 'thấp hơn'} VN30 ${Math.abs(contract.basisPts).toFixed(2)} điểm${pctPart}`,
     );
   } else if (typeof contract.matchedPrice === 'number' && Number.isFinite(contract.matchedPrice)) {
     parts.push(`${contract.matchedPrice.toFixed(1)} đ`);
   }
 
   if (typeof contract.foreignNetContracts === 'number' && Number.isFinite(contract.foreignNetContracts)) {
-    parts.push(`Ngoại ${formatSignedContractsVi(contract.foreignNetContracts)}`);
+    parts.push(`Khối ngoại ${formatSignedContractsVi(contract.foreignNetContracts)}`);
   }
 
   if (typeof contract.daysToExpiry === 'number' && Number.isFinite(contract.daysToExpiry) && contract.daysToExpiry <= 3) {

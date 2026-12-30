@@ -517,6 +517,11 @@ function readXmlLink(rawLink: unknown): string {
   return '';
 }
 
+// One Công báo entry lists a whole gazette issue. A new document starts at "; <type> số <code> <Capitalised title>";
+// an amendment history ("; Nghị định số X ngày …") continues in lowercase and stays with its document.
+const CONG_BAO_NEXT_DOC_RE =
+  /;\s+(?=(?:Nghị định|Nghị quyết|Quyết định|Thông tư liên tịch|Thông tư|Luật|Lệnh|Pháp lệnh|Chỉ thị)\s+số\s+\S+\s+\p{Lu})/u;
+
 export function parseCongBaoOrLegalRss(
   xml: string,
   sourceName: string,
@@ -539,9 +544,15 @@ export function parseCongBaoOrLegalRss(
     sourceName.startsWith('Báo Đấu Thầu') ||
     sourceName.startsWith('Báo Công Thương');
 
-  for (const entry of entries.slice(0, maxItems)) {
+  const documents = entries.slice(0, maxItems).flatMap((entry: any) => {
     const rawTitle = readXmlText(entry?.title);
     const rawDesc = readXmlText(entry?.description ?? entry?.summary);
+    const parts =
+      !rawTitle && sourceName.startsWith('Công báo') ? rawDesc.split(CONG_BAO_NEXT_DOC_RE) : [rawDesc];
+    return parts.map((desc: string, part: number) => ({ entry, rawTitle, rawDesc: desc, part }));
+  });
+
+  for (const { entry, rawTitle, rawDesc, part } of documents) {
 
     // Crucial: Công báo điện tử Chính phủ leaves <title></title> empty and puts full text in <description>!
     let title = cleanLegalNodeSubtitle(rawTitle || rawDesc);
@@ -572,7 +583,7 @@ export function parseCongBaoOrLegalRss(
     const legalRelations = extractVietnameseLegalRelations(combinedText, classified.docCode);
 
     out.push({
-      id: `legal:${sourceName}:${url}`,
+      id: `legal:${sourceName}:${url}${part ? `#${part}` : ''}`,
       title,
       docCode: classified.docCode,
       docType: classified.docType,

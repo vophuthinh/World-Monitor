@@ -94,6 +94,15 @@ export function techBadgeStyle(item: TechCyberItem): string {
   return TAG.cyan;
 }
 
+export const LEVEL_LABEL_VI: Record<CiiBand | PostureLevel, string> = {
+  CRITICAL: 'NGUY CẤP',
+  HIGH: 'CAO',
+  ELEVATED: 'TĂNG CAO',
+  MODERATE: 'VỪA',
+  LOW: 'THẤP',
+  NORMAL: 'BÌNH THƯỜNG',
+};
+
 export const POSTURE_BADGE: Record<PostureLevel, string> = {
   CRITICAL: 'border-rose-500/55 bg-rose-500/20 text-rose-200',
   ELEVATED: 'border-amber-500/50 bg-amber-500/18 text-amber-200',
@@ -110,7 +119,7 @@ export const CII_BAND_STYLE: Record<CiiBand, { badge: string; bar: string }> = {
 
 /** One four-step scale for every 0-100 score, same cut points as the AI bubble meter. */
 export function probabilityTone(pct: number): { bar: string; text: string; word: string } {
-  if (pct >= 80) return { bar: '#ef4444', text: 'text-rose-300', word: 'cực đoan' };
+  if (pct >= 80) return { bar: '#ef4444', text: 'text-rose-300', word: 'rất cao' };
   if (pct >= 60) return { bar: '#f97316', text: 'text-orange-300', word: 'cao' };
   if (pct >= 30) return { bar: '#fbbf24', text: 'text-amber-300', word: 'vừa' };
   return { bar: '#22c55e', text: 'text-emerald-300', word: 'thấp' };
@@ -118,7 +127,7 @@ export function probabilityTone(pct: number): { bar: string; text: string; word:
 
 
 export const INTEL_TOPIC_TABS: ReadonlyArray<{ id: IntelTopicId | 'c2_ioc'; label: string }> = [
-  { id: 'cyber', label: 'Cyber Threats' },
+  { id: 'cyber', label: 'Tấn công mạng' },
   { id: 'c2_ioc', label: 'Máy chủ độc hại & nhóm tấn công' },
   { id: 'maritime', label: 'Hàng hải' },
   { id: 'nuclear', label: 'Hạt nhân' },
@@ -248,7 +257,7 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
             deltaCompass >= 0 ? 'text-emerald-300' : 'text-rose-300'
           }`}
         >
-          Khẩu vị {deltaCompass >= 0 ? '+' : ''}
+          Chịu rủi ro {deltaCompass >= 0 ? '+' : ''}
           {deltaCompass}đ ({first.date.slice(5)} → {latest.date.slice(5)})
         </span>
       </div>
@@ -287,7 +296,7 @@ export function RegimeHistoryTimelineChart({ history }: { history: readonly Regi
       </svg>
       <div className="mt-0.5 flex items-center justify-between text-xs text-slate-400 tabular-nums">
         <span className="flex items-center gap-2">
-          <span className="text-emerald-300">━ Khẩu vị rủi ro ({latest.compassScore})</span>
+          <span className="text-emerald-300">━ Mức chịu rủi ro ({latest.compassScore})</span>
           {latest.vnMacroScore !== undefined && (
             <span className="text-sky-300">┄ Vĩ mô VN ({latest.vnMacroScore})</span>
           )}

@@ -41,14 +41,14 @@ export function buildTrendSignal(
   const aboveMa50 = quote.ma50 !== undefined ? quote.price >= quote.ma50 : aboveMa200;
   const rsiText = quote.rsi14 !== undefined ? ` · RSI ${quote.rsi14.toFixed(0)}` : '';
 
-  let badge = 'TRÊN MA200 · UPTREND';
+  let badge = 'TRÊN MA200 · XU HƯỚNG TĂNG';
   let tone: LeadingCompassSignal['tone'] = 'bullish';
 
   if (!aboveMa200) {
-    badge = quote.rsi14 !== undefined && quote.rsi14 <= 32 ? 'DƯỚI MA200 · QUÁ BÁN' : 'GÃY MA200 · PHÒNG THỦ';
+    badge = quote.rsi14 !== undefined && quote.rsi14 <= 32 ? 'DƯỚI MA200 · QUÁ BÁN' : 'DƯỚI MA200 · XU HƯỚNG GIẢM';
     tone = 'bearish';
   } else if (!aboveMa50) {
-    badge = 'CHỈNH NGẮN TRÊN MA200';
+    badge = 'DƯỚI MA50 · TRÊN MA200';
     tone = 'neutral';
   } else if (quote.rsi14 !== undefined && quote.rsi14 >= 74) {
     badge = 'TRÊN MA200 · QUÁ MUA';
@@ -207,8 +207,8 @@ export function collectCompassFactorSignals(
           : delta4w >= 30
             ? 'BƠM RÒNG MẠNH'
             : delta4w <= -60
-              ? 'HÚT THANH KHOẢN'
-              : 'THANH KHOẢN ỔN ĐỊNH',
+              ? 'HÚT RÒNG'
+              : 'ĐI NGANG',
       tone:
         delta4w === undefined
           ? 'neutral'
@@ -230,7 +230,7 @@ export function collectCompassFactorSignals(
       category: 'liquidity',
       valueDisplay: `${val >= 0 ? '+' : ''}${val.toFixed(2)}%`,
       subtext: val >= 0 ? 'Bơm thanh khoản vào hệ thống' : 'Thanh khoản thu hẹp',
-      signalBadge: val >= 3.5 ? 'BƠM TIỀN MẠNH' : val >= 0 ? 'MỞ RỘNG NHẸ' : 'THẮT CHẶT',
+      signalBadge: val >= 3.5 ? 'CUNG TIỀN TĂNG MẠNH' : val >= 0 ? 'CUNG TIỀN TĂNG NHẸ' : 'CUNG TIỀN THU HẸP',
       tone: val >= 3.5 ? 'bullish' : val >= 0 ? 'neutral' : 'bearish',
     });
   }
@@ -255,7 +255,7 @@ export function collectCompassFactorSignals(
             ? `Bảng CĐKT Fed: ${walcl.value >= 0 ? '+' : ''}${walcl.value.toFixed(1)}% YoY`
             : '< 0 là vốn dồi dào, dễ vay',
       signalBadge:
-        val < 0 && (!stlfsi || stlfsi.value < 0.35) ? 'VỐN NỚI LỎNG' : 'CĂNG THANH KHOẢN',
+        val < 0 && (!stlfsi || stlfsi.value < 0.35) ? 'ĐIỀU KIỆN TÀI CHÍNH NỚI LỎNG' : 'ĐIỀU KIỆN TÀI CHÍNH THẮT CHẶT',
       tone: val <= -0.15 && (!stlfsi || stlfsi.value < 0.25) ? 'bullish' : val <= 0.05 ? 'neutral' : 'bearish',
     });
   }
@@ -273,16 +273,16 @@ export function collectCompassFactorSignals(
 
     signals.push({
       id: 'polymarket-fed',
-      label: 'Kỳ vọng hàm ý Fed (Polymarket)',
+      label: 'Kỳ vọng lãi suất Fed (Polymarket)',
       category: 'liquidity',
       valueDisplay: polyMacro.fedActionLabel,
-      subtext: `Vol $${(polyMacro.fedVolumeUsd / 1_000_000).toFixed(1)}M · Giá hợp đồng FOMC (thị trường)`,
+      subtext: `Khối lượng giao dịch: ${(polyMacro.fedVolumeUsd / 1_000_000).toFixed(1)} triệu USD`,
       signalBadge:
         polyMacro.bias === 'dovish_cut'
-          ? 'CƯỢC HẠ LÃI · BỒ CÂU'
+          ? 'KỲ VỌNG GIẢM LÃI SUẤT'
           : polyMacro.bias === 'hawkish_hike'
-            ? 'CƯỢC TĂNG LÃI · DIỀU HÂU'
-            : 'GIỮ NGUYÊN LÃI SUẤT',
+            ? 'KỲ VỌNG TĂNG LÃI SUẤT'
+            : 'KỲ VỌNG GIỮ NGUYÊN LÃI SUẤT',
       tone:
         polyMacro.bias === 'dovish_cut'
           ? 'bullish'
@@ -309,7 +309,7 @@ export function collectCompassFactorSignals(
         sloos !== undefined
           ? `NH siết vay DN (SLOOS): ${sloos.value >= 0 ? '+' : ''}${sloos.value.toFixed(1)}%`
           : 'Đo rủi ro vỡ nợ trái phiếu DN',
-      signalBadge: val < 4.0 ? 'TÍN DỤNG AN TOÀN' : val < 4.8 ? 'THEO DÕI' : 'THÁO CHẠY RỦI RO',
+      signalBadge: val < 4.0 ? 'CHÊNH LỆCH THẤP' : val < 4.8 ? 'CẦN THEO DÕI' : 'CHÊNH LỆCH CAO',
       tone: val < 4.0 ? 'bullish' : val < 4.8 ? 'neutral' : 'bearish',
     });
   }
@@ -332,7 +332,7 @@ export function collectCompassFactorSignals(
       category: 'credit_rates',
       valueDisplay: `${val >= 0 ? '+' : ''}${val.toFixed(2)}%`,
       subtext: val >= 2.3 ? 'Kìm P/E đắt & ngành nợ vay cao' : 'Hỗ trợ Vàng & Cổ phiếu Tech',
-      signalBadge: val >= 2.3 ? 'LÃI THỰC CAO' : val <= 1.5 ? 'HỖ TRỢ ĐỊNH GIÁ' : 'TRUNG TÍNH',
+      signalBadge: val >= 2.3 ? 'LÃI SUẤT THỰC CAO' : val <= 1.5 ? 'LÃI SUẤT THỰC THẤP' : 'TRUNG TÍNH',
       tone: val >= 2.4 ? 'bearish' : val <= 1.5 ? 'bullish' : 'neutral',
     });
   }
@@ -350,7 +350,7 @@ export function collectCompassFactorSignals(
       category: 'cycle_tech',
       valueDisplay: `${ratio.toFixed(2)}x`,
       subtext: `So TB 50 phiên: ${vsAvgPct >= 0 ? '+' : ''}${vsAvgPct.toFixed(1)}%`,
-      signalBadge: vsAvgPct >= 2 ? 'CẦU SẢN XUẤT TỐT' : vsAvgPct <= -2 ? 'THIÊN VỀ TRÚ ẨN' : 'TRUNG TÍNH',
+      signalBadge: vsAvgPct >= 2 ? 'TỶ LỆ TĂNG' : vsAvgPct <= -2 ? 'TỶ LỆ GIẢM' : 'ĐI NGANG',
       tone: vsAvgPct >= 2 ? 'bullish' : vsAvgPct <= -2 ? 'bearish' : 'neutral',
     });
   }
@@ -371,17 +371,15 @@ export function collectCompassFactorSignals(
 
     signals.push({
       id: 'sox',
-      label: 'Chu kỳ Bán dẫn AI (SOX)',
+      label: 'Chỉ số bán dẫn SOX',
       category: 'cycle_tech',
       valueDisplay: `${Math.round(sox.price).toLocaleString('en-US')}`,
       subtext: hasMa200
         ? `MA200: ${Math.round(sox.ma200!).toLocaleString('en-US')} · 24h ${changeText}`
         : `24h: ${changeText} · Dẫn dắt CNTT & ĐTử`,
-      signalBadge: aboveSoxMa200
-        ? 'CHU KỲ AI MẠNH'
-        : hasMa200
-          ? 'DƯỚI MA200 · ĐIỀU CHỈNH'
-          : 'NHỊP ĐIỀU CHỈNH',
+      signalBadge: hasMa200
+        ? aboveSoxMa200 ? 'TRÊN MA200' : 'DƯỚI MA200'
+        : aboveSoxMa200 ? 'TĂNG TRONG 24H' : 'GIẢM TRONG 24H',
       tone: aboveSoxMa200 ? 'bullish' : hasMa200 ? 'bearish' : 'neutral',
     });
   }
@@ -447,7 +445,7 @@ export function collectCompassFactorSignals(
       category: 'recession_watch',
       valueDisplay: `${val >= 0 ? '+' : ''}${val.toFixed(1)}%`,
       subtext: 'Đi trước chu kỳ Bất động sản 6–9 tháng',
-      signalBadge: val >= 0 ? 'BĐS PHỤC HỒI' : 'BĐS CHỊU ÁP LỰC LÃI',
+      signalBadge: val >= 0 ? 'TĂNG SO CÙNG KỲ' : 'GIẢM SO CÙNG KỲ',
       tone: val >= 1 ? 'bullish' : val >= -4 ? 'neutral' : 'bearish',
     });
   }
@@ -470,8 +468,8 @@ export function collectCompassFactorSignals(
         pe <= 12.0
           ? 'P/E THẤP SO LỊCH SỬ'
           : pe <= 15.2
-            ? 'VÙNG ĐỊNH GIÁ TRUNG BÌNH'
-            : 'ĐỊNH GIÁ CAO',
+            ? 'P/E TRUNG BÌNH'
+            : 'P/E CAO',
       tone: pe <= 12.5 ? 'bullish' : pe <= 15.8 ? 'neutral' : 'bearish',
     });
   }
@@ -492,10 +490,10 @@ export function collectCompassFactorSignals(
       subtext: `ERP ${usErp.erpPct >= 0 ? '+' : ''}${usErp.erpPct.toFixed(2)}% vs US10Y (${us10y.value.toFixed(2)}%)`,
       signalBadge:
         usErp.erpPct >= 1.2
-          ? 'PHỐ WALL HẤP DẪN'
+          ? 'ERP CAO'
           : usErp.erpPct >= 0
-            ? 'ĐỊNH GIÁ TRUNG TÍNH'
-            : 'ERP ÂM · ĐỊNH GIÁ ĐẮT',
+            ? 'ERP THẤP'
+            : 'ERP ÂM',
       tone: usErp.erpPct >= 1.2 ? 'bullish' : usErp.erpPct >= 0 ? 'neutral' : 'bearish',
     });
   }
@@ -513,14 +511,14 @@ export function collectCompassFactorSignals(
       label: 'Độ rộng Nội tại VN30',
       category: 'valuation_breadth',
       valueDisplay: `${breadth.aboveMa50Pct}% >MA50`,
-      subtext: `${breadth.sampleCount} mã · Trên MA200: ${breadth.aboveMa200Pct}%${breadth.medianRsi14 !== undefined ? ` · RSI vị ${breadth.medianRsi14}` : ''
+      subtext: `${breadth.sampleCount} mã · Trên MA200: ${breadth.aboveMa200Pct}%${breadth.medianRsi14 !== undefined ? ` · RSI trung vị ${breadth.medianRsi14}` : ''
         }`,
       signalBadge:
         breadth.aboveMa200Pct >= 60
-          ? 'DÒNG TIỀN LAN TỎA'
+          ? 'ĐỘ RỘNG TÍCH CỰC'
           : breadth.aboveMa50Pct <= 25
             ? 'QUÁ BÁN DIỆN RỘNG'
-            : 'PHÂN HÓA CỔ PHIẾU',
+            : 'PHÂN HÓA',
       tone:
         breadth.aboveMa200Pct >= 60
           ? 'bullish'
@@ -574,7 +572,7 @@ export function collectCompassFactorSignals(
         vixTermRatio >= 1.0
           ? 'BACKWARDATION · BẤT ỔN'
           : vixTermRatio <= 0.91
-            ? 'CONTANGO · ÊM Ả'
+            ? 'ÊM Ả'
             : 'BÌNH THƯỜNG',
       tone:
         vixTermRatio <= 0.91
@@ -599,7 +597,7 @@ export function collectCompassFactorSignals(
       valueDisplay: audJpy.price.toFixed(2),
       subtext: `24h: ${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% · Đo dòng vốn vay Yên`,
       signalBadge:
-        chg <= -1.4 ? 'CẢNH BÁO XẢ CARRY' : chg <= -0.6 ? 'YÊN MẠNH LÊN' : 'CARRY ỔN ĐỊNH',
+        chg <= -1.4 ? 'RỦI RO RÚT VỐN VAY YÊN' : chg <= -0.6 ? 'YÊN TĂNG GIÁ' : 'VỐN VAY YÊN ỔN ĐỊNH',
       tone: chg <= -1.4 ? 'bearish' : chg >= -0.3 ? 'bullish' : 'neutral',
     });
   }
@@ -632,9 +630,9 @@ export function collectCompassFactorSignals(
         }`,
       signalBadge:
         vnUsYieldSpreadBps <= -100 || (pulse.interbankRatePct !== undefined && pulse.interbankRatePct >= VN_MACRO_CALIBRATION.interbankWarnAtPct)
-          ? 'ÁP LỰC HÚT VỐN / TỶ GIÁ'
+          ? 'ÁP LỰC TỶ GIÁ'
           : vnUsYieldSpreadBps >= 0
-            ? 'ĐỆM LÃI SUẤT THUẬN'
+            ? 'CHÊNH LỆCH LÃI SUẤT DƯƠNG'
             : 'CHÊNH LỆCH HẸP',
       tone:
         vnUsYieldSpreadBps <= -100 || (pulse.interbankRatePct !== undefined && pulse.interbankRatePct >= VN_MACRO_CALIBRATION.interbankWarnAtPct)
@@ -698,9 +696,9 @@ export function collectCompassFactorSignals(
       subtext: `Khớp lệnh ${(hose.matchedValueBillionVnd / 1000).toFixed(1)}k tỷ · Tăng ${hose.advances} / Giảm ${hose.declines}`,
       signalBadge:
         fNet >= 200 && advPct >= 52
-          ? 'NGOẠI GOM RÒNG · LAN TỎA'
+          ? 'KHỐI NGOẠI MUA RÒNG · ĐỘ RỘNG TÍCH CỰC'
           : fNet <= -400
-            ? 'KHỐI NGOẠI XẢ RÒNG'
+            ? 'KHỐI NGOẠI BÁN RÒNG'
             : advPct >= 55
               ? 'DÒNG TIỀN NỘI DẪN DẮT'
               : 'DÒNG TIỀN PHÂN HÓA',
@@ -730,10 +728,10 @@ export function collectCompassFactorSignals(
       subtext: `Tổng cung $${stables.totalSupplyBillionUsd.toFixed(1)}B${stables.change7dBillionUsd !== undefined ? ` · 7N ${stables.change7dBillionUsd >= 0 ? '+' : ''}${stables.change7dBillionUsd.toFixed(2)}B$` : ''}`,
       signalBadge:
         chg30 >= 2.5
-          ? 'TIỀN TƯƠI ĐÚC RÒNG'
+          ? 'NGUỒN CUNG TĂNG'
           : chg30 <= -1.5
-            ? 'RÚT VỐN STABLECOIN'
-            : 'CUNG ỔN ĐỊNH',
+            ? 'NGUỒN CUNG GIẢM'
+            : 'NGUỒN CUNG ỔN ĐỊNH',
       tone: chg30 >= 2.0 ? 'bullish' : chg30 <= -1.5 ? 'bearish' : 'neutral',
     });
   }
@@ -811,9 +809,9 @@ export function collectCompassFactorSignals(
         subtext: subParts.join(' · '),
         signalBadge:
           vnLiqScore >= 60
-            ? 'THANH KHOẢN NỘI DỒI DÀO'
+            ? 'THANH KHOẢN DỒI DÀO'
             : vnLiqScore <= 44
-              ? 'LÃI HUY ĐỘNG CĂNG'
+              ? 'THANH KHOẢN CĂNG THẲNG'
               : 'THANH KHOẢN CÂN BẰNG',
         tone: vnLiqScore >= 60 ? 'bullish' : vnLiqScore <= 44 ? 'bearish' : 'neutral',
       });

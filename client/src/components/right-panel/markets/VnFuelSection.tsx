@@ -41,7 +41,7 @@ export function VnFuelSection({ markets }: { markets: MarketSnapshot }) {
         <>
           <div className="overflow-x-auto rounded-md border border-slate-800">
             <table className="w-full text-left font-mono text-xs">
-              <thead className="bg-slate-900/85 text-xs text-slate-400">
+              <thead className="text-xs text-slate-400">
                 <tr>
                   <th className="px-2 py-1.5 font-medium">Mặt hàng</th>
                   <th className="px-2 py-1.5 text-right font-medium">Vùng 1</th>
@@ -49,7 +49,7 @@ export function VnFuelSection({ markets }: { markets: MarketSnapshot }) {
                   <th className="px-2 py-1.5 text-right font-medium">Kỳ ĐH</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/75 bg-slate-900/35">
+              <tbody className="divide-y divide-slate-800/75">
                 {fuels.map((f) => {
                   const chg = f.changeVnd;
                   return (

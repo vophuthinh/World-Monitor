@@ -4,6 +4,14 @@ import type { FlashDirection } from '../../hooks/useMonitorData';
 import { safeHref } from '../../lib/safe-href';
 import { formatCompactUsd, probabilityTone } from './shared';
 
+/** Polymarket serves Fed outcome names in English only. */
+function outcomeVi(label: string): string {
+  const move = /^(\d+)(\+?)\s*bps\s+(increase|decrease)$/i.exec(label.trim());
+  if (move) return `${move[3].toLowerCase() === 'increase' ? 'Tăng' : 'Giảm'} ${Number(move[1]) / 100}%${move[2] ? ' trở lên' : ''}`;
+  if (/^no change$/i.test(label.trim())) return 'Giữ nguyên';
+  return label;
+}
+
 /**
  * One Polymarket question, read top to bottom: the question, what the market currently
  * favours (with its probability), then how much money backs it.
@@ -51,7 +59,7 @@ export function PredictionRow({
       <div className="mt-1.5 flex items-center justify-between gap-3">
         <p className="min-w-0 text-xs text-slate-400">
           {item.outcomeLabel ? 'Thị trường nghiêng về ' : 'Khả năng xảy ra '}
-          <span className="text-sm font-semibold text-slate-100">{item.outcomeLabel ?? 'Có'}</span>
+          <span className="text-sm font-semibold text-slate-100">{item.outcomeLabel ? (translateVi ? outcomeVi(item.outcomeLabel) : item.outcomeLabel) : 'Có'}</span>
         </p>
         <div className="shrink-0 text-right font-mono tabular-nums">
           <div className={`text-xl font-bold leading-none ${tone.text}`}>

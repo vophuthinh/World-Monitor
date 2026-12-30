@@ -540,14 +540,6 @@ function seedFullForecardStore(now = FIXED_NOW): SnapshotStore {
     ],
     sourceCount: 5,
     aiSentimentEnabled: true,
-    brandRadar: {
-      verifiedAssets: [
-        { domain: 'hpt.vn', kind: 'verified_asset', riskScore: 0, reasons: [] },
-      ],
-      suspiciousLookalikes: [],
-      scannedCertCount: 24,
-      updatedAt: now,
-    },
     updatedAt: now,
   };
   store.set('hpt-intel', hptIntel, 3_600_000, 1, now);

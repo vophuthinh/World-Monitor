@@ -2,7 +2,7 @@ import type { NewsItem, TechCyberItem } from '@shared/types';
 import { safeHref } from '../../lib/safe-href';
 import { formatRelativeTime } from './shared';
 
-const PER_TOPIC = 5;
+const PER_TOPIC = 6;
 // "Trong nước" is about what happens in Vietnam, whoever reports it: Vietnamese outlets also carry world news.
 const VIETNAM = new RegExp(
   '(?<![\\p{L}\\p{N}])(việt nam|vietnam|hà nội|hanoi|tp\\.?\\s?hcm|hồ chí minh|sài gòn|đà nẵng|hải phòng|cần thơ|huế|quảng ninh|thanh hóa|nghệ an|đồng nai|bình dương|khánh hòa|nha trang|lâm đồng|đà lạt|phú quốc)(?![\\p{L}\\p{N}])',
@@ -47,7 +47,7 @@ export function TopicNewsSection({ news, techItems, skipIds, translateVi }: {
       {topics.map((topic) => (
         <div key={topic.label} className="min-w-0 rounded-lg border border-slate-800 bg-[#0a1220] px-4 pt-3 pb-1">
           <div className="border-b border-slate-800">
-            <h2 className="-mb-px inline-block border-b-2 border-cyan-400 pb-1.5 text-[15px] font-bold text-slate-100">{topic.label}</h2>
+            <h2 className="sec-title flex items-center gap-1.5 pb-1.5 text-[15px] font-bold text-slate-100">{topic.label}</h2>
           </div>
           <ul>
             {topic.items.map((n) => (

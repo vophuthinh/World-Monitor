@@ -505,7 +505,7 @@ export function buildVietnamCyberForecard(
       driversVi:
         drivers[def.id].length > 0
           ? drivers[def.id].slice(0, 3)
-          : ['Không ghi nhận chiến dịch APT, BGP hijack hay lừa đảo .vn đột biến'],
+          : ['Không ghi nhận chiến dịch APT, chiếm đường mạng hay lừa đảo .vn đột biến'],
       matchedActors: [...actorsBySector[def.id]],
     };
   });

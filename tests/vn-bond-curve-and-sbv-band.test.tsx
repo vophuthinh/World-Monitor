@@ -164,8 +164,8 @@ describe('Task 3 (Pillar 4.2): Vietnam G-Bond Yield Curve & SBV ±5% FX Band', (
       root.render(<VnYieldCurveAndSbvBandSection yieldCurve={curve} sbvBand={band} />);
     });
 
-    expect(container.textContent).toContain('LÃI SUẤT TRÁI PHIẾU CHÍNH PHỦ');
-    expect(container.textContent).toContain('TRẦN TỶ GIÁ TRUNG TÂM NHNN');
+    expect(container.textContent).toContain('Lãi suất trái phiếu chính phủ');
+    expect(container.textContent).toContain('Trần tỷ giá trung tâm NHNN');
     expect(container.textContent).toContain('25.725');
     expect(container.textContent).toContain('27.011');
     const svg = container.querySelector('svg[aria-label*="Đường cong lợi suất trái phiếu Chính phủ Việt Nam"]');

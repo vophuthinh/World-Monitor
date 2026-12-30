@@ -317,6 +317,26 @@ export function parseVietnameseMonthsPhrase(phrase: string): number {
   return 0;
 }
 
+const VN_MONTH_WORDS = ['một', 'hai', 'ba', 'tư', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười', 'mười một', 'mười hai'];
+
+/** "11" or "Mười Một" -> 11; 0 when unknown. */
+function parseVietnameseMonthNumber(raw: string): number {
+  return Number(raw) || VN_MONTH_WORDS.indexOf(raw.toLowerCase().replace(/\s+/g, ' ')) + 1;
+}
+
+/** A January post reports December of the year before. */
+function statYearOfMonth(month: number, explicitYear: string | undefined, postDate: string | undefined): number | undefined {
+  if (explicitYear) return Number(explicitYear);
+  if (!postDate) return undefined;
+  const postYear = Number(postDate.slice(0, 4));
+  return month > Number(postDate.slice(5, 7)) ? postYear - 1 : postYear;
+}
+
+/** NSO follows the national figure with per-province ones ("tăng ở 33 địa phương, riêng tỉnh Sơn La giảm 7,5%"): keep only the text before them. */
+function nationalClause(raw: string | undefined): string {
+  return (raw ?? '').split(/địa\s+phương|tỉnh|thành\s+phố|riêng|trong\s+đó/i)[0];
+}
+
 /**
  * Extracts official NSO/GSO (`nso.gov.vn`) cumulative YTD Average CPI, Core CPI, and cumulative YTD Trade Balance
  * (with Google News RSS fallback) plus Vietcombank commercial USD sell rate — strictly guarded by statistical year
@@ -384,6 +404,8 @@ export function parseVietnamOfficialYtdContext(params: {
         let bestCpiScore = -1;
         let bestTradeMonths = 0;
         let bestIipScore = -1;
+        // Year-on-year CPI by month index (year * 12 + month); posts come newest first, so the first value wins.
+        const monthlyCpi = new Map<number, number>();
 
         for (const post of posts) {
           const postYear = post.date ? Number(post.date.slice(0, 4)) : undefined;
@@ -463,19 +485,31 @@ export function parseVietnamOfficialYtdContext(params: {
             };
           }
 
+          for (const cm of plain.matchAll(
+            /(?:CPI\)?|chỉ\s+số\s+giá\s+tiêu\s+dùng)\s+tháng\s+(1[0-2]|0?[1-9]|mười\s+hai|mười\s+một|mười|chín|tám|bảy|sáu|năm|tư|ba|hai|một)(?![\p{L}\d])(?:\s*(?:\/|năm)\s*(20\d{2}))?([\s\S]{0,260}?)(?:\.\s|$)/giu,
+          )) {
+            const mNum = parseVietnameseMonthNumber(cm[1]);
+            const statYear = statYearOfMonth(mNum, cm[2], post.date);
+            const yoy = nationalClause(cm[3]).match(/(tăng|giảm)\s+([0-9]+[.,][0-9]+)\s*%\s+so\s+với\s+cùng\s+kỳ/i);
+            if (!statYear || !yoy) continue;
+            const value = Number(yoy[2].replace(',', '.')) * (/giảm/i.test(yoy[1]) ? -1 : 1);
+            const idx = statYear * 12 + mNum;
+            if (value > -10 && value < 40 && !monthlyCpi.has(idx)) monthlyCpi.set(idx, value);
+          }
+
           const iipMonthlyMatches = [
             ...plain.matchAll(
-              /chỉ\s+số\s+sản\s+xuất\s+(?:toàn\s+ngành\s+)?công\s+nghiệp(?:\s*\(IIP\))?\s+tháng\s+(1[0-2]|0?[1-9])(?:\s*(?:\/|năm)\s*(20\d{2}))?([\s\S]{0,180}?)(?:\.\s|;|$)/gi,
+              /chỉ\s+số\s+sản\s+xuất\s+(?:toàn\s+ngành\s+)?công\s+nghiệp(?:\s*\(IIP\))?\s+tháng\s+(1[0-2]|0?[1-9]|mười\s+hai|mười\s+một|mười|chín|tám|bảy|sáu|năm|tư|ba|hai|một)(?![\p{L}\d])(?:\s*(?:\/|năm)\s*(20\d{2}))?([\s\S]{0,180}?)(?:\.\s|;|$)/giu,
             ),
           ];
           for (const im of iipMonthlyMatches) {
-            const mNum = Number(im[1]);
-            const statYear = im[2] ? Number(im[2]) : postYear;
+            const mNum = parseVietnameseMonthNumber(im[1]);
+            const statYear = statYearOfMonth(mNum, im[2], post.date);
             if (!statYear || mNum < 1 || mNum > 12) continue;
             const periodLabel = `T${mNum}/${statYear}`;
             if (!isFreshVietnamMonthlyPeriod(periodLabel, ts)) continue;
 
-            const clause = im[3] ?? '';
+            const clause = nationalClause(im[3]);
             const yoyExplicit = clause.match(/(tăng|giảm)\s+([0-9]+[.,][0-9]+)\s*%\s+so\s+với\s+cùng\s+kỳ/i);
             const yoyDirect = !/so\s+với\s+(?:tháng|quý)\s+trước/i.test(clause)
               ? clause.match(/(tăng|giảm)\s+([0-9]+[.,][0-9]+)\s*%/i)
@@ -509,7 +543,7 @@ export function parseVietnamOfficialYtdContext(params: {
             const months = parseVietnameseMonthsPhrase(ic[1]);
             const statYear = ic[2] ? Number(ic[2]) : postYear;
             if (statYear !== targetStatYear || months < 2 || months > maxPublishedMonths) continue;
-            const clause = ic[3] ?? '';
+            const clause = nationalClause(ic[3]);
             const chosen =
               clause.match(/(tăng|giảm)\s+([0-9]+[.,][0-9]+)\s*%\s+so\s+với\s+cùng\s+kỳ/i) ??
               (!/so\s+với\s+(?:tháng|quý)\s+trước/i.test(clause)
@@ -531,6 +565,18 @@ export function parseVietnamOfficialYtdContext(params: {
                 retained: false,
               };
             }
+          }
+        }
+
+        if (monthlyCpi.size > 0) {
+          const latestIdx = Math.max(...monthlyCpi.keys());
+          const month = ((latestIdx - 1) % 12) + 1;
+          const period = `T${month}/${(latestIdx - month) / 12}`;
+          if (isFreshVietnamMonthlyPeriod(period, ts)) {
+            out.monthlyCpiPct = monthlyCpi.get(latestIdx);
+            const previous = monthlyCpi.get(latestIdx - 1);
+            if (previous !== undefined) out.monthlyCpiPrevPct = previous;
+            fieldMeta.monthlyCpiPct = { source: 'Cục Thống kê (NSO)', period, fetchedAt: ts, retained: false };
           }
         }
       }
@@ -767,6 +813,16 @@ export async function fetchVietnamAndGlobalMacroPulse(now: number): Promise<Viet
   }
   delete officialEffective.fieldMeta;
 
+  if (ytdContext.monthlyCpiPct !== undefined) {
+    if (monthIdx(ytdContext.fieldMeta?.monthlyCpiPct?.period) < monthIdx(vnParsed.fieldMeta?.monthlyCpiPct?.period)) {
+      delete ytdContext.monthlyCpiPct;
+      delete ytdContext.monthlyCpiPrevPct;
+      delete ytdContext.fieldMeta?.monthlyCpiPct;
+    } else {
+      delete vnParsed.monthlyCpiPrevPct;
+    }
+  }
+
   const mergedMeta: Partial<Record<VietnamMacroPulseFieldKey, MacroFieldMeta>> = {
     ...(vnParsed.fieldMeta ?? {}),
     ...(overnight
@@ -790,9 +846,6 @@ export async function fetchVietnamAndGlobalMacroPulse(now: number): Promise<Viet
   };
   if (officialEffective.manufacturingPmi !== undefined && officialEffective.manufacturingPmiPrev === undefined) {
     delete combined.manufacturingPmiPrev;
-  }
-  if (officialEffective.monthlyCpiPct !== undefined && officialEffective.monthlyCpiPrevPct === undefined) {
-    delete combined.monthlyCpiPrevPct;
   }
   if (officialEffective.quarterlyGdpPct !== undefined && officialEffective.quarterlyGdpPrevPct === undefined) {
     delete combined.quarterlyGdpPrevPct;

@@ -511,7 +511,7 @@ describe('Task 5B: 72h Corridor & Hazard Escalation Forecard (6 theaters + secon
       );
     });
 
-    expect(container.textContent).toContain('RỦI RO GIÁN ĐOẠN 72 GIỜ · TUYẾN VẬN TẢI & THIÊN TAI');
+    expect(container.textContent).toContain('Rủi ro gián đoạn 72 giờ · Tuyến vận tải & thiên tai');
     expect(container.textContent).toContain('Biển Đông · Luzon – Hoàng Sa – Trường Sa');
     expect(container.textContent).toContain('Thủy văn Hồ chứa EVN & Hàng không Nội địa VN');
 
@@ -593,7 +593,7 @@ describe('Task 5C: CISA KEV Tagging + 7-Day Vietnam Cyber Exploit Forecard & 4-S
     expect(fetchTechCyberIntelligence).toBeTypeOf('function');
   });
 
-  it('ranks Top 5 VN Enterprise Stack CVEs with 1.25x multiplier, scores 4-sector VN cyber weather, and triggers IOC scan in TechCyberTab', async () => {
+  it('ranks Top 5 VN Enterprise Stack CVEs with 1.25x multiplier, scores 4-sector VN cyber weather, and links CVEs to NVD in TechCyberTab', async () => {
     const techCyber: TechCyberSnapshot = {
       updatedAt: FIXED_NOW,
       activeSourceCount: 45,
@@ -786,31 +786,19 @@ describe('Task 5C: CISA KEV Tagging + 7-Day Vietnam Cyber Exploit Forecard & 4-S
       );
     });
 
-    expect(container.textContent).toContain('DỰ BÁO 7 NGÀY · LỖ HỔNG NÀO DỄ BỊ TIN TẶC KHAI THÁC');
+    expect(container.textContent).toContain('Dự báo 7 ngày · Lỗ hổng nào dễ bị tin tặc khai thác');
     expect(/\p{Extended_Pictographic}/u.test(container.textContent ?? '')).toBe(false);
 
     // Switch to 'ai' -> Forecard hidden
     const aiBtn = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('AI & ML'));
     await act(async () => aiBtn!.click());
-    expect(container.textContent).not.toContain('DỰ BÁO 7 NGÀY · LỖ HỔNG NÀO DỄ BỊ TIN TẶC KHAI THÁC');
+    expect(container.textContent).not.toContain('Dự báo 7 ngày · Lỗ hổng nào dễ bị tin tặc khai thác');
 
-    // Switch back to 'all', click CVE-2026-10001 chip inside Forecard -> triggers /api/ioc-lookup & populates IocCyberPanel
+    // Switch back to 'all': the CVE chip links to its NVD record
     const allBtn = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Tất cả'));
     await act(async () => allBtn!.click());
-
-    const forecardCveBtn = container.querySelector<HTMLButtonElement>(
-      '[data-forecard-cve="CVE-2026-10001"]',
-    );
-    expect(forecardCveBtn).not.toBeNull();
-    await act(async () => {
-      forecardCveBtn!.click();
-    });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/api/ioc-lookup?q=CVE-2026-10001'),
-      expect.any(Object),
-    );
-    expect(container.textContent).toContain('Quét IOC / IP / CVE / Tên miền / Gói OSS');
+    const cveLink = container.querySelector<HTMLAnchorElement>('a[data-forecard-cve="CVE-2026-10001"]');
+    expect(cveLink?.href).toBe('https://nvd.nist.gov/vuln/detail/CVE-2026-10001');
   });
 });
 
@@ -985,12 +973,12 @@ describe('Task 5D: Cross-Venue AI Forecast Consensus, Platform Brier Scores & Op
       root.render(
         <>
           <CorridorEscalationForecardSection translateVi={true} />
-          <CyberExploitForecardSection onScanIoc={vi.fn()} translateVi={true} />
+          <CyberExploitForecardSection translateVi={true} />
         </>,
       );
     });
-    expect(container.textContent).toContain('RỦI RO GIÁN ĐOẠN 72 GIỜ · TUYẾN VẬN TẢI & THIÊN TAI');
-    expect(container.textContent).toContain('DỰ BÁO 7 NGÀY · LỖ HỔNG NÀO DỄ BỊ TIN TẶC KHAI THÁC');
+    expect(container.textContent).toContain('Rủi ro gián đoạn 72 giờ · Tuyến vận tải & thiên tai');
+    expect(container.textContent).toContain('Dự báo 7 ngày · Lỗ hổng nào dễ bị tin tặc khai thác');
   });
 
   it('detects de-escalating corridor trajectory and covers Palo Alto / VMware / Cisco / Ivanti / K8s / npm stacks', () => {

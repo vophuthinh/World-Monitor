@@ -6,7 +6,6 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HptCorporateTab from '../client/src/components/right-panel/HptCorporateTab';
-import { IocCyberPanel } from '../client/src/components/right-panel/IocCyberPanel';
 import PolicyLegalTab from '../client/src/components/right-panel/PolicyLegalTab';
 import { createApp } from '../server/app';
 import { CollectorScheduler } from '../server/cache/scheduler';
@@ -18,13 +17,6 @@ import {
   normalizeWorldBankVnIctTenders,
   parseBaoMoiHptSearchHtml,
 } from '../server/collectors/hpt-company-intel';
-import {
-  enrichLookalikeDomainsWithDns,
-  extractCertStreamCandidateRows,
-  fetchHptCtBrandRadar,
-  resetCtBrandRadarCacheForTest,
-  sampleCertStreamCertificates,
-} from '../server/collectors/hpt/ct-radar';
 import {
   ARXIV_CRYPTO_SEC_URL,
   PHISHSTATS_VN_URL,
@@ -42,14 +34,12 @@ import {
   resetIocLookupCacheForTest,
   setCisaKevCatalogCache,
 } from '../server/lib/ioc-scanner';
-import { scoreBrandDomainCandidate } from '../shared/domain-phishing-radar';
 import type { HptCompanyIntelSnapshot, IocLookupResult, PolicyLegalSnapshot } from '../shared/types';
 
 describe('Slice 8 (P2-8): VN Draft Laws, WB VN ICT Tenders + BaoMoi + CertStream/DNS, PhishStats .vn + Multi-Type IOC', () => {
   beforeEach(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     resetPolicySubSourceCacheForTest();
-    resetCtBrandRadarCacheForTest();
     resetIocLookupCacheForTest();
   });
 
@@ -276,154 +266,7 @@ describe('Slice 8 (P2-8): VN Draft Laws, WB VN ICT Tenders + BaoMoi + CertStream
       expect(now - items[1].publishedAt).toBeGreaterThan(72 * 3_600_000);
     });
 
-    it('catches 1-char .vn typosquats (htp.vn, hp1.vn) & Punycode via CertStream sampler, enriches DNS A/MX, and renders DNS badge in HptCorporateTab', async () => {
-      expect(scoreBrandDomainCandidate('htp.vn', 'hpt.vn')?.kind).toBe('suspicious_lookalike');
-      expect(scoreBrandDomainCandidate('hp1.vn', 'hpt.vn')?.kind).toBe('suspicious_lookalike');
-      expect(scoreBrandDomainCandidate('xn--ht-xka.vn', 'hpt.vn')?.kind).toBe('suspicious_lookalike');
-      expect(scoreBrandDomainCandidate('fpt.vn', 'hpt.vn')).toBeNull();
-
-      const extracted = extractCertStreamCandidateRows({
-        message_type: 'certificate_update',
-        data: {
-          leaf_cert: {
-            all_domains: ['htp.vn', 'unrelated-example.org', 'xn--ht-xka.vn'],
-            issuer: { CN: "Let's Encrypt R11" },
-          },
-          seen: 1797498000,
-        },
-      });
-      expect(extracted.length).toBeGreaterThanOrEqual(1);
-
-      const sampled = await sampleCertStreamCertificates({
-        durationMs: 40,
-        createWebSocket: () => {
-          const handlers: Record<string, Array<(ev?: any) => void>> = {};
-          const sock = {
-            addEventListener(type: string, cb: (ev?: any) => void) {
-              (handlers[type] ??= []).push(cb);
-              if (type === 'message') {
-                queueMicrotask(() => {
-                  cb({
-                    data: JSON.stringify({
-                      message_type: 'certificate_update',
-                      data: {
-                        leaf_cert: {
-                          all_domains: ['hp1.vn', 'htp.vn', 'google.com'],
-                          issuer: { O: 'ZeroSSL' },
-                        },
-                        seen: 1797498000,
-                      },
-                    }),
-                  });
-                });
-              }
-            },
-            close() {
-              for (const cb of handlers.close ?? []) cb();
-            },
-          };
-          return sock;
-        },
-      });
-      expect(sampled.some((r) => r.name_value?.includes('hp1.vn'))).toBe(true);
-
-      const enrichedLookalikes = await enrichLookalikeDomainsWithDns(
-        [
-          {
-            domain: 'htp.vn',
-            kind: 'suspicious_lookalike',
-            riskScore: 48,
-            reasons: ['Tên miền .vn sai khác 1 ký tự'],
-          },
-          {
-            domain: 'hp1.vn',
-            kind: 'suspicious_lookalike',
-            riskScore: 48,
-            reasons: ['Tên miền .vn sai khác 1 ký tự'],
-          },
-        ],
-        {
-          resolver: {
-            resolve4: async (host: string) => (host === 'htp.vn' ? ['103.28.36.15'] : []),
-            resolveMx: async () => [],
-          },
-        },
-      );
-      expect(enrichedLookalikes[0]).toMatchObject({
-        domain: 'htp.vn',
-        dnsActive: true,
-        resolvedIp: '103.28.36.15',
-      });
-      expect(enrichedLookalikes[1]).toMatchObject({
-        domain: 'hp1.vn',
-        dnsActive: false,
-      });
-
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async () =>
-          new Response(JSON.stringify([{ name_value: 'hsoc.hpt.vn' }]), { status: 200 }),
-        ),
-      );
-      const radar = await fetchHptCtBrandRadar(1_797_500_000_000, undefined, {
-        createWebSocket: () => ({
-          addEventListener(type: string, cb: (ev?: any) => void) {
-            if (type === 'message') {
-              queueMicrotask(() =>
-                cb({
-                  data: JSON.stringify({
-                    message_type: 'certificate_update',
-                    data: { leaf_cert: { all_domains: ['htp.vn'] } },
-                  }),
-                }),
-              );
-            }
-          },
-          close() {},
-        }),
-        sampleDurationMs: 25,
-        dnsResolver: {
-          resolve4: async (host: string) => (host === 'htp.vn' ? ['103.28.36.15'] : []),
-          resolveMx: async () => [],
-        },
-      });
-      expect(radar?.suspiciousLookalikes.find((d) => d.domain === 'htp.vn')).toMatchObject({
-        dnsActive: true,
-        resolvedIp: '103.28.36.15',
-      });
-
-      const snapshot: HptCompanyIntelSnapshot = {
-        stock: null,
-        items: [],
-        sourceCount: 1,
-        aiSentimentEnabled: false,
-        brandRadar: {
-          verifiedAssets: [],
-          suspiciousLookalikes: enrichedLookalikes,
-          scannedCertCount: 10,
-          updatedAt: Date.now(),
-        },
-        updatedAt: Date.now(),
-      };
-      const container = document.createElement('div');
-      const root = createRoot(container);
-      try {
-        await act(async () =>
-          root.render(
-            <HptCorporateTab
-              hptIntel={snapshot}
-              sentimentStats={{ pos: 0, neg: 0, neu: 0, total: 0 }}
-            />,
-          ),
-        );
-        expect(container.textContent).toContain('DNS Hoạt động');
-        expect(container.textContent).toContain('103.28.36.15');
-        expect(container.textContent).toContain('Chưa trỏ IP');
-      } finally {
-        await act(async () => root.unmount());
-      }
-    });
-  });
+ });
 
   describe('C. PhishStats .vn, arXiv cs.CR, and Multi-Type /api/ioc-lookup (CVE KEV, Domain/URL, OSV.dev/deps.dev Packages)', () => {
     it('normalizes PhishStats .vn alerts with defanged URLs, fetches arXiv cs.CR, and retains vnPhishingAlerts on outage', async () => {
@@ -663,92 +506,7 @@ describe('Slice 8 (P2-8): VN Draft Laws, WB VN ICT Tenders + BaoMoi + CertStream
       });
     });
 
-    it('renders CISA KEV badge, Domain/Package IOC results, and PhishStats .vn feed in IocCyberPanel', async () => {
-      const container = document.createElement('div');
-      const root = createRoot(container);
-      const runIocScan = vi.fn(async () => {});
-
-      const cveKevResult: IocLookupResult = {
-        kind: 'cve',
-        query: 'CVE-2024-38477',
-        riskLevel: 'critical',
-        cvssScore: 9.8,
-        cvssSeverity: 'CRITICAL',
-        inCisaKev: true,
-        kevDateAdded: '2024-08-12',
-        kevRansomwareUse: 'Known',
-        description: 'Apache SSRF flaw',
-        referenceUrl: 'https://nvd.nist.gov/vuln/detail/CVE-2024-38477',
-      };
-
-      const pkgResult: IocLookupResult = {
-        kind: 'package',
-        query: 'npm:lodash',
-        riskLevel: 'high',
-        packageEcosystem: 'npm',
-        packageName: 'lodash',
-        latestVersion: '4.17.21',
-        vulnCount: 1,
-        packageAdvisories: [
-          { id: 'GHSA-jf85-cpcp-j695', summary: 'Command Injection in lodash', severity: 'HIGH' },
-        ],
-        referenceUrl: 'https://osv.dev/list?ecosystem=npm&q=lodash',
-      };
-
-      try {
-        await act(async () =>
-          root.render(
-            <IocCyberPanel
-              cyberThreats={[]}
-              vnPhishingAlerts={[
-                {
-                  id: 'ps-1',
-                  hostname: 'tuvan.acman.vn',
-                  defangedUrl: 'hxxps://tuvan.acman[.]vn/arubait/login.php',
-                  ip: '45.252.248.28',
-                  score: 6.5,
-                  detectedAt: Date.now(),
-                },
-              ]}
-              iocQuery=""
-              setIocQuery={() => {}}
-              iocLoading={false}
-              iocError={null}
-              iocResult={cveKevResult}
-              setIocResult={() => {}}
-              runIocScan={runIocScan}
-              translateVi={false}
-            />,
-          ),
-        );
-        expect(container.textContent).toContain('CISA KEV');
-        expect(container.textContent).toContain('PhishStats');
-        expect(container.textContent).toContain('tuvan.acman.vn');
-        expect(container.textContent).toContain('45.252.248.28');
-
-        await act(async () =>
-          root.render(
-            <IocCyberPanel
-              cyberThreats={[]}
-              iocQuery="npm:lodash"
-              setIocQuery={() => {}}
-              iocLoading={false}
-              iocError={null}
-              iocResult={pkgResult}
-              setIocResult={() => {}}
-              runIocScan={runIocScan}
-              translateVi={false}
-            />,
-          ),
-        );
-        expect(container.textContent).toContain('4.17.21');
-        expect(container.textContent).toContain('GHSA-jf85-cpcp-j695');
-      } finally {
-        await act(async () => root.unmount());
-      }
-    });
-
-    it('supports pypi/cargo/go ecosystems, public IPv6, rejects private IPv4/IPv6, serves /api/ioc-lookup, and renders domain results', async () => {
+    it('supports pypi/cargo/go ecosystems, public IPv6, rejects private IPv4/IPv6, and serves /api/ioc-lookup', async () => {
       await expect(lookupLiveIocOrCve('127.0.0.1')).rejects.toThrow(/IPv4 công cộng/);
       await expect(lookupLiveIocOrCve('::1')).rejects.toThrow(/IPv6 công cộng/);
 
@@ -822,49 +580,6 @@ describe('Slice 8 (P2-8): VN Draft Laws, WB VN ICT Tenders + BaoMoi + CertStream
         expect(json.packageName).toBe('requests');
       } finally {
         rmSync(dir, { recursive: true, force: true });
-      }
-
-      const container = document.createElement('div');
-      const root = createRoot(container);
-      const runIocScan = vi.fn(async () => {});
-      const domainResult: IocLookupResult = {
-        kind: 'domain',
-        query: 'tuvan.acman.vn',
-        riskLevel: 'critical',
-        resolvedIps: ['45.252.248.28'],
-        ports: [80, 443],
-        phishStatsCount: 1,
-        phishStatsMatches: [
-          {
-            url: 'https://tuvan.acman.vn/login.php',
-            defangedUrl: 'hxxps://tuvan[.]acman[.]vn/login[.]php',
-            score: 7.2,
-          },
-        ],
-        urlhausUrlCount: 2,
-        referenceUrl: 'https://urlscan.io/domain/tuvan.acman.vn',
-      };
-      try {
-        await act(async () =>
-          root.render(
-            <IocCyberPanel
-              cyberThreats={[]}
-              iocQuery="tuvan.acman.vn"
-              setIocQuery={() => {}}
-              iocLoading={false}
-              iocError={null}
-              iocResult={domainResult}
-              setIocResult={() => {}}
-              runIocScan={runIocScan}
-              translateVi={false}
-            />,
-          ),
-        );
-        expect(container.textContent).toContain('DNS IPv4:');
-        expect(container.textContent).toContain('1 cảnh báo Phishing');
-        expect(container.textContent).toContain('URLhaus: 2 URL mã độc');
-      } finally {
-        await act(async () => root.unmount());
       }
     });
   });

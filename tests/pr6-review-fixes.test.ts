@@ -1,6 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getHptCtBrandRadar, resetCtBrandRadarCacheForTest, setCtRetryDelayForTest } from '../server/collectors/hpt/ct-radar';
-import { scoreBrandDomainCandidate } from '../shared/domain-phishing-radar';
 import { matchThreatActorProfile } from '../shared/registries/misp-galaxy-profiles';
 import { buildVietnamLegalGraph } from '../shared/vn-legal-network';
 import { computeSquarifiedTreemap } from '../shared/vn-stock-quant';
@@ -9,29 +7,6 @@ import type { PolicyLegalItem, VietnamEnvLocation } from '../shared/types';
 describe('PR #6 review fixes', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    resetCtBrandRadarCacheForTest();
-    setCtRetryDelayForTest(8_000);
-  });
-
-  it('does not block on crt.sh and marks a scan with failed queries as partial', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string | URL) =>
-        String(url).includes('.hpt.vn')
-          ? new Response(JSON.stringify([{ name_value: 'mail.hpt.vn' }]), { status: 200 })
-          : new Response('bad gateway', { status: 502 }),
-      ),
-    );
-    setCtRetryDelayForTest(0); // failed queries are retried after a pause
-    expect(getHptCtBrandRadar(1_000_000)).toBeUndefined();
-    await vi.waitFor(() => expect(getHptCtBrandRadar(1_000_001)?.partial).toBe(true));
-    expect(getHptCtBrandRadar(1_000_002)?.retained).toBeFalsy();
-  });
-
-  it('counts hyphen-separated lure keywords and keeps the brand label of short .vn names', () => {
-    expect(scoreBrandDomainCandidate('hpt-account-verify.top')?.kind).toBe('suspicious_lookalike');
-    expect(scoreBrandDomainCandidate('login.hpy.vn')?.kind).toBe('suspicious_lookalike');
-    expect(scoreBrandDomainCandidate('hptgroup.com')?.kind).toBe('suspicious_lookalike');
   });
 
   it('does not attribute ordinary English words to threat actors', () => {

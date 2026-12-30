@@ -6,7 +6,6 @@ import { CommandPaletteModal } from '../client/src/components/CommandPaletteModa
 import { RightIntelPanel } from '../client/src/components/RightIntelPanel';
 import { TopCommandBar } from '../client/src/components/TopCommandBar';
 import HptCorporateTab from '../client/src/components/right-panel/HptCorporateTab';
-import { IocCyberPanel } from '../client/src/components/right-panel/IocCyberPanel';
 import { LiveIntelTab } from '../client/src/components/right-panel/LiveIntelTab';
 import MarketsMacroTab from '../client/src/components/right-panel/MarketsMacroTab';
 import NewsFirehoseTab from '../client/src/components/right-panel/NewsFirehoseTab';
@@ -542,7 +541,6 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
           onCopyViewLink={vi.fn()}
           onExportMarkdown={vi.fn()}
           onPrintBriefing={vi.fn()}
-          onScanIoc={vi.fn()}
           onInspectVnStock={vi.fn()}
         />,
       );
@@ -570,76 +568,7 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
     expect(footer?.className).not.toContain('font-mono');
   });
 
-  it('consumes jump payloads in RightIntelPanel so 3-tab LRU eviction and remount never replay stale IOC scans', async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.startsWith('/api/ioc-lookup')) {
-        return new Response(
-          JSON.stringify({
-            kind: 'cve',
-            query: 'CVE-2024-38477',
-            riskLevel: 'critical',
-            cvssScore: 9.8,
-            cvssSeverity: 'CRITICAL',
-            referenceUrl: 'https://nvd.nist.gov/vuln/detail/CVE-2024-38477',
-          }),
-          { status: 200 },
-        );
-      }
-      return new Response('{}', { status: 200 });
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
-    const renderPanel = (navReq: { seq: number; tab: 'techCyber'; scanIoc?: string } | null) =>
-      root.render(
-        <RightIntelPanel
-          fullWidth
-          markets={makeEmptyMarkets()}
-          predictions={[]}
-          news={[]}
-          vessels={[]}
-          geopolitics={[]}
-          cyberThreats={[]}
-          priceFlashes={{}}
-          streamConnected={false}
-          externalNavRequest={navReq}
-        />,
-      );
-
-    await act(async () => {
-      renderPanel({ seq: 1, tab: 'techCyber', scanIoc: 'CVE-2024-38477' });
-    });
-    // Wait for lazy TechCyberTab import & initial IOC scan
-    await vi.waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    });
-
-    const clickNavTab = async (label: string) => {
-      const btn = [...container.querySelectorAll<HTMLButtonElement>('nav[aria-label="Chuyên mục bảng Intel"] button')].find(
-        (b) => b.textContent?.includes(label),
-      );
-      expect(btn).toBeDefined();
-      await act(async () => {
-        btn!.click();
-      });
-    };
-
-    // Visit 3 other tabs to evict techCyber from MAX_CACHED_TABS=3
-    await clickNavTab('Tin nóng');
-    await clickNavTab('Chính sách');
-    await clickNavTab('Thị trường');
-
-    // Remount techCyber by clicking Công nghệ & Cyber
-    await clickNavTab('Công nghệ & Cyber');
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    // Must NOT replay /api/ioc-lookup!
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('supports inline × clear buttons & id/name on tab search inputs, PolicyLegalTab .item-rel & Văn bản label, TrendingSpikes routing, LiveIntel Sitrep export sync, HPT formatting, Markets FRED guard, and IocCyberPanel close aria-label', async () => {
+  it('supports inline × clear buttons & id/name on tab search inputs, PolicyLegalTab .item-rel & Văn bản label, TrendingSpikes routing, LiveIntel Sitrep export sync, HPT formatting, Markets FRED guard', async () => {
     // 1. Tab search clear buttons + id/name across NewsFirehoseTab, TechCyberTab, PolicyLegalTab, HptCorporateTab
     await act(async () => {
       root.render(
@@ -839,34 +768,6 @@ describe('Slice 2B — Navigation, Mobile Header, Global Search, LRU Eviction & 
       );
     });
     expect(container.textContent).not.toContain('Số liệu vĩ mô Mỹ (FRED)');
-
-    // 6. IocCyberPanel: close button has aria-label="Đóng kết quả quét"
-    const clearIoc = vi.fn();
-    await act(async () => {
-      root.render(
-        <IocCyberPanel
-          cyberThreats={[]}
-          iocQuery="45.148.10.240"
-          setIocQuery={vi.fn()}
-          iocLoading={false}
-          iocError={null}
-          iocResult={{
-            kind: 'ip',
-            query: '45.148.10.240',
-            riskLevel: 'high',
-            ports: [443],
-            referenceUrl: 'https://www.shodan.io/host/45.148.10.240',
-          }}
-          setIocResult={clearIoc}
-          runIocScan={vi.fn()}
-          translateVi={true}
-        />,
-      );
-    });
-    const closeIocBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Đóng kết quả quét"]');
-    expect(closeIocBtn).not.toBeNull();
-    await act(async () => closeIocBtn!.click());
-    expect(clearIoc).toHaveBeenCalledWith(null);
 
     // 7. LiveIntelTab: manual AI Sitrep refresh syncs into useMonitorData for export
     window.location.hash = '#tab=intel';

@@ -67,7 +67,7 @@ export function VnMicrostructureSection({
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <h3 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
           <Bank size={13} className="shrink-0 text-cyan-400" weight="duotone" />
-          <span>DÒNG TIỀN KHỐI NGOẠI · THANH KHOẢN &amp; SÓNG NGÀNH HOSE</span>
+          <span>Dòng tiền khối ngoại · Thanh khoản &amp; sóng ngành HOSE</span>
         </h3>
         <span className="font-mono text-xs text-slate-400">
           {hose.source}
@@ -91,8 +91,8 @@ export function VnMicrostructureSection({
             <span>Nhịp VN-Index (O&apos;Neil): {oneil.statusLabelVi}</span>
           </span>
           <span className="text-slate-300 tabular-nums">
-            Phân phối 25P: <strong>{oneil.distributionCount}</strong> phiên
-            {oneil.lastFtdDate ? ` · FTD: ${oneil.lastFtdDate}` : ''}
+            Phiên phân phối (25 phiên): <strong>{oneil.distributionCount}</strong>
+            {oneil.lastFtdDate ? ` · Phiên bùng nổ theo đà (FTD): ${oneil.lastFtdDate.split('-').reverse().join('/')}` : ''}
           </span>
         </div>
       )}
@@ -495,16 +495,16 @@ export function VnMicrostructureSection({
           </div>
           <div className="overflow-x-auto rounded-md border border-slate-800">
             <table className="w-full text-left font-mono text-xs">
-              <thead className="bg-slate-900/85 text-xs text-slate-400">
+              <thead className="text-xs text-slate-400">
                 <tr>
                   <th className="px-2 py-1.5 font-medium">Nhóm ngành</th>
                   <th className="px-1.5 py-1.5 text-right font-medium">Biến động</th>
-                  <th className="px-1.5 py-1.5 text-right font-medium">Áp lực</th>
+                  <th className="px-1.5 py-1.5 text-right font-medium">Sức mua</th>
                   <th className="px-1.5 py-1.5 text-right font-medium">GTGD</th>
                   <th className="px-2 py-1.5 text-right font-medium">Ngoại</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/75 bg-slate-900/35">
+              <tbody className="divide-y divide-slate-800/75">
                 {hose.sectorFlows.map((sec) => (
                   <tr key={sec.id} className="hover:bg-slate-800/45">
                     <td className="px-2 py-1.5 font-sans text-xs font-medium text-slate-100">

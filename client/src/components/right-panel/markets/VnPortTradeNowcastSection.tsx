@@ -123,7 +123,7 @@ export function VnPortTradeNowcastSection({
 
       <div className="mt-2.5 space-y-1.5">
         <div className="flex items-center justify-between font-mono text-[11px] text-slate-400">
-          <span>TOP CẢNG BIỂN VIỆT NAM (TỔNG XNK 7 NGÀY)</span>
+          <span>Top cảng biển Việt Nam (tổng XNK 7 ngày)</span>
           <span>XK · NK · Δ 30N</span>
         </div>
 

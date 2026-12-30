@@ -101,7 +101,7 @@ export function VnStockScreenerSection({
     },
     {
       id: 'active_buy' as const,
-      label: `Mua CĐ (${counts.active_buy})`,
+      label: `Mua chủ động (${counts.active_buy})`,
       icon: <Lightning size={12} weight="duotone" />,
     },
     {
@@ -126,7 +126,7 @@ export function VnStockScreenerSection({
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <h3 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
           <Funnel size={13} className="text-cyan-400" weight="duotone" />
-          <span>BỘ LỌC CỔ PHIẾU HOSE · HNX · UPCoM</span>
+          <span>Bộ lọc cổ phiếu HOSE · HNX · UPCoM</span>
         </h3>
         <div
           role="group"
@@ -207,16 +207,16 @@ export function VnStockScreenerSection({
 
       <div className="mt-2 overflow-x-auto rounded-md border border-slate-800">
         <table data-testid="vn-screener-table" className="w-full text-left font-mono text-xs">
-          <thead className="bg-slate-900/85 text-xs text-slate-400">
+          <thead className="text-xs text-slate-400">
             <tr>
               <th className="px-2 py-1.5 font-medium">Mã</th>
               <th className="px-1.5 py-1.5 text-right font-medium">Giá · %</th>
-              <th className="px-1.5 py-1.5 text-right font-medium">Mua CĐ · Áp lực</th>
+              <th className="px-1.5 py-1.5 text-right font-medium">Mua chủ động · Sức mua</th>
               <th className="px-1.5 py-1.5 text-right font-medium">Ngoại</th>
               <th className="px-2 py-1.5 text-right font-medium">ROE · GTGD</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/75 bg-slate-900/35">
+          <tbody className="divide-y divide-slate-800/75">
             {filtered.map((row) => {
               const up = (row.changePercent ?? 0) >= 0;
               const ab = row.activeBuyPct;
@@ -274,7 +274,7 @@ export function VnStockScreenerSection({
                     )}
                     {row.netPressurePct !== undefined && (
                       <div
-                        title="Áp lực trong phiên (%) và điểm dòng tiền"
+                        title="Sức mua trong phiên (%) và điểm dòng tiền"
                         className={`mt-0.5 whitespace-nowrap text-xs font-semibold ${
                           row.netPressurePct > 0 ? 'text-emerald-300' : row.netPressurePct < 0 ? 'text-rose-300' : 'text-slate-400'
                         }`}
@@ -312,7 +312,7 @@ export function VnStockScreenerSection({
         </table>
       </div>
       <p className="mt-1.5 text-xs text-slate-400">
-        Áp lực: vị trí giá trong biên phiên so tham chiếu (%). Số sau dấu · là điểm dòng tiền: áp lực nhân hệ số khối lượng so trung bình 60 phiên,
+        Sức mua: vị trí giá trong biên phiên so tham chiếu (%). Số sau dấu · là điểm dòng tiền: sức mua nhân hệ số khối lượng so trung bình 60 phiên,
         quy đổi theo đường khối lượng trong phiên. Chỉ cho biết hôm nay tiền đang chạy vào đâu. Backtest HOSE 12/2024–12/2026: điểm cao không đi kèm giá tăng tiếp (hơi ngược), đừng dùng làm tín hiệu mua. ROE, nợ/vốn, cổ tức: tệp tỷ số tĩnh vnstock-js, không ghi kỳ báo cáo; có thể chậm vài quý.
       </p>
     </section>

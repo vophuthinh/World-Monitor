@@ -8,3 +8,9 @@ coverage/
 .env.local
 .env.*.local
 docs/chat-history/
+
+# Internal HPT documents: never commit.
+data/
+*.xlsx
+shot/
+Logo HPT red.png

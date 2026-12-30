@@ -52,16 +52,16 @@ function formatSignedPct(value: number, digits = 1): string {
 }
 
 function formatSignedPp(value: number): string {
-  return `${value >= 0 ? '+' : ''}${value.toFixed(2)} đ%`;
+  return `${value >= 0 ? '+' : ''}${value.toFixed(2)} điểm %`;
 }
 
 function exportRegimeTone(regime: VietnamExportNowcastRegime): string {
   switch (regime) {
-    case 'MỞ RỘNG XUẤT KHẨU':
+    case 'XUẤT KHẨU TĂNG':
       return 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300';
     case 'ỔN ĐỊNH':
       return 'border-cyan-500/40 bg-cyan-500/12 text-cyan-200';
-    case 'GIẢM TỐC ĐƠN HÀNG':
+    case 'XUẤT KHẨU GIẢM':
       return 'border-amber-500/45 bg-amber-500/15 text-amber-200';
     case 'GIÁN ĐOẠN HÀNG HẢI':
       return 'border-rose-500/50 bg-rose-500/15 text-rose-200';
@@ -73,20 +73,22 @@ function SpreadRangeBar({
   mean,
   max,
   accentClass = 'bg-cyan-400',
+  label = 'Khoảng 3 mô hình',
 }: {
   min: number;
   mean: number;
   max: number;
   accentClass?: string;
+  label?: string;
 }) {
   const span = Math.max(0.01, max - min);
   const markerPct = max > min ? Math.max(4, Math.min(96, ((mean - min) / span) * 100)) : 50;
   return (
     <div className="mt-1.5">
       <div className="flex items-center justify-between font-mono text-[11px] text-slate-400 tabular-nums">
-        <span>Dải 3 mô hình</span>
+        <span>{label}</span>
         <span className="text-slate-300">
-          [{min.toFixed(2)}% .. {max.toFixed(2)}%]
+          {min.toFixed(2)} – {max.toFixed(2)}%
         </span>
       </div>
       <div className="relative mt-1 h-1.5 rounded-full bg-slate-800" aria-hidden="true">
@@ -114,7 +116,7 @@ function LedgerAccuracyBadge({ accuracy }: { accuracy?: ForecastDomainAccuracy }
       >
         <CheckCircle size={11} weight="duotone" aria-hidden="true" />
         <span>
-          Hậu kiểm {accuracy.evaluatedCount} kỳ: MAE {accuracy.modelMae.toFixed(2)}%
+          Đã kiểm tra {accuracy.evaluatedCount} kỳ: lệch trung bình {accuracy.modelMae.toFixed(2)}%
         </span>
       </span>
     );
@@ -122,7 +124,7 @@ function LedgerAccuracyBadge({ accuracy }: { accuracy?: ForecastDomainAccuracy }
   if (accuracy.pendingCount > 0) {
     return (
       <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
-        <span>Sổ cái: chờ đối chiếu {accuracy.pendingCount} kỳ</span>
+        <span>{accuracy.pendingCount} kỳ đang chờ số liệu thật</span>
       </span>
     );
   }
@@ -293,9 +295,9 @@ export function VietnamForecastSection({
         className="rounded-lg border border-slate-800 bg-[#0a1220] px-3 py-2 text-xs text-slate-200"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-cyan-300">
+          <div className="flex items-center gap-1.5 panel-title">
             <ChartLineUp size={13} weight="duotone" aria-hidden="true" className="shrink-0" />
-            <span>DỰ BÁO VĨ MÔ VN · TỔNG HỢP 3 MÔ HÌNH</span>
+            <span>Dự báo vĩ mô VN · Tổng hợp 3 mô hình</span>
           </div>
           {onOpenFullForecard && (
             <button
@@ -323,7 +325,7 @@ export function VietnamForecastSection({
                 <span className="text-sm font-bold text-emerald-300">{gdp.mean.toFixed(2)}%</span>
                 {gdp.min !== undefined && gdp.max !== undefined && (
                   <span className="text-[11px] text-slate-400">
-                    [{gdp.min.toFixed(2)}..{gdp.max.toFixed(2)}%]
+                    3 mô hình: {gdp.min.toFixed(2)} – {gdp.max.toFixed(2)}%
                   </span>
                 )}
               </div>
@@ -352,7 +354,7 @@ export function VietnamForecastSection({
                 </span>
                 {cpi.probAboveTargetPct !== undefined && (
                   <span className="text-[11px] text-slate-400">
-                    XS &gt;4,5%: {cpi.probAboveTargetPct}%
+                    Khả năng &gt;4,5%: {cpi.probAboveTargetPct}%
                   </span>
                 )}
               </div>
@@ -395,10 +397,10 @@ export function VietnamForecastSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 font-mono font-semibold text-slate-100">
           <ChartLineUp size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
-          <span>DỰ BÁO KINH TẾ &amp; XUẤT KHẨU VIỆT NAM</span>
+          <span>Dự báo kinh tế &amp; xuất khẩu Việt Nam</span>
         </h2>
         <span className="font-mono text-[11px] text-slate-400">
-          Tổ hợp 3 mô hình · Bắc cầu đa cảm biến
+          Gộp 3 mô hình · Nhiều nguồn số liệu
         </span>
       </div>
 
@@ -418,7 +420,7 @@ export function VietnamForecastSection({
                 <h3 className="font-semibold text-slate-100">GDP Thực Quý</h3>
                 {forecard.gdpEnsemble.bridgedFromLiveMacro && (
                   <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] text-cyan-200">
-                    Bắc cầu {forecard.gdpEnsemble.bridgeSource ?? 'NSO'}
+                    Ước tính từ {forecard.gdpEnsemble.bridgeSource ?? 'NSO'}
                   </span>
                 )}
               </div>
@@ -445,7 +447,7 @@ export function VietnamForecastSection({
                   )}
                   {forecard.gdpEnsemble.probAbove65Pct !== undefined && (
                     <p className="mt-1.5 font-mono text-[11px] text-slate-300 tabular-nums">
-                      XS GDP ≥ 6,5%:{' '}
+                      Khả năng GDP ≥ 6,5%:{' '}
                       <strong className="text-emerald-300">{forecard.gdpEnsemble.probAbove65Pct}%</strong>
                     </p>
                   )}
@@ -460,9 +462,9 @@ export function VietnamForecastSection({
                 {forecard.gdpEnsemble.holdoutMae !== undefined &&
                   forecard.gdpEnsemble.baselineMae !== undefined && (
                     <p className="tabular-nums">
-                      Kiểm thử {forecard.gdpEnsemble.evaluationCount ?? 12} kỳ: MAE{' '}
+                      Kiểm thử {forecard.gdpEnsemble.evaluationCount ?? 12} kỳ: lệch trung bình{' '}
                       {forecard.gdpEnsemble.holdoutMae.toFixed(2)} vs cơ sở{' '}
-                      {forecard.gdpEnsemble.baselineMae.toFixed(2)} đ%.
+                      {forecard.gdpEnsemble.baselineMae.toFixed(2)} điểm %.
                     </p>
                   )}
                 <LedgerAccuracyBadge accuracy={forecard.gdpEnsemble.ledgerAccuracy} />
@@ -475,7 +477,7 @@ export function VietnamForecastSection({
                 <h3 className="font-semibold text-slate-100">CPI Tháng</h3>
                 {forecard.cpiEnsemble.bridgedFromLiveMacro && (
                   <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[11px] text-cyan-200">
-                    Bắc cầu {forecard.cpiEnsemble.bridgeSource ?? 'NSO'}
+                    Ước tính từ {forecard.cpiEnsemble.bridgeSource ?? 'NSO'}
                   </span>
                 )}
               </div>
@@ -512,7 +514,7 @@ export function VietnamForecastSection({
                   )}
                   {forecard.cpiEnsemble.probAboveTargetPct !== undefined && (
                     <p className="mt-1.5 font-mono text-[11px] text-slate-300 tabular-nums">
-                      XS CPI &gt; 4,5%:{' '}
+                      Khả năng CPI &gt; 4,5%:{' '}
                       <strong
                         className={
                           forecard.cpiEnsemble.probAboveTargetPct >= 50
@@ -535,9 +537,9 @@ export function VietnamForecastSection({
                 {forecard.cpiEnsemble.holdoutMae !== undefined &&
                   forecard.cpiEnsemble.baselineMae !== undefined && (
                     <p className="tabular-nums">
-                      Kiểm thử {forecard.cpiEnsemble.evaluationCount ?? 24} kỳ: MAE{' '}
+                      Kiểm thử {forecard.cpiEnsemble.evaluationCount ?? 24} kỳ: lệch trung bình{' '}
                       {forecard.cpiEnsemble.holdoutMae.toFixed(2)} vs cơ sở{' '}
-                      {forecard.cpiEnsemble.baselineMae.toFixed(2)} đ%.
+                      {forecard.cpiEnsemble.baselineMae.toFixed(2)} điểm %.
                     </p>
                   )}
                 <LedgerAccuracyBadge accuracy={forecard.cpiEnsemble.ledgerAccuracy} />
@@ -565,12 +567,13 @@ export function VietnamForecastSection({
               {forecard.exportNowcast ? (
                 <>
                   <p className="mt-1 font-mono text-sm font-bold text-emerald-300 tabular-nums">
-                    Xung lượng: {formatSignedPct(forecard.exportNowcast.momentumPct)}
+                    Đà tăng: {formatSignedPct(forecard.exportNowcast.momentumPct)}
                   </p>
                   <SpreadRangeBar
                     min={forecard.exportNowcast.bandMinPct}
                     mean={forecard.exportNowcast.momentumPct}
                     max={forecard.exportNowcast.bandMaxPct}
+                    label="Khoảng bất định"
                     accentClass="bg-cyan-400"
                   />
                   {forecard.exportNowcast.topPorts.length > 0 && (
@@ -680,7 +683,7 @@ export function VietnamForecastSection({
             <Warning size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-slate-500" />
             <span>
               Nguồn nền: World Bank GEM kết hợp bắc cầu NSO/WiChart, IMF PortWatch 10 cảng, Petrolimex,
-              hồ chứa EVN và luồng tin đa nguồn. Dải [Min..Max] phản ánh độ phân tán giữa 3 mô hình;
+              hồ chứa EVN và luồng tin đa nguồn. Khoảng thấp nhất – cao nhất cho thấy độ phân tán giữa 3 mô hình;
               đây không phải lời khuyên đầu tư.
             </span>
           </p>

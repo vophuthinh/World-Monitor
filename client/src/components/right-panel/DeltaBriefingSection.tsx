@@ -45,7 +45,7 @@ export interface DeltaBriefingSectionProps {
   predictions?: readonly PredictionItem[];
   news?: readonly NewsItem[];
   translateVi?: boolean;
-  onJumpToTechCyber?: (opts: { query?: string; scanIoc?: string }) => void;
+  onJumpToTechCyber?: (opts: { query?: string }) => void;
 }
 
 function toneBadgeStyle(tone: DeltaBriefingTone): string {
@@ -243,15 +243,6 @@ export const DeltaBriefingSection = memo(function DeltaBriefingSection({
                     >
                       {item.badge}
                     </span>
-                    {item.cveId && onJumpToTechCyber && (
-                      <button
-                        type="button"
-                        onClick={() => onJumpToTechCyber({ scanIoc: item.cveId })}
-                        className="rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-px font-mono text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/30"
-                      >
-                        Quét {item.cveId}
-                      </button>
-                    )}
                   </div>
                   {href ? (
                     <a

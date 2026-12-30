@@ -1,3 +1,4 @@
+import { UpcomingLegalCard, CityWeatherCard } from './HomeSideCards';
 import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type IntelTopicId,
@@ -13,7 +14,6 @@ import type {
   CloudflareRadarSnapshot,
   CollectorId,
   GeoPointFeature,
-  GoogleTrendGeo,
   GoogleTrendsSnapshot,
   TechEventsSnapshot,
   AiForecastsSnapshot,
@@ -26,6 +26,7 @@ import type {
   SpaceWeatherSnapshot,
   TechCyberSnapshot,
   VietnamEnvSnapshot,
+  PolicyLegalSnapshot,
   WorkstationSignalSnapshot,
 } from '@shared/types';
 import { AiSitrepCopilotSection } from './AiSitrepCopilotSection';
@@ -38,7 +39,6 @@ import { LeadStoriesSection, pickLeadStories } from './LeadStoriesSection';
 import { TopicNewsSection } from './TopicNewsSection';
 import { TrendingSpikesSection } from './TrendingSpikesSection';
 import { InstabilityIndexSection } from './InstabilityIndexSection';
-import { GoogleTrendsSection } from './GoogleTrendsSection';
 import { TechEventsSection } from './TechEventsSection';
 import { AiForecastsSection } from './AiForecastsSection';
 import { IntelFeedsSection } from './IntelFeedsSection';
@@ -52,10 +52,6 @@ import { type FlashDirection, notifyAiSitrepUpdated } from '../../hooks/useMonit
 const LazySpaceWeatherSection = lazy(() =>
   import('./SpaceWeatherSection').then((m) => ({ default: m.SpaceWeatherSection })),
 );
-const LazyNewsByCountrySection = lazy(() =>
-  import('./NewsByCountrySection').then((m) => ({ default: m.NewsByCountrySection })),
-);
-
 export function countActiveGpsBgpOutages(items?: readonly GeoPointFeature[]): number {
   if (!Array.isArray(items) || items.length === 0) return 0;
   let count = 0;
@@ -83,6 +79,7 @@ export interface LiveIntelTabProps {
   aiForecasts?: AiForecastsSnapshot;
   portWatch?: PortWatchSnapshot;
   vietnamEnv?: VietnamEnvSnapshot;
+  policyLegal?: PolicyLegalSnapshot;
   spaceWeather?: SpaceWeatherSnapshot;
   cloudflareRadar?: CloudflareRadarSnapshot;
   aiSitrep?: AiSitrepSnapshot;
@@ -104,7 +101,7 @@ export interface LiveIntelTabProps {
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   streamConnected: boolean;
   translateVi: boolean;
-  onJumpToTechCyber: (opts: { query?: string; scanIoc?: string }) => void;
+  onJumpToTechCyber: (opts: { query?: string }) => void;
   onJumpToNews: (query: string) => void;
   onJumpToPolicy?: (query: string) => void;
   onOpenStockChart?: (symbol: string) => void;
@@ -143,11 +140,11 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   translateVi,
   onJumpToTechCyber,
   onJumpToNews,
-  onJumpToPolicy: _onJumpToPolicy,
+  onJumpToPolicy,
+  policyLegal,
   onOpenStockChart,
 }: LiveIntelTabProps) {
   const [intelTopic, setIntelTopic] = useState<IntelTopicId | 'c2_ioc'>('cyber');
-  const [trendGeo, setTrendGeo] = useState<GoogleTrendGeo>('VN');
 
   const [localSitrep, setLocalSitrep] = useState<AiSitrepSnapshot | null>(null);
   const [sitrepRefreshing, setSitrepRefreshing] = useState(false);
@@ -322,11 +319,6 @@ export const LiveIntelTab = memo(function LiveIntelTab({
   const activeGpsOutagesCount = useMemo(() => countActiveGpsBgpOutages(gpsOutages), [gpsOutages]);
   const top5HotPolymarket = useMemo(() => selectTopHotPolymarket(predictions, 5), [predictions]);
 
-  const activeGoogleTrends = useMemo(
-    () => (trendGeo === 'VN' ? googleTrends?.vn ?? [] : googleTrends?.global ?? []),
-    [googleTrends, trendGeo],
-  );
-
   const leadIds = new Set(pickLeadStories(news).map((n) => n.id));
 
   return (
@@ -358,32 +350,11 @@ export const LiveIntelTab = memo(function LiveIntelTab({
         </ReserveSpace>
       </div>
 
-      {/* 3. Google Trends Realtime */}
-      <div className="perf-section-deferred flex flex-col [&>section]:flex-1">
-        <GoogleTrendsSection
-          activeGoogleTrends={activeGoogleTrends}
-          googleTrends={googleTrends}
-          trendGeo={trendGeo}
-          setTrendGeo={setTrendGeo}
-          translateVi={translateVi}
-          onForceRefresh={onForceRefresh}
-          refreshingIds={refreshingIds}
-        />
-      </div>
+      <UpcomingLegalCard policy={policyLegal} onPick={onJumpToPolicy} />
+      <CityWeatherCard env={vietnamEnv} />
 
       </div>
       </div>
-
-      {/* Full width under both columns, so the side column leaves no empty space beside it. */}
-      {/* 1b. News grouped by watched countries + Vietnam Marine Weather & NCHMF Storm Alerts */}
-      <Suspense fallback={null}>
-        <LazyNewsByCountrySection
-          news={news}
-          ciiScores={ciiScores}
-          translateVi={translateVi}
-          onJumpToNews={onJumpToNews}
-        />
-      </Suspense>
 
       {/* Specialist boards stay off the front page until asked for. */}
       <details className="group/deep rounded-lg border border-slate-800 bg-[#0a1220]">

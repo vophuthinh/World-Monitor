@@ -3,8 +3,6 @@ import type {
   CloudflareRadarSnapshot,
   HptCompanyIntelSnapshot,
   HptCompanyItem,
-  HptCtDomainEntry,
-  HptInfostealerPosture,
   MarketSnapshot,
   PolicyLegalSnapshot,
   TechCyberSnapshot,
@@ -23,11 +21,6 @@ function round2(value: number): number {
 export type HptDemandPillarId = 'hsoc_cyber' | 'cloud_microsoft' | 'gov_banking_si';
 
 export type HptPillarLevel = 'low' | 'moderate' | 'high';
-
-export type HptBrandPostureLevel =
-  | 'nominal'
-  | 'watch_inactive_certs'
-  | 'critical_active_dns';
 
 export interface HptForecardEvidenceLink {
   id: string;
@@ -74,18 +67,6 @@ export interface HptMediaStockPulse {
   relativeVsItPeersPct?: number;
 }
 
-export interface HptBrandPostureSummary {
-  level: HptBrandPostureLevel;
-  statusLabelVi: string;
-  actionableSummaryVi: string;
-  activeDnsCount: number;
-  inactiveCertCount: number;
-  verifiedAssetCount: number;
-  scannedCertCount: number;
-  alerts: HptCtDomainEntry[];
-  infostealer?: HptInfostealerPosture;
-}
-
 export interface HptExecutiveForecard {
   generatedAt: number;
   horizonLabel: '30–90 ngày';
@@ -93,7 +74,6 @@ export interface HptExecutiveForecard {
   outlookLabel: string;
   demandPillars: HptDemandPillar[];
   mediaStockPulse: HptMediaStockPulse;
-  brandPosture: HptBrandPostureSummary;
 }
 
 export interface BuildHptExecutiveForecardInput {
@@ -130,15 +110,15 @@ function classifyPillarLevel(score: number): {
   level: HptPillarLevel;
   statusLabelVi: string;
 } {
-  if (score >= 60) return { level: 'high', statusLabelVi: 'Xúc tác mạnh' };
-  if (score >= 30) return { level: 'moderate', statusLabelVi: 'Khả quan' };
-  return { level: 'low', statusLabelVi: 'Theo dõi' };
+  if (score >= 60) return { level: 'high', statusLabelVi: 'Nhu cầu cao' };
+  if (score >= 30) return { level: 'moderate', statusLabelVi: 'Nhu cầu vừa' };
+  return { level: 'low', statusLabelVi: 'Còn ít tín hiệu' };
 }
 
 function classifyOutlookLabel(demandScore: number): string {
-  if (demandScore >= 65) return 'Xúc tác Cầu Mạnh (30–90N)';
-  if (demandScore >= 35) return 'Động lực Khả quan';
-  if (demandScore > 0) return 'Ổn định · Theo dõi';
+  if (demandScore >= 65) return 'Nhu cầu cao';
+  if (demandScore >= 35) return 'Nhu cầu vừa';
+  if (demandScore > 0) return 'Còn ít tín hiệu';
   return 'Chưa có tín hiệu mới';
 }
 
@@ -273,7 +253,7 @@ export function buildHptExecutiveForecard(
       ...new Set(enterpriseStackCves.map((c) => c.matchedStackLabel).filter(Boolean)),
     ].slice(0, 2);
     hsocDrivers.push(
-      `${enterpriseStackCves.length} lỗ hổng hạ tầng DN (${stacks.join(', ') || 'KEV'}) thúc đẩy vá khẩn & giám sát SIEM`,
+      `${enterpriseStackCves.length} lỗ hổng đang bị tấn công trên phần mềm doanh nghiệp hay dùng (${stacks.join(', ') || 'CISA KEV'}), khách cần vá gấp và giám sát`,
     );
     const leadCve = enterpriseStackCves[0]!;
     pushUniqueEvidence(hsocEvidence, {
@@ -295,10 +275,10 @@ export function buildHptExecutiveForecard(
     if (l7DdosElevated) hsocRaw += 12;
     hsocDrivers.push(
       vnPhishingCount > 0 && l7DdosElevated
-        ? `${vnPhishingCount} cảnh báo PhishStats .vn & sóng DDoS L7 nhắm tài chính/dịch vụ công`
+        ? `${vnPhishingCount} trang lừa đảo tên miền .vn, kèm tấn công làm nghẽn dịch vụ (DDoS)`
         : vnPhishingCount > 0
-          ? `${vnPhishingCount} tên miền lừa đảo .vn kích hoạt cầu chống giả mạo & SOC`
-          : 'Áp lực DDoS L7 / định tuyến BGP bất thường tại Việt Nam',
+          ? `${vnPhishingCount} trang lừa đảo tên miền .vn, khách cần chống giả mạo`
+          : 'Có tấn công DDoS hoặc định tuyến mạng bất thường tại Việt Nam',
     );
   }
 
@@ -310,7 +290,7 @@ export function buildHptExecutiveForecard(
   if (cyberPolicies.length > 0) {
     hsocRaw += Math.min(26, cyberPolicies.length * 10);
     hsocDrivers.push(
-      `${cyberPolicies.length} văn bản/dự thảo ATTT · Dữ liệu · NQ 57 yêu cầu nâng chuẩn bảo mật`,
+      `${cyberPolicies.length} văn bản, dự thảo yêu cầu siết an toàn thông tin và dữ liệu`,
     );
     const leadPol = cyberPolicies[0]!;
     pushUniqueEvidence(hsocEvidence, {
@@ -327,7 +307,7 @@ export function buildHptExecutiveForecard(
   );
   if (hptCyberItems.length > 0) {
     hsocRaw += Math.min(24, hptCyberItems.length * 11);
-    hsocDrivers.push(`${hptCyberItems.length} dự án/tin tức bảo mật HSOC & SIEM liên quan HPT`);
+    hsocDrivers.push(`${hptCyberItems.length} tin, dự án bảo mật có tên HPT`);
     const leadHpt = hptCyberItems[0]!;
     pushUniqueEvidence(hsocEvidence, {
       id: `hpt:${leadHpt.id}`,
@@ -356,7 +336,7 @@ export function buildHptExecutiveForecard(
   if (msTechItems.length > 0) {
     cloudRaw += Math.min(34, msTechItems.length * 9);
     cloudDrivers.push(
-      `${msTechItems.length} bản tin sản phẩm & kiến trúc Microsoft Cloud / Copilot / Security`,
+      `${msTechItems.length} tin sản phẩm mới của Microsoft (Cloud, Copilot, bảo mật)`,
     );
     const leadMs =
       msTechItems.find((i) => i.subCategory === 'microsoft') ?? msTechItems[0]!;
@@ -377,7 +357,7 @@ export function buildHptExecutiveForecard(
   if (cloudPolicies.length > 0) {
     cloudRaw += Math.min(28, cloudPolicies.length * 10);
     cloudDrivers.push(
-      `${cloudPolicies.length} hành lang pháp lý Chuyển đổi số · Cloud · AI (NQ 57)`,
+      `${cloudPolicies.length} văn bản thúc đẩy chuyển đổi số, cloud và AI`,
     );
     const leadPol = cloudPolicies[0]!;
     pushUniqueEvidence(cloudEvidence, {
@@ -397,7 +377,7 @@ export function buildHptExecutiveForecard(
   if (hptCloudItems.length > 0) {
     cloudRaw += Math.min(28, hptCloudItems.length * 12);
     cloudDrivers.push(
-      `${hptCloudItems.length} tin đối tác chiến lược / gói bản quyền Cloud & Microsoft của HPT`,
+      `${hptCloudItems.length} tin về đối tác, bản quyền Cloud và Microsoft của HPT`,
     );
     const leadHpt = hptCloudItems[0]!;
     pushUniqueEvidence(cloudEvidence, {
@@ -445,7 +425,7 @@ export function buildHptExecutiveForecard(
       .join(', ');
     siDrivers.push(
       srcBreakdown
-        ? `${tenderItems.length} gói thầu CNTT/SI (${srcBreakdown})`
+        ? `${tenderItems.length} gói thầu công nghệ thông tin (${srcBreakdown})`
         : `${tenderItems.length} thông tin đấu thầu & triển khai tích hợp hệ thống`,
     );
     for (const t of tenderItems.slice(0, 2)) {
@@ -464,9 +444,7 @@ export function buildHptExecutiveForecard(
   if (openIctTenders.length > 0) {
     siRaw += Math.min(14, openIctTenders.length * 3);
     siDrivers.push(
-      `${openIctTenders.length} gói CNTT đang mời thầu trên MuaSắmCông${
-        portalStats?.totalBid ? ` (toàn hệ thống ${portalStats.totalBid.toLocaleString('en-US')} gói lũy kế)` : ''
-      }`,
+      `${openIctTenders.length} gói CNTT đang mời thầu trên MuaSắmCông`,
     );
     const leadOpen = openIctTenders[0]!;
     pushUniqueEvidence(siEvidence, {
@@ -484,7 +462,7 @@ export function buildHptExecutiveForecard(
   if (siPolicies.length > 0) {
     siRaw += Math.min(30, siPolicies.length * 11);
     siDrivers.push(
-      `${siPolicies.length} quy định NHNN / Đấu thầu / Chính phủ số thúc đẩy đầu tư CNTT`,
+      `${siPolicies.length} quy định khiến ngân hàng, cơ quan nhà nước phải đầu tư CNTT`,
     );
     const leadPol = siPolicies[0]!;
     pushUniqueEvidence(siEvidence, {
@@ -503,7 +481,7 @@ export function buildHptExecutiveForecard(
   );
   if (extraSiHpt.length > 0) {
     siRaw += Math.min(18, extraSiHpt.length * 8);
-    siDrivers.push(`${extraSiHpt.length} tin hợp tác khối Ngân hàng / Cơ quan nhà nước`);
+    siDrivers.push(`${extraSiHpt.length} tin HPT hợp tác với ngân hàng, cơ quan nhà nước`);
   }
 
   const siScore = clamp(Math.round(siRaw), 0, 100);
@@ -629,73 +607,6 @@ export function buildHptExecutiveForecard(
     ...(relativeVsItPeersPct !== undefined ? { relativeVsItPeersPct } : {}),
   };
 
-  // --------------------------------------------------------------------------
-  // 3. Active Brand, Domain Impersonation & Corporate Infostealer Posture
-  // --------------------------------------------------------------------------
-  const brandRadar = input.hptIntel?.brandRadar;
-  const infostealer = input.hptIntel?.infostealerPosture;
-  const hasNewInfostealerSpike =
-    Boolean(infostealer) &&
-    ((infostealer?.deltaEmployees ?? 0) > 0 || (infostealer?.deltaTotal ?? 0) > 0);
-  const rawLookalikes = brandRadar?.suspiciousLookalikes ?? [];
-  const sortedAlerts = [...rawLookalikes].sort(
-    (a, b) => Number(Boolean(b.dnsActive)) - Number(Boolean(a.dnsActive)) || b.riskScore - a.riskScore,
-  );
-  const activeDnsAlerts = sortedAlerts.filter((a) => a.dnsActive === true);
-  const inactiveCertAlerts = sortedAlerts.filter((a) => a.dnsActive !== true);
-
-  let brandLevel: HptBrandPostureLevel = 'nominal';
-  let brandStatusLabelVi = brandRadar?.partial
-    ? 'Bình thường · Quét một phần'
-    : 'An toàn · Không phát hiện giả mạo';
-  let actionableSummaryVi = brandRadar
-    ? `Không phát hiện chứng chỉ giả mạo hpt.vn hoạt động (${brandRadar.verifiedAssets.length} miền hợp lệ, ${brandRadar.scannedCertCount} bản ghi CT).`
-    : infostealer
-      ? `Chưa ghi nhận biến động lộ lọt mới trên hpt.vn; đang chờ chu kỳ quét Certificate Transparency.`
-      : 'Đang chờ chu kỳ quét Certificate Transparency & DNS.';
-
-  if (activeDnsAlerts.length > 0) {
-    brandLevel = 'critical_active_dns';
-    brandStatusLabelVi = 'Nguy hiểm · DNS Hoạt động';
-    const preview = activeDnsAlerts
-      .slice(0, 2)
-      .map((a) => (a.resolvedIp ? `${a.domain} (${a.resolvedIp})` : a.domain))
-      .join(', ');
-    actionableSummaryVi = `Phát hiện ${activeDnsAlerts.length} tên miền giống hpt.vn đang trỏ IP sống: ${preview} — ưu tiên chặn DNS/Mail Gateway & cảnh báo khách hàng.`;
-  } else if (inactiveCertAlerts.length > 0) {
-    brandLevel = 'watch_inactive_certs';
-    brandStatusLabelVi = 'Cảnh giác · Chứng chỉ CT nghi vấn';
-    const preview = inactiveCertAlerts
-      .slice(0, 2)
-      .map((a) => a.domain)
-      .join(', ');
-    actionableSummaryVi = `Ghi nhận ${inactiveCertAlerts.length} chứng chỉ SSL giống hpt.vn (${preview}) chưa trỏ IP — tiếp tục theo dõi kích hoạt bản ghi A/MX.`;
-  } else if (hasNewInfostealerSpike && infostealer) {
-    brandLevel = 'watch_inactive_certs';
-    brandStatusLabelVi = 'Cảnh giác · Phát sinh lộ lọt Infostealer mới';
-    const increases = [
-      infostealer.deltaTotal > 0 ? `+${infostealer.deltaTotal} máy mới` : '',
-      infostealer.deltaEmployees > 0 ? `+${infostealer.deltaEmployees} tài khoản nhân viên` : '',
-    ]
-      .filter(Boolean)
-      .join(', ');
-    actionableSummaryVi = `Ghi nhận ${increases} dính mã độc Infostealer liên quan hpt.vn${
-      infostealer.baselineDateKey ? ` so với mốc ${infostealer.baselineDateKey}` : ''
-    } — ưu tiên thu hồi phiên đăng nhập & đổi mật khẩu các cổng nội bộ.`;
-  }
-
-  const brandPosture: HptBrandPostureSummary = {
-    level: brandLevel,
-    statusLabelVi: brandStatusLabelVi,
-    actionableSummaryVi,
-    activeDnsCount: activeDnsAlerts.length,
-    inactiveCertCount: inactiveCertAlerts.length,
-    verifiedAssetCount: brandRadar?.verifiedAssets.length ?? 0,
-    scannedCertCount: brandRadar?.scannedCertCount ?? 0,
-    alerts: sortedAlerts,
-    ...(infostealer ? { infostealer } : {}),
-  };
-
   return {
     generatedAt: now,
     horizonLabel: '30–90 ngày',
@@ -703,6 +614,5 @@ export function buildHptExecutiveForecard(
     outlookLabel,
     demandPillars,
     mediaStockPulse,
-    brandPosture,
   };
 }
