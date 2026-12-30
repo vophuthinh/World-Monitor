@@ -121,7 +121,7 @@ function IodaVietnamTelemetryCard({
         </div>
 
         <div className="rounded border border-slate-800/90 bg-[#070d18] px-2.5 py-2">
-          <div className="text-[11px] text-slate-400">Mạng còn phản hồi</div>
+          <div className="text-[11px] text-slate-400">Mạng /24 còn phản hồi</div>
           <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5 font-mono tabular-nums">
             <span className="text-sm font-semibold text-slate-100">
               {ioda.activeSlash24s !== undefined ? ioda.activeSlash24s.toLocaleString('en-US') : '—'}
@@ -316,7 +316,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                         )}
                         {hj.rpkiInvalid && (
                           <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.2 text-amber-200">
-                            Sai chứng thực đường mạng
+                            Nguồn tuyến không hợp lệ
                           </span>
                         )}
                         <span className="text-slate-300">

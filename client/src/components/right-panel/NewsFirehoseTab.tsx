@@ -471,6 +471,7 @@ const NewsFirehoseTab = memo(function NewsFirehoseTab({
                 setLocationFilter('');
                 setStreamFilter('');
                 setHoursFilter('');
+                setLifecycleFilter('all');
               }} className="col-span-2 justify-self-start font-medium text-cyan-300 hover:text-cyan-200">
                 Xóa bộ lọc bổ sung
               </button>

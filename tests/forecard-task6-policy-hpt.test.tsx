@@ -838,6 +838,7 @@ describe('labor_social domain matching', () => {
     const has = (title: string) => matchPolicyDomains({ title, sector: '' } as never).includes('labor_social');
     expect(has('Nghị định về bảo hiểm xã hội bắt buộc')).toBe(true);
     expect(has('Luật Việc làm sửa đổi')).toBe(true);
+    expect(has('Nghị định về y tế dự phòng')).toBe(true);
     expect(has('Quyết định tặng danh hiệu Anh hùng Lao động')).toBe(false);
     expect(has('Công văn về việc làm sạch dữ liệu')).toBe(false);
   });

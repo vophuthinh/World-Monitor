@@ -840,7 +840,10 @@ function buildQuantitativeForecardContextLine(store: SnapshotStore, now: number)
     }
   }
 
-  if (hptIntel && (hptIntel.stock || (Array.isArray(hptIntel.items) && hptIntel.items.length > 0))) {
+  if (
+    hptIntel &&
+    (hptIntel.stock || (hptIntel.items?.length ?? 0) > 0 || (hptIntel.publicProcurement?.openIctTenders?.length ?? 0) > 0)
+  ) {
     try {
       const hptFc = buildHptExecutiveForecardMemo({
         now,

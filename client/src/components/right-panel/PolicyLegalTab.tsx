@@ -583,7 +583,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           </div>
         ) : (
           <>
-            <FeedHeading tone="policy" title="Văn bản và tin chính sách" count={sortedPolicy.length} />
+            <FeedHeading tone="policy" title="Văn bản và tin chính sách" count={sortedPolicy.length} unit="văn bản" />
             {sortedPolicy.slice(0, visibleLimit).map((doc, index, shown) => {
               const dayKey = dayKeyOf(doc.publishedAt);
               const aiBullets =

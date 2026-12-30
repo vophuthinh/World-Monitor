@@ -158,7 +158,7 @@ export function evaluateInvestmentCompass(
     const macroBullish = macroCoreScore >= 56;
     if (macroBullish && trendBullish) {
       dualConfirmation = 'confirmed_bull';
-      dualConfirmationLabel = 'ĐỒNG THUẬN: VĨ MÔ TÍCH CỰC · CHỈ SỐ TRÊN MA200';
+      dualConfirmationLabel = 'ĐỒNG THUẬN: VĨ MÔ TÍCH CỰC · CHỈ SỐ TRÊN TB 200 PHIÊN';
     } else if (macroBullish && !trendBullish) {
       dualConfirmation = 'macro_bull_trend_weak';
       dualConfirmationLabel = 'TRÁI CHIỀU: KINH TẾ ỔN · CÓ CHỈ SỐ DƯỚI TB 200 PHIÊN';
@@ -167,7 +167,7 @@ export function evaluateInvestmentCompass(
       dualConfirmationLabel = 'TRÁI CHIỀU: CHỈ SỐ TRÊN TB 200 PHIÊN · KINH TẾ YẾU';
     } else {
       dualConfirmation = 'confirmed_bear';
-      dualConfirmationLabel = 'CẢNH BÁO: VĨ MÔ SUY YẾU · CHỈ SỐ DƯỚI MA200';
+      dualConfirmationLabel = 'CẢNH BÁO: VĨ MÔ SUY YẾU · CHỈ SỐ DƯỚI TB 200 PHIÊN';
     }
   }
 

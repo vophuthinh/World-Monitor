@@ -253,7 +253,7 @@ export function buildHptExecutiveForecard(
       ...new Set(enterpriseStackCves.map((c) => c.matchedStackLabel).filter(Boolean)),
     ].slice(0, 2);
     hsocDrivers.push(
-      `${enterpriseStackCves.length} lỗ hổng đang bị tấn công trên phần mềm doanh nghiệp hay dùng (${stacks.join(', ') || 'CISA KEV'}), khách cần vá gấp và giám sát`,
+      `${enterpriseStackCves.length} lỗ hổng cần ưu tiên trên phần mềm doanh nghiệp hay dùng (${stacks.join(', ') || 'CISA KEV'}), khách cần vá gấp và giám sát`,
     );
     const leadCve = enterpriseStackCves[0]!;
     pushUniqueEvidence(hsocEvidence, {
@@ -275,10 +275,10 @@ export function buildHptExecutiveForecard(
     if (l7DdosElevated) hsocRaw += 12;
     hsocDrivers.push(
       vnPhishingCount > 0 && l7DdosElevated
-        ? `${vnPhishingCount} trang lừa đảo tên miền .vn, kèm tấn công làm nghẽn dịch vụ (DDoS)`
+        ? `${vnPhishingCount} trang lừa đảo tên miền .vn, kèm lưu lượng bot, DDoS hoặc định tuyến bất thường`
         : vnPhishingCount > 0
           ? `${vnPhishingCount} trang lừa đảo tên miền .vn, khách cần chống giả mạo`
-          : 'Có tấn công DDoS hoặc định tuyến mạng bất thường tại Việt Nam',
+          : 'Lưu lượng bot, DDoS hoặc định tuyến mạng bất thường tại Việt Nam',
     );
   }
 
@@ -336,7 +336,7 @@ export function buildHptExecutiveForecard(
   if (msTechItems.length > 0) {
     cloudRaw += Math.min(34, msTechItems.length * 9);
     cloudDrivers.push(
-      `${msTechItems.length} tin sản phẩm mới của Microsoft (Cloud, Copilot, bảo mật)`,
+      `${msTechItems.length} tin liên quan đến Microsoft (Cloud, Copilot, bảo mật)`,
     );
     const leadMs =
       msTechItems.find((i) => i.subCategory === 'microsoft') ?? msTechItems[0]!;

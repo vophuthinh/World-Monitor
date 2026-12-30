@@ -152,7 +152,7 @@ export const CorridorEscalationForecardSection = memo(function CorridorEscalatio
       </div>
 
       <p className="mt-1 text-xs text-slate-400">
-        Chỉ số rủi ro gián đoạn 72h (0–100, điểm ước lượng, không phải xác suất) hợp nhất IMF PortWatch, bão Tây TBD, hồ chứa EVN/METAR, GDELT, sàn dự báo và gia tốc tin đa nguồn.
+        Chỉ số rủi ro gián đoạn 72h (0–100, điểm ước lượng chưa hiệu chỉnh, không phải xác suất) hợp nhất IMF PortWatch, bão Tây TBD, hồ chứa EVN/METAR, GDELT, sàn dự báo và gia tốc tin đa nguồn.
       </p>
 
       <div className="mt-2.5 grid gap-2 @3xl:grid-cols-2">

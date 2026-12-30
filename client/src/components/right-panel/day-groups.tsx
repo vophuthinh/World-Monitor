@@ -56,14 +56,14 @@ export function DayHeading({ dayKey }: { dayKey: string }) {
 const FEED_ICONS = { news: Newspaper, tech: Cpu, policy: Scales, hpt: Buildings } as const;
 
 /** Title above a news list, so it stands apart from the boards and the day headings. */
-export function FeedHeading({ tone, title, count }: { tone: keyof typeof FEED_ICONS; title: string; count: number }) {
+export function FeedHeading({ tone, title, count, unit = 'tin' }: { tone: keyof typeof FEED_ICONS; title: string; count: number; unit?: string }) {
   const Icon = FEED_ICONS[tone];
   return (
     <header className="feed-heading">
       <div className="flex items-center gap-2 px-5 py-2.5">
         <Icon size={16} weight="bold" aria-hidden="true" className="shrink-0 text-cyan-300" />
         <h3 className="sec-title flex min-w-0 flex-1 items-center gap-1.5 text-sm font-bold text-slate-100">{title}</h3>
-        <span className="shrink-0 text-xs tabular-nums text-slate-400">{count} tin</span>
+        <span className="shrink-0 text-xs tabular-nums text-slate-400">{count} {unit}</span>
       </div>
     </header>
   );

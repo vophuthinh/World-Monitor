@@ -182,6 +182,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
           <FormattedAiMarkdown text={askReply.answer} />
         </div>
       )}
+      {(effectiveSitrep?.forecastOutlooks?.length ?? 0) > 0 && (
       <details className="group/ai mt-2 border-t border-slate-800">
         <summary className="flex min-h-9 cursor-pointer items-center justify-between gap-2 py-2 text-[13px] font-semibold text-cyan-300">
           <span>Xem dự báo 24h – 7 ngày</span>
@@ -233,6 +234,7 @@ export function AiSitrepCopilotSection({ effectiveSitrep, sitrepRefreshing, sitr
             </div>
           )}
       </details>
+      )}
     </section>
   );
 }

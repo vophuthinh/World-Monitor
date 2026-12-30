@@ -461,7 +461,9 @@ function buildDerivativesNote(contract: VnDerivativeContract | undefined): strin
         ? ` (${contract.basisPct > 0 ? '+' : ''}${contract.basisPct.toFixed(2)}%)`
         : '';
     parts.push(
-      `${contract.basisPts >= 0 ? 'cao hơn' : 'thấp hơn'} VN30 ${Math.abs(contract.basisPts).toFixed(2)} điểm${pctPart}`,
+      contract.basisPts === 0
+        ? `bằng VN30${pctPart}`
+        : `${contract.basisPts > 0 ? 'cao hơn' : 'thấp hơn'} VN30 ${Math.abs(contract.basisPts).toFixed(2)} điểm${pctPart}`,
     );
   } else if (typeof contract.matchedPrice === 'number' && Number.isFinite(contract.matchedPrice)) {
     parts.push(`${contract.matchedPrice.toFixed(1)} đ`);

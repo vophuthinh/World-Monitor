@@ -41,7 +41,7 @@ export function InvestmentCompassSection({
             </span>
             {investmentCompass.netLiquidityBillions !== undefined && (
               <span className="rounded border border-cyan-500/40 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-cyan-200 tabular-nums">
-                Tiền Fed bơm: ${(investmentCompass.netLiquidityBillions / 1000).toFixed(2)}T
+                Thanh khoản ròng Fed: ${(investmentCompass.netLiquidityBillions / 1000).toFixed(2)}T
               </span>
             )}
           </div>

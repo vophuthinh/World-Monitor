@@ -9,6 +9,11 @@ function outcomeVi(label: string): string {
   const move = /^(\d+)(\+?)\s*bps\s+(increase|decrease)$/i.exec(label.trim());
   if (move) return `${move[3].toLowerCase() === 'increase' ? 'Tăng' : 'Giảm'} ${Number(move[1]) / 100}%${move[2] ? ' trở lên' : ''}`;
   if (/^no change$/i.test(label.trim())) return 'Giữ nguyên';
+  const cuts = /^(no|\d+)\s+rate\s+(cut|hike)s?$/i.exec(label.trim());
+  if (cuts) {
+    const verb = cuts[2].toLowerCase() === 'cut' ? 'giảm' : 'tăng';
+    return cuts[1].toLowerCase() === 'no' ? `Không ${verb} lãi suất` : `${cuts[1]} lần ${verb} lãi suất`;
+  }
   return label;
 }
 
