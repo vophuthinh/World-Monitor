@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { UpcomingLegalCard } from '../client/src/components/right-panel/HomeSideCards';
-import type { PolicyLegalSnapshot } from '../shared/types';
+import { UpcomingLegalCard, CityWeatherCard } from '../client/src/components/right-panel/HomeSideCards';
+import type { PolicyLegalSnapshot, VietnamEnvSnapshot } from '../shared/types';
 
 const doc = (id: string, title: string, effectiveDate?: string) =>
   ({ id, title, effectiveDate, docCode: `${id}/2026` }) as PolicyLegalSnapshot['items'][number];
@@ -17,5 +17,18 @@ describe('UpcomingLegalCard', () => {
     expect(html).not.toContain('Cũ');
     expect(html).not.toContain('Không ngày');
     expect(html.indexOf('Gần')).toBeLessThan(html.indexOf('Xa'));
+  });
+});
+
+describe('CityWeatherCard', () => {
+  it('shows the storm icon on a wind warning with a normal weather code', () => {
+    const render = (stormWarning: boolean) =>
+      renderToStaticMarkup(
+        <CityWeatherCard
+          env={{ locations: [{ id: 'vn-hcmc', name: 'TP.HCM', weatherCode: 1, weatherLabel: 'Ít mây', tempC: 30, stormWarning }] } as unknown as VietnamEnvSnapshot}
+        />,
+      );
+    expect(render(true)).toContain('text-amber-300');
+    expect(render(false)).not.toContain('text-amber-300');
   });
 });

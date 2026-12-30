@@ -470,6 +470,7 @@ const CORRIDOR_EVENT_RE: Record<string, RegExp> = {
   hormuz: /hormuz/i,
   'red-sea': /red\s*sea|bab\s*el|suez/i,
   malacca: /malacca/i,
+  'east-sea': /east\s*sea|south\s*china\s*sea|biển\s*đông/i,
 };
 
 export function evaluateChokepointMarketImpacts(params: {
