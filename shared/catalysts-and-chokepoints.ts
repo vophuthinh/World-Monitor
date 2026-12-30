@@ -560,6 +560,7 @@ export function evaluateChokepointMarketImpacts(params: {
           (d) =>
             d.alertLevel === 'RED' &&
             eventRe.test(d.eventName) &&
+            !(d.fromDate && d.fromDate > portWatch.updatedAt) &&
             (d.toDate === null || d.toDate >= portWatch.updatedAt - 7 * 86_400_000),
         ),
     );

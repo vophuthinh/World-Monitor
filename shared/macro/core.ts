@@ -444,7 +444,7 @@ export function buildSectorRotation(quadrant: MacroQuadrant): SectorRotationReco
     case 'Q1_GOLDILOCKS':
       return {
         quadrant,
-        phaseTitle: 'Pha phục hồi (tăng trưởng tăng · lạm phát giảm)',
+        phaseTitle: 'Pha phục hồi (tăng trưởng cao · lạm phát thấp)',
         leadingSectors: [
           'CNTT · Phần mềm · Bán dẫn AI (FPT, HPT)',
           'Ngân hàng thương mại CASA cao & Bán lẻ hiện đại',
@@ -458,7 +458,7 @@ export function buildSectorRotation(quadrant: MacroQuadrant): SectorRotationReco
     case 'Q2_REFLATION':
       return {
         quadrant,
-        phaseTitle: 'Pha quá nhiệt (tăng trưởng tăng · lạm phát tăng)',
+        phaseTitle: 'Pha quá nhiệt (tăng trưởng cao · lạm phát cao)',
         leadingSectors: [
           'Dầu khí · Khí đốt & Dịch vụ thượng nguồn (GAS, PVS, PVD)',
           'Doanh nghiệp Xuất khẩu · Cảng biển · Hóa chất hưởng lợi USD & giá hàng hóa',
@@ -472,7 +472,7 @@ export function buildSectorRotation(quadrant: MacroQuadrant): SectorRotationReco
     case 'Q3_STAGFLATION':
       return {
         quadrant,
-        phaseTitle: 'Pha đình lạm (tăng trưởng giảm · lạm phát tăng)',
+        phaseTitle: 'Pha đình lạm (tăng trưởng thấp · lạm phát cao)',
         leadingSectors: [
           'Điện · Nước · Hạ tầng thiết yếu chia cổ tức tiền mặt cao',
           'Dược phẩm · Y tế & Bảo hiểm tiền mặt ròng lớn',
@@ -486,7 +486,7 @@ export function buildSectorRotation(quadrant: MacroQuadrant): SectorRotationReco
     case 'Q4_DEFLATION':
       return {
         quadrant,
-        phaseTitle: 'Pha suy giảm (tăng trưởng giảm · lạm phát giảm)',
+        phaseTitle: 'Pha suy giảm (tăng trưởng thấp · lạm phát thấp)',
         leadingSectors: [
           'Trái phiếu Chính phủ & Tiền gửi kỳ hạn dài khóa lãi suất cao',
           'Hạ tầng Đầu tư công (kích cầu tài khóa) & CNTT hợp đồng dài hạn',

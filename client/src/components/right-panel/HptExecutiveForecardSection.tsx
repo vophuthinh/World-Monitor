@@ -92,7 +92,7 @@ export function HptExecutiveForecardSection({
 
   return (
     <section
-      aria-label="Dự báo nhu cầu dịch vụ đấu thầu HPT, sắc thái thanh khoản và bảo vệ thương hiệu"
+      aria-label="Dự báo nhu cầu dịch vụ HPT, tin tức và cổ phiếu"
       className="border-b border-slate-800/80 bg-slate-900/40 px-3 py-2.5"
     >
       <div className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">

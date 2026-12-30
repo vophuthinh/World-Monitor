@@ -139,9 +139,9 @@ export function CommandPaletteModal({
       {
         id: 'tab-cyber',
         group: 'Chuyên mục chính',
-        label: 'Mở tab Công nghệ (AI, An ninh mạng, CERT, CVE EPSS & Tra cứu IOC)',
+        label: 'Mở tab Công nghệ (AI, An ninh mạng, CERT, CVE EPSS)',
         hint: 'Tab 3',
-        keywords: 'ai ml cyber an ninh mang cve ioc shodan greynoise',
+        keywords: 'ai ml cyber an ninh mang cve',
         run: () => onSelectTab('techCyber'),
       },
       {
@@ -286,7 +286,7 @@ export function CommandPaletteModal({
               setQuery(e.target.value);
               setActiveIndex(0);
             }}
-            placeholder="Gõ lệnh, mã CK (FPT, HPT) hoặc IP/CVE..."
+            placeholder="Gõ lệnh, mã CK (FPT, HPT)..."
             aria-label="Tìm lệnh điều hành nhanh"
             className="min-h-9 min-w-0 flex-1 bg-transparent text-base text-slate-100 placeholder:text-slate-500 focus:outline-none sm:min-h-0 sm:text-sm"
           />
@@ -312,7 +312,7 @@ export function CommandPaletteModal({
           {filteredActions.length === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-slate-400">
               Không có lệnh khớp. Bạn có thể nhập mã cổ phiếu 3 ký tự (VD: <code className="text-cyan-300">FPT</code>,{' '}
-              <code className="text-cyan-300">HPT</code>) hoặc địa chỉ IP / mã <code className="text-cyan-300">CVE-YYYY-NNNN</code>.
+              <code className="text-cyan-300">HPT</code>).
             </div>
           ) : (
             filteredActions.map((act, idx) => {

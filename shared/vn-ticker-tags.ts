@@ -694,6 +694,8 @@ const COMPOUND_SENTIMENT_ENTRIES = buildLexiconEntries([
   // The direction follows the noun here
   ['lãi suất tăng', -0.6],
   ['lãi suất giảm', 0.6],
+  ['lãi vay tăng', -0.6],
+  ['lãi vay giảm', 0.6],
   ['giá xăng tăng', -0.45],
   ['giá xăng dầu tăng', -0.45],
   ['giảm thuế', 0.5],
@@ -803,7 +805,7 @@ const COMPOUND_SENTIMENT_ENTRIES = buildLexiconEntries([
 
 // "lãi suất <loại, kỳ hạn> tăng/giảm": only words naming which rate may sit in between.
 const RATE_QUALIFIERS =
-  '(?:\\s+(?:trái phiếu|kho bạc|chính phủ|huy động|cho vay|tiết kiệm|tiền gửi|liên ngân hàng|điều hành|cơ bản|qua đêm|dài hạn|ngắn hạn|kỳ hạn|\\d+ (?:năm|tháng)|mỹ|fed|usd|vnd)){1,5}';
+  '(?:\\s+(?:trái phiếu|kho bạc|chính phủ|huy động|cho vay|tiết kiệm|tiền gửi|liên ngân hàng|điều hành|cơ bản|qua đêm|tái cấp vốn|tái chiết khấu|dài hạn|ngắn hạn|kỳ hạn|\\d+ (?:năm|tháng)|mỹ|fed|usd|vnd)){1,5}';
 const RATE_MOVE_ENTRIES: WeightedLexiconEntry[] = (
   [
     ['tăng', -0.5],

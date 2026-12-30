@@ -212,7 +212,7 @@ export const AiModelsRadarPanel = memo(function AiModelsRadarPanel({
             <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
                 <Fire size={12} weight="fill" aria-hidden="true" className="text-amber-400" />
-                <span>Mô hình mở đang nổi (Hugging Face)</span>
+                <span>Mô hình đang nổi (Hugging Face)</span>
               </span>
               <a
                 href="https://huggingface.co/models?sort=trending"

@@ -412,19 +412,6 @@ export const TopCommandBar = memo(function TopCommandBar({
           )}
         </search>
 
-        {onOpenCommandPalette && (
-          <button
-            type="button"
-            onClick={onOpenCommandPalette}
-            aria-label="Mở hộp lệnh nhanh (Cmd+K hoặc Ctrl+K)"
-            title="Mở Hộp lệnh nhanh (⌘K / Ctrl+K) - Tìm nhanh mã CK, quét CVE, xuất báo cáo"
-            className="hidden min-h-8 min-w-8 shrink-0 items-center justify-center gap-0.5 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2 py-1 font-mono text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20 sm:min-h-7 sm:min-w-0"
-          >
-            <Command size={12} aria-hidden="true" />
-            <span>K</span>
-          </button>
-        )}
-
         {/* Application Theme Toggle */}
         <button
           type="button"
@@ -457,7 +444,7 @@ export const TopCommandBar = memo(function TopCommandBar({
         </button>
 
         {/* Upstream Health Diagnostics Pill & Popover */}
-        <div ref={healthContainerRef} className="hidden">
+        <div ref={healthContainerRef} className="relative shrink-0">
           <button
             type="button"
             onClick={() => {

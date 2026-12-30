@@ -514,7 +514,7 @@ export function VietnamEnvSection({
               <thead>
                 <tr className="border-b border-slate-800 text-[11px] text-slate-400">
                   <th className="py-1 pr-2 font-medium">Hồ / Khu vực</th>
-                  <th className="px-1.5 py-1 text-right font-medium">Mực nước / Tối đa (m)</th>
+                  <th className="px-1.5 py-1 text-right font-medium">Mực nước / Bình thường (m)</th>
                   <th className="px-1.5 py-1 text-right font-medium">Nước về (m³/s)</th>
                   <th className="py-1 pl-1.5 text-right font-medium">Nước xả / Cửa tràn</th>
                 </tr>

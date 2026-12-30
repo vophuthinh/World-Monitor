@@ -207,7 +207,7 @@ export function matchPolicyDomains(item: PolicyLegalItem): PolicyDomainId[] {
   ) {
     matched.add('trade_tax_enterprise');
   }
-  if (LABOR_SOCIAL_RE.test(primaryText)) {
+  if (LABOR_SOCIAL_RE.test(fullText)) {
     matched.add('labor_social');
   }
 
@@ -231,8 +231,8 @@ function classifyPressureLevel(score: number): {
   level: PolicyPressureLevel;
   statusLabelVi: string;
 } {
-  if (score >= 60) return { level: 'high', statusLabelVi: 'Thay đổi nhiều' };
-  if (score >= 28) return { level: 'moderate', statusLabelVi: 'Đang dịch chuyển' };
+  if (score >= 45) return { level: 'high', statusLabelVi: 'Thay đổi nhiều' };
+  if (score >= 24) return { level: 'moderate', statusLabelVi: 'Đang dịch chuyển' };
   return { level: 'low', statusLabelVi: 'Ổn định' };
 }
 

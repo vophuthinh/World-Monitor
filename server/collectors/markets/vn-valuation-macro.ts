@@ -818,7 +818,11 @@ export async function fetchVietnamAndGlobalMacroPulse(now: number): Promise<Viet
       delete ytdContext.monthlyCpiPct;
       delete ytdContext.monthlyCpiPrevPct;
       delete ytdContext.fieldMeta?.monthlyCpiPct;
-    } else {
+    } else if (
+      ytdContext.monthlyCpiPrevPct !== undefined ||
+      monthIdx(ytdContext.fieldMeta?.monthlyCpiPct?.period) > monthIdx(vnParsed.fieldMeta?.monthlyCpiPct?.period)
+    ) {
+      // The other source's "previous month" belongs to an older month.
       delete vnParsed.monthlyCpiPrevPct;
     }
   }

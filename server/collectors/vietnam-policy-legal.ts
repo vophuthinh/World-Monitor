@@ -553,6 +553,7 @@ export function parseCongBaoOrLegalRss(
   });
 
   for (const { entry, rawTitle, rawDesc, part } of documents) {
+    if (out.length >= maxItems) break;
 
     // Crucial: Công báo điện tử Chính phủ leaves <title></title> empty and puts full text in <description>!
     let title = cleanLegalNodeSubtitle(rawTitle || rawDesc);

@@ -237,7 +237,7 @@ export const VnYieldCurveAndSbvBandSection = memo(function VnYieldCurveAndSbvBan
                   <div className="relative h-5" aria-hidden="true">
                     <span
                       className="absolute whitespace-nowrap text-xs font-bold text-cyan-300 tabular-nums"
-                      style={{ left: `${markerPct}%`, transform: `translateX(-${markerPct}%)` }}
+                      style={{ left: `clamp(2.75rem, ${markerPct}%, calc(100% - 2.75rem))`, transform: 'translateX(-50%)' }}
                     >
                       {sbvBand.commercialSellVnd ? 'VCB bán ra' : 'Giao dịch TT'}
                     </span>

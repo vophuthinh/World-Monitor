@@ -13,8 +13,8 @@ export function VnPhishingFeed({ alerts }: { alerts?: VnPhishingAlertItem[] }) {
                 {alerts.length} mẫu
               </span>
             </div>
-            <div className="mt-1.5 space-y-1">
-              {alerts.slice(0, 5).map((alert) => (
+            <div className="mt-1.5 max-h-48 space-y-1 overflow-y-auto">
+              {alerts.map((alert) => (
                 <div
                   key={alert.id}
                   className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-slate-800/80 bg-[#0a1220]/85 px-2 py-1 text-[11px]"

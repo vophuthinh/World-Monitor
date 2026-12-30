@@ -400,7 +400,7 @@ export const LegalKnowledgeGraphView = memo(function LegalKnowledgeGraphView({
           })}
         </svg>
       </div>
-      {layout.svgHeight > 340 && (
+      {layout.svgHeight > 460 && (
         <p className="text-center font-mono text-xs text-slate-400">
           Cuộn để xem toàn bộ nút
         </p>

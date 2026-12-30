@@ -230,7 +230,7 @@ export function collectCompassFactorSignals(
       category: 'liquidity',
       valueDisplay: `${val >= 0 ? '+' : ''}${val.toFixed(2)}%`,
       subtext: val >= 0 ? 'Bơm thanh khoản vào hệ thống' : 'Thanh khoản thu hẹp',
-      signalBadge: val >= 3.5 ? 'CUNG TIỀN TĂNG MẠNH' : val >= 0 ? 'CUNG TIỀN TĂNG NHẸ' : 'CUNG TIỀN THU HẸP',
+      signalBadge: val >= 3.5 ? 'CUNG TIỀN TĂNG MẠNH' : val > 0 ? 'CUNG TIỀN TĂNG NHẸ' : val < 0 ? 'CUNG TIỀN THU HẸP' : 'CUNG TIỀN ĐI NGANG',
       tone: val >= 3.5 ? 'bullish' : val >= 0 ? 'neutral' : 'bearish',
     });
   }
@@ -445,7 +445,7 @@ export function collectCompassFactorSignals(
       category: 'recession_watch',
       valueDisplay: `${val >= 0 ? '+' : ''}${val.toFixed(1)}%`,
       subtext: 'Đi trước chu kỳ Bất động sản 6–9 tháng',
-      signalBadge: val >= 0 ? 'TĂNG SO CÙNG KỲ' : 'GIẢM SO CÙNG KỲ',
+      signalBadge: val > 0 ? 'TĂNG SO CÙNG KỲ' : val < 0 ? 'GIẢM SO CÙNG KỲ' : 'ĐI NGANG SO CÙNG KỲ',
       tone: val >= 1 ? 'bullish' : val >= -4 ? 'neutral' : 'bearish',
     });
   }
