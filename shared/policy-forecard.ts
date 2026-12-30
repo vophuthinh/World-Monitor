@@ -207,7 +207,7 @@ export function matchPolicyDomains(item: PolicyLegalItem): PolicyDomainId[] {
   ) {
     matched.add('trade_tax_enterprise');
   }
-  if (LABOR_SOCIAL_RE.test(fullText)) {
+  if (LABOR_SOCIAL_RE.test(primaryText)) {
     matched.add('labor_social');
   }
 

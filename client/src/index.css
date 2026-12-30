@@ -492,11 +492,11 @@ dialog.command-palette-dialog::backdrop {
 }
 
 /* Light theme remaps the -400 hues to dark text tones. Empty elements are fills (bars, dots), not text: keep them bright. */
-:root[data-theme="light"] [class~="bg-emerald-400"]:empty { background-color: #22c55e; }
-:root[data-theme="light"] [class~="bg-cyan-400"]:empty { background-color: #22a7c4; }
-:root[data-theme="light"] [class~="bg-rose-400"]:empty { background-color: #f4506a; }
-:root[data-theme="light"] [class~="bg-amber-400"]:empty { background-color: #fbbf24; }
-:root[data-theme="light"] [class~="bg-orange-400"]:empty { background-color: #fb923c; }
+:root[data-theme="light"] [class*="bg-emerald-400"]:empty { background-color: #22c55e; }
+:root[data-theme="light"] [class*="bg-cyan-400"]:empty { background-color: #22a7c4; }
+:root[data-theme="light"] [class*="bg-rose-400"]:empty { background-color: #f4506a; }
+:root[data-theme="light"] [class*="bg-amber-400"]:empty { background-color: #fbbf24; }
+:root[data-theme="light"] [class*="bg-orange-400"]:empty { background-color: #fb923c; }
 
 :root[data-theme="light"] [class*="from-[#"] {
   background-image: none;

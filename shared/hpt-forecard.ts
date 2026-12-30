@@ -253,7 +253,7 @@ export function buildHptExecutiveForecard(
       ...new Set(enterpriseStackCves.map((c) => c.matchedStackLabel).filter(Boolean)),
     ].slice(0, 2);
     hsocDrivers.push(
-      `${enterpriseStackCves.length} lỗ hổng nguy cơ cao trên phần mềm doanh nghiệp hay dùng (${stacks.join(', ') || 'CISA KEV'}), khách cần vá gấp và giám sát`,
+      `${enterpriseStackCves.length} lỗ hổng cần ưu tiên trên phần mềm doanh nghiệp hay dùng (${stacks.join(', ') || 'CISA KEV'}), khách cần vá gấp và giám sát`,
     );
     const leadCve = enterpriseStackCves[0]!;
     pushUniqueEvidence(hsocEvidence, {
@@ -275,7 +275,7 @@ export function buildHptExecutiveForecard(
     if (l7DdosElevated) hsocRaw += 12;
     hsocDrivers.push(
       vnPhishingCount > 0 && l7DdosElevated
-        ? `${vnPhishingCount} trang lừa đảo tên miền .vn, kèm lưu lượng bot hoặc định tuyến bất thường`
+        ? `${vnPhishingCount} trang lừa đảo tên miền .vn, kèm lưu lượng bot, DDoS hoặc định tuyến bất thường`
         : vnPhishingCount > 0
           ? `${vnPhishingCount} trang lừa đảo tên miền .vn, khách cần chống giả mạo`
           : 'Lưu lượng bot, DDoS hoặc định tuyến mạng bất thường tại Việt Nam',

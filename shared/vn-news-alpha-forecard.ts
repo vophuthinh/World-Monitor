@@ -215,7 +215,7 @@ function normalizeArticles(
     const combinedText = `${item.title ?? ''} ${item.titleVi ?? ''}`.trim();
     if (!combinedText) continue;
     // Daily gold price lists name SJC / PNJ / DOJI as shops; they say nothing about the PNJ share.
-    if (/giá vàng/iu.test(combinedText) && !/cổ phiếu|lợi nhuận|doanh thu|cổ tức/iu.test(combinedText)) continue;
+    if (/giá vàng/iu.test(combinedText) && !/cổ phiếu/iu.test(combinedText)) continue;
 
     const tickers =
       item.tickers && item.tickers.length > 0
