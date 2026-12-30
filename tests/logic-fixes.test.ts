@@ -732,8 +732,8 @@ describe('threshold cliffs', () => {
         } },
     } as never, undefined, now).vn!.regimeLabel;
     expect(label(4.57)).toContain('VƯỢT NHẸ');
-    expect(label(5.2)).toContain('TĂNG TRƯỞNG NÓNG');
-    expect(label(4.5)).toContain('HẠ CÁNH MỀM');
+    expect(label(5.2)).toContain('TĂNG TRƯỞNG CAO');
+    expect(label(4.5)).toContain('LẠM PHÁT ĐƯỢC KIỂM SOÁT');
   });
 });
 

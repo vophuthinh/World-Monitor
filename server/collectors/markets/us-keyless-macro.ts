@@ -115,7 +115,7 @@ function buildKeylessMetric(
 
   const value = Number(latest.num.toFixed(2));
   const alertBadge =
-    options?.invertAlertOnNegative && latest.num < 0 ? 'ĐẢO NGƯỢC LỢI SUẤT' : undefined;
+    options?.invertAlertOnNegative && latest.num < 0 ? 'ĐƯỜNG CONG LỢI SUẤT ĐẢO NGƯỢC' : undefined;
 
   return {
     id: target.id,

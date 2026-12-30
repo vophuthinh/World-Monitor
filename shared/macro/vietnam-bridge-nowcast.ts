@@ -542,9 +542,9 @@ function buildExportNowcast(
   if (activeSevereDisruption && ((portSignal !== undefined && portSignal <= -3) || momentumPct <= -2.5)) {
     regimeLabel = 'GIÁN ĐOẠN HÀNG HẢI';
   } else if (momentumPct >= 4.0) {
-    regimeLabel = 'MỞ RỘNG XUẤT KHẨU';
+    regimeLabel = 'XUẤT KHẨU TĂNG';
   } else if (momentumPct <= -2.5) {
-    regimeLabel = 'GIẢM TỐC ĐƠN HÀNG';
+    regimeLabel = 'XUẤT KHẨU GIẢM';
   } else {
     regimeLabel = 'ỔN ĐỊNH';
   }

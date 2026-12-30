@@ -40,7 +40,6 @@ function latestPoints(json: string, seriesName: RegExp): Array<{ value: number; 
 
 function parseWichartWithDates(
   interbankJson: string,
-  cpiJson: string,
   now = Date.now(),
   extra: WichartExtraPayloads = {},
 ): { pulse: Pulse; pointDates: Partial<Record<VietnamMacroPulseFieldKey, number>> } {
@@ -65,15 +64,7 @@ function parseWichartWithDates(
     set('interbankTermRatePct', formatDailyPeriod(termRate.date), termRate.date);
   }
 
-  const [cpi, previousCpi] = latestPoints(cpiJson, /^CPI$/i);
-  if (cpi && cpi.value > -10 && cpi.value < 40) {
-    out.monthlyCpiPct = Number(cpi.value.toFixed(2));
-    if (previousCpi && previousCpi.value > -10 && previousCpi.value < 40) {
-      out.monthlyCpiPrevPct = Number(previousCpi.value.toFixed(2));
-    }
-    set('monthlyCpiPct', formatMonthlyPeriod(cpi.date), cpi.date);
-  }
-
+  // WiChart's "CPI" series is the year-to-date average, not the monthly year-on-year rate: monthly CPI comes from NSO/TE.
   const [pmi, prevPmi] = latestPoints(extra.pmiJson ?? '', /^PMI$/i);
   if (pmi && pmi.value >= 20 && pmi.value <= 80) {
     out.manufacturingPmi = Number(pmi.value.toFixed(2));
@@ -158,11 +149,10 @@ function parseWichartWithDates(
 
 export function parseWichart(
   interbankJson: string,
-  cpiJson: string,
   now = Date.now(),
   extra: WichartExtraPayloads = {},
 ): Pulse {
-  return parseWichartWithDates(interbankJson, cpiJson, now, extra).pulse;
+  return parseWichartWithDates(interbankJson, now, extra).pulse;
 }
 
 // A WiChart outage does not fail the markets collector, so it is counted here for the alerter.
@@ -173,7 +163,6 @@ const MAX_AGE_BY_FIELD: Partial<Record<VietnamMacroPulseFieldKey, number>> = {
   interbankRatePct: 14 * DAY_MS,
   interbankTermRatePct: 14 * DAY_MS,
   depositRate12mPct: 30 * DAY_MS,
-  monthlyCpiPct: 75 * DAY_MS,
   manufacturingPmi: 75 * DAY_MS,
   iipYoyPct: 75 * DAY_MS,
   disbursedFdiBillionUsd: 75 * DAY_MS,
@@ -199,9 +188,8 @@ export async function fetchVietnamOfficialMacro(now: number): Promise<Pulse> {
       },
     );
 
-  const [interbank, cpi, pmiJson, iipJson, fdiJson, lshdJson, tdJson, gdpJson, kqtJson] = await Promise.all([
+  const [interbank, pmiJson, iipJson, fdiJson, lshdJson, tdJson, gdpJson, kqtJson] = await Promise.all([
     series('lslnh', 1),
-    series('cpi', 1),
     series('pmi', 0),
     series('iip', 0),
     series('fdi', 0),
@@ -211,7 +199,7 @@ export async function fetchVietnamOfficialMacro(now: number): Promise<Pulse> {
     series('kqt', 0),
   ]);
 
-  const { pulse, pointDates } = parseWichartWithDates(interbank, cpi, now, {
+  const { pulse, pointDates } = parseWichartWithDates(interbank, now, {
     pmiJson,
     iipJson,
     fdiJson,
@@ -222,8 +210,7 @@ export async function fetchVietnamOfficialMacro(now: number): Promise<Pulse> {
   });
 
   const freshRate = pointIsFresh(pointDates.interbankRatePct, 14 * DAY_MS, now);
-  const freshCpi = pointIsFresh(pointDates.monthlyCpiPct, 75 * DAY_MS, now);
-  failureStreak = freshRate && freshCpi ? 0 : failureStreak + 1;
+  failureStreak = freshRate ? 0 : failureStreak + 1;
 
   // Stale WiChart points must never override fresher press/TE/NSO figures.
   for (const [rawKey, maxAgeMs] of Object.entries(MAX_AGE_BY_FIELD)) {
@@ -231,7 +218,6 @@ export async function fetchVietnamOfficialMacro(now: number): Promise<Pulse> {
     if (pulse[key] !== undefined && maxAgeMs !== undefined && !pointIsFresh(pointDates[key], maxAgeMs, now)) {
       delete pulse[key];
       delete pulse.fieldMeta?.[key];
-      if (key === 'monthlyCpiPct') delete pulse.monthlyCpiPrevPct;
       if (key === 'manufacturingPmi') delete pulse.manufacturingPmiPrev;
       if (key === 'quarterlyGdpPct') delete pulse.quarterlyGdpPrevPct;
     }

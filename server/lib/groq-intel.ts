@@ -840,7 +840,7 @@ function buildQuantitativeForecardContextLine(store: SnapshotStore, now: number)
     }
   }
 
-  if (hptIntel && (hptIntel.stock || (Array.isArray(hptIntel.items) && hptIntel.items.length > 0) || hptIntel.brandRadar)) {
+  if (hptIntel && (hptIntel.stock || (Array.isArray(hptIntel.items) && hptIntel.items.length > 0))) {
     try {
       const hptFc = buildHptExecutiveForecardMemo({
         now,
@@ -854,7 +854,7 @@ function buildQuantitativeForecardContextLine(store: SnapshotStore, now: number)
         .map((p) => `${p.labelVi.split('·')[0].trim()} ${p.score}/100`)
         .join(', ');
       parts.push(
-        `Cầu CNTT HPT 30–90N: ${hptFc.demandScore}/100 (${hptFc.outlookLabel}) [${pillarText}], Thương hiệu: ${hptFc.brandPosture.statusLabelVi}`,
+        `Cầu CNTT HPT 30–90N: ${hptFc.demandScore}/100 (${hptFc.outlookLabel}) [${pillarText}]`,
       );
     } catch (error) {
       warnOutlookFailure('context-line', error);

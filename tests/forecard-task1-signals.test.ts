@@ -175,6 +175,9 @@ describe('Task 1A · 120+ VN Ticker/Sector Tagger & Bilingual Sentiment/Macro Le
     expect(rateCutEn.sentimentScore).toBeGreaterThanOrEqual(0.4);
     expect(rateCutEn.impactTags).toContain('rates');
 
+    // The verb may follow the words that name which rate it is.
+    expect(classifyHeadlineSignals('Lãi suất trái phiếu kho bạc dài hạn tăng').sentimentScore).toBeLessThan(0);
+    expect(classifyHeadlineSignals('Lãi suất huy động kỳ hạn 12 tháng giảm').sentimentScore).toBeGreaterThan(0);
     const rateHike = classifyHeadlineSignals('Ngân hàng trung ương tăng lãi suất khẩn cấp do lạm phát tăng nóng');
     expect(rateHike.sentimentScore).toBeLessThanOrEqual(-0.4);
     expect(rateHike.impactTags).toEqual(expect.arrayContaining(['rates', 'cpi_fuel']));
@@ -199,7 +202,7 @@ describe('Task 1A · 120+ VN Ticker/Sector Tagger & Bilingual Sentiment/Macro Le
 });
 
 describe('Task 1B · Backward-Compatible Extended news-verdicts & Zero-Extra-Call Piggybacked LLM Tagging', () => {
-  it('loads both legacy 3-tuple and extended 5-tuple rows from news-verdicts-v2.json and persists metadata', async () => {
+  it('loads both legacy 3-tuple and extended 5-tuple rows from news-verdicts-v3.json and persists metadata', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'verdicts-v2-test-'));
     tempDirs.push(dir);
     const now = Date.now();
@@ -210,7 +213,7 @@ describe('Task 1B · Backward-Compatible Extended news-verdicts & Zero-Extra-Cal
       ['news:Tin thuế quan mới 5 cột', true, now - 30_000, -0.45, ['trade_tariff', 'fx']],
       ['tech:Lỗ hổng zero-day nghiêm trọng', true, now - 20_000, -0.85, ['cyber_breach']],
     ];
-    writeFileSync(join(dir, 'news-verdicts-v2.json'), JSON.stringify(mixedDiskRows), 'utf8');
+    writeFileSync(join(dir, 'news-verdicts-v3.json'), JSON.stringify(mixedDiskRows), 'utf8');
 
     loadVerdicts(dir);
 

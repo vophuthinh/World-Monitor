@@ -375,7 +375,7 @@ describe('Markets Workstation Upgrade: vnstock-js Quant, Simplize Fundamentals, 
     expect(vnStocksTab).toBeDefined();
     await act(async () => vnStocksTab!.click());
     expect(vnStocksTab?.getAttribute('aria-pressed')).toBe('true');
-    expect(container.textContent).toContain('BỘ LỌC CỔ PHIẾU HOSE');
+    expect(container.textContent).toContain('Bộ lọc cổ phiếu HOSE');
     expect(container.textContent).toContain('62.5%');
 
     // Select FPT symbol on chart -> renders Fundamental Profile (P/E 8.58, ROE 24.8%) & T+2.5 Backtest

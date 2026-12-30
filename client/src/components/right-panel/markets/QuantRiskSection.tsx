@@ -17,7 +17,7 @@ export function QuantRiskSection({ report }: { report: QuantRiskReport }) {
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <h3 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
           <ShieldWarning size={13} className="shrink-0 text-cyan-400" weight="duotone" />
-          <span>RỦI RO · GIẢM SÂU BAO NHIÊU, TÀI SẢN NÀO ĐI CÙNG NHAU</span>
+          <span>Rủi ro · Giảm sâu bao nhiêu, tài sản nào đi cùng nhau</span>
         </h3>
       </div>
 
@@ -39,16 +39,16 @@ export function QuantRiskSection({ report }: { report: QuantRiskReport }) {
       {/* Tear-sheet Risk Table */}
       <div className="mt-2 overflow-x-auto rounded-md border border-slate-800">
         <table className="w-full text-left font-mono text-xs">
-          <thead className="bg-slate-900/85 text-xs text-slate-400">
+          <thead className="text-xs text-slate-400">
             <tr>
               <th className="px-2 py-1.5 font-medium">Tài sản</th>
               <th className="px-1.5 py-1.5 text-right font-medium">Từ đỉnh</th>
-              <th className="px-1.5 py-1.5 text-right font-medium">Max DD</th>
-              <th className="px-1.5 py-1.5 text-right font-medium">Vol năm</th>
-              <th className="px-2 py-1.5 text-right font-medium">Sortino</th>
+              <th className="px-1.5 py-1.5 text-right font-medium">Giảm sâu nhất</th>
+              <th className="px-1.5 py-1.5 text-right font-medium">Dao động năm</th>
+              <th className="px-2 py-1.5 text-right font-medium" title="Chỉ số Sortino">Lãi/rủi ro</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/75 bg-slate-900/35">
+          <tbody className="divide-y divide-slate-800/75">
             {assets.map((a) => (
               <tr key={a.symbol} className="hover:bg-slate-800/45">
                 <td className="px-2 py-1.5 font-sans text-xs font-medium text-slate-100">

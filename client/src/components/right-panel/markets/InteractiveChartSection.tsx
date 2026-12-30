@@ -198,6 +198,8 @@ export function InteractiveChartSection({
   useEffect(() => {
     return () => {
       stockAbortRef.current?.abort();
+      // StrictMode remounts the effects: let the requested ticker load again after this abort.
+      lastHandledReqSeqRef.current = 0;
     };
   }, []);
 
@@ -701,7 +703,7 @@ export function InteractiveChartSection({
           ) : (
             <ChartLineUp size={14} className="shrink-0 text-cyan-400" weight="bold" />
           )}
-          <span className="truncate leading-6">ĐỒ THỊ TƯƠNG TÁC · KỸ THUẬT</span>
+          <span className="panel-title truncate leading-6">Đồ thị tương tác · Kỹ thuật</span>
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900/75 p-0.5 font-mono text-xs">
@@ -775,7 +777,7 @@ export function InteractiveChartSection({
               className="inline-flex min-h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-60 sm:min-h-6"
             >
               {tickerLoading ? <ArrowsClockwise size={11} className="animate-spin" /> : <MagnifyingGlass size={11} />}
-              <span>Soi mã</span>
+              <span>Tìm mã</span>
             </button>
             {isValidClientVnChartSymbol(activeSeries.symbol) && (
               <button
@@ -1177,7 +1179,7 @@ export function InteractiveChartSection({
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-200">
               <Flask size={12} weight="duotone" className="text-cyan-400" />
-              <span>BACKTEST TÍN HIỆU T+2.5 (TP +8% · SL -5% · PHÍ 0.35%)</span>
+              <span>Backtest tín hiệu T+2.5 (TP +8% · SL -5% · PHÍ 0.35%)</span>
             </span>
             <div className="flex flex-wrap gap-1 text-xs">
               {(
@@ -1185,7 +1187,7 @@ export function InteractiveChartSection({
                   { id: 'breakout_20d', label: 'Vượt đỉnh 20P' },
                   { id: 'rsi_oversold', label: 'Bắt đáy RSI' },
                   { id: 'ema20_50_cross', label: 'EMA 20/50' },
-                  { id: 'volume_catalyst_surge', label: 'Xúc tác Vol + Giá' },
+                  { id: 'volume_catalyst_surge', label: 'Khối lượng + giá tăng mạnh' },
                 ] as const
               ).map((p) => (
                 <button

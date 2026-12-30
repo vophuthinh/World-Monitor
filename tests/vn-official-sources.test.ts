@@ -12,17 +12,13 @@ const series = (name: string, data: [number, number][]) => JSON.stringify({ char
 
 describe('WiChart series', () => {
   it('takes the newest point, dated in Vietnam time', () => {
-    const pulse = parseWichart(
-      series('LS qua đêm liên ngân hàng', [[1796749200000, 4.52]]),
-      series('CPI', [[1793466000000, 4.44], [1790787600000, 4.57]]),
-    );
-    expect(pulse).toMatchObject({ interbankRatePct: 4.52, monthlyCpiPct: 4.44, monthlyCpiPrevPct: 4.57 });
+    const pulse = parseWichart(series('LS qua đêm liên ngân hàng', [[1796749200000, 4.52]]));
+    expect(pulse).toMatchObject({ interbankRatePct: 4.52 });
     expect(pulse.fieldMeta?.interbankRatePct?.period).toBe('09/12/2026');
-    expect(pulse.fieldMeta?.monthlyCpiPct?.period).toBe('T11/2026');
   });
 
   it('ignores an error body', () => {
-    expect(parseWichart('', '{"message":"Có lỗi xảy ra"}')).toEqual({});
+    expect(parseWichart('{"message":"Có lỗi xảy ra"}')).toEqual({});
   });
 });
 
@@ -63,7 +59,7 @@ describe('WiChart outage alert', () => {
       }
       return new Response(target.includes('lslnh')
         ? series('LS qua đêm liên ngân hàng', [[rateDate, 4.5]])
-        : series('CPI', [[rateDate, 4.4]]));
+        : '{}');
     }));
     const dir = mkdtempSync(join(tmpdir(), 'wm-tg-'));
     dirs.push(dir);

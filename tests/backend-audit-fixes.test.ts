@@ -110,9 +110,6 @@ import {
 } from '../server/realtime/polymarket-stream';
 import { VnLiveStream } from '../server/realtime/vn-live-stream';
 
-vi.mock('../server/collectors/hpt/ct-radar', () => ({
-  getHptCtBrandRadar: (_now: number, previous?: unknown) => previous,
-}));
 
 afterEach(() => {
   vi.useRealTimers();

@@ -61,7 +61,6 @@ describe('Tactical, Market & Workflow Upgrades (#1, #4, #5, #6)', () => {
     expect(parseUrlViewHash('#lat=10&lon=105&tab=bogus')).toEqual({});
 
     const inspectStockSpy = vi.fn();
-    const scanIocSpy = vi.fn();
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -77,7 +76,6 @@ describe('Tactical, Market & Workflow Upgrades (#1, #4, #5, #6)', () => {
               onCopyViewLink={vi.fn()}
               onExportMarkdown={vi.fn()}
               onPrintBriefing={vi.fn()}
-              onScanIoc={scanIocSpy}
               onInspectVnStock={inspectStockSpy}
             />
           </div>,

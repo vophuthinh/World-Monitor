@@ -412,3 +412,24 @@ describe('Vietnam Policy & Legal Radar + Open OSINT (SNAPI, Reddit JSON, Google 
     ).toBe(false);
   });
 });
+
+describe('Công báo gazette issue', () => {
+  it('splits an issue listing into one item per document and keeps amendment history together', () => {
+    const items = parseCongBaoOrLegalRss(
+      `<rss><channel><item><title></title><description><![CDATA[Nghị định số 441/2026/NĐ-CP Sửa đổi Nghị định số 320/2025/NĐ-CP được sửa đổi bởi Nghị định số 12/2026/NĐ-CP; Nghị định số 13/2026/NĐ-CP ngày 1 tháng 1; Nghị định số 443/2026/NĐ-CP Sửa đổi Nghị định số 105/2020/NĐ-CP]]></description><link>https://congbao.chinhphu.vn/so-667.htm</link></item></channel></rss>`,
+      'Công báo Chính phủ (Số mới đăng)',
+    );
+    expect(items.map((i) => i.docCode)).toEqual(['441/2026/NĐ-CP', '443/2026/NĐ-CP']);
+    expect(deduplicatePolicyLegalItems(items)).toHaveLength(2);
+    expect(items[0]!.legalRelations?.map((r) => r.targetCode)).not.toContain('105/2020/NĐ-CP');
+  });
+});
+
+describe('Công báo split documents', () => {
+  it('keeps a document without a code after dedupe', async () => {
+    const { deduplicatePolicyLegalItems } = await import('../server/collectors/legal/ai-summary');
+    const desc = 'Nghị định số 105/2026/NĐ-CP Quy định về cụm công nghiệp; Lệnh số 05/2026/L-CTN Công bố Luật Đất đai';
+    const xml = `<rss><channel><item><title></title><link>https://congbao.chinhphu.vn/so-1</link><description>${desc}</description></item></channel></rss>`;
+    expect(deduplicatePolicyLegalItems(parseCongBaoOrLegalRss(xml, 'Công báo Chính phủ'))).toHaveLength(2);
+  });
+});

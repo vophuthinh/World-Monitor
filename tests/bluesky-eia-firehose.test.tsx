@@ -92,7 +92,7 @@ describe('Slice 9 — Part B: NewsFirehoseTab Full Stream Telemetry & Clickable 
     expect(onOpenStockChart).toHaveBeenCalledWith('FPT');
 
     // Filter by Reddit stream origin
-    const streamSelect = container.querySelector<HTMLSelectElement>('select[aria-label="Loại luồng"]');
+    const streamSelect = container.querySelector<HTMLSelectElement>('select[aria-label="Loại nguồn"]');
     expect(streamSelect).not.toBeNull();
     await act(async () => {
       streamSelect!.value = 'reddit';

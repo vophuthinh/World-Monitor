@@ -501,25 +501,6 @@ export function computeCountryInstabilityScores(input: {
   });
 }
 
-export interface CountryNewsGroup {
-  code: string;
-  name: string;
-  isVietnam?: boolean;
-  items: NewsItem[];
-}
-
-/** Group news by country using the CII keyword seeds. Newest first; countries with no news are dropped; Vietnam first, then most mentioned. */
-export function groupNewsByCountry(news: readonly NewsItem[]): CountryNewsGroup[] {
-  const newest = [...news].sort((a, b) => b.publishedAt - a.publishedAt);
-  const groups = COUNTRY_RISK_SEEDS.map((seed) => ({
-    code: seed.code,
-    name: seed.name,
-    isVietnam: seed.isVietnam,
-    items: newest.filter((n) => seed.keywords.test(`${n.title} ${n.titleVi ?? ''} ${n.matchedLocation ?? ''}`.normalize('NFC'))),
-  })).filter((g) => g.items.length > 0);
-  return groups.sort((a, b) => (a.isVietnam ? -1 : b.isVietnam ? 1 : b.items.length - a.items.length));
-}
-
 export type IntelTopicId =
   | 'cyber'
   | 'nuclear'
@@ -959,7 +940,7 @@ export function computeGlobalThreatLevel(input: {
     return {
       defcon: 2,
       score,
-      label: 'DEFCON 2 · NGUY CƠ CAO',
+      label: 'NGUY CƠ CAO',
       summary:
         input.cyberCount > 0
           ? `${criticalTheaters} chiến trường CRITICAL · ${input.cyberCount} C2/APT hoạt động`
@@ -970,7 +951,7 @@ export function computeGlobalThreatLevel(input: {
     return {
       defcon: 3,
       score,
-      label: 'DEFCON 3 · CẢNH GIÁC TĂNG CƯỜNG',
+      label: 'CẦN CẢNH GIÁC',
       summary: `${criticalTheaters} điểm nóng xung đột · ${input.cyberCount} C2/APT hoạt động`,
     };
   }
@@ -978,14 +959,14 @@ export function computeGlobalThreatLevel(input: {
     return {
       defcon: 4,
       score,
-      label: 'DEFCON 4 · GIÁM SÁT CHỦ ĐỘNG',
+      label: 'ĐANG THEO DÕI',
       summary: 'Hoạt động địa chính trị & không gian mạng ở ngưỡng kiểm soát',
     };
   }
   return {
     defcon: 5,
     score,
-    label: 'DEFCON 5 · ỔN ĐỊNH',
+    label: 'ỔN ĐỊNH',
     summary: 'Tình hình các khu vực chiến lược ổn định',
   };
 }

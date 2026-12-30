@@ -1,10 +1,8 @@
 import { useMemo } from 'react';
 import {
   ArrowUpRight,
-  Buildings,
   ChartLineUp,
   CheckCircle,
-  Newspaper,
   Pulse,
   TrendDown,
   TrendUp,
@@ -20,6 +18,7 @@ import type {
   VnMarketAlphaStance,
   VnMarketAlphaVerification,
   VnNewsAlphaEvidence,
+  VnStockAlphaSignal,
   WorkstationSignalSnapshot,
 } from '@shared/types';
 import { buildVnNewsAlphaForecard } from '@shared/vn-news-alpha-forecard';
@@ -93,8 +92,25 @@ function RegimeIcon({ regime }: { regime: NewsFlowRegime }) {
   }
 }
 
+const MIN_GRADED_SAMPLES = 10;
+
+/** Quiet-news stocks would all carry the same badge, so name what the money is doing instead. */
+function stockBadgeLabel(sig: VnStockAlphaSignal): string {
+  if (sig.regime !== 'stealth_squeeze') return sig.regimeLabel;
+  if (sig.foreignNetBillionVnd >= 50) return 'KHỐI NGOẠI GOM MẠNH';
+  if ((sig.activeBuyPct ?? 0) >= 70) return 'LỆNH MUA ÁP ĐẢO';
+  return 'TIỀN VÀO MẠNH';
+}
+
 function MarketVerificationBadge({ verification }: { verification?: VnMarketAlphaVerification }) {
   if (!verification) return null;
+  if (verification.evaluatedCount > 0 && verification.evaluatedCount < MIN_GRADED_SAMPLES) {
+    return (
+      <span className="rounded border border-slate-700 bg-slate-900/80 px-1.5 py-0.5 text-[11px] text-slate-400 tabular-nums">
+        Mới kiểm tra {verification.evaluatedCount} lần, chưa đủ để đánh giá độ chính xác
+      </span>
+    );
+  }
   if (verification.evaluatedCount > 0 && verification.modelMae !== undefined) {
     const good = verification.beatsBaseline !== false;
     return (
@@ -107,8 +123,8 @@ function MarketVerificationBadge({ verification }: { verification?: VnMarketAlph
       >
         <CheckCircle size={11} weight="duotone" aria-hidden="true" />
         <span>
-          Hậu kiểm {verification.evaluatedCount} kỳ: MAE {verification.modelMae.toFixed(1)} đ
-          {verification.hitRatePct !== undefined ? ` · Đúng hướng ${verification.hitRatePct.toFixed(0)}%` : ''}
+          Đã kiểm tra {verification.evaluatedCount} lần: lệch trung bình {verification.modelMae.toFixed(1)} điểm
+          {verification.hitRatePct !== undefined ? ` · Đúng chiều ${verification.hitRatePct.toFixed(0)}%` : ''}
         </span>
       </span>
     );
@@ -116,7 +132,7 @@ function MarketVerificationBadge({ verification }: { verification?: VnMarketAlph
   if (verification.pendingCount > 0) {
     return (
       <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900/80 px-1.5 py-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
-        <span>Sổ cái T+5: chờ đối chiếu {verification.pendingCount} kỳ</span>
+        <span>{verification.pendingCount} dự báo 5 phiên đang chờ kết quả</span>
       </span>
     );
   }
@@ -126,7 +142,7 @@ function MarketVerificationBadge({ verification }: { verification?: VnMarketAlph
 function EvidenceList({ evidence }: { evidence: readonly VnNewsAlphaEvidence[] }) {
   if (evidence.length === 0) return null;
   return (
-    <ul className="mt-1.5 space-y-1 border-t border-slate-800/80 pt-1.5">
+    <ul className="mt-2 space-y-2 border-t border-slate-800/80 pt-2">
       {evidence.map((ev) => {
         const href = safeHref(ev.url);
         const kindBadge =
@@ -136,29 +152,21 @@ function EvidenceList({ evidence }: { evidence: readonly VnNewsAlphaEvidence[] }
               ? 'ĐẤU THẦU'
               : `${ev.corroborationCount} nguồn`;
         return (
-          <li key={`${ev.url}-${ev.title}`} className="flex items-start gap-1.5 text-[11px] leading-snug">
-            {ev.kind === 'filing' || ev.kind === 'tender' ? (
-              <Buildings size={12} weight="duotone" aria-hidden="true" className="mt-0.5 shrink-0 text-amber-300" />
+          <li key={`${ev.url}-${ev.title}`} className="min-w-0 text-xs leading-snug">
+            {href ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="line-clamp-2 text-slate-200 transition hover:text-cyan-200"
+              >
+                {ev.title}
+              </a>
             ) : (
-              <Newspaper size={12} weight="duotone" aria-hidden="true" className="mt-0.5 shrink-0 text-cyan-300" />
+              <span className="line-clamp-2 text-slate-200">{ev.title}</span>
             )}
-            <div className="min-w-0 flex-1">
-              <span className="mr-1 rounded border border-slate-700/90 bg-slate-900 px-1 py-0.5 font-mono text-[11px] text-slate-300 tabular-nums">
-                {kindBadge}
-              </span>
-              {href ? (
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-slate-200 underline decoration-slate-600 underline-offset-2 transition hover:text-cyan-200 hover:decoration-cyan-400"
-                >
-                  {ev.title}
-                </a>
-              ) : (
-                <span className="text-slate-200">{ev.title}</span>
-              )}
-              <span className="ml-1 font-mono text-[11px] text-slate-400">({ev.source})</span>
+            <div className="truncate text-[11px] text-slate-400">
+              {ev.source} · {kindBadge}
             </div>
           </li>
         );
@@ -228,9 +236,9 @@ export function VnNewsAlphaForecardSection({
         className="rounded-lg border border-slate-800 bg-[#0a1220] px-3 py-2 text-xs text-slate-200"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-cyan-300">
+          <div className="flex items-center gap-1.5 panel-title">
             <Pulse size={13} weight="duotone" aria-hidden="true" className="shrink-0" />
-            <span>DỰ BÁO CỔ PHIẾU VN · TIN TỨC × DÒNG TIỀN ({marketOutlook.horizonLabel})</span>
+            <span>Dự báo cổ phiếu VN · Tin tức × dòng tiền (5 phiên tới)</span>
           </div>
           {onOpenFullForecard && (
             <button
@@ -239,7 +247,7 @@ export function VnNewsAlphaForecardSection({
               onClick={onOpenFullForecard}
               className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
             >
-              <span>Ma trận tín hiệu</span>
+              <span>Xem chi tiết</span>
               <ArrowUpRight size={12} aria-hidden="true" />
             </button>
           )}
@@ -248,7 +256,7 @@ export function VnNewsAlphaForecardSection({
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800 bg-slate-900/60 px-2.5 py-1.5 font-mono">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-bold text-slate-100 tabular-nums">
-              Áp lực {marketOutlook.pressureScore}/100
+              Điểm thị trường {marketOutlook.pressureScore}/100
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold ${stanceBadgeTone(
@@ -276,7 +284,7 @@ export function VnNewsAlphaForecardSection({
               >
                 <RegimeIcon regime={sig.regime} />
                 <span>{sig.symbol}</span>
-                <span className="text-[11px] opacity-85">· {sig.regimeLabel.split(' · ')[0]}</span>
+                <span className="text-[11px] opacity-85">· {stockBadgeLabel(sig).split(' · ')[0]}</span>
               </button>
             ))}
             {topStocks.length === 0 &&
@@ -306,11 +314,11 @@ export function VnNewsAlphaForecardSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider text-slate-100 sm:text-sm">
           <Pulse size={14} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
-          <span>DỰ BÁO 5 PHIÊN · TỪ TIN TỨC VÀ DÒNG TIỀN</span>
+          <span>Dự báo 5 phiên · Từ tin tức và dòng tiền</span>
         </h2>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded border border-cyan-500/35 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200">
-            Khung: {marketOutlook.horizonLabel}
+            Khung: 5 phiên
           </span>
           <MarketVerificationBadge verification={marketOutlook.verification} />
         </div>
@@ -326,7 +334,7 @@ export function VnNewsAlphaForecardSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <div className="font-mono">
-              <span className="text-[11px] text-slate-400">Điểm áp lực T+5: </span>
+              <span className="text-[11px] text-slate-400">Điểm thị trường: </span>
               <strong
                 className={`text-base font-bold tabular-nums ${
                   marketOutlook.pressureScore >= 57
@@ -358,7 +366,7 @@ export function VnNewsAlphaForecardSection({
           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-300 tabular-nums">
             {marketOutlook.activeBuyPct !== undefined && (
               <span>
-                Mua CĐ:{' '}
+                Mua chủ động:{' '}
                 <strong
                   className={
                     marketOutlook.activeBuyPct >= 52
@@ -374,7 +382,7 @@ export function VnNewsAlphaForecardSection({
             )}
             {marketOutlook.foreignNetBillionVnd !== undefined && (
               <span>
-                Ngoại 3 sàn:{' '}
+                Khối ngoại 3 sàn:{' '}
                 <strong
                   className={
                     marketOutlook.foreignNetBillionVnd >= 0 ? 'text-emerald-300' : 'text-rose-300'
@@ -385,7 +393,7 @@ export function VnNewsAlphaForecardSection({
               </span>
             )}
             <span>
-              Sắc thái 24h:{' '}
+              Điểm tin 24h:{' '}
               <strong
                 className={
                   marketOutlook.newsNetSentiment24h >= 0.15
@@ -423,7 +431,7 @@ export function VnNewsAlphaForecardSection({
         <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-800/80 pt-1.5 font-mono text-[11px]">
           <div className="flex flex-wrap items-center gap-1.5 text-slate-300 tabular-nums">
             <ChartLineUp size={12} weight="duotone" aria-hidden="true" className="shrink-0 text-cyan-400" />
-            <span>Xác nhận phái sinh KRX:</span>
+            <span>Hợp đồng tương lai VN30:</span>
             <strong
               className={
                 (marketOutlook.vn30f1mBasisPts ?? 0) <= -6
@@ -450,11 +458,11 @@ export function VnNewsAlphaForecardSection({
         <div className="mt-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-mono text-[11px] font-semibold tracking-wider text-slate-300">
-              TIN TỨC VÀ DÒNG TIỀN THEO TỪNG NGÀNH
+              Tin tức và dòng tiền theo từng ngành
             </h3>
-            <span className="font-mono text-[11px] text-slate-400">{sectorCards.length} ngành phát tín hiệu</span>
+            <span className="font-mono text-[11px] text-slate-400">{sectorCards.length} ngành đáng chú ý</span>
           </div>
-          <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+          <div className="mt-1.5 grid gap-2 sm:grid-cols-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
             {sectorCards.map((card) => (
               <div
                 key={card.sector}
@@ -472,18 +480,18 @@ export function VnNewsAlphaForecardSection({
                   </span>
                 </div>
 
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] text-slate-300 tabular-nums">
+                <div className="mt-2 grid grid-cols-4 gap-2 text-[11px] text-slate-400 tabular-nums [&_strong]:block [&_strong]:text-sm">
                   <span>
-                    Tin 24h: <strong className="text-slate-100">{card.mentionCount24h}</strong>
+                    Tin 24h: <strong className="text-slate-100">{card.mentionCount24h}
                     {Math.abs(card.mentionZScore) >= 0.5 && (
-                      <span className="ml-0.5 text-cyan-300">
-                        ({card.mentionZScore > 0 ? '+' : ''}
-                        {card.mentionZScore.toFixed(1)}σ)
+                      <span className="ml-1 text-xs font-normal text-cyan-300">
+                        ({card.mentionZScore > 0 ? 'nhiều' : 'ít'} hơn thường)
                       </span>
                     )}
+                    </strong>
                   </span>
                   <span>
-                    Sắc thái:{' '}
+                    Điểm tin:{' '}
                     <strong
                       className={
                         card.netSentiment >= 0.15
@@ -497,7 +505,7 @@ export function VnNewsAlphaForecardSection({
                     </strong>
                   </span>
                   <span>
-                    Ngoại:{' '}
+                    Khối ngoại:{' '}
                     <strong
                       className={
                         card.foreignNetBillionVnd >= 0 ? 'text-emerald-300' : 'text-rose-300'
@@ -508,7 +516,7 @@ export function VnNewsAlphaForecardSection({
                   </span>
                   {card.activeBuyPct !== undefined && (
                     <span>
-                      Mua CĐ: <strong className="text-slate-100">{card.activeBuyPct.toFixed(0)}%</strong>
+                      Mua chủ động: <strong className="text-slate-100">{card.activeBuyPct.toFixed(0)}%</strong>
                     </span>
                   )}
                 </div>
@@ -531,6 +539,13 @@ export function VnNewsAlphaForecardSection({
                 )}
 
                 <EvidenceList evidence={card.evidence} />
+                {card.evidence.length === 0 && (
+                  <p className="mt-2 border-t border-slate-800/80 pt-2 text-xs text-slate-400">
+                    {card.mentionCount24h > 0
+                      ? 'Chưa có bài tiêu biểu để trích dẫn. Tín hiệu chủ yếu đến từ dòng tiền.'
+                      : 'Không có tin nào về ngành này trong 24 giờ qua. Tín hiệu đến từ dòng tiền.'}
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -542,24 +557,25 @@ export function VnNewsAlphaForecardSection({
         <div className="mt-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-mono text-[11px] font-semibold tracking-wider text-slate-300">
-              CỔ PHIẾU CÓ TÍN HIỆU BẤT THƯỜNG (TOP {stockSignals.length})
+              Cổ phiếu có tín hiệu bất thường (top {stockSignals.length})
             </h3>
-            <span className="font-mono text-[11px] text-slate-400">Bấm mã để soi nến &amp; ghim sự kiện</span>
+            <span className="font-mono text-[11px] text-slate-400">Bấm mã để xem biểu đồ và sự kiện</span>
           </div>
-          <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+          <div className="mt-1.5 divide-y divide-slate-800 rounded-lg border border-slate-800">
             {stockSignals.map((sig) => (
               <div
                 key={sig.symbol}
-                className="rounded-md border border-slate-800 bg-slate-900/55 p-2.5"
+                className="px-2.5 py-2"
               >
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5">
+                <div className="@container">
+                <div className="grid grid-cols-1 items-center gap-1.5 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)_17rem] @3xl:gap-3">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <button
                       type="button"
                       data-alpha-ticker={sig.symbol}
                       onClick={() => onPickSymbol?.(sig.symbol)}
                       aria-label={`Mở biểu đồ nến ${sig.symbol}`}
-                      className="rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 font-mono text-xs font-bold text-cyan-200 transition hover:border-cyan-400 hover:bg-cyan-500/25"
+                      className="rounded border border-cyan-500/45 bg-cyan-500/15 w-14 shrink-0 px-2 py-0.5 text-center font-mono text-xs font-bold text-cyan-200 transition hover:border-cyan-400 hover:bg-cyan-500/25"
                     >
                       {sig.symbol}
                     </button>
@@ -571,20 +587,10 @@ export function VnNewsAlphaForecardSection({
                     )}
                   </div>
 
-                  <span
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${regimeBadgeTone(
-                      sig.regime,
-                    )}`}
-                  >
-                    <RegimeIcon regime={sig.regime} />
-                    <span>{sig.regimeLabel}</span>
-                  </span>
-                </div>
-
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] text-slate-300 tabular-nums">
+                <div className="grid grid-cols-3 gap-2 text-xs text-slate-400 tabular-nums">
                   {sig.activeBuyPct !== undefined && (
                     <span>
-                      Mua CĐ:{' '}
+                      Mua chủ động:{' '}
                       <strong
                         className={
                           sig.activeBuyPct >= 53
@@ -599,7 +605,7 @@ export function VnNewsAlphaForecardSection({
                     </span>
                   )}
                   <span>
-                    Ngoại:{' '}
+                    Khối ngoại:{' '}
                     <strong
                       className={sig.foreignNetBillionVnd >= 0 ? 'text-emerald-300' : 'text-rose-300'}
                     >
@@ -622,6 +628,16 @@ export function VnNewsAlphaForecardSection({
                       </span>
                     )}
                   </span>
+                </div>
+                  <span
+                    className={`inline-flex w-fit items-center @3xl:justify-self-end gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${regimeBadgeTone(
+                      sig.regime,
+                    )}`}
+                  >
+                    <RegimeIcon regime={sig.regime} />
+                    <span>{stockBadgeLabel(sig)}</span>
+                  </span>
+                </div>
                 </div>
 
                 <EvidenceList evidence={sig.evidence} />

@@ -51,7 +51,7 @@ describe('SpaceWeatherSection & VnFuelSection UI', () => {
       );
     });
 
-    expect(container.textContent).toContain('THỜI TIẾT KHÔNG GIAN & BÃO TỪ (NOAA SWPC)');
+    expect(container.textContent).toContain('Thời tiết không gian & bão từ (NOAA SWPC)');
     expect(container.textContent).toContain('506 km/s');
     expect(container.textContent).toContain('4 điểm nhiễu GPS/BGP');
 

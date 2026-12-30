@@ -360,6 +360,20 @@ describe('IMF PortWatch Collector & Chokepoint Disruption Fix', () => {
     expect(parsePortWatchDisruptions({ features: [] })).toEqual([]);
   });
 
+  it('applies the RED event floor to the East Sea corridor', () => {
+    const portWatch = {
+      chokepoints: [],
+      vnPorts: [],
+      updatedAt: Date.UTC(2026, 11, 12),
+      disruptions: [{ alertLevel: 'RED', eventName: 'Super Typhoon Entering East Sea / Luzon', toDate: null }],
+    } as unknown as PortWatchSnapshot;
+    const eastSea = evaluateChokepointMarketImpacts({ vessels: [], geopolitics: [], portWatch }).find(
+      (c) => c.id === 'east-sea',
+    )!;
+    expect(eastSea.disruptionScore).toBe(75);
+    expect(eastSea.status).toBe('critical');
+  });
+
   it('fixes inverted disruptionScore: normal heavy traffic adds 0 penalty, while PortWatch transit drop + Cape rerouting increase disruptionScore', () => {
     // 1. Heavy normal traffic (40 tankers, 120 vessels) MUST NOT inflate disruptionScore vs empty AIS
     const busyVessels = Array.from({ length: 120 }, (_, i) => ({
@@ -742,7 +756,7 @@ describe('IMF PortWatch Collector & Chokepoint Disruption Fix', () => {
       macroWorkspaceBtn!.click();
     });
     expect(container.textContent).toContain('Ước tính XNK Cảng Biển Việt Nam (IMF PortWatch · 10 cảng)');
-    expect(container.textContent).toContain('EO BIỂN TẮC THÌ HÀNG HÓA');
+    expect(container.textContent).toContain('Eo biển tắc thì hàng hóa');
     expect(container.textContent).toContain('198 tàu/ngày');
   });
 

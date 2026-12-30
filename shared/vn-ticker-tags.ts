@@ -684,6 +684,23 @@ function buildLexiconEntries(pairs: ReadonlyArray<[string, number]>): WeightedLe
 // Multi-word directional phrases evaluated BEFORE single tokens so "hạ lãi suất" / "giảm lãi suất"
 // scores dovish-positive (+0.65) instead of generic negative "giảm".
 const COMPOUND_SENTIMENT_ENTRIES = buildLexiconEntries([
+  // Neutral phrases that contain a directional word; weight 0 only claims the span
+  ['lãi suất', 0],
+  ['lãi vay', 0],
+  ['tăng cường', 0],
+  ['giảm trừ', 0],
+  ['by default', 0],
+  ['default settings', 0],
+  // The direction follows the noun here
+  ['lãi suất tăng', -0.6],
+  ['lãi suất giảm', 0.6],
+  ['giá xăng tăng', -0.45],
+  ['giá xăng dầu tăng', -0.45],
+  ['giảm thuế', 0.5],
+  ['giảm nghèo', 0.45],
+  ['giảm phát thải', 0.35],
+  ['ngăn tấn công mạng', 0.3],
+
   // Positive / dovish / upside compound phrases
   ['hạ lãi suất', 0.65],
   ['giảm lãi suất', 0.65],
@@ -783,6 +800,20 @@ const COMPOUND_SENTIMENT_ENTRIES = buildLexiconEntries([
   ['sell-off', -0.75],
   ['bankruptcy', -0.9],
 ]);
+
+// "lãi suất <loại, kỳ hạn> tăng/giảm": only words naming which rate may sit in between.
+const RATE_QUALIFIERS =
+  '(?:\\s+(?:trái phiếu|kho bạc|chính phủ|huy động|cho vay|tiết kiệm|tiền gửi|liên ngân hàng|điều hành|cơ bản|qua đêm|dài hạn|ngắn hạn|kỳ hạn|\\d+ (?:năm|tháng)|mỹ|fed|usd|vnd)){1,5}';
+const RATE_MOVE_ENTRIES: WeightedLexiconEntry[] = (
+  [
+    ['tăng', -0.5],
+    ['giảm', 0.5],
+  ] as const
+).map(([verb, weight]) => ({
+  phrase: `lãi suất … ${verb}`,
+  weight,
+  re: new RegExp(`(?<![\\p{L}\\p{N}])lãi suất${RATE_QUALIFIERS}\\s+${verb}(?![\\p{L}\\p{N}])`, 'giu'),
+}));
 
 const SINGLE_SENTIMENT_ENTRIES = buildLexiconEntries([
   // Positive single/short tokens
@@ -894,6 +925,7 @@ export function scoreHeadlineSentiment(text: string): number {
     }
   };
 
+  applyEntries(RATE_MOVE_ENTRIES);
   applyEntries(COMPOUND_SENTIMENT_ENTRIES);
   applyEntries(SINGLE_SENTIMENT_ENTRIES);
 

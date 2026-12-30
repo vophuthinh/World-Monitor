@@ -20,7 +20,7 @@ export function WorldBankSection({ markets }: {
       <div className="mt-2 overflow-x-auto rounded-md border border-slate-800">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-slate-800 bg-slate-900/85 font-mono text-xs text-slate-400">
+            <tr className="border-b border-slate-800 font-mono text-xs text-slate-400">
               <th className="px-2 py-1.5 font-medium">Quốc gia</th>
               <th className="px-1.5 py-1.5 text-right font-medium">GDP</th>
               <th className="px-1.5 py-1.5 text-right font-medium">CPI</th>
@@ -28,7 +28,7 @@ export function WorldBankSection({ markets }: {
               <th className="px-2 py-1.5 text-right font-medium">Quy mô</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/75 bg-slate-900/35 font-mono text-xs tabular-nums">
+          <tbody className="divide-y divide-slate-800/75 font-mono text-xs tabular-nums">
             {rows.map((row) => (
               <tr
                 key={row.countryCode}

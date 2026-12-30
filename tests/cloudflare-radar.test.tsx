@@ -550,7 +550,7 @@ describe('Cloudflare Radar API v4 Collector, Security Redaction & UI Panels', ()
         await new Promise((r) => setTimeout(r, 40));
       });
       expect(container.textContent).not.toContain('CAIDA IODA');
-      expect(container.textContent).toContain('THỜI TIẾT KHÔNG GIAN & BÃO TỪ (NOAA SWPC)');
+      expect(container.textContent).toContain('Thời tiết không gian & bão từ (NOAA SWPC)');
       expect(container.textContent).not.toContain('điểm nhiễu GPS/BGP ghi nhận');
       expect(container.textContent).toContain('điều kiện truyền sóng ngắn HF hàng hải và định vị vệ tinh GPS/GNSS bình thường');
     } finally {

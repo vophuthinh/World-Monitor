@@ -4,9 +4,7 @@ import {
   ChartLineUp,
   Cpu,
   Newspaper,
-  Rows,
   Scales,
-  SquaresFour,
   Target,
   X,
 } from '@phosphor-icons/react';
@@ -119,7 +117,6 @@ export interface RightIntelPanelProps {
   externalNavRequest?: {
     seq: number;
     tab: RightTabId;
-    scanIoc?: string;
     stockSymbol?: string;
   } | null;
   onActiveTabChange?: (tab: RightTabId) => void;
@@ -176,22 +173,9 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const [activeTab, setActiveTab] = useState<RightTabId>(() => initialTab);
   const [cachedTabs, setCachedTabs] = useState<RightTabId[]>(() => pushRecentTab(['intel'], initialTab));
   const [translateVi, setTranslateVi] = useState<boolean>(true);
-  // How the news-like tabs lay out their items: a dense timeline list (default) or two-column cards.
-  const [feedView, setFeedView] = useState<'list' | 'cards'>(() =>
-    typeof localStorage !== 'undefined' && localStorage.getItem('wm-feed-view') === 'cards' ? 'cards' : 'list',
-  );
-  const chooseFeedView = useCallback((view: 'list' | 'cards') => {
-    setFeedView(view);
-    try {
-      localStorage.setItem('wm-feed-view', view);
-    } catch {
-      /* private mode: the choice just lasts for this visit */
-    }
-  }, []);
   const [techJumpPayload, setTechJumpPayload] = useState<TechCyberJumpPayload | null>(null);
   const [newsJumpPayload, setNewsJumpPayload] = useState<NewsJumpPayload | null>(null);
   const [policyJumpPayload, setPolicyJumpPayload] = useState<PolicyJumpPayload | null>(null);
-  const [policyGraphActive, setPolicyGraphActive] = useState<boolean>(false);
   const [stockJumpPayload, setStockJumpPayload] = useState<{ symbol: string; seq: number } | null>(null);
   const lastExternalSeqRef = useRef<number>(0);
   const jumpSeqRef = useRef<number>(0);
@@ -206,10 +190,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
 
   const handleConsumePolicyJump = useCallback((seq: number) => {
     setPolicyJumpPayload((prev) => (prev?.seq === seq ? null : prev));
-  }, []);
-
-  const handlePolicySubViewChange = useCallback((mode: 'list' | 'graph') => {
-    setPolicyGraphActive(mode === 'graph');
   }, []);
 
   const handleConsumeStockJump = useCallback((seq: number) => {
@@ -252,13 +232,10 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   useEffect(() => {
     if (!externalNavRequest || externalNavRequest.seq === lastExternalSeqRef.current) return;
     lastExternalSeqRef.current = externalNavRequest.seq;
-    const { tab, scanIoc, stockSymbol } = externalNavRequest;
+    const { tab, stockSymbol } = externalNavRequest;
     void TAB_PRELOADERS[tab]?.();
     startTransition(() => {
       activateTabWithLru(tab);
-      if (tab === 'techCyber' && scanIoc) {
-        setTechJumpPayload({ seq: ++jumpSeqRef.current, scanIoc });
-      }
       if (tab === 'markets' && stockSymbol) {
         setStockJumpPayload({ symbol: stockSymbol, seq: ++jumpSeqRef.current });
       }
@@ -274,7 +251,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   }, []);
 
   const handleJumpToTechCyber = useCallback(
-    (opts: { query?: string; scanIoc?: string }) => {
+    (opts: { query?: string }) => {
       void loadTechCyberTab();
       const seq = ++jumpSeqRef.current;
       startTransition(() => {
@@ -360,6 +337,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   const intelNews = useFrozenWhenInactive(news, intelActive);
   const intelTech = useFrozenWhenInactive(techCyber, intelActive);
   const intelVnEnv = useFrozenWhenInactive(vietnamEnv, intelActive);
+  const intelPolicy = useFrozenWhenInactive(policyLegal, intelActive);
   const intelSpaceWx = useFrozenWhenInactive(spaceWeather, intelActive);
   const intelCfRadar = useFrozenWhenInactive(cloudflareRadar, intelActive);
   const intelSitrep = useFrozenWhenInactive(aiSitrep, intelActive);
@@ -419,12 +397,12 @@ export const RightIntelPanel = memo(function RightIntelPanel({
   return (
     <ContainerTag
       data-wide={fullWidth || undefined}
-      data-feed-view={feedView}
+      data-feed-view="list"
       className={`intel-panel flex h-full w-full flex-col bg-[#090e18] ${
         fullWidth ? '' : 'border-l border-slate-800/95 lg:w-[454px] xl:w-[494px] 2xl:w-[548px]'
       }`}
     >
-      {/* Command Header: Live Intel · Công nghệ & Cyber · Tin nóng · Chính sách · Thị trường · HPT */}
+      {/* Command Header: Trang chủ · Tin nóng · Công nghệ · Chính sách · Thị trường · HPT */}
       <div className="intel-panel-tabs flex shrink-0 items-stretch border-b border-slate-800/95 bg-[#070b12]">
         <nav aria-label="Chuyên mục bảng Intel" className="grid min-w-0 flex-1 grid-cols-3 items-stretch md:flex md:overflow-x-auto">
         <button
@@ -438,22 +416,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           }`}
         >
           <Target size={13} className="shrink-0 max-md:hidden" />
-          <span>Live Intel</span>
-        </button>
-        <button
-          type="button"
-          onPointerEnter={() => warmTab('techCyber')}
-          onFocus={() => warmTab('techCyber')}
-          onClick={() => selectTab('techCyber')}
-          aria-pressed={activeTab === 'techCyber'}
-          className={`flex min-h-10 min-w-0 items-center justify-center gap-1 text-center lg:shrink-0 lg:whitespace-nowrap border-b-2 px-1 py-2 text-[13px] font-semibold transition md:flex-1 md:px-1.5 md:text-[13px] ${
-            activeTab === 'techCyber'
-              ? 'border-cyan-400 text-cyan-200'
-              : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
-          }`}
-        >
-          <Cpu size={13} className="shrink-0 max-md:hidden" />
-          <span>Công nghệ &amp; Cyber</span>
+          <span>Trang chủ</span>
         </button>
         <button
           type="button"
@@ -469,6 +432,21 @@ export const RightIntelPanel = memo(function RightIntelPanel({
         >
           <Newspaper size={13} className="shrink-0 max-md:hidden" />
           <span>Tin nóng</span>
+        </button>
+        <button
+          type="button"
+          onPointerEnter={() => warmTab('techCyber')}
+          onFocus={() => warmTab('techCyber')}
+          onClick={() => selectTab('techCyber')}
+          aria-pressed={activeTab === 'techCyber'}
+          className={`flex min-h-10 min-w-0 items-center justify-center gap-1 text-center lg:shrink-0 lg:whitespace-nowrap border-b-2 px-1 py-2 text-[13px] font-semibold transition md:flex-1 md:px-1.5 md:text-[13px] ${
+            activeTab === 'techCyber'
+              ? 'border-cyan-400 text-cyan-200'
+              : 'border-transparent text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+          }`}
+        >
+          <Cpu size={13} className="shrink-0 max-md:hidden" />
+          <span>Công nghệ</span>
         </button>
         <button
           type="button"
@@ -527,31 +505,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
           ) : null}
         </button>
         </nav>
-        {fullWidth &&
-          ['news', 'techCyber', 'policy', 'hpt'].includes(activeTab) &&
-          !(activeTab === 'policy' && policyGraphActive) && (
-          <div role="group" aria-label="Kiểu hiển thị tin" className="hidden shrink-0 items-center gap-0.5 border-l border-slate-800 px-2 lg:flex">
-            {(
-              [
-                ['list', 'Danh sách', Rows],
-                ['cards', 'Thẻ', SquaresFour],
-              ] as const
-            ).map(([id, label, Icon]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={feedView === id}
-                onClick={() => chooseFeedView(id)}
-                className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition ${
-                  feedView === id ? 'bg-cyan-500/15 text-cyan-200' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Icon size={13} aria-hidden="true" />
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
         {onClose && (
           <button
             type="button"
@@ -582,6 +535,7 @@ export const RightIntelPanel = memo(function RightIntelPanel({
               aiForecasts={aiForecasts}
               portWatch={intelPortWatch}
               vietnamEnv={intelVnEnv}
+              policyLegal={intelPolicy}
               spaceWeather={intelSpaceWx}
               cloudflareRadar={intelCfRadar}
               aiSitrep={intelSitrep}
@@ -666,7 +620,6 @@ export const RightIntelPanel = memo(function RightIntelPanel({
                 onForceRefresh={onForceRefresh}
                 jumpPayload={policyJumpPayload}
                 onConsumeJump={handleConsumePolicyJump}
-                onSubViewChange={handlePolicySubViewChange}
                 onOpenStockChart={handleJumpToMarketsStock}
                 onJumpToHpt={handleJumpToHpt}
               />

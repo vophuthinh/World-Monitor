@@ -1192,56 +1192,6 @@ export interface HptStockSnapshot {
   updatedAt: number;
 }
 
-export interface HptCtDomainEntry {
-  domain: string;
-  kind: 'verified_asset' | 'suspicious_lookalike';
-  riskScore: number;
-  reasons: string[];
-  issuer?: string;
-  loggedAt?: string;
-  dnsActive?: boolean;
-  resolvedIp?: string;
-}
-
-export interface HptBrandRadarSummary {
-  verifiedAssets: HptCtDomainEntry[];
-  suspiciousLookalikes: HptCtDomainEntry[];
-  scannedCertCount: number;
-  updatedAt: number;
-  /** Every query failed; these are earlier findings. */
-  retained?: boolean;
-  /** Some queries failed, so absence of a finding proves nothing. */
-  partial?: boolean;
-  /** crt.sh queries that answered, out of those sent; the first (`%.hpt.vn`) is the one that must answer. */
-  queriesOk?: number;
-  queriesTotal?: number;
-  primaryOk?: boolean;
-}
-
-export interface HptInfostealerHistoryPoint {
-  observedAt: number;
-  dateKey: string;
-  total: number;
-  employees: number;
-  users: number;
-  thirdParties: number;
-}
-
-export interface HptInfostealerPosture {
-  domain: 'hpt.vn';
-  total: number;
-  employees: number;
-  users: number;
-  thirdParties: number;
-  deltaTotal: number;
-  deltaEmployees: number;
-  baselineDateKey?: string;
-  exposedUrls: IocInfostealerUrlHit[];
-  history: HptInfostealerHistoryPoint[];
-  updatedAt: number;
-  retained?: boolean;
-}
-
 export interface PublicProcurementTenderItem {
   tbmtCode: string;
   title: string;
@@ -1288,8 +1238,6 @@ export interface HptCompanyIntelSnapshot {
   stockRetained?: boolean;
   itemsRetained?: boolean;
   aiSentimentEnabled: boolean;
-  brandRadar?: HptBrandRadarSummary;
-  infostealerPosture?: HptInfostealerPosture;
   publicProcurement?: PublicProcurementSummary;
   updatedAt: number;
 }
@@ -2086,9 +2034,9 @@ export interface ForecastVerificationSummary {
 }
 
 export type VietnamExportNowcastRegime =
-  | 'MỞ RỘNG XUẤT KHẨU'
+  | 'XUẤT KHẨU TĂNG'
   | 'ỔN ĐỊNH'
-  | 'GIẢM TỐC ĐƠN HÀNG'
+  | 'XUẤT KHẨU GIẢM'
   | 'GIÁN ĐOẠN HÀNG HẢI';
 
 export interface VietnamExportNowcastPort {

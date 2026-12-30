@@ -37,7 +37,7 @@ export function LeadStoriesSection({ news, translateVi, loading = false }: { new
         <span className="text-xs font-semibold">nguồn</span>
       </span>
       <span className="block min-w-0">
-        <span className="block text-sm font-semibold leading-snug text-slate-100 underline-offset-4 group-hover:underline">
+        <span className="block text-sm font-semibold leading-snug text-slate-100">
           {translateVi ? n.titleVi || n.title : n.title}
         </span>
         <span className="mt-1.5 block text-xs text-slate-400">
@@ -49,7 +49,7 @@ export function LeadStoriesSection({ news, translateVi, loading = false }: { new
   return (
     <section aria-labelledby="lead-stories-title" className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
       <div className="mb-3 flex items-end gap-2 border-b border-slate-800">
-        <h2 id="lead-stories-title" className="-mb-px border-b-2 border-cyan-400 pb-1.5 text-[17px] font-bold text-slate-100">
+        <h2 id="lead-stories-title" className="sec-title flex items-center gap-1.5 pb-1.5 text-[17px] font-bold text-slate-100">
           Tin được nhiều nguồn đưa
         </h2>
         <span className="ml-auto pb-1.5 text-xs text-slate-400">12 giờ qua</span>

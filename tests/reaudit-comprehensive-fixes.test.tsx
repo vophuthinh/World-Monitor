@@ -4,7 +4,6 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { CommandPaletteModal } from '../client/src/components/CommandPaletteModal';
 import NewsFirehoseTab from '../client/src/components/right-panel/NewsFirehoseTab';
-import { scoreBrandDomainCandidate } from '../shared/domain-phishing-radar';
 import { detectTrendingSpikes } from '../shared/intelligence';
 import { extractPolymarketMacroInsight, isFreshMarketObservation, isFreshVietnamMonthlyPeriod } from '../shared/macro/core';
 import { isUsableVnYtdPeriod } from '../shared/macro/observation-freshness';
@@ -106,13 +105,6 @@ describe('Whole-Web Re-Audit Comprehensive Fixes', () => {
     ];
     const guidesGraph = buildVietnamLegalGraph(items, { relationFilter: 'guides' });
     expect(guidesGraph.edges).toHaveLength(0);
-  });
-
-  it('detects prefix/suffix phishing lures and 1-char Punycode homographs against hpt.vn', () => {
-    expect(scoreBrandDomainCandidate('login-hpt.com', 'hpt.vn')?.kind).toBe('suspicious_lookalike');
-    expect(scoreBrandDomainCandidate('hpt-sso.vn', 'hpt.vn')?.kind).toBe('suspicious_lookalike');
-    expect(scoreBrandDomainCandidate('xn--ht-xka.vn', 'hpt.vn')?.kind).toBe('suspicious_lookalike');
-    expect(scoreBrandDomainCandidate('xn--ht-21a.vn', 'hpt.vn')?.kind).toBe('suspicious_lookalike');
   });
 
   it('falls back to fresh cached vessels when live WS vessels are stale and tolerates +120s clock skew', () => {
@@ -295,7 +287,6 @@ describe('Whole-Web Re-Audit Comprehensive Fixes', () => {
             onCopyViewLink={() => {}}
             onExportMarkdown={() => {}}
             onPrintBriefing={printPdf}
-            onScanIoc={() => {}}
             onInspectVnStock={inspectStock}
           />,
         );

@@ -9,3 +9,7 @@ dist
 .DS_Store
 docs/chat-history
 *.log
+data
+*.xlsx
+shot/
+Logo HPT red.png

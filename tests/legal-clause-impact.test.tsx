@@ -163,8 +163,8 @@ describe('Task 5 (Pillar 4.3): Legal Amendment Comparison & Compliance Checklist
       impactBtns[0]!.click();
     });
 
-    expect(container.textContent).toContain('ĐIỂM THAY ĐỔI CỐT LÕI');
-    expect(container.textContent).toContain('CHECKLIST TUÂN THỦ');
+    expect(container.textContent).toContain('Điểm thay đổi cốt lõi');
+    expect(container.textContent).toContain('Checklist tuân thủ');
     expect(container.textContent).toContain('Điều 26');
 
     const checkboxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');

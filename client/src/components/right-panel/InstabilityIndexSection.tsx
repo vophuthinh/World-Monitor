@@ -1,4 +1,4 @@
-import { CII_BAND_STYLE } from './shared';
+import { CII_BAND_STYLE, LEVEL_LABEL_VI } from './shared';
 import type { computeCountryInstabilityScores } from '@shared/intelligence';
 
 export function InstabilityIndexSection({ ciiScores }: {
@@ -41,7 +41,7 @@ export function InstabilityIndexSection({ ciiScores }: {
                 <span
                   className={`inline-block rounded border px-1 py-0.5 text-xs font-semibold ${style.badge}`}
                 >
-                  {row.isVietnam && row.band === 'LOW' ? 'STABLE · LOW' : row.band}
+                  {row.isVietnam && row.band === 'LOW' ? 'ỔN ĐỊNH' : LEVEL_LABEL_VI[row.band]}
                 </span>
               </div>
             </div>

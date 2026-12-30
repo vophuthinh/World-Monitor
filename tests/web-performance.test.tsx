@@ -96,7 +96,6 @@ describe('Modern Web Guidance performance & CRP optimizations', () => {
             onCopyViewLink={vi.fn()}
             onExportMarkdown={vi.fn()}
             onPrintBriefing={vi.fn()}
-            onScanIoc={vi.fn()}
             onInspectVnStock={vi.fn()}
           />,
         );

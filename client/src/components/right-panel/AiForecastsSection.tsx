@@ -198,7 +198,7 @@ export const AiForecastsSection = memo(function AiForecastsSection({
                 >
                   <CheckCircle size={10} weight="duotone" aria-hidden="true" />
                   <span>
-                    {SOURCE_LABEL[acc.source]} Brier {acc.brierScore.toFixed(3)} ({acc.evaluatedCount})
+                    {SOURCE_LABEL[acc.source]}: sai số {acc.brierScore.toFixed(3)} ({acc.evaluatedCount} lần)
                   </span>
                 </span>
               ))}

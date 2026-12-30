@@ -140,7 +140,8 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
     lastJumpSeqRef.current = jumpStockPayload.seq;
     setWorkspace('vn_stocks');
     setLocalTickerReq(jumpStockPayload);
-    scrollContainerRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' });
+    // The chart mounts with the workspace switch above, so scroll on the next frame.
+    requestAnimationFrame(() => chartAnchorRef.current?.scrollIntoView?.({ block: 'start' }));
     onConsumeStockJump?.(jumpStockPayload.seq);
   }, [jumpStockPayload, onConsumeStockJump]);
 
@@ -362,7 +363,7 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
       <div className="shrink-0 border-b border-slate-800 bg-[#0a1220] px-3 py-2">
         <nav
           aria-label="Phân khu thị trường"
-          className="flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex items-center gap-2 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {workspaceTabs.map((tab) => {
             const isActive = workspace === tab.id;
@@ -375,10 +376,10 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
                   setWorkspace(tab.id);
                   scrollContainerRef.current?.scrollTo?.({ top: 0 });
                 }}
-                className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition sm:min-h-7 ${
+                className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition [&_svg]:size-4 sm:min-h-9 ${
                   isActive
-                    ? 'border border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
-                    : 'border border-slate-800/80 bg-slate-900/60 text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+                    ? 'border-cyan-400 bg-cyan-500/15 text-cyan-200'
+                    : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-cyan-400 hover:text-cyan-200'
                 }`}
               >
                 <span className={isActive ? 'text-cyan-300' : 'text-slate-400'}>{tab.icon}</span>
@@ -647,7 +648,9 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           )}
 
           {investmentCompass && (
-            <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
+            <FoldedSection title={`Nhà đầu tư đang liều hay thận trọng? · ${investmentCompass.riskAppetiteScore}/100`}>
+              <InvestmentCompassSection investmentCompass={investmentCompass} regimeHistory={regimeHistory} />
+            </FoldedSection>
           )}
 
           <VnMarketHeatmapSection
@@ -665,7 +668,11 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
           )}
 
           {excludedRiskSeries > 0 && <p className="text-xs text-amber-300">Rủi ro định lượng: đã loại {excludedRiskSeries} chuỗi giá cũ hoặc không rõ thời điểm.</p>}
-          {quantRiskReport && <QuantRiskSection report={quantRiskReport} />}
+          {quantRiskReport && (
+            <FoldedSection title="Rủi ro · Giảm sâu bao nhiêu, tài sản nào đi cùng nhau">
+              <QuantRiskSection report={quantRiskReport} />
+            </FoldedSection>
+          )}
 
           </div>
 
@@ -739,15 +746,6 @@ const MarketsMacroTab = memo(function MarketsMacroTab({
             </FoldedSection>
           )}
 
-          {(markets.vnYieldCurve || markets.vnSbvFxBand) && (
-            <FoldedSection title="Lãi suất trái phiếu Chính phủ & trần tỷ giá (±5%)">
-              <VnYieldCurveAndSbvBandSection
-                yieldCurve={markets.vnYieldCurve}
-                sbvBand={markets.vnSbvFxBand}
-                embedded
-              />
-            </FoldedSection>
-          )}
           {(markets.vnGold?.length ?? 0) > 0 && (
             <FoldedSection title="Vàng trong nước">
               <VnGoldSection markets={markets} onForceRefresh={onForceRefresh} refreshingIds={refreshingIds} />

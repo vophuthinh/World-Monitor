@@ -6,15 +6,13 @@ import {
   parseApifyFacebookPostsJson,
   parseApifyLinkedinPostsJson,
 } from '../server/collectors/hpt/sources';
+import { HPT_FALSE_POSITIVE_NOISE_RE } from '../server/collectors/hpt/config';
 import {
   APIFY_FRESH_WINDOW_MS,
   APIFY_MIN_INTERVAL_MS,
 } from '../server/collectors/hpt/apify-social';
 
 // The collector refreshes the CT radar in the background; keep crt.sh off the network in these tests.
-vi.mock('../server/collectors/hpt/ct-radar', () => ({
-  getHptCtBrandRadar: (_now: number, previous?: unknown) => previous,
-}));
 
 const NOW = Date.parse('2026-12-08T12:00:00Z');
 
@@ -572,5 +570,12 @@ describe('Apify non-blocking disk-throttled HPT social fetcher', () => {
       vi.restoreAllMocks();
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('HPT namesake noise', () => {
+  it('rejects the unrelated "HPT AI Global" team', () => {
+    expect(HPT_FALSE_POSITIVE_NOISE_RE.test('Cảm ơn các anh chị đã đồng hành cùng Team HPT AI Global')).toBe(true);
+    expect(HPT_FALSE_POSITIVE_NOISE_RE.test('HPT triển khai giải pháp AI cho ngân hàng')).toBe(false);
   });
 });

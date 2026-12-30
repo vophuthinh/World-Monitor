@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createSearchMatcher } from '@shared/search';
 import { matchThreatActorProfile } from '@shared/registries/misp-galaxy-profiles';
 import {
@@ -21,13 +21,13 @@ import type {
   CollectorId,
   ForecastVerificationSummary,
   GeoPointFeature,
-  IocLookupResult,
   MicrosoftTechPillar,
   TechCyberSnapshot,
   TechSubCategory,
 } from '@shared/types';
 import { CyberExploitForecardSection } from './CyberExploitForecardSection';
-import { IocCyberPanel } from './IocCyberPanel';
+import { VnPhishingFeed } from './VnPhishingFeed';
+import { isChipCloudItem } from '../../lib/chip-cloud';
 import { CloudflareRadarSection } from './CloudflareRadarSection';
 import { GithubTrendingPanel } from './GithubTrendingPanel';
 import { AiBubbleSection } from './AiBubbleSection';
@@ -40,13 +40,12 @@ import {
 } from './MicrosoftTechPanel';
 import { MicrosoftLogoIcon, VietnamFlagIcon } from '../ui/TacticalIcons';
 import { techBadgeStyle } from './shared';
-import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
+import { DayHeading, FeedHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
 
 export interface TechCyberJumpPayload {
   seq: number;
   query?: string;
-  scanIoc?: string;
 }
 
 export interface TechCyberTabProps {
@@ -87,84 +86,17 @@ const TechCyberTab = memo(function TechCyberTab({
   const [techQuery, setTechQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(25);
 
-  const [iocQuery, setIocQuery] = useState('');
-  const [iocLoading, setIocLoading] = useState(false);
-  const [iocError, setIocError] = useState<string | null>(null);
-  const [iocResult, setIocResult] = useState<IocLookupResult | null>(null);
-
-  const iocAbortRef = useRef<AbortController | null>(null);
-  const iocPanelAnchorRef = useRef<HTMLDivElement | null>(null);
   const lastJumpSeqRef = useRef<number>(0);
   const deferredTechQuery = useDeferredValue(techQuery);
-
-  useEffect(() => {
-    return () => {
-      iocAbortRef.current?.abort();
-    };
-  }, []);
 
   useEffect(() => {
     setVisibleLimit(25);
   }, [techFilter, msTopicFilter, msPillarFilter, msOriginFilter, mitreFilter, deferredTechQuery]);
 
-  const runIocScan = useCallback(
-    async (overrideQuery?: string) => {
-      const target = (overrideQuery ?? iocQuery).trim();
-      if (!target) return;
-      if (overrideQuery) setIocQuery(overrideQuery);
-      iocAbortRef.current?.abort();
-      const ctrl = new AbortController();
-      iocAbortRef.current = ctrl;
-      setIocLoading(true);
-      setIocError(null);
-      try {
-        const resp = await fetch(`/api/ioc-lookup?q=${encodeURIComponent(target)}`, {
-          signal: ctrl.signal,
-        });
-        const body = (await resp.json()) as IocLookupResult & { error?: string };
-        if (!resp.ok || body.error) {
-          throw new Error(body.error || `HTTP ${resp.status}`);
-        }
-        if (!ctrl.signal.aborted) {
-          setIocResult(body);
-        }
-      } catch (err) {
-        if (ctrl.signal.aborted) return;
-        setIocResult(null);
-        setIocError(err instanceof Error ? err.message : 'Không thể quét IOC/CVE');
-      } finally {
-        if (iocAbortRef.current === ctrl) {
-          setIocLoading(false);
-        }
-      }
-    },
-    [iocQuery],
-  );
-
-  const handleForecardScanIoc = useCallback(
-    (cveId: string) => {
-      setTechFilter('cyber');
-      setMsTopicFilter('all');
-      setMsPillarFilter('all');
-      setMsOriginFilter('all');
-      void runIocScan(cveId);
-      setTimeout(() => {
-        iocPanelAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
-      }, 0);
-    },
-    [runIocScan],
-  );
-
   useEffect(() => {
     if (!jumpPayload || jumpPayload.seq === lastJumpSeqRef.current) return;
     lastJumpSeqRef.current = jumpPayload.seq;
-    if (jumpPayload.scanIoc) {
-      setTechFilter('cyber');
-      setMsTopicFilter('all');
-      setMsPillarFilter('all');
-      setMsOriginFilter('all');
-      void runIocScan(jumpPayload.scanIoc);
-    } else if (jumpPayload.query !== undefined) {
+    if (jumpPayload.query !== undefined) {
       setTechFilter('all');
       setMsTopicFilter('all');
       setMsPillarFilter('all');
@@ -173,7 +105,7 @@ const TechCyberTab = memo(function TechCyberTab({
       setTechQuery(jumpPayload.query);
     }
     onConsumeJump?.(jumpPayload.seq);
-  }, [jumpPayload, onConsumeJump, runIocScan]);
+  }, [jumpPayload, onConsumeJump]);
 
   const techItems = techCyber?.items ?? [];
 
@@ -211,7 +143,7 @@ const TechCyberTab = memo(function TechCyberTab({
         if (item.msPillar) msPillars[item.msPillar] += 1;
       } else if (item.subCategory === 'vn_tech') vn_tech += 1;
       else if (item.subCategory === 'quantum') quantum += 1;
-      else tech_infra += 1;
+      else if (isChipCloudItem(item)) tech_infra += 1;
     }
     return {
       ai,
@@ -275,6 +207,7 @@ const TechCyberTab = memo(function TechCyberTab({
     return techItems.filter((item) => {
       if (capMicrosoft && item.subCategory === 'microsoft' && !msKept.has(item.id)) return false;
       if (techFilter !== 'all' && item.subCategory !== techFilter) return false;
+      if (techFilter === 'tech_infra' && !isChipCloudItem(item)) return false;
       if (
         techFilter === 'microsoft' &&
         msTopicFilter !== 'all' &&
@@ -312,14 +245,14 @@ const TechCyberTab = memo(function TechCyberTab({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
-      <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
+      <div className="m-3 mb-0 space-y-2 rounded-xl border border-slate-800 bg-[#0a1220] p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[17px] font-semibold text-slate-100">Công nghệ &amp; an ninh mạng</h2>
-          <span className="text-xs text-slate-400">Chọn chủ đề, tìm bản tin hoặc quét IOC</span>
+          <span className="text-xs text-slate-400">Chọn chủ đề hoặc tìm bản tin</span>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5">
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
-            {(techCyber?.infraStatus ?? []).map((st) => {
+            {(techCyber?.infraStatus ?? []).filter((st) => st.level !== 'operational').map((st) => {
               const dotClass =
                 st.level === 'operational'
                   ? 'bg-emerald-400'
@@ -347,6 +280,15 @@ const TechCyberTab = memo(function TechCyberTab({
                 </a>
               );
             })}
+            {(techCyber?.infraStatus ?? []).some((st) => st.level === 'operational') && (
+              <span
+                title={techCyber!.infraStatus!.filter((st) => st.level === 'operational').map((st) => st.name).join(', ')}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 text-slate-400"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                {techCyber!.infraStatus!.filter((st) => st.level === 'operational').length} dịch vụ bình thường
+              </span>
+            )}
             <span className="rounded border border-slate-800 bg-[#0a1220] px-1.5 py-0.5 text-slate-300">
               {techCyber ? `${techCyber.activeSourceCount} nguồn` : 'Chưa có thông tin nguồn'}
             </span>
@@ -495,7 +437,6 @@ const TechCyberTab = memo(function TechCyberTab({
             cloudflareRadar={cloudflareRadar}
             forecastVerification={forecastVerification}
             translateVi={translateVi}
-            onScanIoc={handleForecardScanIoc}
           />
         )}
 
@@ -525,20 +466,7 @@ const TechCyberTab = memo(function TechCyberTab({
           )}
 
         {techFilter === 'cyber' && (
-          <div ref={iocPanelAnchorRef}>
-            <IocCyberPanel
-              cyberThreats={cyberThreats}
-              vnPhishingAlerts={techCyber?.vnPhishingAlerts}
-              iocQuery={iocQuery}
-              setIocQuery={setIocQuery}
-              iocLoading={iocLoading}
-              iocError={iocError}
-              iocResult={iocResult}
-              setIocResult={setIocResult}
-              runIocScan={runIocScan}
-              translateVi={translateVi}
-            />
-          </div>
+          <VnPhishingFeed alerts={techCyber?.vnPhishingAlerts} />
         )}
 
         {techFilter === 'microsoft' && (
@@ -644,6 +572,9 @@ const TechCyberTab = memo(function TechCyberTab({
           </div>
         ) : (
           <>
+            {sortedTech.length > 0 && (
+              <FeedHeading tone="tech" title="Tin công nghệ mới nhất" count={sortedTech.length} />
+            )}
             {sortedTech.slice(0, visibleLimit).map((item, index, shown) => {
               const dayKey = dayKeyOf(item.publishedAt);
               const isTranslated =
@@ -677,23 +608,18 @@ const TechCyberTab = memo(function TechCyberTab({
                         )
                       )}
                       {item.cveId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTechFilter('cyber');
-                            setMsTopicFilter('all');
-                            setMsPillarFilter('all');
-                            setMsOriginFilter('all');
-                            void runIocScan(item.cveId!);
-                          }}
-                          title="Bấm để tra cứu điểm CVSS, xác suất khai thác EPSS & chi tiết trên NIST NVD"
+                        <a
+                          href={`https://nvd.nist.gov/vuln/detail/${item.cveId}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Mở hồ sơ lỗ hổng trên NIST NVD"
                           className="inline-flex shrink-0 items-center gap-0.5 rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.5 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
                         >
                           <ShieldWarning size={10} weight="fill" />
                           {item.cveId}
                           {item.cvssScore !== undefined ? ` · CVSS ${item.cvssScore}` : ''}
                           {item.epssPercent !== undefined ? ` · EPSS ${item.epssPercent}%` : ''}
-                        </button>
+                        </a>
                       )}
                       {actorProfile && (
                         <span

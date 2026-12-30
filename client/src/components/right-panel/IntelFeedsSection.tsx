@@ -4,7 +4,6 @@ import {
   ArrowSquareOut,
   Detective,
   GlobeHemisphereEast,
-  MagnifyingGlass,
   Prohibit,
   Radioactive,
   ShieldWarning,
@@ -29,7 +28,7 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
   setIntelTopic: (topic: IntelTopicId | 'c2_ioc') => void;
   intelTopicBuckets: ReturnType<typeof classifyLiveIntelTopics>;
   translateVi: boolean;
-  onJumpToTechCyber: (opts: { query?: string; scanIoc?: string }) => void;
+  onJumpToTechCyber: (opts: { query?: string }) => void;
 }) {
   return (
     <section className="rounded-lg border border-slate-800 bg-[#0a1220] p-3">
@@ -82,20 +81,7 @@ export function IntelFeedsSection({ cyberThreats, intelTopic, setIntelTopic, int
                 <div className="mt-0.5 text-xs text-slate-400">{ioc.subtitle}</div>
               )}
               <div className="mt-1.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  {typeof ioc.meta.ipAddress === 'string' && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onJumpToTechCyber({ scanIoc: String(ioc.meta.ipAddress) })
-                      }
-                      className="inline-flex items-center gap-1 rounded border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 font-mono text-xs text-cyan-200 hover:bg-cyan-500/20"
-                    >
-                      <MagnifyingGlass size={10} />
-                      Quét Shodan
-                    </button>
-                  )}
-                </div>
+                <span />
                 {ioc.url && (
                   <a
                     href={safeHref(ioc.url)}

@@ -495,7 +495,7 @@ describe('Task 4: 5-Session News x Microstructure x VN30F1M Alpha Forecard, Char
     expect(forecard.marketOutlook.stance).toBe('bullish_confirmed');
     expect(forecard.marketOutlook.stanceLabel).toBeTruthy();
     expect(forecard.marketOutlook.derivativesNote).toContain('VN30F1M');
-    expect(forecard.marketOutlook.derivativesNote).toContain('+5.4');
+    expect(forecard.marketOutlook.derivativesNote).toContain('cao hơn VN30 5.40');
     expect(forecard.marketOutlook.derivativesNote).toMatch(/đáo hạn/i);
     expect(forecard.marketOutlook.verification).toMatchObject({
       modelMae: 9.4,
@@ -511,18 +511,18 @@ describe('Task 4: 5-Session News x Microstructure x VN30F1M Alpha Forecard, Char
     const portSector = forecard.sectorCards.find((c) => c.sector === 'ports_logistics');
 
     expect(techSector?.regime).toBe('confirmed_catalyst');
-    expect(techSector?.regimeLabel).toBe('TIN TỐT · TIỀN LỚN XÁC NHẬN');
+    expect(techSector?.regimeLabel).toBe('TIN TÍCH CỰC · DÒNG TIỀN ỦNG HỘ');
     expect(techSector?.evidence.length).toBeLessThanOrEqual(2);
     expect(techSector?.evidence[0]?.url).toContain('https://');
 
     expect(steelSector?.regime).toBe('contrarian_absorption');
-    expect(steelSector?.regimeLabel).toBe('TIN XẤU · HẤP THỤ NGƯỢC DÒNG');
+    expect(steelSector?.regimeLabel).toBe('TIN TIÊU CỰC · GIÁ VÀ DÒNG TIỀN VẪN VỮNG');
 
     expect(reSector?.regime).toBe('news_exhaustion');
-    expect(reSector?.regimeLabel).toBe('BẪY HƯNG PHẤN · KÉO XẢ');
+    expect(reSector?.regimeLabel).toBe('COI CHỪNG TĂNG GIẢ');
 
     expect(portSector?.regime).toBe('stealth_squeeze');
-    expect(portSector?.regimeLabel).toBe('IM LẶNG TIN TỨC · GOM NGẦM');
+    expect(portSector?.regimeLabel).toBe('TIỀN VÀO MẠNH · CHƯA CÓ NHIỀU TIN');
 
     // 3. Stock Signals cover all 4 regimes (including HPT positive tender catalyst) & cap at <= 8 tickers
     expect(forecard.stockSignals.length).toBeGreaterThanOrEqual(4);
@@ -869,15 +869,15 @@ describe('Task 4: 5-Session News x Microstructure x VN30F1M Alpha Forecard, Char
         );
       });
 
-      // Verify user's tab 2 label 'Công nghệ & Cyber' is preserved in RightIntelPanel
-      expect(container.textContent).toContain('Công nghệ & Cyber');
+      // Verify user's tab 2 label 'Công nghệ' is preserved in RightIntelPanel
+      expect(container.textContent).toContain('Công nghệ');
 
       // 1. Overview workspace shows compact VnNewsAlphaForecardSection summary
       const compactCard = container.querySelector(
         '[aria-label="Tóm tắt dự báo xung lực tin tức và dòng tiền 5 phiên"]',
       );
       expect(compactCard).not.toBeNull();
-      expect(compactCard?.textContent).toContain('T+5');
+      expect(compactCard?.textContent).toContain('5 phiên tới');
 
       // Click jump button on compact Forecard -> switches MarketsMacroTab to 'vn_stocks' workspace
       const openFullBtn = container.querySelector(
@@ -889,7 +889,7 @@ describe('Task 4: 5-Session News x Microstructure x VN30F1M Alpha Forecard, Char
       });
 
       // 2. Full Forecard rendered in vn_stocks workspace with regime badge, VN30F1M basis & clickable evidence
-      expect(container.textContent).toContain('TIN TỐT · TIỀN LỚN XÁC NHẬN');
+      expect(container.textContent).toContain('TIN TÍCH CỰC · DÒNG TIỀN ỦNG HỘ');
       expect(container.textContent).toContain('VN30F1M');
       const evidenceLink = [...container.querySelectorAll('a')].find(
         (a) => a.getAttribute('href') === 'https://vnexpress.net/fpt-japan-deal',
@@ -912,9 +912,9 @@ describe('Task 4: 5-Session News x Microstructure x VN30F1M Alpha Forecard, Char
       );
       expect(filingPinLink).toBeDefined();
 
-      // 4. Click 4th T+2.5 Backtest Preset button 'Xúc tác Vol + Giá' -> activates volume_catalyst_surge
+      // 4. Click 4th T+2.5 Backtest Preset button 'Khối lượng + giá tăng mạnh' -> activates volume_catalyst_surge
       const catalystPresetBtn = [...container.querySelectorAll('button')].find((b) =>
-        b.textContent?.includes('Xúc tác Vol + Giá'),
+        b.textContent?.includes('Khối lượng + giá tăng mạnh'),
       );
       expect(catalystPresetBtn).toBeDefined();
       await act(async () => {

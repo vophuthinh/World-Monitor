@@ -3,10 +3,6 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  analyzeCtCertificateEntries,
-  scoreBrandDomainCandidate,
-} from '../shared/domain-phishing-radar';
 import { matchThreatActorProfile } from '../shared/registries/misp-galaxy-profiles';
 import type { MarketOhlcBar, PolicyLegalItem, VietnamEnvLocation } from '../shared/types';
 import { buildVietnamLegalGraph } from '../shared/vn-legal-network';
@@ -15,17 +11,12 @@ import {
   computeSquarifiedTreemap,
   computeVolumeProfile,
 } from '../shared/vn-stock-quant';
-import {
-  fetchHptCtBrandRadar,
-  resetCtBrandRadarCacheForTest,
-} from '../server/collectors/hpt/ct-radar';
 
 import PolicyLegalTab from '../client/src/components/right-panel/PolicyLegalTab';
 import { VnMarketHeatmapSection } from '../client/src/components/right-panel/markets/VnMarketHeatmapSection';
 
-describe('Open-Source Upgrades Suite (TradingView VPVR/VWAP, HOSE Treemap, Legal Graph, Wind/VIIRS, MISP & CT Radar)', () => {
+describe('Open-Source Upgrades Suite (TradingView VPVR/VWAP, HOSE Treemap, Legal Graph, Wind/VIIRS, MISP)', () => {
   afterEach(() => {
-    resetCtBrandRadarCacheForTest();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -239,7 +230,7 @@ describe('Open-Source Upgrades Suite (TradingView VPVR/VWAP, HOSE Treemap, Legal
       });
 
       expect(container.querySelector('svg')).not.toBeNull();
-      expect(container.textContent).toContain('MẠNG LƯỚI DẪN CHIẾU');
+      expect(container.textContent).toContain('Mạng lưới dẫn chiếu');
       expect(container.textContent).toContain('45/2024/NĐ-CP');
     } finally {
       await act(async () => root.unmount());
@@ -247,7 +238,7 @@ describe('Open-Source Upgrades Suite (TradingView VPVR/VWAP, HOSE Treemap, Legal
     }
   });
 
-  it('enriches threat actors from MISP Galaxy and detects HPT lookalike certificates in CT Radar', async () => {
+  it('enriches threat actors from MISP Galaxy', async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
     // 1. MISP Galaxy matching
@@ -256,45 +247,5 @@ describe('Open-Source Upgrades Suite (TradingView VPVR/VWAP, HOSE Treemap, Legal
     expect(matchThreatActorProfile('Benign weather forecast in Hanoi')).toBeNull();
 
     // 2. Certificate Transparency Brand & Phishing Scorer
-    expect(scoreBrandDomainCandidate('*.hsoc.hpt.vn', 'hpt.vn')?.kind).toBe('verified_asset');
-    const spoof = scoreBrandDomainCandidate('login.hpt-vn.xyz', 'hpt.vn');
-    expect(spoof?.kind).toBe('suspicious_lookalike');
-    expect(spoof!.riskScore).toBeGreaterThanOrEqual(75);
-    expect(scoreBrandDomainCandidate('unrelated-company.com', 'hpt.vn')).toBeNull();
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string | URL) => {
-        const u = String(url);
-        if (u.includes('%.hpt.vn') || u.includes('%25.hpt.vn')) {
-          return new Response(
-            JSON.stringify([
-              { name_value: 'hsoc.hpt.vn\nmail.hpt.vn', issuer_name: "C=US, O=Let's Encrypt, CN=R11", entry_timestamp: '2026-12-01T00:00:00' },
-            ]),
-            { status: 200 },
-          );
-        }
-        return new Response(
-          JSON.stringify([
-            { name_value: 'portal.hpt-vn.top', issuer_name: 'CN=ZeroSSL', entry_timestamp: '2026-12-04T00:00:00' },
-          ]),
-          { status: 200 },
-        );
-      }),
-    );
-
-    const radar = await fetchHptCtBrandRadar(1_796_550_000_000);
-    expect(radar).toBeDefined();
-    expect(radar!.verifiedAssets.map((a) => a.domain)).toEqual(
-      expect.arrayContaining(['hsoc.hpt.vn', 'mail.hpt.vn']),
-    );
-    expect(radar!.suspiciousLookalikes[0].domain).toBe('portal.hpt-vn.top');
-
-    const analyzed = analyzeCtCertificateEntries([
-      { name_value: '*.cloud.hpt.vn', entry_timestamp: '2026-11-20' },
-      { name_value: 'sso.hpt-vietnam.click', entry_timestamp: '2026-11-25' },
-    ]);
-    expect(analyzed.verifiedAssets).toHaveLength(1);
-    expect(analyzed.suspiciousLookalikes).toHaveLength(1);
   });
 });

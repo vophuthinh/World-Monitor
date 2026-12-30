@@ -48,7 +48,7 @@ function EventRow({ e, now }: { e: TechEventItem; now: number }) {
         href={safeHref(e.url)}
         target="_blank"
         rel="noopener noreferrer"
-        className="group flex items-center gap-3 rounded-md border border-slate-800 bg-slate-900/50 p-2 transition hover:border-cyan-500/50 hover:bg-slate-900/80"
+        className="group flex items-center gap-3 rounded-md border border-slate-800 p-2 transition hover:border-cyan-500/50 hover:bg-slate-900/80"
       >
         <span className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-md border leading-none ${group.tone}`}>
           <span className="font-mono text-lg font-semibold tabular-nums">

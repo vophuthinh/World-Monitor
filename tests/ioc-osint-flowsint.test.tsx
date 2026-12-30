@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IocCyberPanel } from '../client/src/components/right-panel/IocCyberPanel';
 import { createApp } from '../server/app';
 import { CollectorScheduler } from '../server/cache/scheduler';
 import { SnapshotStore } from '../server/cache/snapshot-store';
@@ -340,122 +339,6 @@ describe('Flowsint-derived Keyless OSINT Enrichers (HudsonRock Infostealer, RDAP
     }
   });
 
-  it('renders Domain RDAP/Subdomain/Infostealer pivots and Email Infostealer device cards in IocCyberPanel', async () => {
-    const container = document.createElement('div');
-    const root = createRoot(container);
-    const runIocScan = vi.fn(async () => {});
-
-    const domainOsintResult: IocLookupResult = {
-      kind: 'domain',
-      query: 'auth.corp-login.io',
-      rootDomain: 'corp-login.io',
-      riskLevel: 'critical',
-      resolvedIps: ['104.21.10.55'],
-      domainRegisteredAt: '2026-12-18',
-      domainAgeDays: 5,
-      newlyRegistered: true,
-      registrar: 'Porkbun LLC',
-      subdomainCount: 2,
-      subdomains: ['sso.corp-login.io', 'vpn.corp-login.io'],
-      infostealerTotal: 14,
-      infostealerEmployees: 6,
-      infostealerUsers: 5,
-      infostealerThirdParties: 3,
-      infostealerUrls: [
-        {
-          url: 'https://sso.corp-login.io/auth/login',
-          defangedUrl: 'hxxps://sso[.]corp-login[.]io/auth/login',
-          type: 'Employee',
-          occurrence: 9,
-        },
-      ],
-      phishStatsCount: 0,
-      referenceUrl: 'https://urlscan.io/domain/auth.corp-login.io',
-    };
-
-    const emailOsintResult: IocLookupResult = {
-      kind: 'email',
-      query: 'secops@fintech-vn.com',
-      emailDomain: 'fintech-vn.com',
-      riskLevel: 'critical',
-      infostealerRecordCount: 1,
-      corporateServicesCompromised: 2,
-      userServicesCompromised: 18,
-      infostealerDevices: [
-        {
-          computerName: 'LAPTOP-VN09 (Minh)',
-          operatingSystem: 'Windows 11 Pro 23H2',
-          stealerFamily: 'LummaC2',
-          dateCompromised: '2026-11-15',
-          corporateServices: 2,
-          userServices: 18,
-          maskedLogins: ['s*****@fintech-vn.com'],
-        },
-      ],
-      referenceUrl: 'https://www.hudsonrock.com/free-tools',
-    };
-
-    try {
-      await act(async () =>
-        root.render(
-          <IocCyberPanel
-            cyberThreats={[]}
-            iocQuery="auth.corp-login.io"
-            setIocQuery={() => {}}
-            iocLoading={false}
-            iocError={null}
-            iocResult={domainOsintResult}
-            setIocResult={() => {}}
-            runIocScan={runIocScan}
-            translateVi={true}
-          />,
-        ),
-      );
-
-      expect(container.textContent).toContain('Porkbun LLC');
-      expect(container.textContent).toContain('5 ngày');
-      expect(container.textContent).toContain('Infostealer');
-      expect(container.textContent).toContain('6 nhân viên');
-      expect(container.textContent).toContain('hxxps://sso[.]corp-login[.]io/auth/login');
-
-      const vpnChip = [...container.querySelectorAll('button')].find(
-        (b) => b.textContent?.trim() === 'vpn.corp-login.io',
-      );
-      expect(vpnChip).toBeDefined();
-      await act(async () => vpnChip!.click());
-      expect(runIocScan).toHaveBeenCalledWith('vpn.corp-login.io');
-
-      await act(async () =>
-        root.render(
-          <IocCyberPanel
-            cyberThreats={[]}
-            iocQuery="secops@fintech-vn.com"
-            setIocQuery={() => {}}
-            iocLoading={false}
-            iocError={null}
-            iocResult={emailOsintResult}
-            setIocResult={() => {}}
-            runIocScan={runIocScan}
-            translateVi={true}
-          />,
-        ),
-      );
-
-      expect(container.textContent).toContain('LummaC2');
-      expect(container.textContent).toContain('LAPTOP-VN09 (Minh)');
-      expect(container.textContent).toContain('Windows 11 Pro 23H2');
-
-      const domainPivotBtn = [...container.querySelectorAll('button')].find((b) =>
-        b.textContent?.includes('fintech-vn.com'),
-      );
-      expect(domainPivotBtn).toBeDefined();
-      await act(async () => domainPivotBtn!.click());
-      expect(runIocScan).toHaveBeenCalledWith('fintech-vn.com');
-    } finally {
-      await act(async () => root.unmount());
-    }
-  });
-
   it('falls back to CertSpotter + HackerTarget when crt.sh times out, scans >400 CT rows for earliest TLS date, and reuses root-domain OSINT cache across sibling subdomains', async () => {
     const now = Date.parse('2026-12-23T00:00:00Z');
     vi.spyOn(Date, 'now').mockReturnValue(now);
@@ -608,60 +491,6 @@ describe('Flowsint-derived Keyless OSINT Enrichers (HudsonRock Infostealer, RDAP
     });
     expect(idnDomain.kind).toBe('domain');
     expect(idnDomain.query).toBe('xn--vetcombank-yv3e.vn');
-  });
-
-  it('renders .vn TLS age days, subdomain overflow counter, and medium risk badge styling in IocCyberPanel', async () => {
-    const container = document.createElement('div');
-    const root = createRoot(container);
-    const vnResult: IocLookupResult = {
-      kind: 'domain',
-      query: 'hpt.vn',
-      rootDomain: 'hpt.vn',
-      riskLevel: 'medium',
-      resolvedIps: ['172.67.172.89'],
-      tlsFirstSeenAt: '2021-04-02',
-      tlsFirstSeenDays: 2091,
-      subdomainCount: 15,
-      subdomains: [
-        's1.hpt.vn',
-        's2.hpt.vn',
-        's3.hpt.vn',
-        's4.hpt.vn',
-        's5.hpt.vn',
-        's6.hpt.vn',
-        's7.hpt.vn',
-        's8.hpt.vn',
-        's9.hpt.vn',
-      ],
-      infostealerTotal: 2,
-      infostealerEmployees: 0,
-      infostealerUsers: 1,
-      infostealerThirdParties: 1,
-      referenceUrl: 'https://urlscan.io/domain/hpt.vn',
-    };
-
-    try {
-      await act(async () =>
-        root.render(
-          <IocCyberPanel
-            cyberThreats={[]}
-            iocQuery="hpt.vn"
-            setIocQuery={() => {}}
-            iocLoading={false}
-            iocError={null}
-            iocResult={vnResult}
-            setIocResult={() => {}}
-            runIocScan={async () => {}}
-            translateVi={true}
-          />,
-        ),
-      );
-      expect(container.textContent).toContain('TLS đầu tiên:');
-      expect(container.textContent).toContain('2091 ngày');
-      expect(container.textContent).toContain('+7');
-    } finally {
-      await act(async () => root.unmount());
-    }
   });
 });
 

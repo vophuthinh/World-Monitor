@@ -29,7 +29,7 @@ import type {
   PolicyLegalSnapshot,
 } from '@shared/types';
 import { legalBadgeStyle, renderInlineMarkdown } from './shared';
-import { DayHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
+import { DayHeading, FeedHeading, ItemTime, dayKeyOf, sortNewestFirst, startsNewDay } from './day-groups';
 import { safeHref } from '../../lib/safe-href';
 import { LegalKnowledgeGraphView } from './LegalKnowledgeGraphView';
 import { LegalValidity } from './LegalValidity';
@@ -82,7 +82,6 @@ export interface PolicyLegalTabProps {
   onForceRefresh?: (collectorId: CollectorId | 'polymarket-news') => void;
   jumpPayload?: PolicyJumpPayload | null;
   onConsumeJump?: (seq: number) => void;
-  onSubViewChange?: (mode: 'list' | 'graph') => void;
   onOpenStockChart?: (ticker: string) => void;
   onJumpToHpt?: () => void;
 }
@@ -93,7 +92,6 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   onForceRefresh,
   jumpPayload,
   onConsumeJump,
-  onSubViewChange,
   onOpenStockChart,
   onJumpToHpt,
 }: PolicyLegalTabProps) {
@@ -117,10 +115,6 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
   const summaryAbortMapRef = useRef(new Map<string, AbortController>());
   const clauseAbortMapRef = useRef(new Map<string, AbortController>());
   const lastJumpSeqRef = useRef<number>(0);
-
-  useEffect(() => {
-    onSubViewChange?.(viewMode);
-  }, [viewMode, onSubViewChange]);
 
   useEffect(() => {
     if (!jumpPayload || jumpPayload.seq === lastJumpSeqRef.current) return;
@@ -299,8 +293,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[#0a1220]">
-      <div className="space-y-2 border-b border-slate-800 bg-[#0a1220] p-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="m-3 mb-0 space-y-2 rounded-xl border border-slate-800 bg-[#0a1220] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-[17px] font-semibold text-slate-100">Văn bản &amp; hiệu lực</h2>
             <p className="mt-0.5 text-xs text-slate-400">
@@ -312,32 +306,32 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           <div
             role="group"
             aria-label="Chế độ xem văn bản pháp luật"
-            className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900/75 p-0.5 font-mono text-xs"
+            className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/75 p-0.5 text-[13px] font-medium"
           >
             <button
               type="button"
               aria-pressed={viewMode === 'list'}
               onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition ${
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-md border px-3 py-1 transition ${
                 viewMode === 'list'
-                  ? 'bg-cyan-500/20 font-semibold text-cyan-200'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'border-cyan-500/45 bg-cyan-500/15 font-semibold text-cyan-200'
+                  : 'border-transparent text-slate-300 hover:bg-cyan-500/10 hover:text-cyan-200'
               }`}
             >
-              <ListBullets size={12} aria-hidden="true" />
+              <ListBullets size={14} aria-hidden="true" />
               <span>Văn bản</span>
             </button>
             <button
               type="button"
               aria-pressed={viewMode === 'graph'}
               onClick={() => setViewMode('graph')}
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition ${
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-md border px-3 py-1 transition ${
                 viewMode === 'graph'
-                  ? 'bg-cyan-500/20 font-semibold text-cyan-200'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'border-cyan-500/45 bg-cyan-500/15 font-semibold text-cyan-200'
+                  : 'border-transparent text-slate-300 hover:bg-cyan-500/10 hover:text-cyan-200'
               }`}
             >
-              <Graph size={12} weight="duotone" />
+              <Graph size={14} weight="duotone" />
               <span>Đồ thị Pháp lý</span>
             </button>
           </div>
@@ -387,7 +381,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-1">
+        <div className="flex gap-1 overflow-x-auto sm:flex-wrap [&>button]:shrink-0">
           {(
             [
               {
@@ -476,7 +470,11 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
+        <details className="rounded-md border border-slate-800 bg-slate-900/70">
+          <summary className="cursor-pointer px-2.5 py-1.5 text-xs font-medium text-slate-200">
+            Lọc theo Nghị quyết &amp; từ khóa{legalPillar ? ` (NQ ${legalPillar})` : ''}
+          </summary>
+        <div className="flex flex-wrap items-center gap-1 border-t border-slate-800 px-2.5 py-2 font-mono text-xs">
           <span className="text-slate-500">Bộ tứ NQ:</span>
           {(
             [
@@ -522,6 +520,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
             </button>
           ))}
         </div>
+        </details>
 
         <div className="relative">
           <MagnifyingGlass
@@ -555,12 +554,16 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         </p>
       </div>
 
-      <PolicyImpactForecardSection
-        policyLegal={policyLegal}
-        onOpenStockChart={onOpenStockChart}
-        onJumpToHpt={onJumpToHpt}
-      />
-
+      {/* Desktop 2:1 — laws and news in the wide column, the forecast beside them. */}
+      <div className="lg:grid lg:grid-cols-[2fr_1fr] lg:items-start">
+      <aside className="@container min-w-0 lg:order-2 lg:pt-3">
+        <PolicyImpactForecardSection
+          policyLegal={policyLegal}
+          onOpenStockChart={onOpenStockChart}
+          onJumpToHpt={onJumpToHpt}
+        />
+      </aside>
+      <div className="min-w-0 lg:order-1">
       {viewMode === 'graph' ? (
         <LegalKnowledgeGraphView
           items={filteredPolicy}
@@ -580,6 +583,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
           </div>
         ) : (
           <>
+            <FeedHeading tone="policy" title="Văn bản và tin chính sách" count={sortedPolicy.length} />
             {sortedPolicy.slice(0, visibleLimit).map((doc, index, shown) => {
               const dayKey = dayKeyOf(doc.publishedAt);
               const aiBullets =
@@ -733,11 +737,11 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-800 pb-1.5 font-mono">
                         <span className="inline-flex items-center gap-1 font-bold text-amber-300">
                           <GitDiff size={13} weight="bold" aria-hidden="true" />
-                          <span>ĐIỂM THAY ĐỔI CỐT LÕI &amp; CHECKLIST TUÂN THỦ</span>
+                          <span>Điểm thay đổi cốt lõi &amp; checklist tuân thủ</span>
                         </span>
                         <span className="text-[11px] text-slate-400">
                           {clauseImpact.provider === 'ai'
-                            ? `AI Pháp chế (${clauseImpact.model})`
+                            ? 'AI Pháp chế'
                             : 'Đối chiếu quy tắc pháp định'}
                           {clauseImpact.daysUntilEffective !== undefined && clauseImpact.daysUntilEffective > 0
                             ? ` · Còn ${clauseImpact.daysUntilEffective} ngày tới hiệu lực`
@@ -769,7 +773,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                       <div className="rounded border border-slate-800 bg-[#0a1220] p-2 space-y-1.5">
                         <div className="flex items-center gap-1 font-mono text-[11px] font-bold text-slate-200">
                           <Buildings size={12} className="text-cyan-400" aria-hidden="true" />
-                          <span>ĐỐI TƯỢNG DOANH NGHIỆP &amp; MÃ CỔ PHIẾU CHỊU ẢNH HƯỞNG</span>
+                          <span>Đối tượng doanh nghiệp &amp; mã cổ phiếu chịu ảnh hưởng</span>
                         </div>
                         <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-slate-300">
                           {clauseImpact.affectedEntities.map((ent, eIdx) => (
@@ -814,7 +818,7 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
                       <div className="rounded border border-slate-800 bg-[#0a1220] p-2 space-y-1.5">
                         <div className="flex items-center gap-1 font-mono text-[11px] font-bold text-amber-200">
                           <CheckSquare size={12} weight="duotone" aria-hidden="true" />
-                          <span>CHECKLIST TUÂN THỦ TRƯỚC MỐC HIỆU LỰC</span>
+                          <span>Checklist tuân thủ trước mốc hiệu lực</span>
                         </div>
                         <ul className="space-y-1.5">
                           {clauseImpact.complianceChecklist.map((step, sIdx) => {
@@ -950,6 +954,8 @@ const PolicyLegalTab = memo(function PolicyLegalTab({
         )}
       </div>
       )}
+      </div>
+      </div>
     </div>
   );
 });

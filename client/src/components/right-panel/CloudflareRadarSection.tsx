@@ -121,7 +121,7 @@ function IodaVietnamTelemetryCard({
         </div>
 
         <div className="rounded border border-slate-800/90 bg-[#070d18] px-2.5 py-2">
-          <div className="text-[11px] text-slate-400">Khối /24 phản hồi ICMP</div>
+          <div className="text-[11px] text-slate-400">Mạng còn phản hồi</div>
           <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5 font-mono tabular-nums">
             <span className="text-sm font-semibold text-slate-100">
               {ioda.activeSlash24s !== undefined ? ioda.activeSlash24s.toLocaleString('en-US') : '—'}
@@ -158,7 +158,7 @@ function IodaVietnamTelemetryCard({
         </div>
 
         <div className="rounded border border-slate-800/90 bg-[#070d18] px-2.5 py-2">
-          <div className="text-[11px] text-slate-400">Google Search SARIMA</div>
+          <div className="text-[11px] text-slate-400">So với dự báo (Google Search)</div>
           <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5 font-mono tabular-nums">
             <span
               className={`text-sm font-semibold ${
@@ -288,7 +288,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
           </div>
         </div>
 
-        <div className="mt-2.5 grid gap-2.5 @2xl:grid-cols-2">
+        <div className="mt-2.5 grid grid-cols-1 gap-2.5 @2xl:grid-cols-2">
           {/* BGP Hijacks & Route Leaks */}
           <div className="rounded-md border border-slate-800/90 bg-slate-900/65 p-2.5">
             <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-200">
@@ -297,7 +297,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                 <span>Chiếm quyền &amp; Rò rỉ Định tuyến BGP</span>
               </span>
               <span className="font-mono text-xs font-normal text-slate-400">
-                {radar.bgpHijacks.length} hijack · {radar.bgpLeaks.length} rò rỉ
+                {radar.bgpHijacks.length} chiếm đường mạng · {radar.bgpLeaks.length} rò rỉ
               </span>
             </div>
 
@@ -316,7 +316,7 @@ export const CloudflareRadarSection = memo(function CloudflareRadarSection({
                         )}
                         {hj.rpkiInvalid && (
                           <span className="rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.2 text-amber-200">
-                            RPKI sai lệch
+                            Sai chứng thực đường mạng
                           </span>
                         )}
                         <span className="text-slate-300">

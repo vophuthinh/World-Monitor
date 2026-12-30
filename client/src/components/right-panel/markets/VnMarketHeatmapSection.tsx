@@ -180,7 +180,7 @@ export const VnMarketHeatmapSection = memo(function VnMarketHeatmapSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-200">
           <SquaresFour size={14} weight="duotone" className="text-cyan-400" />
-          <span>BẢN ĐỒ NHIỆT THỊ TRƯỜNG VN (TREEMAP)</span>
+          <span>Bản đồ nhiệt thị trường VN (treemap)</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1 font-mono text-xs">

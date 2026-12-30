@@ -3,6 +3,14 @@ import { formatCompactUsd } from '../shared';
 import type { CryptoQuote, MarketSnapshot } from '@shared/types';
 import type { FlashDirection } from '../../../hooks/useMonitorData';
 
+const FEAR_GREED_VI: Record<string, string> = {
+  'Extreme Fear': 'Rất sợ hãi',
+  Fear: 'Sợ hãi',
+  Neutral: 'Trung tính',
+  Greed: 'Tham lam',
+  'Extreme Greed': 'Rất tham lam',
+};
+
 export function CryptoSentimentSection({ markets, priceFlashes, volatileCrypto }: {
   markets: MarketSnapshot;
   priceFlashes: Record<string, FlashDirection>;
@@ -23,7 +31,7 @@ export function CryptoSentimentSection({ markets, priceFlashes, volatileCrypto }
         {markets.fearGreed && (
           <span className="inline-flex items-center gap-1 font-mono text-xs text-cyan-300 tabular-nums">
             <Gauge size={13} />
-            F&amp;G: {markets.fearGreed.value}/100 ({markets.fearGreed.classification}){sentimentIsStale ? ' · dữ liệu cũ' : ''}
+            Tâm lý: {markets.fearGreed.value}/100 ({FEAR_GREED_VI[markets.fearGreed.classification] ?? markets.fearGreed.classification}){sentimentIsStale ? ' · dữ liệu cũ' : ''}
           </span>
         )}
       </div>
@@ -89,7 +97,7 @@ export function CryptoSentimentSection({ markets, priceFlashes, volatileCrypto }
                     {coin.changePercent24h === null ? 'không rõ' : `${up ? '+' : ''}${coin.changePercent24h.toFixed(2)}%`}
                   </span>
                   <span className="ml-1.5 text-slate-400">
-                    MCap {formatCompactUsd(coin.marketCapUsd)}
+                    Vốn hóa {formatCompactUsd(coin.marketCapUsd)}
                   </span>
                 </div>
               </div>

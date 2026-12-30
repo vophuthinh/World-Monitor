@@ -364,29 +364,29 @@ export function extractPolymarketMacroInsight(
   if (negatedCutRe.test(effectiveOutcome) || negatedCutRe.test(topFed.title)) {
     // "No rate cut" / "No Fed rate cuts" means rates stay put (higher for longer), not a cut or hike.
     bias = 'neutral_hold';
-    fedActionLabel = `${prob}% Không hạ lãi`;
+    fedActionLabel = `${prob}% Không giảm lãi suất`;
   } else if (negatedHikeRe.test(effectiveOutcome) || negatedHikeRe.test(topFed.title)) {
     bias = 'neutral_hold';
-    fedActionLabel = `${prob}% Không tăng lãi`;
+    fedActionLabel = `${prob}% Không tăng lãi suất`;
   } else if (/\b(no\s+change|unchanged|pause|hold(?:\s+rates?)?)\b/i.test(effectiveOutcome)) {
     bias = 'neutral_hold';
-    fedActionLabel = `${prob}% Giữ nguyên lãi`;
+    fedActionLabel = `${prob}% Giữ nguyên lãi suất`;
   } else if (/\b(increases?|hikes?)\b/i.test(effectiveOutcome)) {
     if (prob >= 45) {
       bias = 'hawkish_hike';
       const bpsMatch = effectiveOutcome.match(/(\d+\+?)\s*bps/i);
-      fedActionLabel = bpsMatch ? `${prob}% Tăng +${bpsMatch[1]}bps` : `${prob}% Tăng lãi suất`;
+      fedActionLabel = bpsMatch ? `${prob}% Tăng ${parseInt(bpsMatch[1], 10) / 100}%${bpsMatch[1].endsWith('+') ? ' trở lên' : ''}` : `${prob}% Tăng lãi suất`;
     } else {
       bias = 'neutral_hold';
-      fedActionLabel = `${100 - prob}% Không tăng lãi`;
+      fedActionLabel = `${100 - prob}% Không tăng lãi suất`;
     }
   } else if (/\b(decreases?|cuts?)\b/i.test(effectiveOutcome)) {
     if (prob >= 45) {
       bias = 'dovish_cut';
       const bpsMatch = effectiveOutcome.match(/(\d+\+?)\s*bps/i);
-      fedActionLabel = bpsMatch ? `${prob}% Hạ -${bpsMatch[1]}bps` : `${prob}% Hạ lãi suất`;
+      fedActionLabel = bpsMatch ? `${prob}% Giảm ${parseInt(bpsMatch[1], 10) / 100}%${bpsMatch[1].endsWith('+') ? ' trở lên' : ''}` : `${prob}% Giảm lãi suất`;
     } else {
-      fedActionLabel = `Chỉ ${prob}% cược hạ lãi`;
+      fedActionLabel = `Chỉ ${prob}% kỳ vọng giảm lãi suất`;
     }
   }
 
@@ -444,7 +444,7 @@ export function buildSectorRotation(quadrant: MacroQuadrant): SectorRotationReco
     case 'Q1_GOLDILOCKS':
       return {
         quadrant,
-        phaseTitle: 'Pha Q1 Goldilocks (Tăng trưởng mở rộng · Lạm phát êm)',
+        phaseTitle: 'Pha phục hồi (tăng trưởng tăng · lạm phát giảm)',
         leadingSectors: [
           'CNTT · Phần mềm · Bán dẫn AI (FPT, HPT)',
           'Ngân hàng thương mại CASA cao & Bán lẻ hiện đại',
@@ -458,7 +458,7 @@ export function buildSectorRotation(quadrant: MacroQuadrant): SectorRotationReco
     case 'Q2_REFLATION':
       return {
         quadrant,
-        phaseTitle: 'Pha Q2 Reflation / Quá nhiệt (Tăng trưởng mạnh · Lạm phát & Lãi suất nóng)',
+        phaseTitle: 'Pha quá nhiệt (tăng trưởng tăng · lạm phát tăng)',
         leadingSectors: [
           'Dầu khí · Khí đốt & Dịch vụ thượng nguồn (GAS, PVS, PVD)',
           'Doanh nghiệp Xuất khẩu · Cảng biển · Hóa chất hưởng lợi USD & giá hàng hóa',
@@ -472,7 +472,7 @@ export function buildSectorRotation(quadrant: MacroQuadrant): SectorRotationReco
     case 'Q3_STAGFLATION':
       return {
         quadrant,
-        phaseTitle: 'Pha Q3 Đình lạm (Tăng trưởng suy yếu · Lạm phát cao)',
+        phaseTitle: 'Pha đình lạm (tăng trưởng giảm · lạm phát tăng)',
         leadingSectors: [
           'Điện · Nước · Hạ tầng thiết yếu chia cổ tức tiền mặt cao',
           'Dược phẩm · Y tế & Bảo hiểm tiền mặt ròng lớn',
@@ -486,7 +486,7 @@ export function buildSectorRotation(quadrant: MacroQuadrant): SectorRotationReco
     case 'Q4_DEFLATION':
       return {
         quadrant,
-        phaseTitle: 'Pha Q4 Giảm tốc / Hạ nhiệt (Tăng trưởng chậm · Lạm phát giảm)',
+        phaseTitle: 'Pha suy giảm (tăng trưởng giảm · lạm phát giảm)',
         leadingSectors: [
           'Trái phiếu Chính phủ & Tiền gửi kỳ hạn dài khóa lãi suất cao',
           'Hạ tầng Đầu tư công (kích cầu tài khóa) & CNTT hợp đồng dài hạn',
@@ -510,16 +510,16 @@ export function classifyRegime(params: {
   if (growthBeat && inflationContained && !leadingWeakening) {
     return {
       regime: 'soft_landing',
-      label: 'HẠ CÁNH MỀM · MỞ RỘNG KHỎE',
+      label: 'TĂNG TRƯỞNG TỐT · LẠM PHÁT ĐƯỢC KIỂM SOÁT',
       summary:
-        'Tăng trưởng đạt ngưỡng tham chiếu trong khi lạm phát nằm trong vùng kiểm soát — chu kỳ mở rộng lành mạnh.',
+        'Tăng trưởng đạt ngưỡng tham chiếu trong khi lạm phát nằm trong vùng kiểm soát — chu kỳ mở rộng.',
     };
   }
 
   if (growthBeat && !inflationContained) {
     return {
       regime: 'overheating',
-      label: 'TĂNG TRƯỞNG NÓNG · ÁP LỰC LẠM PHÁT',
+      label: 'TĂNG TRƯỞNG CAO · LẠM PHÁT CAO',
       summary:
         'Tăng trưởng đạt ngưỡng tham chiếu nhưng lạm phát cao hơn ngưỡng — tạo áp lực lên điều hành tiền tệ.',
     };
@@ -528,15 +528,15 @@ export function classifyRegime(params: {
   if (!growthBeat && !inflationContained) {
     return {
       regime: 'stagflation_risk',
-      label: 'RỦI RO ĐÌNH LẠM (STAGFLATION)',
+      label: 'RỦI RO ĐÌNH LẠM',
       summary:
-        'Tăng trưởng dưới ngưỡng tham chiếu trong khi lạm phát cao hơn ngưỡng — rủi ro đình lạm cần phòng thủ danh mục.',
+        'Tăng trưởng dưới ngưỡng tham chiếu trong khi lạm phát cao hơn ngưỡng — cần phòng thủ danh mục.',
     };
   }
 
   return {
     regime: 'early_slowdown',
-    label: 'GIẢM TỐC SỚM · CẦN THEO DÕI CẦU',
+    label: 'TĂNG TRƯỞNG CHẬM LẠI · CẦN THEO DÕI TỔNG CẦU',
     summary:
       'Lạm phát hạ nhiệt nhưng đà tăng trưởng hoặc chỉ báo sản xuất dẫn dắt đang chậm lại so với ngưỡng tham chiếu.',
   };

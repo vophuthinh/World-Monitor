@@ -578,7 +578,7 @@ describe('Phase 12 — Groq LPU AI Intelligence & Deep Vietnam Markets / Env / G
     expect(fredMetric?.avg3Observations).toBeCloseTo(-0.12, 1);
     expect(fredMetric?.trendSlope).toBeLessThan(0);
     expect(fredMetric?.delta4w).toBeUndefined();
-    expect(fredMetric?.alertBadge).toContain('ĐẢO NGƯỢC');
+    expect(fredMetric?.alertBadge).toContain('CẢNH BÁO SUY THOÁI');
     expect(fredMetric?.sparkline).toEqual([0.1, -0.05, -0.12, -0.18]);
 
     const fourWeekMetric = normalizeFredObservationSeries(

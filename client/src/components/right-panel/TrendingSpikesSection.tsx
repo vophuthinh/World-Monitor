@@ -4,7 +4,7 @@ import type { detectTrendingSpikes } from '@shared/intelligence';
 export function TrendingSpikesSection({ trendingSpikes, onJumpToNews, onJumpToTechCyber }: {
   trendingSpikes: ReturnType<typeof detectTrendingSpikes>;
   onJumpToNews: (query: string) => void;
-  onJumpToTechCyber: (opts: { query?: string; scanIoc?: string }) => void;
+  onJumpToTechCyber: (opts: { query?: string }) => void;
 }) {
   if (!(trendingSpikes.length > 0)) return null;
   return (

@@ -1,10 +1,6 @@
 import type { PolicyLegalItem, PolicyLegalSnapshot } from './types';
 import { buildVietnamLegalGraph, normalizeLegalCodeKey } from './vn-legal-network';
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
 const VN_TZ_OFFSET_MS = 7 * 3_600_000;
 const RECENT_ACTIVE_WINDOW_MS = 45 * 86_400_000;
 const UPCOMING_COUNTDOWN_MAX_DAYS = 180;
@@ -14,7 +10,8 @@ export type PolicyDomainId =
   | 'banking_capital'
   | 'real_estate_land'
   | 'energy_infra'
-  | 'trade_tax_enterprise';
+  | 'trade_tax_enterprise'
+  | 'labor_social';
 
 export type PolicyPressureLevel = 'low' | 'moderate' | 'high';
 
@@ -107,13 +104,19 @@ const POLICY_DOMAIN_DEFS: readonly DomainDefinition[] = [
     tickers: ['GMD', 'HAH', 'VHC', 'MWG', 'HPG'],
     hptRelevant: false,
   },
+  {
+    id: 'labor_social',
+    labelVi: 'Lao động · Y tế · Giáo dục · An sinh',
+    tickers: ['DHG', 'IMP', 'DBD', 'TNH', 'DCL'],
+    hptRelevant: false,
+  },
 ];
 
 const DIGITAL_CYBER_AI_RE =
   /(?:chuyển\s+đổi\s+số|dữ\s+liệu|an\s+toàn\s+thông\s+tin|an\s+ninh\s+mạng|attt|trí\s+tuệ\s+nhân\s+tạo|\bai\b|bán\s+dẫn|viễn\s+thông|tần\s+số|băng\s+tần|định\s+danh|xác\s+thực|sinh\s+trắc\s+học|giao\s+dịch\s+điện\s+tử|chính\s+phủ\s+số|điện\s+toán\s+đám\s+mây|đám\s+mây|\bcloud\b|công\s+nghệ\s+số|cntt|khoa\s+học.*công\s+nghệ|đổi\s+mới\s+sáng\s+tạo|57-nq\/tw|nghị\s+quyết\s*(?:số\s*)?57\b|tt-bkhcn|bkhcn)/iu;
 
 const BANKING_CAPITAL_RE =
-  /(?:ngân\s+hàng|tín\s+dụng|lãi\s+suất|tiền\s+tệ|ngoại\s+hối|nhnn|tt-nhnn|chứng\s+khoán|trái\s+phiếu|thị\s+trường\s+vốn|ubck|bảo\s+hiểm|tổ\s+chức\s+tín\s+dụng|thanh\s+toán\s+không\s+dùng\s+tiền\s+mặt|vàng\s+miếng|kho\s+bạc)/iu;
+  /(?:ngân\s+hàng|tín\s+dụng|lãi\s+suất|tiền\s+tệ|ngoại\s+hối|nhnn|tt-nhnn|chứng\s+khoán|trái\s+phiếu|thị\s+trường\s+vốn|ubck|bảo\s+hiểm(?!\s+(?:xã\s+hội|y\s+tế|thất\s+nghiệp))|tổ\s+chức\s+tín\s+dụng|thanh\s+toán\s+không\s+dùng\s+tiền\s+mặt|vàng\s+miếng|kho\s+bạc)/iu;
 
 const REAL_ESTATE_LAND_RE =
   /(?:đất\s+đai|bất\s+động\s+sản|nhà\s+ở|xây\s+dựng|quy\s+hoạch\s+đô\s+thị|đô\s+thị|giải\s+phóng\s+mặt\s+bằng|chung\s+cư|khu\s+công\s+nghiệp|tt-bxd|btnmt)/iu;
@@ -123,6 +126,9 @@ const ENERGY_INFRA_RE =
 
 const TRADE_TAX_ENTERPRISE_RE =
   /(?:thuế|hải\s+quan|lệ\s+phí|phí\s+trước\s+bạ|xuất\s+khẩu|nhập\s+khẩu|xuất\s+nhập\s+khẩu|thương\s+mại|kinh\s+tế\s+tư\s+nhân|doanh\s+nghiệp|hộ\s+kinh\s+doanh|hội\s+nhập\s+quốc\s+tế|\bfta\b|phòng\s+vệ\s+thương\s+mại|chống\s+bán\s+phá\s+giá|68-nq\/tw|59-nq\/tw|nghị\s+quyết\s*(?:số\s*)?(?:68|59)\b)/iu;
+
+const LABOR_SOCIAL_RE =
+  /(?:(?<!(?:anh\s+hùng|huân\s+chương)\s+)lao\s+động|tiền\s+lương|lương\s+tối\s+thiểu|(?:luật|giải\s+quyết|hỗ\s+trợ|chính\s+sách)\s+việc\s+làm|bảo\s+hiểm\s+(?:xã\s+hội|y\s+tế|thất\s+nghiệp)|y\s+tế|khám\s+bệnh|dược|giáo\s+dục|đào\s+tạo|an\s+sinh|người\s+có\s+công)/iu;
 
 function startOfVnDayUtcMs(tsMs: number): number {
   const vnShifted = new Date(tsMs + VN_TZ_OFFSET_MS);
@@ -201,6 +207,9 @@ export function matchPolicyDomains(item: PolicyLegalItem): PolicyDomainId[] {
   ) {
     matched.add('trade_tax_enterprise');
   }
+  if (LABOR_SOCIAL_RE.test(primaryText)) {
+    matched.add('labor_social');
+  }
 
   // Disambiguate generic sector labels when primary title didn't trigger specific keywords
   if (matched.size === 0) {
@@ -222,7 +231,7 @@ function classifyPressureLevel(score: number): {
   level: PolicyPressureLevel;
   statusLabelVi: string;
 } {
-  if (score >= 60) return { level: 'high', statusLabelVi: 'Chấn động cao' };
+  if (score >= 60) return { level: 'high', statusLabelVi: 'Thay đổi nhiều' };
   if (score >= 28) return { level: 'moderate', statusLabelVi: 'Đang dịch chuyển' };
   return { level: 'low', statusLabelVi: 'Ổn định' };
 }
@@ -308,7 +317,7 @@ export function buildVietnamPolicyForecard(
         url: item.url,
         ...(primaryDomain ? { domainId: primaryDomain } : {}),
       });
-    } else if (isUpcoming && effMs !== null && effMs >= todayStart) {
+    } else if (isUpcoming && item.docCode && effMs !== null && effMs >= todayStart) {
       const daysRemaining = Math.max(0, Math.ceil((effMs - safeNow) / 86_400_000));
       if (daysRemaining <= UPCOMING_COUNTDOWN_MAX_DAYS) {
         countdownCandidates.push({
@@ -458,7 +467,8 @@ export function buildVietnamPolicyForecard(
       if (entry.item.pillarResolution) pillars.add(entry.item.pillarResolution);
     });
 
-    const score = entries.length === 0 ? 0 : clamp(Math.round(weightedSum), 0, 100);
+    // Saturating curve: a busy domain approaches 100 instead of every domain being cut off at 100.
+    const score = Math.round(100 * (1 - Math.exp(-weightedSum / 100)));
     const { level, statusLabelVi } = classifyPressureLevel(score);
 
     const driversVi: string[] = [];

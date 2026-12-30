@@ -5,12 +5,9 @@ import {
   ChartLineUp,
   Cpu,
   ShieldCheck,
-  ShieldWarning,
   Sparkle,
-  Warning,
 } from '@phosphor-icons/react';
 import {
-  type HptBrandPostureLevel,
   type HptDemandPillarId,
   type HptPillarLevel,
   buildHptExecutiveForecard,
@@ -57,28 +54,6 @@ function PillarIcon({ id }: { id: HptDemandPillarId }) {
   }
 }
 
-function brandPostureStyle(level: HptBrandPostureLevel): string {
-  switch (level) {
-    case 'critical_active_dns':
-      return 'border-rose-500/55 bg-rose-950/35 text-rose-200';
-    case 'watch_inactive_certs':
-      return 'border-amber-500/50 bg-amber-950/30 text-amber-200';
-    case 'nominal':
-      return 'border-emerald-500/40 bg-emerald-950/20 text-emerald-200';
-  }
-}
-
-function BrandPostureIcon({ level }: { level: HptBrandPostureLevel }) {
-  switch (level) {
-    case 'critical_active_dns':
-      return <ShieldWarning size={13} weight="fill" aria-hidden="true" className="shrink-0 text-rose-300" />;
-    case 'watch_inactive_certs':
-      return <Warning size={13} weight="fill" aria-hidden="true" className="shrink-0 text-amber-300" />;
-    case 'nominal':
-      return <ShieldCheck size={13} weight="duotone" aria-hidden="true" className="shrink-0 text-emerald-300" />;
-  }
-}
-
 export function HptExecutiveForecardSection({
   now,
   hptIntel,
@@ -90,8 +65,6 @@ export function HptExecutiveForecardSection({
 }: HptExecutiveForecardSectionProps) {
   const hptStock = hptIntel?.stock;
   const hptItems = hptIntel?.items;
-  const hptBrandRadar = hptIntel?.brandRadar;
-  const hptInfostealer = hptIntel?.infostealerPosture;
   const forecard = useMemo(
     () =>
       buildHptExecutiveForecard({
@@ -107,8 +80,6 @@ export function HptExecutiveForecardSection({
       hptIntel,
       hptStock,
       hptItems,
-      hptBrandRadar,
-      hptInfostealer,
       policyLegal,
       techCyber,
       cloudflareRadar,
@@ -116,7 +87,7 @@ export function HptExecutiveForecardSection({
     ],
   );
 
-  const { demandScore, outlookLabel, demandPillars, mediaStockPulse, brandPosture } = forecard;
+  const { demandScore, outlookLabel, demandPillars, mediaStockPulse } = forecard;
   const demandTone = probabilityTone(100 - demandScore);
 
   return (
@@ -135,12 +106,12 @@ export function HptExecutiveForecardSection({
               className="shrink-0 text-cyan-300"
             />
             <h3 className="font-mono text-xs font-bold tracking-wide text-cyan-300">
-              DỰ BÁO HPT · NHU CẦU DỊCH VỤ, TÂM LÝ THỊ TRƯỜNG &amp; THƯƠNG HIỆU ({forecard.horizonLabel})
+              Dự báo nhu cầu thị trường ({forecard.horizonLabel})
             </h3>
           </div>
           <div className="flex items-center gap-1.5 font-mono text-xs tabular-nums">
             <span className="rounded border border-cyan-500/45 bg-cyan-500/15 px-1.5 py-0.5 font-bold text-cyan-200">
-              Cầu tổng hợp: {demandScore}/100
+              Chung: {demandScore}/100
             </span>
             <span
               className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
@@ -227,7 +198,7 @@ export function HptExecutiveForecardSection({
           <div className="space-y-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-semibold text-slate-200">
-                Xung lực Truyền thông &amp; Thanh khoản:
+                Tin tức nói về HPT:
               </span>
               <span
                 className={`rounded border px-1.5 py-px text-[11px] font-bold tabular-nums ${
@@ -238,13 +209,13 @@ export function HptExecutiveForecardSection({
                       : 'border-slate-700 bg-slate-800/80 text-slate-300'
                 }`}
               >
-                Điểm sắc thái {mediaStockPulse.sentimentScore > 0 ? '+' : ''}
+                Điểm tin {mediaStockPulse.sentimentScore > 0 ? '+' : ''}
                 {mediaStockPulse.sentimentScore} ({mediaStockPulse.sentimentLabelVi})
               </span>
               {mediaStockPulse.aiVerifiedCount > 0 && (
                 <span className="inline-flex items-center gap-0.5 rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-px text-[11px] font-semibold text-cyan-200">
                   <Sparkle size={10} weight="fill" aria-hidden="true" />
-                  <span>AI xác thực {mediaStockPulse.aiVerifiedCount}</span>
+                  <span>AI đã đọc {mediaStockPulse.aiVerifiedCount} bài</span>
                 </span>
               )}
             </div>
@@ -252,7 +223,7 @@ export function HptExecutiveForecardSection({
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 tabular-nums">
               {mediaStockPulse.priceThousandVnd !== undefined && (
                 <span>
-                  UPCoM HPT:{' '}
+                  Cổ phiếu HPT:{' '}
                   <strong className="text-slate-100">
                     {(mediaStockPulse.priceThousandVnd * 1000).toLocaleString('en-US')}₫
                   </strong>
@@ -270,7 +241,7 @@ export function HptExecutiveForecardSection({
               )}
               {mediaStockPulse.peers.length > 0 && (
                 <span>
-                  So sánh ngành:{' '}
+                  So với cùng ngành:{' '}
                   {mediaStockPulse.peers
                     .map((p) => {
                       const chg =
@@ -301,102 +272,6 @@ export function HptExecutiveForecardSection({
               <span>Mở biểu đồ kỹ thuật HPT</span>
             </button>
           </div>
-        </div>
-
-        {/* 3. Active Brand, Domain Impersonation & Corporate Infostealer Posture */}
-        <div
-          data-hpt-brand-posture={brandPosture.level}
-          className={`mt-2 rounded-md border px-2.5 py-1.5 text-xs ${brandPostureStyle(
-            brandPosture.level,
-          )}`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <BrandPostureIcon level={brandPosture.level} />
-              <span>Thương hiệu &amp; An ninh Tài khoản: {brandPosture.statusLabelVi}</span>
-            </span>
-            <span className="text-[11px] opacity-90 tabular-nums">
-              DNS sống: {brandPosture.activeDnsCount} · Cert chờ: {brandPosture.inactiveCertCount}
-            </span>
-          </div>
-          <p className="mt-0.5 text-[11px] leading-snug opacity-95">
-            {brandPosture.actionableSummaryVi}
-          </p>
-
-          {brandPosture.infostealer && (
-            <div className="mt-1.5 space-y-1 border-t border-slate-700/60 pt-1.5 font-mono text-[11px]">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-slate-200">
-                    Infostealer (hpt.vn · 12h):
-                  </span>
-                  <span className="font-bold text-slate-100 tabular-nums">
-                    {brandPosture.infostealer.total} máy
-                  </span>
-                  <span className="text-slate-300 tabular-nums">
-                    ({brandPosture.infostealer.employees} NV · {brandPosture.infostealer.users} User ·{' '}
-                    {brandPosture.infostealer.thirdParties} ĐT3)
-                  </span>
-                  {brandPosture.infostealer.retained && (
-                    <span className="text-amber-300">· giữ từ cache</span>
-                  )}
-                </div>
-
-                <span
-                  className={`rounded border px-1.5 py-px text-[10px] font-semibold tabular-nums ${
-                    brandPosture.infostealer.deltaTotal > 0 ||
-                    brandPosture.infostealer.deltaEmployees > 0
-                      ? 'border-rose-400/60 bg-rose-500/25 font-bold text-rose-100'
-                      : brandPosture.infostealer.deltaTotal < 0
-                        ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
-                        : 'border-slate-700 bg-slate-800/80 text-slate-300'
-                  }`}
-                >
-                  {brandPosture.infostealer.deltaTotal > 0 ||
-                  brandPosture.infostealer.deltaEmployees > 0
-                    ? `${
-                        brandPosture.infostealer.deltaTotal > 0
-                          ? `+${brandPosture.infostealer.deltaTotal} mới${
-                              brandPosture.infostealer.deltaEmployees > 0
-                                ? ` (+${brandPosture.infostealer.deltaEmployees} NV)`
-                                : ''
-                            }`
-                          : `+${brandPosture.infostealer.deltaEmployees} NV mới`
-                      }${
-                        brandPosture.infostealer.baselineDateKey
-                          ? ` so với ${brandPosture.infostealer.baselineDateKey}`
-                          : ''
-                      }`
-                    : brandPosture.infostealer.deltaTotal < 0
-                      ? `${brandPosture.infostealer.deltaTotal}${
-                          brandPosture.infostealer.baselineDateKey
-                            ? ` so với ${brandPosture.infostealer.baselineDateKey}`
-                            : ''
-                        }`
-                      : `0 phát sinh mới${
-                          brandPosture.infostealer.baselineDateKey
-                            ? ` so với ${brandPosture.infostealer.baselineDateKey}`
-                            : ''
-                        }`}
-                </span>
-              </div>
-
-              {brandPosture.infostealer.exposedUrls.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1 text-[10px] text-slate-300">
-                  <span className="text-slate-400">Cổng lộ URL:</span>
-                  {brandPosture.infostealer.exposedUrls.slice(0, 3).map((hit, idx) => (
-                    <span
-                      key={idx}
-                      title={hit.defangedUrl}
-                      className="max-w-full truncate rounded border border-slate-700/80 bg-slate-900/75 px-1.5 py-px text-amber-200"
-                    >
-                      [{hit.type === 'Employee' ? 'NV' : 'User'} ×{hit.occurrence}] {hit.defangedUrl}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
     </section>

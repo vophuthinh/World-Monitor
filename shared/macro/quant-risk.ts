@@ -336,19 +336,25 @@ export function evaluateQuantRiskReport(
       (spxMetrics?.currentDrawdownPct ?? 0) <= -5
     ) {
       vnCorrelationRegime = {
-        badge: 'ĐỒNG PHA BÁN THÁO TOÀN CẦU',
+        badge: 'GIẢM ĐỒNG THỜI VỚI THỊ TRƯỜNG MỸ',
         tone: 'bearish',
         summary: `Tương quan 60 phiên VN-Index ↔ S&P 500 dâng cao (r = ${vniSpxCorr >= 0 ? '+' : ''}${vniSpxCorr.toFixed(2)}) kèm sụt giảm đồng thời — đa dạng hóa cổ phiếu quốc tế giảm hiệu quả ngắn hạn.`,
       };
     } else if (Math.abs(vniSpxCorr) < 0.2) {
       vnCorrelationRegime = {
-        badge: 'PHÂN TÁCH NỘI ĐỊA · ĐỘC LẬP PHỐ WALL',
+        badge: 'TƯƠNG QUAN THẤP VỚI MỸ',
         tone: 'bullish',
-        summary: `Tương quan 60 phiên VN-Index ↔ S&P 500 rất thấp (r = ${vniSpxCorr >= 0 ? '+' : ''}${vniSpxCorr.toFixed(2)}) — nhịp thị trường Việt Nam đang dẫn dắt chủ yếu bởi thanh khoản và dòng tiền nội địa.`,
+        summary: `Tương quan 60 phiên VN-Index ↔ S&P 500 rất thấp (r = ${vniSpxCorr >= 0 ? '+' : ''}${vniSpxCorr.toFixed(2)}) — VN-Index ít liên động với S&P 500.`,
+      };
+    } else if (vniSpxCorr < 0) {
+      vnCorrelationRegime = {
+        badge: `ĐI NGƯỢC CHIỀU VỚI MỸ (r = ${vniSpxCorr.toFixed(2)})`,
+        tone: 'neutral',
+        summary: `VN-Index thường đi ngược S&P 500 trong ${correlations[0]?.overlapDays ?? 60} phiên giao nhau gần nhất; mức sụt giảm hiện tại ${vniMetrics.currentDrawdownPct.toFixed(2)}% so đỉnh 1 năm.`,
       };
     } else {
       vnCorrelationRegime = {
-        badge: `LIÊN THÔNG VỪA PHẢI (r = ${vniSpxCorr >= 0 ? '+' : ''}${vniSpxCorr.toFixed(2)})`,
+        badge: `ĐI CÙNG NHAU VỪA PHẢI (r = ${vniSpxCorr >= 0 ? '+' : ''}${vniSpxCorr.toFixed(2)})`,
         tone: 'neutral',
         summary: `VN-Index biến động cùng chiều vừa phải với S&P 500 trong ${correlations[0]?.overlapDays ?? 60} phiên giao nhau gần nhất; mức sụt giảm hiện tại ${vniMetrics.currentDrawdownPct.toFixed(2)}% so đỉnh 1 năm.`,
       };

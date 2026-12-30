@@ -164,6 +164,24 @@ export function deduplicatePolicyLegalItems(items: readonly PolicyLegalItem[]): 
       if (fuzzyIdx !== -1) existingIdx = fuzzyIdx;
     }
 
+    // Two registry documents with different codes are never one, even when they share a gazette page or wording.
+    const other = existingIdx === undefined ? undefined : out[existingIdx];
+    if (
+      docKey &&
+      other?.docCode &&
+      !PILLAR_DOC_CODES.has(other.docCode) &&
+      isPrimaryLegalRegistrySource(other.source) &&
+      other.docCode.toUpperCase() !== item.docCode!.toUpperCase()
+    ) {
+      existingIdx = undefined;
+    }
+
+    // Documents split from one Công báo issue share its URL, and some carry no code (Lệnh).
+    const sibling = existingIdx === undefined ? undefined : out[existingIdx];
+    if (sibling && item.source.startsWith('Công báo') && sibling.source === item.source && sibling.title !== item.title) {
+      existingIdx = undefined;
+    }
+
     if (existingIdx === undefined) {
       const idx = out.length;
       out.push(item);

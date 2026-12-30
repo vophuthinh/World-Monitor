@@ -75,7 +75,7 @@ export function SpaceWeatherSection({
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <h2 className="sec-title flex items-center gap-1.5 text-[17px] font-semibold text-slate-100">
           <Sun size={13} className="text-amber-400" weight="fill" />
-          <span>THỜI TIẾT KHÔNG GIAN &amp; BÃO TỪ (NOAA SWPC)</span>
+          <span>Thời tiết không gian &amp; bão từ (NOAA SWPC)</span>
         </h2>
         <div className="flex items-center gap-1.5">
           <span

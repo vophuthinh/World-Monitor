@@ -93,7 +93,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 font-mono text-sm font-semibold tracking-wider text-slate-200">
           <Gauge size={14} weight="duotone" className="shrink-0 text-cyan-400" />
-          <span>SỨC KHỎE NỀN KINH TẾ</span>
+          <span>Sức khỏe nền kinh tế</span>
         </h2>
         <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
           {macroHealth.vn && (
@@ -185,7 +185,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
               {activeMacroReport.compositeScore}
               <span className="text-xs font-normal text-slate-400">/100</span>
             </div>
-            <div className="mt-0.5 text-xs text-slate-400">Điểm chế độ</div>
+            <div className="mt-0.5 text-xs text-slate-400">Điểm sức khỏe</div>
           </div>
         </div>
 
@@ -237,10 +237,10 @@ export const MacroHealthSection = memo(function MacroHealthSection({
         )}
         {activeMacroReport.quadrant && (
           <details className="mt-2 rounded-md border border-slate-800 bg-[#0a1220] p-2 font-mono">
-            <summary className="cursor-pointer text-xs font-medium text-cyan-300">Xem ma trận 4 pha vĩ mô</summary>
+            <summary className="cursor-pointer text-xs font-medium text-cyan-300">Xem ma trận 4 pha chu kỳ kinh tế</summary>
             <div className="mb-1.5 mt-2 flex flex-wrap items-center justify-between gap-1 text-xs text-slate-300">
               <span className="font-semibold text-slate-200">
-                Ma trận 4 pha (GIP / All-Weather)
+                Ma trận 4 pha chu kỳ kinh tế
               </span>
               <span className="tabular-nums text-slate-400">
                 Growth Z{' '}
@@ -259,19 +259,19 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                 [
                   {
                     id: 'Q1_GOLDILOCKS',
-                    short: 'Q1 · Goldilocks',
+                    short: 'Q1 · Phục hồi',
                     desc: 'Tăng trưởng tăng · Lạm phát hạ',
                     activeCls: 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200',
                   },
                   {
                     id: 'Q2_REFLATION',
-                    short: 'Q2 · Reflation',
+                    short: 'Q2 · Quá nhiệt',
                     desc: 'Tăng trưởng tăng · Lạm phát tăng',
                     activeCls: 'border-amber-400/70 bg-amber-500/20 text-amber-200',
                   },
                   {
                     id: 'Q4_DEFLATION',
-                    short: 'Q4 · Giảm tốc',
+                    short: 'Q4 · Suy giảm',
                     desc: 'Tăng trưởng chậm · Lạm phát hạ',
                     activeCls: 'border-sky-400/65 bg-sky-500/20 text-sky-200',
                   },
@@ -507,7 +507,7 @@ export const MacroHealthSection = memo(function MacroHealthSection({
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-xs text-slate-400">
                         <span>
-                          {m.benchmarkLabel}: {m.benchmarkValue.toLocaleString('en-US')}
+                          Mốc so sánh ({m.benchmarkLabel}): {m.benchmarkValue.toLocaleString('en-US')}
                           {m.unit.startsWith('%') ? m.unit : m.unit === '₫' ? '₫' : ` ${m.unit}`}
                         </span>
                         {m.trendLabel && (

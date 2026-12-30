@@ -67,6 +67,14 @@ const DOMAIN_IMPACT_ENTITIES: Record<
     tickers: ['GMD', 'HAH', 'VHC', 'MWG', 'HPG'],
     ownerRole: 'Kế toán - Thuế, Xuất nhập khẩu & Pháp chế',
   },
+  labor_social: {
+    entities: [
+      'Doanh nghiệp sử dụng lao động (tiền lương, bảo hiểm xã hội, y tế)',
+      'Đơn vị y tế, dược phẩm & cơ sở giáo dục, đào tạo',
+    ],
+    tickers: ['DHG', 'IMP', 'DBD', 'TNH', 'DCL'],
+    ownerRole: 'Nhân sự, Tiền lương & Pháp chế',
+  },
 };
 
 function buildTimLuatUrl(code: string): string {

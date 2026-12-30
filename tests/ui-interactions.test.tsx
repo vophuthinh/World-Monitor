@@ -89,7 +89,7 @@ describe('market UI interactions', () => {
       <IndicesCommoditiesSection indexAndCommodityQuotes={[quote]} priceFlashes={{}} />
       <VnGoldSection markets={{ ...markets, vnGold: [gold] }} />
     </>));
-    expect(container.textContent).toContain('MCap —');
+    expect(container.textContent).toContain('Vốn hóa —');
     expect(container.textContent).toContain('Giá lúc: không rõ');
     expect(container.textContent).toContain('tham chiếu cũ hoặc chưa rõ');
   });
@@ -99,7 +99,7 @@ describe('market UI interactions', () => {
     await act(async () => root.render(
       <CryptoSentimentSection markets={{ ...markets, fearGreed: { value: 70, classification: 'Greed', updatedAt: old } }} priceFlashes={{}} volatileCrypto={[]} />,
     ));
-    expect(container.textContent).toContain('F&G: 70/100 (Greed) · dữ liệu cũ');
+    expect(container.textContent).toContain('Tâm lý: 70/100 (Tham lam) · dữ liệu cũ');
   });
 
   it('switches the macro region and pressed state', async () => {

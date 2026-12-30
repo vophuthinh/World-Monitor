@@ -466,6 +466,13 @@ function resolveCorridorPortWatch(
 /**
  * Cross-Domain Geopolitical Chokepoint -> Commodity & HOSE Sector Impact Engine
  */
+const CORRIDOR_EVENT_RE: Record<string, RegExp> = {
+  hormuz: /hormuz/i,
+  'red-sea': /red\s*sea|bab\s*el|suez/i,
+  malacca: /malacca/i,
+  'east-sea': /east\s*sea|south\s*china\s*sea|biển\s*đông/i,
+};
+
 export function evaluateChokepointMarketImpacts(params: {
   vessels: readonly GeoPointFeature[];
   geopolitics: readonly GeoPointFeature[];
@@ -544,7 +551,19 @@ export function evaluateChokepointMarketImpacts(params: {
       polyRiskBoost +
       oilSpikeBoost;
 
-    const disruptionScore = Math.max(12, Math.min(98, Math.round(rawScore)));
+    // An active PortWatch RED event named after this corridor outranks the traffic deltas: traffic that already
+    // collapsed shows a flat or even positive 7-day delta.
+    const eventRe = CORRIDOR_EVENT_RE[spec.id];
+    const hasRedEvent = Boolean(
+      eventRe &&
+        portWatch?.disruptions?.some(
+          (d) =>
+            d.alertLevel === 'RED' &&
+            eventRe.test(d.eventName) &&
+            (d.toDate === null || d.toDate >= portWatch.updatedAt - 7 * 86_400_000),
+        ),
+    );
+    const disruptionScore = Math.max(hasRedEvent ? 75 : 12, Math.min(98, Math.round(rawScore)));
     const status: ChokepointMarketImpact['status'] =
       disruptionScore >= 68 ? 'critical' : disruptionScore >= 42 ? 'elevated' : 'normal';
     const statusLabel =

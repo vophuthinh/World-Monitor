@@ -55,7 +55,7 @@ describe('news filters', () => {
     await select('Nguồn báo', 'VTV');
     await select('Thời gian', '1');
     await select('Địa điểm được nhận diện', 'Hà Nội');
-    await select('Loại luồng', 'rss');
+    await select('Loại nguồn', 'rss');
     expect(headlines()).toEqual(['Tin Hà Nội']);
     expect(container.textContent).toContain('1 tin phù hợp trong 4 tin hiện có');
     expect(container.textContent).toContain('4 đang chọn');

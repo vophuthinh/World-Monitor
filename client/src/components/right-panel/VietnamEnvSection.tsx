@@ -360,7 +360,7 @@ export function VietnamEnvSection({
                         {(loc.precipMm ?? 0) > 0
                           ? `Mưa ${loc.precipMm} mm`
                           : loc.rainProbPct !== undefined
-                            ? `XS mưa ${loc.rainProbPct}%`
+                            ? `Khả năng mưa ${loc.rainProbPct}%`
                             : 'Không mưa'}
                       </span>
                       <span className="text-slate-400">
@@ -514,9 +514,9 @@ export function VietnamEnvSection({
               <thead>
                 <tr className="border-b border-slate-800 text-[11px] text-slate-400">
                   <th className="py-1 pr-2 font-medium">Hồ / Khu vực</th>
-                  <th className="px-1.5 py-1 text-right font-medium">Htl / Hdbt (m)</th>
-                  <th className="px-1.5 py-1 text-right font-medium">Q đến</th>
-                  <th className="py-1 pl-1.5 text-right font-medium">ΣQ xả / Tràn</th>
+                  <th className="px-1.5 py-1 text-right font-medium">Mực nước / Tối đa (m)</th>
+                  <th className="px-1.5 py-1 text-right font-medium">Nước về (m³/s)</th>
+                  <th className="py-1 pl-1.5 text-right font-medium">Nước xả / Cửa tràn</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70">

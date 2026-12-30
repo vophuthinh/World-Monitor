@@ -418,7 +418,7 @@ describe('Task 3: Vietnam Macro Bridge Ensemble Nowcast (Forecard #1A)', () => {
 
     // Export Nowcast checks
     expect(forecard.exportNowcast).not.toBeNull();
-    expect(forecard.exportNowcast?.regimeLabel).toBe('MỞ RỘNG XUẤT KHẨU');
+    expect(forecard.exportNowcast?.regimeLabel).toBe('XUẤT KHẨU TĂNG');
     expect(forecard.exportNowcast!.bandMinPct).toBeLessThan(forecard.exportNowcast!.momentumPct);
     expect(forecard.exportNowcast!.bandMaxPct).toBeGreaterThan(forecard.exportNowcast!.momentumPct);
     expect(forecard.exportNowcast?.topPorts.map((p) => p.nameVi)).toEqual(
@@ -738,8 +738,8 @@ describe('Task 3: Vietnam Macro Bridge Ensemble Nowcast (Forecard #1A)', () => {
       expect(container.textContent).toContain('GDP Thực Quý');
       expect(container.textContent).toContain('CPI Tháng');
       expect(container.textContent).toContain('Ước tính xuất khẩu 30 ngày');
-      expect(container.textContent).toContain('XS CPI > 4,5%');
-      expect(container.textContent).toContain('XS GDP ≥ 6,5%');
+      expect(container.textContent).toContain('Khả năng CPI > 4,5%');
+      expect(container.textContent).toContain('Khả năng GDP ≥ 6,5%');
       expect(container.textContent).toContain('Động lực Nhân quả');
       expect(container.textContent).toContain('Bằng chứng tin gốc');
       expect(container.textContent).toContain('5 nguồn');

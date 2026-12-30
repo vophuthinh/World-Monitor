@@ -22,7 +22,7 @@ import {
   parseJtwcCycloneRss,
 } from '../server/collectors/natural-events';
 import { matchGeoLocation } from '../server/collectors/news/feeds';
-import { computeCountryInstabilityScores, groupNewsByCountry } from '../shared/intelligence';
+import { computeCountryInstabilityScores } from '../shared/intelligence';
 import type { GeoPointFeature, VietnamEnvSnapshot } from '../shared/types';
 import { LiveIntelTab } from '../client/src/components/right-panel/LiveIntelTab';
 import { RegionalHazardsSection } from '../client/src/components/right-panel/RegionalHazardsSection';
@@ -472,41 +472,6 @@ describe('Slice 4: Full ASEAN CII Coverage & Expanded GEO_GAZETTEER', () => {
     const codes = cii.map((c) => c.code);
     expect(codes).toEqual(expect.arrayContaining(['VN', 'TH', 'MY', 'ID', 'KH', 'LA', 'PH', 'SG', 'MM']));
 
-    const groups = groupNewsByCountry([
-      {
-        id: 'my-1',
-        title: 'Kuala Lumpur semiconductor investment surge in Malaysia',
-        source: 'Nikkei',
-        category: 'finance',
-        publishedAt: 3000,
-        url: 'https://example.com/my1',
-      },
-      {
-        id: 'my-2',
-        title: 'Johor data center corridor expands in Malaysia',
-        source: 'CNA',
-        category: 'tech',
-        publishedAt: 3200,
-        url: 'https://example.com/my2',
-      },
-      {
-        id: 'th-1',
-        title: 'Bangkok central bank holds policy rate steady in Thailand',
-        source: 'Bangkok Post',
-        category: 'finance',
-        publishedAt: 2500,
-        url: 'https://example.com/th',
-      },
-      {
-        id: 'id-1',
-        title: 'Jakarta maritime patrol near Natuna in Indonesia',
-        source: 'Antara',
-        category: 'world',
-        publishedAt: 2000,
-        url: 'https://example.com/id',
-      },
-    ]);
-    expect(groups.map((g) => g.code)).toEqual(['MY', 'TH', 'ID']);
   });
 
   it('geolocates ASEAN capitals/straits and Vietnamese coastal/border provinces in GEO_GAZETTEER', () => {
@@ -738,7 +703,6 @@ describe('Slice 4 UI: RegionalHazardsSection, VietnamEnvSection (EVN + METAR) & 
           onJumpToNews={vi.fn()}
         />,
       );
-      await import('../client/src/components/right-panel/NewsByCountrySection');
     });
 
     expect(container.textContent).toContain('Thiên tai · Động đất · Dịch tễ Khu vực & Toàn cầu');

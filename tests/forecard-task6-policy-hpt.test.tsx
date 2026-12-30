@@ -297,35 +297,6 @@ const SAMPLE_HPT_SNAPSHOT: HptCompanyIntelSnapshot = {
     hqLon: 106.7,
     updatedAt: FIXED_NOW,
   },
-  brandRadar: {
-    verifiedAssets: [
-      {
-        domain: 'hsoc.hpt.vn',
-        kind: 'verified_asset',
-        riskScore: 0,
-        reasons: ['Subdomain chính thức'],
-      },
-    ],
-    suspiciousLookalikes: [
-      {
-        domain: 'hpt-portal-login.vn',
-        kind: 'suspicious_lookalike',
-        riskScore: 88,
-        reasons: ['Giả mạo thương hiệu hpt + từ khóa login'],
-        dnsActive: true,
-        resolvedIp: '103.28.36.99',
-      },
-      {
-        domain: 'htp.vn',
-        kind: 'suspicious_lookalike',
-        riskScore: 72,
-        reasons: ['Typosquatting 1 ký tự'],
-        dnsActive: false,
-      },
-    ],
-    scannedCertCount: 145,
-    updatedAt: FIXED_NOW,
-  },
   items: [
     {
       id: 'wb-tender-1',
@@ -430,7 +401,7 @@ const SAMPLE_MARKETS: MarketSnapshot = {
 describe('Task 6A: Chính sách Forecard #4 (30–90 Day Regulatory Impact & Legislative Pipeline)', () => {
   it('returns zeroed honest scores and empty countdowns when policy snapshot is null or empty', () => {
     const empty = buildVietnamPolicyForecard(null, FIXED_NOW);
-    expect(empty.domains).toHaveLength(5);
+    expect(empty.domains).toHaveLength(6);
     const ids = empty.domains.map((d) => d.id);
     expect(ids).toEqual<PolicyDomainId[]>([
       'digital_cyber_ai',
@@ -438,6 +409,7 @@ describe('Task 6A: Chính sách Forecard #4 (30–90 Day Regulatory Impact & Leg
       'real_estate_land',
       'energy_infra',
       'trade_tax_enterprise',
+      'labor_social',
     ]);
     for (const dom of empty.domains) {
       expect(dom.score).toBe(0);
@@ -503,7 +475,7 @@ describe('Task 6A: Chính sách Forecard #4 (30–90 Day Regulatory Impact & Leg
       );
     });
 
-    expect(container.textContent).toContain('DỰ BÁO ·');
+    expect(container.textContent).toContain('Dự báo ·');
     expect(container.textContent).toContain('30–90');
     expect(container.textContent).toContain('128/2026/NĐ-CP');
     expect(/\p{Extended_Pictographic}/u.test(container.textContent ?? '')).toBe(false);
@@ -709,8 +681,8 @@ describe('Task 6B: HPT mergeDuplicateHptItems aiVerified preservation & atomic d
   });
 });
 
-describe('Task 6C: HPT Forecard #5 (3-Pillar Demand Catalyst, Sentiment-Liquidity & Active Brand Posture)', () => {
-  it('computes 3-pillar demand scores, authority-weighted sentiment pulse, IT peer comparison, and DNS brand posture', () => {
+describe('Task 6C: HPT Forecard #5 (3-Pillar Demand Catalyst, Sentiment-Liquidity)', () => {
+  it('computes 3-pillar demand scores, authority-weighted sentiment pulse, and IT peer comparison', () => {
     const forecard = buildHptExecutiveForecard({
       now: FIXED_NOW,
       hptIntel: SAMPLE_HPT_SNAPSHOT,
@@ -752,79 +724,6 @@ describe('Task 6C: HPT Forecard #5 (3-Pillar Demand Catalyst, Sentiment-Liquidit
     expect(forecard.mediaStockPulse.peers.map((p) => p.symbol)).toEqual(
       expect.arrayContaining(['FPT', 'CMG', 'VN-INDEX']),
     );
-
-    // Brand posture: active DNS lookalike -> critical_active_dns
-    expect(forecard.brandPosture.level).toBe('critical_active_dns');
-    expect(forecard.brandPosture.activeDnsCount).toBe(1);
-    expect(forecard.brandPosture.inactiveCertCount).toBe(1);
-
-    // Inactive certs only -> watch_inactive_certs
-    const inactiveOnly = buildHptExecutiveForecard({
-      now: FIXED_NOW,
-      hptIntel: {
-        ...SAMPLE_HPT_SNAPSHOT,
-        brandRadar: {
-          ...SAMPLE_HPT_SNAPSHOT.brandRadar!,
-          suspiciousLookalikes: [
-            {
-              domain: 'htp.vn',
-              kind: 'suspicious_lookalike',
-              riskScore: 70,
-              reasons: ['Typosquatting'],
-              dnsActive: false,
-            },
-          ],
-        },
-      },
-    });
-    expect(inactiveOnly.brandPosture.level).toBe('watch_inactive_certs');
-
-    // Authority-weighted sentiment: 1 AI-verified positive filing outweighs 1 unverified negative forum post
-    const mixedAuthority = buildHptExecutiveForecard({
-      now: FIXED_NOW,
-      hptIntel: {
-        ...SAMPLE_HPT_SNAPSHOT,
-        items: [
-          {
-            id: 'auth-filing-pos',
-            title: 'HPT công bố nghị quyết chia cổ tức bằng tiền',
-            category: 'exchange_filing',
-            badge: 'CBTT · HNX',
-            source: 'HNX',
-            publishedAt: FIXED_NOW - 3_600_000,
-            url: 'https://hnx.vn/cbtt-hpt',
-            sentiment: 'positive',
-            aiVerified: true,
-          },
-          {
-            id: 'unverified-forum-neg',
-            title: 'Bình luận diễn đàn nhỏ lẻ về thanh khoản UPCoM',
-            category: 'press_social',
-            badge: 'DIỄN ĐÀN',
-            source: 'Forum',
-            publishedAt: FIXED_NOW - 15 * 86_400_000,
-            url: 'https://example.com/forum',
-            sentiment: 'negative',
-          },
-        ],
-      },
-    });
-    expect(mixedAuthority.mediaStockPulse.positiveCount).toBe(1);
-    expect(mixedAuthority.mediaStockPulse.negativeCount).toBe(1);
-    expect(mixedAuthority.mediaStockPulse.sentimentScore).toBeGreaterThan(35);
-
-    // Clean brand radar -> nominal
-    const nominal = buildHptExecutiveForecard({
-      now: FIXED_NOW,
-      hptIntel: {
-        ...SAMPLE_HPT_SNAPSHOT,
-        brandRadar: {
-          ...SAMPLE_HPT_SNAPSHOT.brandRadar!,
-          suspiciousLookalikes: [],
-        },
-      },
-    });
-    expect(nominal.brandPosture.level).toBe('nominal');
   });
 
   it('renders HptExecutiveForecardSection & HptCorporateTab and opens HPT technical chart on click', async () => {
@@ -844,10 +743,9 @@ describe('Task 6C: HPT Forecard #5 (3-Pillar Demand Catalyst, Sentiment-Liquidit
       );
     });
 
-    expect(container.textContent).toContain('DỰ BÁO HPT ·');
+    expect(container.textContent).toContain('Dự báo nhu cầu thị trường');
     expect(container.textContent).toContain('HSOC');
     expect(container.textContent).toContain('Microsoft');
-    expect(container.textContent).toContain('hpt-portal-login.vn');
     expect(container.textContent).toContain('Mở biểu đồ kỹ thuật HPT');
     expect(/\p{Extended_Pictographic}/u.test(container.textContent ?? '')).toBe(false);
 
@@ -862,14 +760,10 @@ describe('Task 6C: HPT Forecard #5 (3-Pillar Demand Catalyst, Sentiment-Liquidit
 
     // Also verify HptCorporateTab renders Forecard without adding extra <details> elements
     onOpenStockChart.mockClear();
-    const noBrandSnapshot: HptCompanyIntelSnapshot = {
-      ...SAMPLE_HPT_SNAPSHOT,
-      brandRadar: undefined,
-    };
     await act(async () => {
       root.render(
         <HptCorporateTab
-          hptIntel={noBrandSnapshot}
+          hptIntel={SAMPLE_HPT_SNAPSHOT}
           policyLegal={SAMPLE_POLICY_SNAPSHOT}
           techCyber={SAMPLE_TECH_CYBER}
           cloudflareRadar={SAMPLE_CLOUDFLARE_RADAR}
@@ -934,7 +828,17 @@ describe('Task 6C: HPT Forecard #5 (3-Pillar Demand Catalyst, Sentiment-Liquidit
     // Active tab switched to HPT and HptExecutiveForecardSection received cross-tab props
     const activeHptPanel = container.querySelector('.spa-tab-active');
     expect(activeHptPanel?.textContent).toContain('Mở biểu đồ kỹ thuật HPT');
-    expect(activeHptPanel?.textContent).toContain('hpt-portal-login.vn');
     expect(activeHptPanel?.textContent).toContain('FPT');
+  });
+});
+
+describe('labor_social domain matching', () => {
+  it('matches labour and health titles, not awards or the phrase "việc làm sạch"', async () => {
+    const { matchPolicyDomains } = await import('../shared/policy-forecard');
+    const has = (title: string) => matchPolicyDomains({ title, sector: '' } as never).includes('labor_social');
+    expect(has('Nghị định về bảo hiểm xã hội bắt buộc')).toBe(true);
+    expect(has('Luật Việc làm sửa đổi')).toBe(true);
+    expect(has('Quyết định tặng danh hiệu Anh hùng Lao động')).toBe(false);
+    expect(has('Công văn về việc làm sạch dữ liệu')).toBe(false);
   });
 });
